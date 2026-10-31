@@ -251,11 +251,11 @@ const savedTheme = localStorage.getItem('macropad-theme');
 const isInitialDark = savedTheme === 'dark';
 applyStudioTheme(isInitialDark, false);
 
-let highlightsEnabled = true;
+let highlightsEnabled = false;
 try {
   const savedHighlights = localStorage.getItem('macropad_highlights');
   if (savedHighlights !== null) {
-    highlightsEnabled = savedHighlights !== 'false';
+    highlightsEnabled = savedHighlights === 'true';
   }
 } catch {
   // Ignore
