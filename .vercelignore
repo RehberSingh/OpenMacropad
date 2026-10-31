@@ -1,5 +1,6 @@
 *.fbx
 *.f3z
+/misc/
 /reports/
 /pipeline/
 /Markdown Files/

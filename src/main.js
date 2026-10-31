@@ -25,6 +25,7 @@ const modelSelector = document.getElementById('model-selector');
 const prevModelBtn = document.getElementById('prev-model');
 const explodeToggleBtn = document.getElementById('explode-toggle');
 const nextModelBtn = document.getElementById('next-model');
+const layerCalloutsEl = document.getElementById('layer-callouts');
 const loadingEl = document.getElementById('loading');
 const loadingBar = document.getElementById('loading-bar');
 const loadingText = document.getElementById('loading-text');
@@ -740,12 +741,99 @@ async function preloadAllModels() {
 }
 
 const EXPLODE_OFFSETS_M = {
-  baseCase: { x: -0.15, y: -0.022, z: -0.012 },
-  pcb: { x: -0.075, y: -0.01, z: -0.006 },
-  switches: { x: 0.0, y: 0.002, z: 0.0 },
-  faceplate: { x: 0.075, y: 0.015, z: 0.006 },
-  controls: { x: 0.15, y: 0.028, z: 0.012 },
+  baseCase: { x: -0.022, y: -0.032, z: -0.004 },
+  pcb: { x: -0.011, y: -0.013, z: -0.002 },
+  switches: { x: 0.0, y: 0.004, z: 0.0 },
+  faceplate: { x: 0.011, y: 0.025, z: 0.002 },
+  controls: { x: 0.022, y: 0.046, z: 0.004 },
 };
+
+const LAYER_CALLOUT_DEFS = [
+  {
+    key: 'controls',
+    label: 'Keycaps',
+    side: 'right',
+    anchorLocal: new THREE.Vector3(0.08, 0.0235, -0.036),
+  },
+  {
+    key: 'faceplate',
+    label: 'Faceplate',
+    side: 'left',
+    anchorLocal: new THREE.Vector3(0.005, 0.0165, -0.048),
+  },
+  {
+    key: 'switches',
+    label: 'Outemu Switches',
+    side: 'right',
+    anchorLocal: new THREE.Vector3(0.08, 0.0155, -0.052),
+  },
+  {
+    key: 'pcb',
+    label: 'Internal PCB',
+    side: 'left',
+    anchorLocal: new THREE.Vector3(0.005, 0.0078, -0.052),
+  },
+  {
+    key: 'baseCase',
+    label: 'Base Case',
+    side: 'right',
+    anchorLocal: new THREE.Vector3(0.088, 0.0085, -0.048),
+  },
+];
+
+const calloutDomItems = [];
+
+function initLayerCalloutsDom() {
+  if (!layerCalloutsEl || calloutDomItems.length) return;
+  LAYER_CALLOUT_DEFS.forEach((def) => {
+    const item = document.createElement('div');
+    item.className = `layer-callout ${def.side}`;
+
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('class', 'callout-leader');
+    const path = document.createElementNS(svgNS, 'path');
+    const circle = document.createElementNS(svgNS, 'circle');
+    circle.setAttribute('cx', '0');
+    circle.setAttribute('cy', '0');
+    circle.setAttribute('r', '2.2');
+    svg.append(path, circle);
+
+    const shelf = document.createElement('div');
+    shelf.className = 'callout-shelf';
+    shelf.textContent = def.label;
+
+    item.append(svg, shelf);
+    layerCalloutsEl.appendChild(item);
+    calloutDomItems.push({ def, el: item, path });
+  });
+}
+
+function updateLayerCalloutsPositions() {
+  if (!layerCalloutsEl) return;
+  const record = loadedModels.get(currentModelId);
+  if (!record?.explodeGroups || !record.isExploded) return;
+
+  initLayerCalloutsDom();
+  const rect = renderer.domElement.getBoundingClientRect();
+  const isMobile = window.innerWidth <= 720;
+  const elbowX = isMobile ? 16 : 24;
+  const elbowY = isMobile ? -15 : -20;
+  const worldPt = new THREE.Vector3();
+
+  calloutDomItems.forEach(({ def, el, path }) => {
+    const group = record.explodeGroups[def.key];
+    if (!group) return;
+    worldPt.copy(def.anchorLocal).applyMatrix4(group.matrixWorld);
+    worldPt.project(camera);
+
+    const sx = rect.left + (worldPt.x * 0.5 + 0.5) * rect.width;
+    const sy = rect.top + (-worldPt.y * 0.5 + 0.5) * rect.height;
+    const sign = def.side === 'right' ? 1 : -1;
+    path.setAttribute('d', `M 0 0 L ${sign * elbowX} ${elbowY}`);
+    el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
+  });
+}
 
 function updateExplodeButtonUI(record) {
   if (!explodeToggleBtn) return;
@@ -754,6 +842,13 @@ function updateExplodeButtonUI(record) {
   const active = Boolean(supported && record.isExploded);
   explodeToggleBtn.classList.toggle('active', active);
   explodeToggleBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  if (layerCalloutsEl) {
+    if (active) {
+      initLayerCalloutsDom();
+      updateLayerCalloutsPositions();
+    }
+    layerCalloutsEl.classList.toggle('visible', active);
+  }
 }
 
 function setRecordExploded(record, exploded, animate = true) {
@@ -817,7 +912,7 @@ function setRecordExploded(record, exploded, animate = true) {
 
   if (changed && record.id === currentModelId) {
     const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
-    const zoomFactor = aspect < 1 ? 1.85 : 1.58;
+    const zoomFactor = aspect < 1 ? 1.32 : 1.22;
     const camOffset = camera.position.clone().sub(controls.target);
     const dist = camOffset.length();
     if (dist > 1e-5) {
@@ -844,7 +939,7 @@ function setRecordExploded(record, exploded, animate = true) {
     }
 
     const baseShadowW = record.size.x * 1.85;
-    const targetShadowW = record.isExploded ? baseShadowW * 2.8 : baseShadowW;
+    const targetShadowW = record.isExploded ? baseShadowW * 1.4 : baseShadowW;
     gsap.killTweensOf(contactShadow.scale);
     if (animate) {
       gsap.to(contactShadow.scale, {
@@ -1758,6 +1853,7 @@ window.addEventListener('resize', () => {
 function animate() {
   controls.update();
   renderer.render(scene, camera);
+  updateLayerCalloutsPositions();
 }
 
 renderer.setAnimationLoop(animate);
