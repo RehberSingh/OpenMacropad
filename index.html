@@ -556,6 +556,18 @@
       display: block;
     }
 
+    #info-toggle.active {
+      background: var(--text);
+      color: var(--bg-center);
+      border-color: var(--text);
+    }
+
+    [data-theme="dark"] #info-toggle.active {
+      background: #ffffff;
+      color: #121215;
+      border-color: #ffffff;
+    }
+
     [data-theme="dark"] {
       --bg-center: #1a1a20;
       --bg-mid: #121215;
@@ -668,6 +680,420 @@
       border-color: rgba(255, 255, 255, 0.28);
     }
 
+    /* -------------------------------------------------------------------------
+       Info Pane & Transitions
+       ------------------------------------------------------------------------- */
+    #camera-presets {
+      transition:
+        right 420ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 780ms cubic-bezier(0.45, 0, 0.55, 1),
+        border-color 780ms cubic-bezier(0.45, 0, 0.55, 1);
+    }
+
+    #bottom-nav {
+      transition:
+        left 420ms cubic-bezier(0.22, 1, 0.36, 1),
+        bottom 160ms ease;
+    }
+
+    .info-pane-open #explode-toggle {
+      display: none !important;
+    }
+
+    @media (min-width: 721px) {
+      .info-pane-open #camera-presets {
+        right: calc(420px + 24px);
+      }
+      .info-pane-open #bottom-nav {
+        left: calc((100% - 420px) / 2);
+      }
+    }
+
+    .info-pane {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 420px;
+      max-width: 90vw;
+      background: var(--panel);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border-left: 1px solid var(--panel-border);
+      box-shadow: -16px 0 48px rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
+      z-index: 25;
+      transform: translateX(100%);
+      transition:
+        transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 420ms ease,
+        background-color 780ms cubic-bezier(0.45, 0, 0.55, 1),
+        border-color 780ms cubic-bezier(0.45, 0, 0.55, 1);
+      pointer-events: none;
+      visibility: hidden;
+      color: var(--text);
+    }
+
+    .info-pane.open {
+      transform: translateX(0);
+      pointer-events: auto;
+      visibility: visible;
+    }
+
+    [data-theme="dark"] .info-pane {
+      background: rgba(18, 18, 22, 0.90);
+      border-left-color: rgba(255, 255, 255, 0.10);
+      box-shadow: -20px 0 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .info-pane-header {
+      padding: 24px 24px 16px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--panel-border);
+      flex-shrink: 0;
+    }
+
+    .info-header-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .info-module-tag {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #94a3b8;
+    }
+
+    [data-theme="dark"] .info-module-tag {
+      color: #a1a1aa;
+    }
+
+    .info-module-title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .info-close-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 1px solid var(--panel-border);
+      background: transparent;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition:
+        border-color 160ms ease,
+        background-color 160ms ease,
+        transform 160ms ease;
+    }
+
+    .info-close-btn:hover {
+      border-color: var(--panel-hover);
+      background: rgba(24, 24, 27, 0.06);
+      transform: scale(1.05);
+    }
+
+    [data-theme="dark"] .info-close-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .info-close-btn svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      fill: none;
+    }
+
+    .info-pane-tabs {
+      display: flex;
+      padding: 10px 24px;
+      gap: 6px;
+      border-bottom: 1px solid var(--panel-border);
+      background: rgba(0, 0, 0, 0.02);
+      flex-shrink: 0;
+    }
+
+    [data-theme="dark"] .info-pane-tabs {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .info-tab-btn {
+      flex: 1;
+      padding: 6px 8px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #71717a;
+      cursor: pointer;
+      text-align: center;
+      white-space: nowrap;
+      transition:
+        background-color 160ms ease,
+        color 160ms ease,
+        border-color 160ms ease;
+    }
+
+    .info-tab-btn:hover {
+      color: var(--text);
+      background: rgba(0, 0, 0, 0.04);
+    }
+
+    [data-theme="dark"] .info-tab-btn:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: #ffffff;
+    }
+
+    .info-tab-btn.active {
+      background: var(--text);
+      color: var(--bg-center);
+      font-weight: 600;
+    }
+
+    .info-pane-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 20px 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .info-pane-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .info-pane-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .info-pane-scroll::-webkit-scrollbar-thumb {
+      background: rgba(24, 24, 27, 0.16);
+      border-radius: 999px;
+    }
+
+    [data-theme="dark"] .info-pane-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .info-module-subtitle {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: #52525b;
+    }
+
+    [data-theme="dark"] .info-module-subtitle {
+      color: #a1a1aa;
+    }
+
+    .info-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .info-stat-card {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--panel-border);
+      background: rgba(255, 255, 255, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    [data-theme="dark"] .info-stat-card {
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .info-stat-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #71717a;
+    }
+
+    [data-theme="dark"] .info-stat-label {
+      color: #9ca3af;
+    }
+
+    .info-stat-value {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .info-subheading {
+      margin: 0 0 10px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #71717a;
+    }
+
+    [data-theme="dark"] .info-subheading {
+      color: #a1a1aa;
+    }
+
+    .info-section-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    .info-section-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .info-section-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .info-section-desc {
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: #52525b;
+      margin: 0;
+    }
+
+    [data-theme="dark"] .info-section-desc {
+      color: #a1a1aa;
+    }
+
+    .info-highlights-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .info-highlight-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--text);
+    }
+
+    .info-check-icon {
+      width: 14px;
+      height: 14px;
+      stroke: #10b981;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    [data-theme="dark"] .info-check-icon {
+      stroke: #34d399;
+    }
+
+    .info-tags-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .info-tag-chip {
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 500;
+      border-radius: 999px;
+      border: 1px solid var(--panel-border);
+      background: rgba(0, 0, 0, 0.03);
+      color: #52525b;
+    }
+
+    [data-theme="dark"] .info-tag-chip {
+      background: rgba(255, 255, 255, 0.04);
+      color: #d1d5db;
+    }
+
+    .info-pane-footer {
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-top: 1px solid var(--panel-border);
+      font-size: 11px;
+      color: #71717a;
+      flex-shrink: 0;
+      background: rgba(0, 0, 0, 0.015);
+    }
+
+    [data-theme="dark"] .info-pane-footer {
+      background: rgba(255, 255, 255, 0.02);
+      color: #9ca3af;
+    }
+
+    .info-footer-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--text);
+    }
+
+    .info-footer-badge::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: #10b981;
+    }
+
+    .info-footer-hint kbd {
+      display: inline-block;
+      padding: 1px 4px;
+      font-family: inherit;
+      font-size: 10px;
+      border-radius: 3px;
+      border: 1px solid var(--panel-border);
+      background: rgba(0, 0, 0, 0.04);
+      color: var(--text);
+    }
+
+    [data-theme="dark"] .info-footer-hint kbd {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
     #model-selector,
     #loading-text,
     #debug-toggle,
@@ -678,6 +1104,23 @@
     }
 
     @media (max-width: 720px) {
+      .info-pane {
+        width: 100vw;
+        max-width: 100vw;
+        box-shadow: none;
+      }
+      .info-pane-header {
+        padding: 18px 18px 12px;
+      }
+      .info-pane-tabs {
+        padding: 8px 18px;
+      }
+      .info-pane-scroll {
+        padding: 16px 18px 24px;
+      }
+      .info-pane-footer {
+        padding: 12px 18px;
+      }
       #top-left-controls {
         top: 16px;
         left: 16px;
@@ -732,6 +1175,14 @@
           <line x1="3" y1="3" x2="21" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
         </svg>
       </button>
+
+      <button id="info-toggle" class="top-icon-btn" type="button" aria-label="Toggle module specifications" title="Module Specifications (i)" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <line x1="12" y1="16" x2="12" y2="12" />
+          <circle cx="12" cy="8" r="1.1" fill="currentColor" />
+        </svg>
+      </button>
     </div>
 
     <div id="camera-presets" class="camera-presets" role="group" aria-label="Camera views">
@@ -741,6 +1192,51 @@
     </div>
 
     <div id="layer-callouts" aria-hidden="true"></div>
+
+    <aside id="info-pane" class="info-pane" aria-label="Module specifications" aria-hidden="true">
+      <div class="info-pane-header">
+        <div class="info-header-meta">
+          <span class="info-module-tag" id="info-module-tag">MODULE 01 · 16-KEY MATRIX</span>
+          <h2 class="info-module-title" id="info-module-title">Macropad 1</h2>
+        </div>
+        <button id="info-close-btn" class="info-close-btn" type="button" aria-label="Close specifications panel" title="Close (Esc)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="info-pane-tabs" role="tablist" aria-label="Select module specification">
+        <button class="info-tab-btn active" type="button" data-index="0" role="tab" aria-selected="true">Module 1</button>
+        <button class="info-tab-btn" type="button" data-index="1" role="tab" aria-selected="false">Module 2</button>
+        <button class="info-tab-btn" type="button" data-index="2" role="tab" aria-selected="false">Module 3</button>
+        <button class="info-tab-btn" type="button" data-index="3" role="tab" aria-selected="false">Module 4</button>
+      </div>
+
+      <div class="info-pane-scroll" id="info-pane-scroll">
+        <p class="info-module-subtitle" id="info-module-subtitle"></p>
+
+        <div class="info-stats-grid" id="info-stats-grid"></div>
+
+        <div class="info-sections-list" id="info-sections-list"></div>
+
+        <div class="info-highlights-box">
+          <h3 class="info-subheading">Key Specifications</h3>
+          <ul class="info-highlights-list" id="info-highlights-list"></ul>
+        </div>
+
+        <div class="info-tags-box">
+          <h3 class="info-subheading">Target Workflows</h3>
+          <div class="info-tags-container" id="info-tags-container"></div>
+        </div>
+      </div>
+
+      <div class="info-pane-footer">
+        <span class="info-footer-badge">QMK · VIAL Ready</span>
+        <span class="info-footer-hint">Press <kbd>←</kbd> <kbd>→</kbd> to cycle</span>
+      </div>
+    </aside>
 
     <nav id="bottom-nav" aria-label="Module navigation">
       <div id="module-dots" class="module-dots" role="tablist" aria-label="Select module">

@@ -29,6 +29,17 @@ const moduleDotBtns = Array.from(document.querySelectorAll('.module-dot'));
 const cameraPresetBtns = Array.from(document.querySelectorAll('.preset-btn'));
 const themeToggleBtn = document.getElementById('theme-toggle');
 const highlightToggleBtn = document.getElementById('highlight-toggle');
+const infoToggleBtn = document.getElementById('info-toggle');
+const infoPaneEl = document.getElementById('info-pane');
+const infoCloseBtn = document.getElementById('info-close-btn');
+const infoModuleTag = document.getElementById('info-module-tag');
+const infoModuleTitle = document.getElementById('info-module-title');
+const infoModuleSubtitle = document.getElementById('info-module-subtitle');
+const infoStatsGrid = document.getElementById('info-stats-grid');
+const infoSectionsList = document.getElementById('info-sections-list');
+const infoHighlightsList = document.getElementById('info-highlights-list');
+const infoTagsContainer = document.getElementById('info-tags-container');
+const infoTabBtns = Array.from(document.querySelectorAll('.info-tab-btn'));
 const layerCalloutsEl = document.getElementById('layer-callouts');
 const loadingEl = document.getElementById('loading');
 const loadingBar = document.getElementById('loading-bar');
@@ -329,6 +340,294 @@ function setHighlightsEnabled(enabled) {
 updateHighlightToggleUI();
 
 // ---------------------------------------------------------------------------
+// Module Specifications & Info Pane
+// ---------------------------------------------------------------------------
+
+const MODULE_INFO_DATA = [
+  {
+    id: 'Macropad 1 Assembly',
+    index: 0,
+    moduleNum: 1,
+    tag: 'MODULE 01 · 16-KEY MATRIX',
+    title: 'Macropad 1',
+    subtitle: 'High-density 4×4 mechanical grid for macro power users, shortcuts & streaming.',
+    badge: 'Linear · Hot-Swap',
+    stats: [
+      { label: 'Controls', value: '16 Keys' },
+      { label: 'Switches', value: 'Outemu Red' },
+      { label: 'Travel', value: '3.5 mm' },
+      { label: 'Footprint', value: '92.2 × 107.2 mm' },
+    ],
+    sections: [
+      {
+        heading: 'Switch Architecture',
+        description:
+          'Equipped with 16 Outemu Red linear switches (45gf actuation force) featuring a silky smooth downstroke and low acoustic footprint. Integrated Kailh hot-swap sockets allow full key switch swapping without desoldering.',
+      },
+      {
+        heading: 'Industrial Design',
+        description:
+          'Enclosed in a Bambu Matte Ivory White PLA chassis with a textured 0.16mm layer surface. Acoustic cavity ribbing minimizes case ping and resonant hollow frequencies.',
+      },
+      {
+        heading: 'Controller & Interconnect',
+        description:
+          'Powered by a dual-core RP2040 microcontroller running QMK/VIAL firmware. Features 4 customizable memory layers, USB-C connectivity, and side docking bus pins.',
+      },
+    ],
+    highlights: [
+      '16 fully programmable MX mechanical keys',
+      'Outemu Red linear switches (smooth 45g actuation)',
+      'Kailh hot-swappable MX switch sockets',
+      'Bambu Matte Ivory PLA acoustic-damped case',
+      'QMK & VIAL real-time GUI macro remapping',
+    ],
+    tags: ['Blender', 'Photoshop', 'Unreal Engine', 'Dev Shortcuts', 'Streaming Deck'],
+  },
+  {
+    id: 'Macropad 2 Assembly',
+    index: 1,
+    moduleNum: 2,
+    tag: 'MODULE 02 · HYBRID NAVIGATION',
+    title: 'Macropad 2',
+    subtitle: 'Precision hybrid deck pairing 12 clicky keys with quad rotary encoders.',
+    badge: 'Clicky · 4 Encoders',
+    stats: [
+      { label: 'Controls', value: '12 Keys + 4 Enc' },
+      { label: 'Switches', value: 'Outemu Blue' },
+      { label: 'Encoders', value: '24-Detent + Click' },
+      { label: 'Footprint', value: '92.2 × 107.2 mm' },
+    ],
+    sections: [
+      {
+        heading: 'Tactile Click Switches',
+        description:
+          'Custom fitted with 12 Outemu Blue clicky switches (50gf actuation force) engineered with audible tactile feedback jackets for positive confirmation during precision CAD work and shortcut execution.',
+      },
+      {
+        heading: 'Quad Stepped Encoders',
+        description:
+          'Four 24-detent digital rotary encoders topped with knurled aluminum knobs and laser-etched index indicators. Each encoder features an integrated pushbutton switch for secondary modes.',
+      },
+      {
+        heading: 'Docking & Hardware Bus',
+        description:
+          'Standardized 92.2 × 107.2 mm footprint with magnetic edge interlock. Gold-plated ENIG PCB pads ensure reliable power and signal distribution across modular assemblies.',
+      },
+    ],
+    highlights: [
+      '12 Outemu Blue clicky switches with audible jacket click',
+      '4 precision rotary encoders with knurled aluminum knobs',
+      'Pushbutton encoder switches for dual-mode navigation',
+      'Dedicated timeline scrub, zoom, and volume rotation',
+      'Full QMK/VIAL encoder layer mapping',
+    ],
+    tags: ['CAD / Fusion 360', 'DaVinci Resolve', 'Timeline Scrub', 'Audio Zoom', 'Figma'],
+  },
+  {
+    id: 'Macropad 3 Assembly',
+    index: 2,
+    moduleNum: 3,
+    tag: 'MODULE 03 · ANALOG PARAMETER',
+    title: 'Macropad 3',
+    subtitle: 'Tactile keypad featuring quad continuous 300° analog potentiometers.',
+    badge: 'Tactile · 4 Pots',
+    stats: [
+      { label: 'Controls', value: '12 Keys + 4 Pots' },
+      { label: 'Switches', value: 'Outemu Purple' },
+      { label: 'Pot Angle', value: '300° Sweep' },
+      { label: 'Footprint', value: '92.2 × 107.2 mm' },
+    ],
+    sections: [
+      {
+        heading: 'Quiet Tactile Switches',
+        description:
+          'Configured with 12 Outemu Purple tactile switches (45gf actuation). Delivers a distinct, responsive bump without the loud acoustic click of blue switches, ideal for focused studio environments.',
+      },
+      {
+        heading: 'Smooth Analog Potentiometers',
+        description:
+          'Four 300° continuous analog sweep potentiometers with low-friction rotational dampening. Ideal for synth filter sweeps, color balance grading, and continuous parameter tuning.',
+      },
+      {
+        heading: 'Analog Filtering Subsystem',
+        description:
+          'Hardware RC filtering and 12-bit ADC oversampling on the RP2040 core guarantee noise-free, jitter-free analog control value transmission over USB-MIDI and HID.',
+      },
+    ],
+    highlights: [
+      '12 Outemu Purple switches with soft tactile bump',
+      '4 smooth 300° continuous analog potentiometers',
+      'Rotary position indicator mark with live drag feedback',
+      '12-bit high-resolution analog ADC oversampling',
+      'USB-MIDI CC & HID gamepad analog axis output',
+    ],
+    tags: ['Ableton Live', 'Color Grading', 'Analog Synth CC', 'Lightroom Sliders', 'MIDI'],
+  },
+  {
+    id: 'Macropad 5 Assembly',
+    index: 3,
+    moduleNum: 4,
+    tag: 'MODULE 04 · STUDIO MIXER',
+    title: 'Macropad 5',
+    subtitle: 'Broadcast audio mixing console with quad encoders & triple slide faders.',
+    badge: '3 Faders · 4 Encoders',
+    stats: [
+      { label: 'Controls', value: '3 Faders + 4 Enc' },
+      { label: 'Fader Stroke', value: '40 mm' },
+      { label: 'Encoders', value: '4 Detented' },
+      { label: 'Footprint', value: '92.2 × 107.2 mm' },
+    ],
+    sections: [
+      {
+        heading: 'Triple 40mm Slide Faders',
+        description:
+          'Three high-durability 40mm linear slide potentiometers with custom aluminum fader caps and center-guided travel slots, tuned for broadcast volume automation and crossfades.',
+      },
+      {
+        heading: 'Quad Rotary Gallery',
+        description:
+          'Four top-mounted stepped rotary encoders provide immediate fingertip access to panning, EQ frequency bands, gain trims, or multi-track send levels.',
+      },
+      {
+        heading: 'Studio Ergonomics',
+        description:
+          'Dual-tier ergonomic profile with 26° inclined faceplate and non-slip silicone base pads to withstand continuous slider manipulation during live broadcast sessions.',
+      },
+    ],
+    highlights: [
+      '3 precision 40mm linear slide potentiometers',
+      '4 stepped rotary encoders with pushbutton click',
+      'Dual-tier studio console faceplate angle',
+      'Mackie Control & MIDI CC volume channel mapping',
+      'OBS Studio / Premiere Pro / DaVinci mixer integration',
+    ],
+    tags: ['OBS Studio', 'Broadcast Audio', 'Premiere Pro', 'Mixer Faders', 'DAW Volume'],
+  },
+];
+
+let infoPaneOpen = false;
+let viewOffsetTween = null;
+const viewOffsetState = { progress: 0 };
+
+function updateCameraViewOffset() {
+  const paneW = infoPaneEl ? infoPaneEl.offsetWidth : 420;
+  // On desktop/tablet, shift model to the left by half the pane width
+  const maxOffset = window.innerWidth >= 720 ? paneW / 2 : 0;
+  const currentOffset = maxOffset * viewOffsetState.progress;
+
+  if (currentOffset > 0.5) {
+    camera.setViewOffset(
+      window.innerWidth,
+      window.innerHeight,
+      currentOffset,
+      0,
+      window.innerWidth,
+      window.innerHeight,
+    );
+  } else {
+    camera.clearViewOffset();
+  }
+}
+
+function updateInfoPaneContent(index) {
+  const info = MODULE_INFO_DATA[index];
+  if (!info || !infoPaneEl) return;
+
+  if (infoModuleTag) infoModuleTag.textContent = info.tag;
+  if (infoModuleTitle) infoModuleTitle.textContent = info.title;
+  if (infoModuleSubtitle) infoModuleSubtitle.textContent = info.subtitle;
+
+  if (infoTabBtns.length) {
+    infoTabBtns.forEach((btn, idx) => {
+      const isSelected = idx === index;
+      btn.classList.toggle('active', isSelected);
+      btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+    });
+  }
+
+  if (infoStatsGrid) {
+    infoStatsGrid.innerHTML = info.stats
+      .map(
+        (stat) => `
+        <div class="info-stat-card">
+          <span class="info-stat-label">${stat.label}</span>
+          <span class="info-stat-value">${stat.value}</span>
+        </div>`,
+      )
+      .join('');
+  }
+
+  if (infoSectionsList) {
+    infoSectionsList.innerHTML = info.sections
+      .map(
+        (sec) => `
+        <div class="info-section-item">
+          <div class="info-section-title">${sec.heading}</div>
+          <p class="info-section-desc">${sec.description}</p>
+        </div>`,
+      )
+      .join('');
+  }
+
+  if (infoHighlightsList) {
+    infoHighlightsList.innerHTML = info.highlights
+      .map(
+        (hl) => `
+        <li class="info-highlight-item">
+          <svg class="info-check-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+          <span>${hl}</span>
+        </li>`,
+      )
+      .join('');
+  }
+
+  if (infoTagsContainer) {
+    infoTagsContainer.innerHTML = info.tags
+      .map((t) => `<span class="info-tag-chip">${t}</span>`)
+      .join('');
+  }
+}
+
+function setInfoPaneOpen(open) {
+  infoPaneOpen = Boolean(open);
+  document.body.classList.toggle('info-pane-open', infoPaneOpen);
+  if (infoPaneEl) {
+    infoPaneEl.classList.toggle('open', infoPaneOpen);
+    infoPaneEl.setAttribute('aria-hidden', infoPaneOpen ? 'false' : 'true');
+  }
+  if (infoToggleBtn) {
+    infoToggleBtn.classList.toggle('active', infoPaneOpen);
+    infoToggleBtn.setAttribute('aria-expanded', infoPaneOpen ? 'true' : 'false');
+  }
+
+  if (infoPaneOpen) {
+    // If currently exploded, smoothly collapse back to assembled
+    const record = loadedModels.get(currentModelId);
+    if (record?.isExploded) {
+      setRecordExploded(record, false, true);
+    }
+    updateInfoPaneContent(currentModelIndex);
+  }
+
+  if (viewOffsetTween) viewOffsetTween.kill();
+  viewOffsetTween = gsap.to(viewOffsetState, {
+    progress: infoPaneOpen ? 1 : 0,
+    duration: 0.45,
+    ease: 'power3.out',
+    onUpdate: updateCameraViewOffset,
+    onComplete: () => {
+      updateCameraViewOffset();
+      viewOffsetTween = null;
+    },
+  });
+}
+
+updateInfoPaneContent(0);
+
+// ---------------------------------------------------------------------------
 // State
 // ---------------------------------------------------------------------------
 
@@ -530,6 +829,9 @@ function frameModel(size) {
   camera.near = Math.max(maxDim / 400, 0.0001);
   camera.far = Math.max(maxDim * 60, 5);
   camera.updateProjectionMatrix();
+  if (infoPaneOpen) {
+    updateCameraViewOffset();
+  }
 
   controls.target.copy(target);
   controls.minDistance = baseDistance * 0.32;
@@ -1549,6 +1851,7 @@ function activateModelRecord(record) {
   updateDebugPanel();
   setupDebugHelpers(record.maxDim);
   syncUrlHash();
+  updateInfoPaneContent(record.index);
 }
 
 function computeArcMetrics(maxDim) {
@@ -2637,6 +2940,30 @@ if (highlightToggleBtn) {
   });
 }
 
+if (infoToggleBtn) {
+  infoToggleBtn.addEventListener('click', () => {
+    triggerHaptic(6);
+    setInfoPaneOpen(!infoPaneOpen);
+  });
+}
+
+if (infoCloseBtn) {
+  infoCloseBtn.addEventListener('click', () => {
+    triggerHaptic(5);
+    setInfoPaneOpen(false);
+  });
+}
+
+infoTabBtns.forEach((btn, idx) => {
+  btn.addEventListener('click', () => {
+    triggerHaptic(5);
+    const model = MODELS[idx];
+    if (!model || idx === currentModelIndex) return;
+    const dir = idx > currentModelIndex ? 1 : -1;
+    loadModel(model.id, dir).catch((error) => showError(error));
+  });
+});
+
 cameraPresetBtns.forEach((btn) => {
   btn.addEventListener('click', () => {
     triggerHaptic(5);
@@ -2663,6 +2990,12 @@ window.addEventListener('keydown', (event) => {
   } else if (event.key === 'h' || event.key === 'H') {
     triggerHaptic(6);
     setHighlightsEnabled(!highlightsEnabled);
+  } else if (event.key === 'i' || event.key === 'I') {
+    triggerHaptic(6);
+    setInfoPaneOpen(!infoPaneOpen);
+  } else if (event.key === 'Escape' && infoPaneOpen) {
+    triggerHaptic(5);
+    setInfoPaneOpen(false);
   } else if (event.key === 'v' || event.key === 'V') {
     const views = ['hero', 'top', 'side'];
     const curIdx = views.indexOf(currentCameraPreset);
@@ -2714,6 +3047,9 @@ modelSelector.addEventListener('change', () => {
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  if (infoPaneOpen) {
+    updateCameraViewOffset();
+  }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
