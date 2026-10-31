@@ -1,0 +1,263 @@
+{
+  "model": "Macropad 5 Assembly",
+  "source": "Models/Macropad 5 Assembly.fbx",
+  "interactive_parts": [
+    {
+      "name": "Body1.008",
+      "path": "Macropad 5 Assembly v19/Module 5 v21:1/Module 5 v21/Encoder v11:1/Encoder v11/Encoder Knob v4:1/Encoder Knob v4/D19H20 Knurled Encoder Knobs - Champfered Top:1/D19H20 Knurled Encoder Knobs - Champfered Top/Body1.008",
+      "type": "encoder",
+      "pivot": "bbox_center_xy",
+      "pivot_world": [
+        0.0001393999846186489,
+        -0.00027210000553168356,
+        0.0006134999566711485
+      ],
+      "motion": {
+        "kind": "rotate",
+        "axis": "up",
+        "mode": "drag",
+        "detents": true,
+        "limit_deg": null
+      },
+      "bbox": {
+        "min": [
+          7.289996574399993e-05,
+          -0.0004706000618170947,
+          0.000532749982085079
+        ],
+        "max": [
+          0.00023439999495167285,
+          -0.00030060004792176187,
+          0.00069425004767254
+        ]
+      },
+      "triangles": 41876
+    },
+    {
+      "name": "Body1.010",
+      "path": "Macropad 5 Assembly v19/Module 5 v21:1/Module 5 v21/Encoder v11:2/Encoder v11.001/Encoder Knob v4:1.001/Encoder Knob v4.001/D19H20 Knurled Encoder Knobs - Champfered Top:1.001/D19H20 Knurled Encoder Knobs - Champfered Top.001/Body1.010",
+      "type": "encoder",
+      "pivot": "bbox_center_xy",
+      "pivot_world": [
+        0.0003301000106148422,
+        -0.00027210000553168356,
+        0.0006134999566711485
+      ],
+      "motion": {
+        "kind": "rotate",
+        "axis": "up",
+        "mode": "drag",
+        "detents": true,
+        "limit_deg": null
+      },
+      "bbox": {
+        "min": [
+          0.00026359999901615083,
+          -0.0004706000618170947,
+          0.000532749982085079
+        ],
+        "max": [
+          0.00042510003549978137,
+          -0.00030060004792176187,
+          0.00069425004767254
+        ]
+      },
+      "triangles": 41876
+    },
+    {
+      "name": "Body1.012",
+      "path": "Macropad 5 Assembly v19/Module 5 v21:1/Module 5 v21/Encoder v11:3/Encoder v11.002/Encoder Knob v4:1.002/Encoder Knob v4.002/D19H20 Knurled Encoder Knobs - Champfered Top:1.002/D19H20 Knurled Encoder Knobs - Champfered Top.002/Body1.012",
+      "type": "encoder",
+      "pivot": "bbox_center_xy",
+      "pivot_world": [
+        0.000520800007507205,
+        -0.00027210000553168356,
+        0.0006134999566711485
+      ],
+      "motion": {
+        "kind": "rotate",
+        "axis": "up",
+        "mode": "drag",
+        "detents": true,
+        "limit_deg": null
+      },
+      "bbox": {
+        "min": [
+          0.00045429999590851367,
+          -0.0004706000618170947,
+          0.000532749982085079
+        ],
+        "max": [
+          0.0006158000323921442,
+          -0.00030060004792176187,
+          0.00069425004767254
+        ]
+      },
+      "triangles": 41876
+    },
+    {
+      "name": "Body1.014",
+      "path": "Macropad 5 Assembly v19/Module 5 v21:1/Module 5 v21/Encoder v11:4/Encoder v11.003/Encoder Knob v4:1.003/Encoder Knob v4.003/D19H20 Knurled Encoder Knobs - Champfered Top:1.003/D19H20 Knurled Encoder Knobs - Champfered Top.003/Body1.014",
+      "type": "encoder",
+      "pivot": "bbox_center_xy",
+      "pivot_world": [
+        0.0007114999461919069,
+        -0.00027210000553168356,
+        0.0006134999566711485
+      ],
+      "motion": {
+        "kind": "rotate",
+        "axis": "up",
+        "mode": "drag",
+        "detents": true,
+        "limit_deg": null
+      },
+      "bbox": {
+        "min": [
+          0.0006449999054893851,
+          -0.0004706000618170947,
+          0.0005327500402927399
+        ],
+        "max": [
+          0.0008064999710768461,
+          -0.00030060004792176187,
+          0.0006942501058802009
+        ]
+      },
+      "triangles": 41876
+    },
+    {
+      "name": "Body1.004",
+      "path": "Macropad 5 Assembly v19/Module 5 v21:1/Module 5 v21/Fader v8:1/Fader v8/Fader Knob v1:1/Fader Knob v1/Body1.004",
+      "type": "fader",
+      "pivot": "bbox_bottom_center",
+      "pivot_world": [
+        0.00042929998016916215,
+        -0.00034928671084344387,
+        0.0005082999705336988
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-up",
+        "travel_mm": 60,
+        "duration": 0.15
+      },
+      "bbox": {
+        "min": [
+          0.00030627078376710415,
+          -0.0004434734000824392,
+          0.0004432999703567475
+        ],
+        "max": [
+          0.0005523291765712202,
+          -0.00034928671084344387,
+          0.0005732999998144805
+        ]
+      },
+      "triangles": 9664
+    },
+    {
+      "name": "Body1.005",
+      "path": "Macropad 5 Assembly v19/Module 5 v21:1/Module 5 v21/Fader v8:2/Fader v8.001/Fader Knob v1:1.001/Fader Knob v1.001/Body1.005",
+      "type": "fader",
+      "pivot": "bbox_bottom_center",
+      "pivot_world": [
+        0.00042929998016916215,
+        -0.00034928671084344387,
+        0.00031999999191612005
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-up",
+        "travel_mm": 60,
+        "duration": 0.15
+      },
+      "bbox": {
+        "min": [
+          0.00030627078376710415,
+          -0.0004434734000824392,
+          0.00025499999173916876
+        ],
+        "max": [
+          0.0005523291765712202,
+          -0.00034928671084344387,
+          0.00038499999209307134
+        ]
+      },
+      "triangles": 9664
+    },
+    {
+      "name": "Body1.006",
+      "path": "Macropad 5 Assembly v19/Module 5 v21:1/Module 5 v21/Fader v8:3/Fader v8.002/Fader Knob v1:1.002/Fader Knob v1.002/Body1.006",
+      "type": "fader",
+      "pivot": "bbox_bottom_center",
+      "pivot_world": [
+        0.00042929998016916215,
+        -0.00034928671084344387,
+        0.0001297999988310039
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-up",
+        "travel_mm": 60,
+        "duration": 0.15
+      },
+      "bbox": {
+        "min": [
+          0.00030627078376710415,
+          -0.0004434734000824392,
+          6.480000593001023e-05
+        ],
+        "max": [
+          0.0005523291765712202,
+          -0.00034928671084344387,
+          0.00019480002811178565
+        ]
+      },
+      "triangles": 9664
+    }
+  ],
+  "static_parts": [
+    {
+      "name": "Macropad_5_Assembly_merged_0",
+      "triangles": 2042,
+      "materials": [
+        "Switch_WhitePlastic.001"
+      ]
+    },
+    {
+      "name": "Macropad_5_Assembly_merged_1",
+      "triangles": 14334,
+      "materials": [
+        "Silver_Polished",
+        "Encoder_Knob",
+        "Switch_Steel"
+      ]
+    },
+    {
+      "name": "Macropad_5_Assembly_merged_2",
+      "triangles": 9702,
+      "materials": [
+        "Silver_Polished.001",
+        "Switch_Steel.001"
+      ]
+    },
+    {
+      "name": "Body1.001",
+      "triangles": 8710,
+      "materials": [
+        "PCB"
+      ]
+    },
+    {
+      "name": "Macropad_5_Assembly_merged_4",
+      "triangles": 24192,
+      "materials": [
+        "RJ45_Plastic",
+        "PCB_Gold",
+        "RJ45_White",
+        "RJ45_Blue"
+      ]
+    }
+  ]
+}
