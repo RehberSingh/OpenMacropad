@@ -2,6 +2,7 @@
   "model": "Macropad 5 Assembly",
   "sourceUnits": "m",
   "upAxis": "+Y",
+  "explodeLayers": true,
   "parts": [
     {
       "match": "^Enc_",

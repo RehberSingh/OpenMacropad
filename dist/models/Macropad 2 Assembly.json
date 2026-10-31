@@ -2,6 +2,7 @@
   "model": "Macropad 2 Assembly",
   "sourceUnits": "m",
   "upAxis": "+Y",
+  "explodeLayers": true,
   "parts": [
     {
       "match": "^Key_",

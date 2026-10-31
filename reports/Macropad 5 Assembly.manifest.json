@@ -300,14 +300,22 @@
   ],
   "static_parts": [
     {
-      "name": "Macropad_5_Assembly_merged_0",
-      "triangles": 6748,
+      "name": "Layer_BaseCase",
+      "triangles": 4144,
       "materials": [
         "Bambu Matte Ivory White (PLA)"
       ]
     },
     {
-      "name": "Macropad_5_Assembly_merged_1",
+      "name": "Layer_PCB",
+      "triangles": 29034,
+      "materials": [
+        "PCB Soldermask Green",
+        "Gold ENIG"
+      ]
+    },
+    {
+      "name": "Layer_Switches_1",
       "triangles": 14024,
       "materials": [
         "Polished Silver",
@@ -315,7 +323,14 @@
       ]
     },
     {
-      "name": "Macropad_5_Assembly_merged_2",
+      "name": "Layer_Faceplate",
+      "triangles": 2604,
+      "materials": [
+        "Bambu Matte Ivory White (PLA)"
+      ]
+    },
+    {
+      "name": "Layer_Switches_2",
       "triangles": 29226,
       "materials": [
         "Polished Silver"

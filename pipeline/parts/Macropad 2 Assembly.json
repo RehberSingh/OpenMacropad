@@ -40,12 +40,12 @@
     "flatten_case_back": true,
     "trim_hidden_switch_bottom": true,
     "matte_case_texture": true,
+    "explode_layers": true,
     "exclude_nodes": [
       "RJ45 Port",
       "^Spring(\\.\\d+)?$",
       "^SpringHolder(\\.\\d+)?$",
-      "^(Left|Right)Pin(\\.\\d+)?$",
-      "Macropad_PCB"
+      "^(Left|Right)Pin(\\.\\d+)?$"
     ]
   }
 }

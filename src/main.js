@@ -623,7 +623,16 @@ function prepareModelRecord(modelId, index, holder, root, data) {
         child.traverse((sub) => {
           if (!sub.isMesh) return;
           const mats = Array.isArray(sub.material) ? sub.material : [sub.material];
-          if (mats.some((m) => m && m.name && m.name.startsWith('MX Stem'))) {
+          if (
+            mats.some(
+              (m) =>
+                m &&
+                m.name &&
+                (m.name.startsWith('MX Stem') ||
+                  (child.name.startsWith('Fader_') &&
+                    (m.name === 'Polished Silver' || m.name === 'Steel Satin'))),
+            )
+          ) {
             stemEntries.push({
               mesh: sub,
               basePos: sub.position.clone(),
@@ -783,6 +792,37 @@ const LAYER_CALLOUT_DEFS = [
 
 const calloutDomItems = [];
 
+const MODEL_LAYER_LABELS = {
+  'Macropad 1 Assembly': {
+    controls: 'Keycaps',
+    faceplate: 'Faceplate',
+    switches: 'Outemu Switches',
+    pcb: 'Internal PCB',
+    baseCase: 'Base Case',
+  },
+  'Macropad 2 Assembly': {
+    controls: 'Keycaps & Knobs',
+    faceplate: 'Faceplate',
+    switches: 'Switches & Encoders',
+    pcb: 'Internal PCB',
+    baseCase: 'Base Case',
+  },
+  'Macropad 3 Assembly': {
+    controls: 'Keycaps & Knobs',
+    faceplate: 'Faceplate',
+    switches: 'Switches & Pots',
+    pcb: 'Internal PCB',
+    baseCase: 'Base Case',
+  },
+  'Macropad 5 Assembly': {
+    controls: 'Knobs & Fader Caps',
+    faceplate: 'Faceplate',
+    switches: 'Encoders & Faders',
+    pcb: 'Internal PCB',
+    baseCase: 'Base Case',
+  },
+};
+
 function initLayerCalloutsDom() {
   if (!layerCalloutsEl || calloutDomItems.length) return;
   LAYER_CALLOUT_DEFS.forEach((def) => {
@@ -805,7 +845,7 @@ function initLayerCalloutsDom() {
 
     item.append(svg, shelf);
     layerCalloutsEl.appendChild(item);
-    calloutDomItems.push({ def, el: item, path });
+    calloutDomItems.push({ def, el: item, path, shelf });
   });
 }
 
@@ -815,15 +855,19 @@ function updateLayerCalloutsPositions() {
   if (!record?.explodeGroups || !record.isExploded) return;
 
   initLayerCalloutsDom();
+  const labels = MODEL_LAYER_LABELS[record.id] || {};
   const rect = renderer.domElement.getBoundingClientRect();
   const isMobile = window.innerWidth <= 720;
   const elbowX = isMobile ? 16 : 24;
   const elbowY = isMobile ? -15 : -20;
   const worldPt = new THREE.Vector3();
 
-  calloutDomItems.forEach(({ def, el, path }) => {
+  calloutDomItems.forEach(({ def, el, path, shelf }) => {
     const group = record.explodeGroups[def.key];
     if (!group) return;
+    const text = labels[def.key] || def.label;
+    if (shelf.textContent !== text) shelf.textContent = text;
+
     worldPt.copy(def.anchorLocal).applyMatrix4(group.matrixWorld);
     worldPt.project(camera);
 
