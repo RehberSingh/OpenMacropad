@@ -22,3 +22,7 @@ node_modules/
 # Anchor to the repo root: an unanchored Models/ also matches public/models
 # and dist/models on case-insensitive filesystems (macOS default).
 /Models/
+
+# Python bytecode
+__pycache__/
+*.pyc

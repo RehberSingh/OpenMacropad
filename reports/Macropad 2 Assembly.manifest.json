@@ -513,7 +513,7 @@
         "kind": "rotate",
         "axis": "y",
         "mode": "drag",
-        "detents": true,
+        "detents": false,
         "limit_deg": null
       },
       "triangles": 41876,
@@ -555,7 +555,7 @@
         "kind": "rotate",
         "axis": "y",
         "mode": "drag",
-        "detents": true,
+        "detents": false,
         "limit_deg": null
       },
       "triangles": 41876,
@@ -597,7 +597,7 @@
         "kind": "rotate",
         "axis": "y",
         "mode": "drag",
-        "detents": true,
+        "detents": false,
         "limit_deg": null
       },
       "triangles": 41876,
@@ -639,7 +639,7 @@
         "kind": "rotate",
         "axis": "y",
         "mode": "drag",
-        "detents": true,
+        "detents": false,
         "limit_deg": null
       },
       "triangles": 41876,
@@ -676,15 +676,6 @@
       ]
     },
     {
-      "name": "Macropad_2_Assembly_merged_1",
-      "triangles": 9556,
-      "materials": [
-        "Polished Silver",
-        "Encoder Knob Black",
-        "Steel Satin"
-      ]
-    },
-    {
       "name": "Body1.001",
       "triangles": 5806,
       "materials": [
@@ -692,13 +683,22 @@
       ]
     },
     {
-      "name": "Macropad_2_Assembly_merged_3",
+      "name": "Macropad_2_Assembly_merged_2",
       "triangles": 16128,
       "materials": [
         "RJ45 Dark Plastic",
         "Gold ENIG",
         "White Plastic.002",
         "Light Blue Plastic"
+      ]
+    },
+    {
+      "name": "Macropad_2_Assembly_merged_3",
+      "triangles": 9556,
+      "materials": [
+        "Polished Silver",
+        "Encoder Knob Black",
+        "Steel Satin"
       ]
     },
     {

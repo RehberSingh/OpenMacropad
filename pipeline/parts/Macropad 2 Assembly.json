@@ -24,7 +24,7 @@
         "kind": "rotate",
         "axis": "y",
         "mode": "drag",
-        "detents": true,
+        "detents": false,
         "limit_deg": null
       },
       "confirmed": false

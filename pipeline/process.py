@@ -134,6 +134,49 @@ def find_nodes_by_pattern(root_objects, pattern):
     return matches
 
 
+def find_attached_meshes(obj, attach):
+    """Find sibling meshes (e.g. a fader handle) that must move with obj."""
+    parent_pattern = re.compile(attach["parent"])
+    mesh_pattern = re.compile(attach["match"])
+
+    ancestor = obj.parent
+    while ancestor and not parent_pattern.search(ancestor.name):
+        ancestor = ancestor.parent
+    if ancestor is None:
+        raise RuntimeError(
+            f'Could not find attach parent "{attach["parent"]}" for {obj.name}'
+        )
+
+    extras = []
+
+    def search(node):
+        if (
+            node.type == "MESH"
+            and node is not obj
+            and mesh_pattern.search(node.name)
+        ):
+            extras.append(node)
+        for child in node.children:
+            search(child)
+
+    search(ancestor)
+    return extras
+
+
+def join_meshes(target, extras):
+    """Join extra meshes into target while preserving world-space geometry."""
+    if not extras:
+        return target
+    make_single_user([target, *extras])
+    bpy.ops.object.select_all(action="DESELECT")
+    target.select_set(True)
+    for obj in extras:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = target
+    bpy.ops.object.join()
+    return target
+
+
 def set_origin_to_pivot(obj, pivot_type):
     """Move the object origin to the requested pivot without moving geometry."""
     bbox = world_bbox_from_corners(obj)
@@ -404,6 +447,21 @@ def main():
         # match its own datablock BEFORE editing vertices for pivots.
         make_single_user(matches)
 
+        # Some controls are modelled as several components (e.g. a fader cap
+        # plus its slider handle). Join those siblings so the whole control
+        # moves together instead of leaving parts behind.
+        attach = part_def.get("attach")
+        if attach:
+            for obj in matches:
+                extras = find_attached_meshes(obj, attach)
+                if not extras:
+                    raise RuntimeError(
+                        f'No attached meshes matched "{attach["match"]}" for {obj.name}'
+                    )
+                joined_names = ", ".join(extra.name for extra in extras)
+                join_meshes(obj, extras)
+                print(f"    attached {joined_names} -> {obj.name}")
+
         # Deterministic IDs: rows along Z, columns along X.
         matches.sort(key=lambda o: (round(bbox_center(world_bbox_from_corners(o)).z, 4),
                                     round(bbox_center(world_bbox_from_corners(o)).x, 4)))
@@ -425,8 +483,12 @@ def main():
             })
 
     # ---- Static parts ------------------------------------------------------
-    interactive_names = {obj.name for obj in interactive_blender}
-    static_objects = [obj for obj in all_meshes if obj.name not in interactive_names]
+    interactive_set = set(interactive_blender)
+    static_objects = [
+        obj
+        for obj in bpy.data.objects
+        if obj.type == "MESH" and obj not in interactive_set
+    ]
     print(f"  Static meshes before merge: {len(static_objects)}")
     merged_static = merge_by_material(static_objects, model_name.replace(" ", "_"))
     print(f"  Static meshes after merge: {len(merged_static)}")

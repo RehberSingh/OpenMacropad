@@ -21,7 +21,7 @@
         "kind": "rotate",
         "axis": "y",
         "mode": "drag",
-        "detents": true,
+        "detents": false,
         "limit_deg": null
       },
       "triangles": 41876,
@@ -63,7 +63,7 @@
         "kind": "rotate",
         "axis": "y",
         "mode": "drag",
-        "detents": true,
+        "detents": false,
         "limit_deg": null
       },
       "triangles": 41876,
@@ -105,7 +105,7 @@
         "kind": "rotate",
         "axis": "y",
         "mode": "drag",
-        "detents": true,
+        "detents": false,
         "limit_deg": null
       },
       "triangles": 41876,
@@ -147,7 +147,7 @@
         "kind": "rotate",
         "axis": "y",
         "mode": "drag",
-        "detents": true,
+        "detents": false,
         "limit_deg": null
       },
       "triangles": 41876,
@@ -191,7 +191,7 @@
         "travel_mm": 60,
         "duration": 0.15
       },
-      "triangles": 9664,
+      "triangles": 10160,
       "pivot_gltf": [
         0.0429300032556057,
         0.03492867201566696,
@@ -200,7 +200,7 @@
       "bbox_gltf": {
         "min": [
           0.030627084895968437,
-          0.025509998202323914,
+          0.015509998425841331,
           -0.00648000231012702
         ],
         "max": [
@@ -210,7 +210,7 @@
         ],
         "size": [
           0.02460583485662937,
-          0.009418673813343048,
+          0.01941867358982563,
           0.013000002596527338
         ]
       }
@@ -232,7 +232,7 @@
         "travel_mm": 60,
         "duration": 0.15
       },
-      "triangles": 9664,
+      "triangles": 10160,
       "pivot_gltf": [
         0.0429300032556057,
         0.03492867201566696,
@@ -241,7 +241,7 @@
       "bbox_gltf": {
         "min": [
           0.030627084895968437,
-          0.025509998202323914,
+          0.015509998425841331,
           -0.025499999523162842
         ],
         "max": [
@@ -251,7 +251,7 @@
         ],
         "size": [
           0.02460583485662937,
-          0.009418673813343048,
+          0.01941867358982563,
           0.0130000039935112
         ]
       }
@@ -273,7 +273,7 @@
         "travel_mm": 60,
         "duration": 0.15
       },
-      "triangles": 9664,
+      "triangles": 10160,
       "pivot_gltf": [
         0.0429300032556057,
         0.03492866829037666,
@@ -282,7 +282,7 @@
       "bbox_gltf": {
         "min": [
           0.030627084895968437,
-          0.025509994477033615,
+          0.015509994700551033,
           -0.04433000087738037
         ],
         "max": [
@@ -292,7 +292,7 @@
         ],
         "size": [
           0.02460583485662937,
-          0.009418673813343048,
+          0.01941867358982563,
           0.0130000039935112
         ]
       }
@@ -307,7 +307,24 @@
       ]
     },
     {
-      "name": "Macropad_5_Assembly_merged_1",
+      "name": "Body1.001",
+      "triangles": 5806,
+      "materials": [
+        "PCB Soldermask Green"
+      ]
+    },
+    {
+      "name": "Macropad_5_Assembly_merged_2",
+      "triangles": 16128,
+      "materials": [
+        "RJ45 Dark Plastic",
+        "Gold ENIG",
+        "White Plastic.001",
+        "Light Blue Plastic"
+      ]
+    },
+    {
+      "name": "Macropad_5_Assembly_merged_3",
       "triangles": 9556,
       "materials": [
         "Polished Silver",
@@ -316,28 +333,11 @@
       ]
     },
     {
-      "name": "Macropad_5_Assembly_merged_2",
-      "triangles": 6468,
+      "name": "Macropad_5_Assembly_merged_4",
+      "triangles": 6170,
       "materials": [
         "Polished Silver.001",
         "Steel Satin.001"
-      ]
-    },
-    {
-      "name": "Body1.001",
-      "triangles": 5806,
-      "materials": [
-        "PCB Soldermask Green"
-      ]
-    },
-    {
-      "name": "Macropad_5_Assembly_merged_4",
-      "triangles": 16128,
-      "materials": [
-        "RJ45 Dark Plastic",
-        "Gold ENIG",
-        "White Plastic.001",
-        "Light Blue Plastic"
       ]
     }
   ],

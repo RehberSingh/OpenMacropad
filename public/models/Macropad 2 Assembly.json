@@ -22,7 +22,7 @@
         "kind": "rotate",
         "axis": "y",
         "mode": "drag",
-        "detents": true,
+        "detents": false,
         "limit_deg": null
       }
     }
@@ -167,7 +167,7 @@
         "kind": "rotate",
         "axis": "y",
         "mode": "drag",
-        "detents": true,
+        "detents": false,
         "limit_deg": null
       },
       "originalName": "Body1.017"
@@ -179,7 +179,7 @@
         "kind": "rotate",
         "axis": "y",
         "mode": "drag",
-        "detents": true,
+        "detents": false,
         "limit_deg": null
       },
       "originalName": "Body1.019"
@@ -191,7 +191,7 @@
         "kind": "rotate",
         "axis": "y",
         "mode": "drag",
-        "detents": true,
+        "detents": false,
         "limit_deg": null
       },
       "originalName": "Body1.021"
@@ -203,7 +203,7 @@
         "kind": "rotate",
         "axis": "y",
         "mode": "drag",
-        "detents": true,
+        "detents": false,
         "limit_deg": null
       },
       "originalName": "Body1.023"

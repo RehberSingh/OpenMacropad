@@ -12,7 +12,7 @@
         "kind": "rotate",
         "axis": "y",
         "mode": "drag",
-        "detents": true,
+        "detents": false,
         "limit_deg": null
       },
       "confirmed": false
@@ -21,6 +21,10 @@
       "match": "Fader Knob v1",
       "type": "fader",
       "pivot": "bbox_bottom_center",
+      "attach": {
+        "parent": "^Fader v8(\\.\\d+)?$",
+        "match": "^Handle(\\.\\d+)?$"
+      },
       "motion": {
         "kind": "translate",
         "axis": "x",
