@@ -13,10 +13,10 @@ node_modules/
 # Build output (for later phases)
 dist/
 
-# Pipeline outputs
-pipeline/parts/
-reports/
-public/models/
+# Pipeline outputs (keep generated outputs in git per plan)
+# pipeline/parts/
+# reports/
+# public/models/
 
 # IDE
 .vscode/

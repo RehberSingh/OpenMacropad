@@ -1,0 +1,10 @@
+{
+  "model": "Macropad 1 Assembly",
+  "source": "Models/Macropad 1 Assembly.fbx",
+  "sourceUnits": "unknown",
+  "upAxis": "Y",
+  "parts": [],
+  "static": {
+    "merge_by_material": true
+  }
+}
