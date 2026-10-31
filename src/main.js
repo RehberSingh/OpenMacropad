@@ -2076,6 +2076,7 @@ function cancelAllGestures() {
     if (gesture.kind === 'key') releaseKey(gesture.node, gesture.state);
   });
   gestures.clear();
+  bgTouchStart = null;
   controls.enabled = true;
   setHovered(null, false);
   hideTooltip();
@@ -2084,6 +2085,7 @@ function cancelAllGestures() {
 let lastBgTapTime = 0;
 let lastBgTapX = 0;
 let lastBgTapY = 0;
+let bgTouchStart = null;
 
 function onPointerDown(event) {
   if (event.target !== renderer.domElement) return;
@@ -2092,11 +2094,20 @@ function onPointerDown(event) {
   const hit = pickAt(event.clientX, event.clientY);
   if (!hit) {
     highlightExplodedLayer(null);
+    bgTouchStart = {
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      x: event.clientX,
+      y: event.clientY,
+      time: performance.now(),
+    };
+
     const now = performance.now();
     const dx = event.clientX - lastBgTapX;
     const dy = event.clientY - lastBgTapY;
     if (now - lastBgTapTime < 320 && dx * dx + dy * dy < 576) {
       lastBgTapTime = 0;
+      bgTouchStart = null;
       resetCameraView(true);
     } else {
       lastBgTapTime = now;
@@ -2106,6 +2117,7 @@ function onPointerDown(event) {
     return;
   }
 
+  bgTouchStart = null;
   lastBgTapTime = 0;
 
   event.preventDefault();
@@ -2137,6 +2149,23 @@ function onPointerMove(event) {
 }
 
 function onPointerUp(event) {
+  if (bgTouchStart && bgTouchStart.pointerId === event.pointerId) {
+    const dx = event.clientX - bgTouchStart.x;
+    const dy = event.clientY - bgTouchStart.y;
+    const dt = performance.now() - bgTouchStart.time;
+    bgTouchStart = null;
+
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
+
+    // Fast horizontal flick/swipe on empty background
+    if (dt < 420 && absX > 44 && absX > absY * 1.5) {
+      const dir = dx > 0 ? -1 : 1;
+      triggerHaptic(6);
+      stepModel(dir);
+    }
+  }
+
   finishGesture(event);
 }
 
