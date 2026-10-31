@@ -1,0 +1,23 @@
+# Ignore Markdown Files folder
+Markdown Files/
+
+# Ignore any markdown files at root
+*.md
+
+# OS files
+.DS_Store
+
+# Node modules (for later phases)
+node_modules/
+
+# Build output (for later phases)
+dist/
+
+# Pipeline outputs
+pipeline/parts/
+reports/
+public/models/
+
+# IDE
+.vscode/
+.idea/
