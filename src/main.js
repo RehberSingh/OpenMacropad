@@ -985,7 +985,7 @@ const EXPLODE_OFFSETS_M = {
   controls: { x: 0.026, y: 0.062, z: 0.005 },
 };
 
-const EXPLODED_CAMERA_DIR = new THREE.Vector3(0.70, 0.22, 0.68).normalize();
+const EXPLODED_CAMERA_DIR = new THREE.Vector3(0.88, 0.16, 0.44).normalize();
 let preExplodeCameraState = null;
 
 const LAYER_CALLOUT_DEFS = [
@@ -993,40 +993,40 @@ const LAYER_CALLOUT_DEFS = [
     key: 'controls',
     label: 'Keycaps',
     side: 'right',
-    anchorLocal: new THREE.Vector3(0.076, 0.024, -0.060),
-    elbowX: 64,
+    anchorLocal: new THREE.Vector3(0.076, 0.024, -0.068),
+    elbowX: 72,
     elbowY: -24,
   },
   {
     key: 'faceplate',
     label: 'Faceplate',
     side: 'left',
-    anchorLocal: new THREE.Vector3(0.000, 0.0165, -0.025),
-    elbowX: -66,
+    anchorLocal: new THREE.Vector3(0.000, 0.0165, -0.015),
+    elbowX: -74,
     elbowY: -22,
   },
   {
     key: 'switches',
     label: 'Outemu Switches',
     side: 'right',
-    anchorLocal: new THREE.Vector3(0.082, 0.015, -0.045),
-    elbowX: 66,
+    anchorLocal: new THREE.Vector3(0.082, 0.015, -0.070),
+    elbowX: 74,
     elbowY: -22,
   },
   {
     key: 'pcb',
     label: 'Internal PCB',
     side: 'left',
-    anchorLocal: new THREE.Vector3(0.002, 0.0078, -0.030),
-    elbowX: -66,
+    anchorLocal: new THREE.Vector3(0.002, 0.0078, -0.018),
+    elbowX: -74,
     elbowY: -20,
   },
   {
     key: 'baseCase',
     label: 'Base Case',
     side: 'right',
-    anchorLocal: new THREE.Vector3(0.088, 0.0085, -0.030),
-    elbowX: 66,
+    anchorLocal: new THREE.Vector3(0.088, 0.0085, -0.065),
+    elbowX: 74,
     elbowY: -20,
   },
 ];
