@@ -618,15 +618,15 @@ function prepareModelRecord(modelId, index, holder, root, data) {
     directChildren.forEach((child) => {
       if (interactiveNodeSet.has(child) || /^(Key|Enc|Pot|Fader)_/.test(child.name)) {
         explodeGroups.controls.add(child);
-        const scaleY = child.scale.y || 1;
+        const scale = child.scale.clone();
         child.traverse((sub) => {
           if (!sub.isMesh) return;
           const mats = Array.isArray(sub.material) ? sub.material : [sub.material];
           if (mats.some((m) => m && m.name && m.name.startsWith('MX Stem'))) {
             stemEntries.push({
               mesh: sub,
-              baseY: sub.position.y,
-              scaleY,
+              basePos: sub.position.clone(),
+              scale,
             });
           }
         });
@@ -740,11 +740,11 @@ async function preloadAllModels() {
 }
 
 const EXPLODE_OFFSETS_M = {
-  controls: 0.044,
-  faceplate: 0.024,
-  switches: 0.005,
-  pcb: -0.009,
-  baseCase: -0.03,
+  baseCase: { x: -0.15, y: -0.022, z: -0.012 },
+  pcb: { x: -0.075, y: -0.01, z: -0.006 },
+  switches: { x: 0.0, y: 0.002, z: 0.0 },
+  faceplate: { x: 0.075, y: 0.015, z: 0.006 },
+  controls: { x: 0.15, y: 0.028, z: 0.012 },
 };
 
 function updateExplodeButtonUI(record) {
@@ -758,44 +758,104 @@ function updateExplodeButtonUI(record) {
 
 function setRecordExploded(record, exploded, animate = true) {
   if (!record?.explodeGroups) return;
-  record.isExploded = Boolean(exploded);
+  const nextExploded = Boolean(exploded);
+  const changed = record.isExploded !== nextExploded;
+  record.isExploded = nextExploded;
   if (record.id === currentModelId) {
     updateExplodeButtonUI(record);
   }
 
-  Object.entries(EXPLODE_OFFSETS_M).forEach(([key, offsetMeters]) => {
+  Object.entries(EXPLODE_OFFSETS_M).forEach(([key, offset]) => {
     const group = record.explodeGroups[key];
     if (!group) return;
-    const targetY = record.isExploded ? offsetMeters : 0;
+    const targetX = record.isExploded ? offset.x : 0;
+    const targetY = record.isExploded ? offset.y : 0;
+    const targetZ = record.isExploded ? offset.z : 0;
     gsap.killTweensOf(group.position);
     if (animate) {
       gsap.to(group.position, {
+        x: targetX,
         y: targetY,
-        duration: 0.72,
+        z: targetZ,
+        duration: 0.76,
         ease: 'power3.inOut',
       });
     } else {
-      group.position.y = targetY;
+      group.position.set(targetX, targetY, targetZ);
     }
   });
 
   // Keep switch stems seated inside the switch housings when exploding keycaps
-  const stemDeltaMeters = EXPLODE_OFFSETS_M.switches - EXPLODE_OFFSETS_M.controls;
-  (record.stemEntries || []).forEach(({ mesh, baseY, scaleY }) => {
+  const stemDelta = {
+    x: EXPLODE_OFFSETS_M.switches.x - EXPLODE_OFFSETS_M.controls.x,
+    y: EXPLODE_OFFSETS_M.switches.y - EXPLODE_OFFSETS_M.controls.y,
+    z: EXPLODE_OFFSETS_M.switches.z - EXPLODE_OFFSETS_M.controls.z,
+  };
+  (record.stemEntries || []).forEach(({ mesh, basePos, scale }) => {
+    const targetX = record.isExploded
+      ? basePos.x + stemDelta.x / (scale.x || 1)
+      : basePos.x;
     const targetY = record.isExploded
-      ? baseY + stemDeltaMeters / scaleY
-      : baseY;
+      ? basePos.y + stemDelta.y / (scale.y || 1)
+      : basePos.y;
+    const targetZ = record.isExploded
+      ? basePos.z + stemDelta.z / (scale.z || 1)
+      : basePos.z;
     gsap.killTweensOf(mesh.position);
     if (animate) {
       gsap.to(mesh.position, {
+        x: targetX,
         y: targetY,
-        duration: 0.72,
+        z: targetZ,
+        duration: 0.76,
         ease: 'power3.inOut',
       });
     } else {
-      mesh.position.y = targetY;
+      mesh.position.set(targetX, targetY, targetZ);
     }
   });
+
+  if (changed && record.id === currentModelId) {
+    const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+    const zoomFactor = aspect < 1 ? 1.85 : 1.58;
+    const camOffset = camera.position.clone().sub(controls.target);
+    const dist = camOffset.length();
+    if (dist > 1e-5) {
+      const targetDist = THREE.MathUtils.clamp(
+        record.isExploded ? dist * zoomFactor : dist / zoomFactor,
+        controls.minDistance,
+        controls.maxDistance,
+      );
+      const targetCamPos = controls.target
+        .clone()
+        .addScaledVector(camOffset.normalize(), targetDist);
+      gsap.killTweensOf(camera.position);
+      if (animate) {
+        gsap.to(camera.position, {
+          x: targetCamPos.x,
+          y: targetCamPos.y,
+          z: targetCamPos.z,
+          duration: 0.76,
+          ease: 'power3.inOut',
+        });
+      } else {
+        camera.position.copy(targetCamPos);
+      }
+    }
+
+    const baseShadowW = record.size.x * 1.85;
+    const targetShadowW = record.isExploded ? baseShadowW * 2.8 : baseShadowW;
+    gsap.killTweensOf(contactShadow.scale);
+    if (animate) {
+      gsap.to(contactShadow.scale, {
+        x: targetShadowW,
+        duration: 0.76,
+        ease: 'power3.inOut',
+      });
+    } else {
+      contactShadow.scale.x = targetShadowW;
+    }
+  }
 }
 
 function activateModelRecord(record) {
