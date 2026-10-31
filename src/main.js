@@ -1530,6 +1530,38 @@ function playEncoderDetentSound(definition, stepDir = 1) {
   );
 }
 
+let lastEndStopSoundTime = 0;
+
+function playEndStopSound() {
+  const perfNow = performance.now();
+  if (perfNow - lastEndStopSoundTime < 90) return;
+  lastEndStopSoundTime = perfNow;
+
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime + 0.001;
+  triggerToneDrop(ctx, now, 0.018, 'sine', 180, 66, 0.24);
+  triggerFilteredNoise(ctx, now, 0.007, 640, 2.0, 0.14);
+}
+
+let lastFaderGrainTime = 0;
+
+function playFaderSlideGrain(speedNorm) {
+  const perfNow = performance.now();
+  if (perfNow - lastFaderGrainTime < 22) return;
+  lastFaderGrainTime = perfNow;
+
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  const clamped = THREE.MathUtils.clamp(speedNorm, 0.1, 1.0);
+  const now = ctx.currentTime + 0.001;
+  const freq = 980 + clamped * 540;
+  const gain = 0.018 + clamped * 0.055;
+  triggerFilteredNoise(ctx, now, 0.024, freq, 2.8, gain);
+}
+
 // ---------------------------------------------------------------------------
 // Interaction
 // ---------------------------------------------------------------------------
@@ -1655,11 +1687,13 @@ function startGesture(mesh, meta, event) {
       lastAngle: angle,
       offset: 0,
       lastDetentIndex: 0,
+      atLimit: 0,
     });
     return;
   }
 
   if (type === 'fader') {
+    ensureAudioContext();
     const { axis } = axisFromMotion(meta.definition.motion);
     const localAxis = new THREE.Vector3(
       axis === 'x' ? 1 : 0,
@@ -1675,6 +1709,8 @@ function startGesture(mesh, meta, event) {
       dir,
       worldPerPixel,
       maxOffset: mmToMeters(meta.definition.motion?.travel_mm, 60) / 2,
+      lastOffset: 0,
+      atLimit: 0,
     });
   }
 }
@@ -1706,7 +1742,14 @@ function updateGesture(event) {
     // Pots clamp at their mechanical range; encoders keep turning forever.
     if (gesture.type === 'pot' && Array.isArray(limits)) {
       const range = (limits[1] - limits[0]) * DEG2RAD;
-      offset = THREE.MathUtils.clamp(offset, -range / 2, range / 2);
+      const halfRange = range / 2;
+      const hitLimit =
+        offset <= -halfRange ? -1 : offset >= halfRange ? 1 : 0;
+      if (hitLimit !== 0 && hitLimit !== gesture.atLimit) {
+        playEndStopSound();
+      }
+      gesture.atLimit = hitLimit;
+      offset = THREE.MathUtils.clamp(offset, -halfRange, halfRange);
       gesture.offset = offset;
     }
 
@@ -1729,11 +1772,28 @@ function updateGesture(event) {
     const along =
       (event.clientX - gesture.startX) * gesture.dir.x +
       (event.clientY - gesture.startY) * gesture.dir.y;
+    const rawOffset = along * gesture.worldPerPixel;
+    const hitLimit =
+      rawOffset <= -gesture.maxOffset
+        ? -1
+        : rawOffset >= gesture.maxOffset
+          ? 1
+          : 0;
+    if (hitLimit !== 0 && hitLimit !== gesture.atLimit) {
+      playEndStopSound();
+    }
+    gesture.atLimit = hitLimit;
+
     const offset = THREE.MathUtils.clamp(
-      along * gesture.worldPerPixel,
+      rawOffset,
       -gesture.maxOffset,
       gesture.maxOffset,
     );
+    const stepDelta = Math.abs(offset - (gesture.lastOffset || 0));
+    gesture.lastOffset = offset;
+    if (stepDelta > 0.00018) {
+      playFaderSlideGrain(stepDelta / 0.004);
+    }
 
     node.position[axis] = state.basePosition[axis] + sign * offset;
   }
