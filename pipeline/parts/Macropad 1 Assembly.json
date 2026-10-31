@@ -5,7 +5,7 @@
   "upAxis": "Y",
   "parts": [
     {
-      "match": "^Switch v14:.*/Switch v14.*/MX_Stem_MX_Size_Normal v3.*",
+      "match": "MX_Stem_MX_Size_Normal",
       "type": "key",
       "pivot": "bbox_bottom_center",
       "motion": { "kind": "translate", "axis": "-up", "travel_mm": 3.5, "duration": 0.08 },

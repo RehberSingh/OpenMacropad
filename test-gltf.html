@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GLB Load Test</title>
+  <style>
+    body { font-family: monospace; padding: 20px; background: #1a1a2e; color: #eee; }
+    .status { padding: 10px; margin: 10px 0; border-radius: 4px; }
+    .success { background: rgba(0,255,0,0.2); border: 1px solid #0f0; }
+    .error { background: rgba(255,0,0,0.2); border: 1px solid #f00; }
+    .loading { background: rgba(255,255,0,0.2); border: 1px solid #ff0; }
+    button { padding: 10px 20px; margin: 5px; background: #4a90d9; border: none; color: white; border-radius: 4px; cursor: pointer; }
+    button:hover { background: #357abd; }
+    #log { background: #000; padding: 10px; border-radius: 4px; max-height: 400px; overflow: auto; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>GLB Load Test</h1>
+  <div id="status" class="status loading">Ready to test</div>
+  <button onclick="testLoad()">Test Load GLB (with loadAsync)</button>
+  <button onclick="testLoadCallback()">Test Load GLB (with callback)</button>
+  <button onclick="testFetch()">Test Fetch GLB</button>
+  <div id="log"></div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+    import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+    
+    const status = document.getElementById('status');
+    const log = document.getElementById('log');
+    
+    function logMsg(msg) {
+      const time = new Date().toLocaleTimeString();
+      log.innerHTML += `<div>[${time}] ${msg}</div>`;
+      log.scrollTop = log.scrollHeight;
+      console.log(msg);
+    }
+    
+    function setStatus(msg, type) {
+      status.textContent = msg;
+      status.className = 'status ' + type;
+    }
+    
+    GLTFLoader.setMeshoptDecoder(MeshoptDecoder);
+    logMsg('MeshoptDecoder set');
+    
+    async function testFetch() {
+      setStatus('Fetching GLB...', 'loading');
+      try {
+        const resp = await fetch('/models/Macropad%201%20Assembly.glb');
+        logMsg(`Fetch status: ${resp.status} ${resp.statusText}`);
+        const arrayBuffer = await resp.arrayBuffer();
+        logMsg(`Fetched ${arrayBuffer.byteLength} bytes`);
+        // Check GLB header
+        const view = new DataView(arrayBuffer);
+        const magic = String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3));
+        logMsg(`GLB magic: "${magic}"`);
+        if (magic === 'glTF') {
+          setStatus('GLB fetch OK - valid glTF header', 'success');
+        } else {
+          setStatus('GLB fetch OK but invalid header: ' + magic, 'error');
+        }
+      } catch (e) {
+        logMsg('Fetch error: ' + e.message);
+        setStatus('Fetch error: ' + e.message, 'error');
+      }
+    }
+    
+    async function testLoad() {
+      setStatus('Loading with loadAsync...', 'loading');
+      try {
+        const loader = new GLTFLoader();
+        const gltf = await loader.loadAsync('/models/Macropad%201%20Assembly.glb');
+        logMsg('loadAsync succeeded!');
+        logMsg(`Scene children: ${gltf.scene.children.length}`);
+        const box = new THREE.Box3().setFromObject(gltf.scene);
+        const size = box.getSize(new THREE.Vector3());
+        logMsg(`Model size: ${size.x.toFixed(3)} x ${size.y.toFixed(3)} x ${size.z.toFixed(3)}`);
+        setStatus('loadAsync OK! Model loaded.', 'success');
+      } catch (e) {
+        logMsg('loadAsync error: ' + e.message);
+        setStatus('loadAsync error: ' + e.message, 'error');
+      }
+    }
+    
+    async function testLoadCallback() {
+      setStatus('Loading with callback...', 'loading');
+      try {
+        const loader = new GLTFLoader();
+        await new Promise((resolve, reject) => {
+          loader.load(
+            '/models/Macropad%201%20Assembly.glb',
+            (gltf) => {
+              logMsg('Callback load succeeded!');
+              const box = new THREE.Box3().setFromObject(gltf.scene);
+              const size = box.getSize(new THREE.Vector3());
+              logMsg(`Model size: ${size.x.toFixed(3)} x ${size.y.toFixed(3)} x ${size.z.toFixed(3)}`);
+              setStatus('Callback load OK!', 'success');
+              resolve();
+            },
+            (xhr) => logMsg(`Progress: ${(xhr.loaded / xhr.total * 100).toFixed(1)}%`),
+            (err) => {
+              logMsg('Callback load error: ' + err.message);
+              setStatus('Callback load error: ' + err.message, 'error');
+              reject(err);
+            }
+          );
+        });
+      } catch (e) {
+        logMsg('Callback Promise error: ' + e.message);
+        setStatus('Callback error: ' + e.message, 'error');
+      }
+    }
+    
+    // Auto-run fetch test
+    testFetch();
+    // Auto-run loadAsync test after a delay
+    setTimeout(testLoad, 1000);
+  </script>
+</body>
+</html>

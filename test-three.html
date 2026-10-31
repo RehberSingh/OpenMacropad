@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Three.js Basic Test</title>
+  <style>
+    body { margin: 0; background: #1a1a2e; color: #eee; font-family: monospace; height: 100vh; display: flex; flex-direction: column; }
+    #canvas { flex: 1; }
+    #status { padding: 10px; background: rgba(0,0,0,0.7); border-bottom: 1px solid #333; }
+    .success { color: #0f0; }
+    .error { color: #f00; }
+  </style>
+</head>
+<body>
+  <div id="status">Initializing...</div>
+  <canvas id="canvas"></canvas>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+    
+    const status = document.getElementById('status');
+    const canvas = document.getElementById('canvas');
+    
+    function setStatus(msg, type) {
+      status.textContent = msg;
+      status.className = type || '';
+    }
+    
+    try {
+      setStatus('Creating renderer...');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      setStatus('Renderer OK ✓');
+      
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x222233);
+      setStatus('Scene OK ✓');
+      
+      const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(0, 1, 2);
+      setStatus('Camera OK ✓');
+      
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      setStatus('Controls OK ✓');
+      
+      // Add a simple cube
+      const geometry = new THREE.BoxGeometry(1, 1, 1);
+      const material = new THREE.MeshStandardMaterial({ color: 0x4a90d9, metalness: 0.3, roughness: 0.7 });
+      const cube = new THREE.Mesh(geometry, material);
+      scene.add(cube);
+      setStatus('Cube added ✓');
+      
+      // Lighting
+      const light = new THREE.DirectionalLight(0xffffff, 2);
+      light.position.set(2, 3, 2);
+      scene.add(light);
+      scene.add(new THREE.AmbientLight(0x404040));
+      setStatus('Lights added ✓');
+      
+      // Animation loop
+      function animate() {
+        requestAnimationFrame(animate);
+        cube.rotation.x += 0.01;
+        cube.rotation.y += 0.01;
+        controls.update();
+        renderer.render(scene, camera);
+      }
+      
+      setStatus('Starting animation loop...', 'success');
+      animate();
+      
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+      
+    } catch (e) {
+      setStatus('ERROR: ' + e.message, 'error');
+      console.error(e);
+    }
+  </script>
+</body>
+</html>

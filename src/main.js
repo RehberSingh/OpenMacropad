@@ -1,12 +1,36 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
+
+// Setup meshopt decoder
+try {
+  GLTFLoader.setMeshoptDecoder(MeshoptDecoder);
+  console.log('MeshoptDecoder set successfully');
+} catch (e) {
+  console.warn('MeshoptDecoder setup failed:', e);
+}
 
 // Debug mode
 const DEBUG = new URLSearchParams(window.location.search).has('debug');
+
+console.log('=== Macropad Viewer Starting ===');
+document.body.style.border = '4px solid lime'; // Visual indicator that JS ran
+
+// Add a simple status indicator
+const statusDiv = document.createElement('div');
+statusDiv.id = 'js-status';
+statusDiv.style.cssText = 'position:fixed;top:10px;left:10px;background:rgba(0,255,0,0.8);color:black;padding:8px;border-radius:4px;z-index:1000;font-family:monospace;';
+statusDiv.textContent = 'JS Loaded ✓';
+document.body.appendChild(statusDiv);
+
+function updateStatus(msg) {
+  console.log('[STATUS]', msg);
+  statusDiv.textContent = msg;
+}
+updateStatus('JS Loaded ✓ - Starting loadModel...');
 
 // Models configuration
 const MODELS = [
@@ -27,9 +51,46 @@ let draggedMesh = null;
 let dragStartAngle = 0;
 let dragStartPointer = new THREE.Vector2();
 
+// Global error handler
+const errorDisplay = document.getElementById('error-display');
+function showError(msg) {
+  console.error(msg);
+  errorDisplay.textContent = msg;
+  errorDisplay.style.display = 'block';
+  loadingText.textContent = `Error: ${msg}`;
+  loadingEl.style.background = 'rgba(255,0,0,0.2)';
+  loadingEl.classList.remove('hidden');
+}
+
+window.addEventListener('unhandledrejection', (event) => {
+  showError('Unhandled rejection: ' + (event.reason?.message || event.reason));
+});
+
+window.addEventListener('error', (event) => {
+  showError('Error: ' + (event.error?.message || event.message));
+});
+
+// Test GLB loading directly
+async function testLoadGLB() {
+  try {
+    console.log('Testing direct GLB load...');
+    const testLoader = new GLTFLoader();
+    GLTFLoader.setMeshoptDecoder(MeshoptDecoder);
+    const gltf = await testLoader.loadAsync('/models/Macropad%201%20Assembly.glb');
+    console.log('Direct load test passed:', gltf);
+  } catch (e) {
+    console.error('Direct load test failed:', e);
+    showError('Direct load test failed: ' + e.message);
+  }
+}
+
+// Run test after a short delay
+setTimeout(testLoadGLB, 1000);
+
 // Three.js setup
 const container = document.getElementById('canvas-container');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+console.log('Renderer created:', renderer);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -37,9 +98,11 @@ renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 container.appendChild(renderer.domElement);
+console.log('Canvas appended to container');
 
 const scene = new THREE.Scene();
 scene.background = null;
+console.log('Scene created');
 
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
 camera.position.set(0, 0.25, 0.25);
@@ -105,6 +168,8 @@ MODELS.forEach(m => {
 async function loadModel(modelId) {
   loadingEl.classList.remove('hidden');
   loadingText.textContent = `Loading ${modelId}...`;
+  updateStatus(`Loading model: ${modelId}...`);
+  console.log('Loading model:', modelId);
   
   // Clear previous model
   if (currentModel) {
@@ -119,16 +184,69 @@ async function loadModel(modelId) {
     interactiveMeshes = [];
   }
   
+  // Test fetch first
+  try {
+    updateStatus('Testing fetch...');
+    const testFetch = await fetch(`/models/${encodeURIComponent(modelId)}.glb`, { method: 'HEAD' });
+    console.log('HEAD request status:', testFetch.status);
+    updateStatus(`Fetch OK: ${testFetch.status}`);
+  } catch (e) {
+    console.error('Fetch test failed:', e);
+    updateStatus('Fetch test failed: ' + e.message);
+  }
+  
   try {
     // Load GLB - encode URL for spaces
     const encodedId = encodeURIComponent(modelId);
-    const gltf = await loader.loadAsync(`/models/${encodedId}.glb`);
+    console.log('Fetching GLB:', `/models/${encodedId}.glb`);
+    loadingText.textContent = `Loading GLB...`;
+    updateStatus('Fetching GLB...');
+    // TEMP: Use no-meshopt version for testing
+    const testModelId = modelId === 'Macropad 1 Assembly' ? 'Macropad 1 Assembly-nomeshopt' : modelId;
+    const testEncodedId = encodeURIComponent(testModelId);
+    
+    const gltf = await Promise.race([
+      new Promise((resolve, reject) => {
+        try {
+          loader.load(
+            `/models/${testEncodedId}.glb`,
+            (gltf) => {
+              console.log('GLB load callback fired');
+              resolve(gltf);
+            },
+            (xhr) => { console.log('Progress:', (xhr.loaded / xhr.total * 100).toFixed(1) + '%'); loadingText.textContent = `Loading GLB: ${(xhr.loaded / xhr.total * 100).toFixed(1)}%`; updateStatus(`Loading GLB: ${(xhr.loaded / xhr.total * 100).toFixed(1)}%`); },
+            (err) => {
+              console.error('GLB load error callback:', err);
+              reject(err);
+            }
+          );
+        } catch (syncErr) {
+          console.error('Sync error in loader.load:', syncErr);
+          reject(syncErr);
+        }
+      }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Load timeout after 30s')), 30000))
+    ]);
+    console.log('GLB loaded:', gltf);
+    loadingText.textContent = `GLB loaded, parsing...`;
+    updateStatus('GLB loaded, parsing scene...');
     currentModel = gltf.scene;
     scene.add(currentModel);
+    console.log('Model added to scene');
     
-    // Load parts JSON
+    // Debug: log model bounds
+    const box = new THREE.Box3().setFromObject(currentModel);
+    console.log('Model bounds:', box.min, box.max, 'size:', box.getSize(new THREE.Vector3()));
+    updateStatus('Model added to scene, loading parts...');
+    
+    // Load parts JSON (use original model ID for parts)
+    console.log('Fetching parts JSON:', `/models/${encodedId}.json`);
+    loadingText.textContent = `Loading parts data...`;
+    updateStatus('Loading parts data...');
     const partsResp = await fetch(`/models/${encodedId}.json`);
     modelData = await partsResp.json();
+    console.log('Parts loaded:', modelData);
+    updateStatus('Parts loaded, finding interactive meshes...');
     
     // Find interactive meshes by matching names
     interactiveMeshes = [];
@@ -169,11 +287,14 @@ async function loadModel(modelId) {
     camera.position.set(0, maxDim * 0.8, maxDim * 0.8);
     
     loadingEl.classList.add('hidden');
+    updateStatus('Model loaded successfully! ✓');
     updateDebugPanel();
     
   } catch (err) {
     console.error('Failed to load model:', err);
-    loadingText.textContent = 'Failed to load model';
+    loadingText.textContent = `Failed to load model: ${err.message}`;
+    loadingEl.style.background = 'rgba(255,0,0,0.2)';
+    throw err;
   }
 }
 
@@ -396,11 +517,19 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+let frameCount = 0;
+const frameCounter = document.getElementById('frame-counter');
+
 // Animation loop
 function animate() {
   requestAnimationFrame(animate);
   controls.update();
   renderer.render(scene, camera);
+  frameCount++;
+  if (frameCounter) frameCounter.textContent = `Frame: ${frameCount}`;
+  if (frameCount % 60 === 0) {
+    console.log('Frame:', frameCount, 'Camera:', camera.position);
+  }
 }
 
 // Start
