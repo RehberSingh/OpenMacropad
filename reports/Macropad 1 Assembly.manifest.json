@@ -24,6 +24,9 @@
         "duration": 0.08
       },
       "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
       "pivot_gltf": [
         0.01390727050602436,
         0.026235174387693405,
@@ -45,10 +48,7 @@
           0.014735174365341663,
           0.017987994477152824
         ]
-      },
-      "switchVariant": "purple",
-      "switchFeel": "tactile",
-      "switchLabel": "Outemu Purple (Tactile)"
+      }
     },
     {
       "name": "Key_02",
@@ -68,6 +68,9 @@
         "duration": 0.08
       },
       "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
       "pivot_gltf": [
         0.03295726701617241,
         0.026235174387693405,
@@ -89,10 +92,7 @@
           0.014735174365341663,
           0.017987994477152824
         ]
-      },
-      "switchVariant": "purple",
-      "switchFeel": "tactile",
-      "switchLabel": "Outemu Purple (Tactile)"
+      }
     },
     {
       "name": "Key_03",
@@ -112,6 +112,9 @@
         "duration": 0.08
       },
       "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
       "pivot_gltf": [
         0.05200726166367531,
         0.026235174387693405,
@@ -133,10 +136,7 @@
           0.014735174365341663,
           0.017987994477152824
         ]
-      },
-      "switchVariant": "purple",
-      "switchFeel": "tactile",
-      "switchLabel": "Outemu Purple (Tactile)"
+      }
     },
     {
       "name": "Key_04",
@@ -156,6 +156,9 @@
         "duration": 0.08
       },
       "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
       "pivot_gltf": [
         0.0710572749376297,
         0.026235174387693405,
@@ -177,10 +180,7 @@
           0.014735174365341663,
           0.017987994477152824
         ]
-      },
-      "switchVariant": "purple",
-      "switchFeel": "tactile",
-      "switchLabel": "Outemu Purple (Tactile)"
+      }
     },
     {
       "name": "Key_05",
@@ -200,6 +200,9 @@
         "duration": 0.08
       },
       "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
       "pivot_gltf": [
         0.013912269845604897,
         0.026235172525048256,
@@ -221,10 +224,7 @@
           0.014735174365341663,
           0.017987992614507675
         ]
-      },
-      "switchVariant": "purple",
-      "switchFeel": "tactile",
-      "switchLabel": "Outemu Purple (Tactile)"
+      }
     },
     {
       "name": "Key_06",
@@ -244,6 +244,9 @@
         "duration": 0.08
       },
       "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
       "pivot_gltf": [
         0.032962266355752945,
         0.026235172525048256,
@@ -265,10 +268,7 @@
           0.014735174365341663,
           0.017987992614507675
         ]
-      },
-      "switchVariant": "purple",
-      "switchFeel": "tactile",
-      "switchLabel": "Outemu Purple (Tactile)"
+      }
     },
     {
       "name": "Key_07",
@@ -288,6 +288,9 @@
         "duration": 0.08
       },
       "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
       "pivot_gltf": [
         0.05201226845383644,
         0.026235172525048256,
@@ -309,10 +312,7 @@
           0.014735174365341663,
           0.017987992614507675
         ]
-      },
-      "switchVariant": "purple",
-      "switchFeel": "tactile",
-      "switchLabel": "Outemu Purple (Tactile)"
+      }
     },
     {
       "name": "Key_08",
@@ -332,6 +332,9 @@
         "duration": 0.08
       },
       "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
       "pivot_gltf": [
         0.07106227427721024,
         0.026235172525048256,
@@ -353,10 +356,7 @@
           0.014735174365341663,
           0.017987992614507675
         ]
-      },
-      "switchVariant": "purple",
-      "switchFeel": "tactile",
-      "switchLabel": "Outemu Purple (Tactile)"
+      }
     },
     {
       "name": "Key_09",
@@ -376,6 +376,9 @@
         "duration": 0.08
       },
       "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
       "pivot_gltf": [
         0.013912269845604897,
         0.026235172525048256,
@@ -397,10 +400,7 @@
           0.014735174365341663,
           0.017987996339797974
         ]
-      },
-      "switchVariant": "blue",
-      "switchFeel": "clicky",
-      "switchLabel": "Outemu Blue (Clicky)"
+      }
     },
     {
       "name": "Key_10",
@@ -420,6 +420,9 @@
         "duration": 0.08
       },
       "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
       "pivot_gltf": [
         0.032962266355752945,
         0.026235172525048256,
@@ -441,10 +444,7 @@
           0.014735174365341663,
           0.017987996339797974
         ]
-      },
-      "switchVariant": "blue",
-      "switchFeel": "clicky",
-      "switchLabel": "Outemu Blue (Clicky)"
+      }
     },
     {
       "name": "Key_11",
@@ -464,6 +464,9 @@
         "duration": 0.08
       },
       "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
       "pivot_gltf": [
         0.05201226845383644,
         0.026235172525048256,
@@ -485,10 +488,7 @@
           0.014735174365341663,
           0.017987996339797974
         ]
-      },
-      "switchVariant": "blue",
-      "switchFeel": "clicky",
-      "switchLabel": "Outemu Blue (Clicky)"
+      }
     },
     {
       "name": "Key_12",
@@ -508,6 +508,9 @@
         "duration": 0.08
       },
       "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
       "pivot_gltf": [
         0.07106227427721024,
         0.026235172525048256,
@@ -529,10 +532,7 @@
           0.014735174365341663,
           0.017987996339797974
         ]
-      },
-      "switchVariant": "blue",
-      "switchFeel": "clicky",
-      "switchLabel": "Outemu Blue (Clicky)"
+      }
     },
     {
       "name": "Key_13",
@@ -552,6 +552,9 @@
         "duration": 0.08
       },
       "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
       "pivot_gltf": [
         0.013912269845604897,
         0.026235170662403107,
@@ -573,10 +576,7 @@
           0.014735174365341663,
           0.017987988889217377
         ]
-      },
-      "switchVariant": "blue",
-      "switchFeel": "clicky",
-      "switchLabel": "Outemu Blue (Clicky)"
+      }
     },
     {
       "name": "Key_14",
@@ -596,6 +596,9 @@
         "duration": 0.08
       },
       "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
       "pivot_gltf": [
         0.032962266355752945,
         0.026235170662403107,
@@ -617,10 +620,7 @@
           0.014735174365341663,
           0.017987988889217377
         ]
-      },
-      "switchVariant": "blue",
-      "switchFeel": "clicky",
-      "switchLabel": "Outemu Blue (Clicky)"
+      }
     },
     {
       "name": "Key_15",
@@ -640,6 +640,9 @@
         "duration": 0.08
       },
       "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
       "pivot_gltf": [
         0.05201226845383644,
         0.026235170662403107,
@@ -661,10 +664,7 @@
           0.014735174365341663,
           0.017987988889217377
         ]
-      },
-      "switchVariant": "blue",
-      "switchFeel": "clicky",
-      "switchLabel": "Outemu Blue (Clicky)"
+      }
     },
     {
       "name": "Key_16",
@@ -684,6 +684,9 @@
         "duration": 0.08
       },
       "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
       "pivot_gltf": [
         0.07106227427721024,
         0.026235170662403107,
@@ -705,29 +708,41 @@
           0.014735174365341663,
           0.017987988889217377
         ]
-      },
-      "switchVariant": "blue",
-      "switchFeel": "clicky",
-      "switchLabel": "Outemu Blue (Clicky)"
+      }
     }
   ],
   "static_parts": [
     {
-      "name": "Macropad_1_Assembly_merged_0",
-      "triangles": 6344,
+      "name": "Layer_PCB",
+      "triangles": 29034,
+      "materials": [
+        "PCB Soldermask Green",
+        "Gold ENIG"
+      ]
+    },
+    {
+      "name": "Layer_BaseCase",
+      "triangles": 4144,
       "materials": [
         "Bambu Matte Ivory White (PLA)"
       ]
     },
     {
-      "name": "Macropad_1_Assembly_merged_1",
+      "name": "Layer_Faceplate",
+      "triangles": 2200,
+      "materials": [
+        "Bambu Matte Ivory White (PLA)"
+      ]
+    },
+    {
+      "name": "Layer_Switches_1",
       "triangles": 28816,
       "materials": [
         "Switch Lower Housing Black"
       ]
     },
     {
-      "name": "Macropad_1_Assembly_merged_2",
+      "name": "Layer_Switches_2",
       "triangles": 98592,
       "materials": [
         "Switch Upper Housing Translucent"

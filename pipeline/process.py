@@ -213,28 +213,80 @@ def set_origin_to_pivot(obj, pivot_type):
     return pivot_world
 
 
-def merge_by_material(objects, name_prefix):
-    """Merge static meshes into as few objects as possible, grouped by material."""
+def classify_explode_layer(obj):
+    path = get_object_path(obj)
+    if "Base Case" in path:
+        return "Layer_BaseCase"
+    if "Faceplate" in path:
+        return "Layer_Faceplate"
+    if "Macropad_PCB" in path:
+        return "Layer_PCB"
+    return "Layer_Switches"
+
+
+def style_pcb_gold_holes(obj, materials_config, cache):
+    """Assign Gold ENIG material to internal plated through-hole barrels on the PCB."""
+    if obj.type != "MESH" or not obj.data:
+        return
+    gold_cfg = materials_config["material_map"].get("PCB_Gold")
+    if not gold_cfg:
+        return
+    gold_mat = get_pbr_material(cache, "PCB_Gold", gold_cfg["pbr"])
+    mesh = obj.data
+    if gold_mat not in list(mesh.materials):
+        mesh.materials.append(gold_mat)
+    gold_idx = list(mesh.materials).index(gold_mat)
+
+    mw = obj.matrix_world
+    rot = mw.to_3x3()
+    for poly in mesh.polygons:
+        n = (rot @ poly.normal).normalized()
+        if abs(n.y) < 0.45:
+            pts = [mw @ mesh.vertices[vi].co for vi in poly.vertices]
+            cx = sum(p.x for p in pts) / len(pts)
+            cz = sum(p.z for p in pts) / len(pts)
+            # Inner plated through-holes (exclude outer board perimeter edges)
+            if 0.0015 < cx < 0.0835 and 0.0015 < cz < 0.0985:
+                poly.material_index = gold_idx
+
+
+def merge_by_material(objects, name_prefix, by_explode_layer=False):
+    """Merge static meshes into as few objects as possible, grouped by material (and layer)."""
     groups = {}
     for obj in objects:
         if obj.type != "MESH" or not obj.data:
             continue
         mats = tuple(obj.data.materials) if obj.data.materials else (None,)
-        groups.setdefault(mats, []).append(obj)
+        layer_role = obj.get("explode_layer") if by_explode_layer else None
+        groups.setdefault((layer_role, mats), []).append(obj)
 
     merged = []
-    for i, (mats, objs) in enumerate(groups.items()):
+    role_counts = defaultdict(int)
+    for i, ((layer_role, mats), objs) in enumerate(groups.items()):
         if len(objs) == 1:
-            merged.append(objs[0])
-            continue
+            joined = objs[0]
+        else:
+            bpy.ops.object.select_all(action="DESELECT")
+            for o in objs:
+                o.select_set(True)
+            bpy.context.view_layer.objects.active = objs[0]
+            bpy.ops.object.join()
+            joined = bpy.context.active_object
 
-        bpy.ops.object.select_all(action="DESELECT")
-        for o in objs:
-            o.select_set(True)
-        bpy.context.view_layer.objects.active = objs[0]
-        bpy.ops.object.join()
-        joined = bpy.context.active_object
-        joined.name = f"{name_prefix}_merged_{i}"
+        if by_explode_layer and layer_role:
+            role_counts[layer_role] += 1
+            suffix = (
+                f"_{role_counts[layer_role]}"
+                if layer_role == "Layer_Switches"
+                else ""
+            )
+            new_name = f"{layer_role}{suffix}"
+            joined.name = new_name
+            if joined.data:
+                joined.data.name = f"{new_name}_mesh"
+        elif len(objs) > 1:
+            joined.name = f"{name_prefix}_merged_{i}"
+
         merged.append(joined)
 
     return merged
@@ -869,6 +921,7 @@ def main():
     static_config = part_table.get("static", {})
     use_matte_texture = bool(static_config.get("matte_case_texture", False))
     decimate_static = bool(static_config.get("decimate_static", True))
+    explode_layers = bool(static_config.get("explode_layers", False))
     exclude_patterns = [
         re.compile(pat) for pat in static_config.get("exclude_nodes", [])
     ]
@@ -927,6 +980,8 @@ def main():
     # switch housings are separate source objects that may share a material
     # with unrelated parts (e.g. white RJ45 plastic and a white switch top).
     for obj in static_objects:
+        if explode_layers:
+            obj["explode_layer"] = classify_explode_layer(obj)
         apply_materials(
             obj,
             material_map,
@@ -934,8 +989,14 @@ def main():
             force_key=resolve_node_override(obj, material_map),
             use_matte_texture=use_matte_texture,
         )
+        if explode_layers and obj.get("explode_layer") == "Layer_PCB":
+            style_pcb_gold_holes(obj, material_map, material_cache)
 
-    merged_static = merge_by_material(static_objects, model_name.replace(" ", "_"))
+    merged_static = merge_by_material(
+        static_objects,
+        model_name.replace(" ", "_"),
+        by_explode_layer=explode_layers,
+    )
     print(f"  Static meshes after merge: {len(merged_static)}")
 
     if decimate_static:
@@ -1049,6 +1110,7 @@ def main():
         "model": model_name,
         "sourceUnits": "m",
         "upAxis": "+Y",
+        "explodeLayers": explode_layers,
         "parts": public_parts,
         "interactive": [
             {

@@ -120,6 +120,16 @@
       transform: translateY(0) scale(0.96);
     }
 
+    .nav-arrow.active {
+      background: var(--text);
+      color: var(--bg-center);
+      border-color: var(--text);
+    }
+
+    .nav-arrow.hidden {
+      display: none;
+    }
+
     .nav-arrow svg {
       width: 17px;
       height: 17px;
@@ -180,7 +190,7 @@
       .progress-track { width: 140px; }
     }
   </style>
-  <script type="module" crossorigin src="/assets/index-P7Zq0Y8I.js"></script>
+  <script type="module" crossorigin src="/assets/index-BkjggBx6.js"></script>
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -190,6 +200,13 @@
       <button id="prev-model" class="nav-arrow" type="button" aria-label="Previous model">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M15 18l-6-6 6-6" />
+        </svg>
+      </button>
+      <button id="explode-toggle" class="nav-arrow" type="button" aria-label="Toggle exploded view" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3L3 7.5 12 12l9-4.5L12 3z" />
+          <path d="M3 12l9 4.5 9-4.5" />
+          <path d="M3 16.5L12 21l9-4.5" />
         </svg>
       </button>
       <button id="next-model" class="nav-arrow" type="button" aria-label="Next model">

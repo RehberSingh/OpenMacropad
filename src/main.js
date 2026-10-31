@@ -23,6 +23,7 @@ const DEBUG = new URLSearchParams(window.location.search).has('debug');
 const container = document.getElementById('canvas-container');
 const modelSelector = document.getElementById('model-selector');
 const prevModelBtn = document.getElementById('prev-model');
+const explodeToggleBtn = document.getElementById('explode-toggle');
 const nextModelBtn = document.getElementById('next-model');
 const loadingEl = document.getElementById('loading');
 const loadingBar = document.getElementById('loading-bar');
@@ -562,6 +563,16 @@ function prepareModelRecord(modelId, index, holder, root, data) {
         material.roughness = 0.12;
         material.envMapIntensity = 1.4;
         object.castShadow = false;
+      } else if (material.name === 'PCB Soldermask Green') {
+        material.color.setRGB(0.06, 0.24, 0.13);
+        material.roughness = 0.42;
+        material.metalness = 0.04;
+        material.envMapIntensity = 0.55;
+      } else if (material.name === 'Gold ENIG') {
+        material.color.setRGB(0.94, 0.76, 0.26);
+        material.roughness = 0.18;
+        material.metalness = 1.0;
+        material.envMapIntensity = 1.3;
       }
 
       material.needsUpdate = true;
@@ -586,6 +597,46 @@ function prepareModelRecord(modelId, index, holder, root, data) {
 
   const interactive = buildInteractiveParts(root, data, faceplateMaterial);
 
+  let explodeGroups = null;
+  if (data.explodeLayers) {
+    explodeGroups = {
+      controls: new THREE.Group(),
+      faceplate: new THREE.Group(),
+      switches: new THREE.Group(),
+      pcb: new THREE.Group(),
+      baseCase: new THREE.Group(),
+    };
+    explodeGroups.controls.name = 'ExplodeGroup_Controls';
+    explodeGroups.faceplate.name = 'ExplodeGroup_Faceplate';
+    explodeGroups.switches.name = 'ExplodeGroup_Switches';
+    explodeGroups.pcb.name = 'ExplodeGroup_PCB';
+    explodeGroups.baseCase.name = 'ExplodeGroup_BaseCase';
+
+    const interactiveNodeSet = new Set(interactive.interactiveNodes.values());
+    const directChildren = [...root.children];
+    directChildren.forEach((child) => {
+      if (interactiveNodeSet.has(child) || /^(Key|Enc|Pot|Fader)_/.test(child.name)) {
+        explodeGroups.controls.add(child);
+      } else if (child.name.startsWith('Layer_Faceplate')) {
+        explodeGroups.faceplate.add(child);
+      } else if (child.name.startsWith('Layer_BaseCase')) {
+        explodeGroups.baseCase.add(child);
+      } else if (child.name.startsWith('Layer_PCB')) {
+        explodeGroups.pcb.add(child);
+      } else if (child.name.startsWith('Layer_Switches')) {
+        explodeGroups.switches.add(child);
+      }
+    });
+
+    root.add(
+      explodeGroups.controls,
+      explodeGroups.faceplate,
+      explodeGroups.switches,
+      explodeGroups.pcb,
+      explodeGroups.baseCase,
+    );
+  }
+
   console.info(
     `[Macropad] Preloaded ${data.model}: ${interactive.interactiveMeshes.length} interactive mesh(es), ` +
       `bounds ${(size.x * 1000).toFixed(1)} × ${(size.y * 1000).toFixed(1)} × ` +
@@ -602,6 +653,8 @@ function prepareModelRecord(modelId, index, holder, root, data) {
     maxDim,
     interactiveMeshes: interactive.interactiveMeshes,
     interactiveNodes: interactive.interactiveNodes,
+    explodeGroups,
+    isExploded: false,
   };
 }
 
@@ -672,6 +725,47 @@ async function preloadAllModels() {
   setLoading(false);
 }
 
+const EXPLODE_OFFSETS_M = {
+  controls: 0.044,
+  faceplate: 0.024,
+  switches: 0.005,
+  pcb: -0.009,
+  baseCase: -0.03,
+};
+
+function updateExplodeButtonUI(record) {
+  if (!explodeToggleBtn) return;
+  const supported = Boolean(record?.explodeGroups);
+  explodeToggleBtn.classList.toggle('hidden', !supported);
+  const active = Boolean(supported && record.isExploded);
+  explodeToggleBtn.classList.toggle('active', active);
+  explodeToggleBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+}
+
+function setRecordExploded(record, exploded, animate = true) {
+  if (!record?.explodeGroups) return;
+  record.isExploded = Boolean(exploded);
+  if (record.id === currentModelId) {
+    updateExplodeButtonUI(record);
+  }
+
+  Object.entries(EXPLODE_OFFSETS_M).forEach(([key, offsetMeters]) => {
+    const group = record.explodeGroups[key];
+    if (!group) return;
+    const targetY = record.isExploded ? offsetMeters : 0;
+    gsap.killTweensOf(group.position);
+    if (animate) {
+      gsap.to(group.position, {
+        y: targetY,
+        duration: 0.72,
+        ease: 'power3.inOut',
+      });
+    } else {
+      group.position.y = targetY;
+    }
+  });
+}
+
 function activateModelRecord(record) {
   hoveredMesh = null;
   hideTooltip();
@@ -685,6 +779,7 @@ function activateModelRecord(record) {
   interactiveNodes = record.interactiveNodes;
   if (modelSelector) modelSelector.value = record.id;
 
+  updateExplodeButtonUI(record);
   positionLightsAndShadows(record.size, record.maxDim);
   updateDebugPanel();
   setupDebugHelpers(record.maxDim);
@@ -742,6 +837,11 @@ async function loadModel(modelId, direction = 0) {
   }
 
   cancelAllGestures();
+
+  const previousRecord = loadedModels.get(currentModelId);
+  if (previousRecord?.isExploded) {
+    setRecordExploded(previousRecord, false, true);
+  }
 
   const previousHolder = currentModel;
   const incomingHolder = nextRecord.holder;
@@ -1522,6 +1622,13 @@ function stepModel(direction) {
 
 if (prevModelBtn) {
   prevModelBtn.addEventListener('click', () => stepModel(-1));
+}
+if (explodeToggleBtn) {
+  explodeToggleBtn.addEventListener('click', () => {
+    const record = loadedModels.get(currentModelId);
+    if (!record?.explodeGroups) return;
+    setRecordExploded(record, !record.isExploded, true);
+  });
 }
 if (nextModelBtn) {
   nextModelBtn.addEventListener('click', () => stepModel(1));
