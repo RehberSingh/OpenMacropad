@@ -5,530 +5,926 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 
-// Debug mode
-const DEBUG = new URLSearchParams(window.location.search).has('debug');
+const DEG2RAD = Math.PI / 180;
 
-console.log('=== Macropad Viewer Starting ===');
-document.body.style.border = '4px solid lime'; // Visual indicator that JS ran
-
-// Add a simple status indicator
-const statusDiv = document.createElement('div');
-statusDiv.id = 'js-status';
-statusDiv.style.cssText = 'position:fixed;top:10px;left:10px;background:rgba(0,255,0,0.8);color:black;padding:8px;border-radius:4px;z-index:1000;font-family:monospace;';
-statusDiv.textContent = 'JS Loaded ✓';
-document.body.appendChild(statusDiv);
-
-function updateStatus(msg) {
-  console.log('[STATUS]', msg);
-  statusDiv.textContent = msg;
-}
-updateStatus('JS Loaded ✓ - Starting loadModel...');
-
-// Models configuration
 const MODELS = [
-  { id: 'Macropad 1 Assembly', name: 'Macropad 1 (12 Keys)' },
-  { id: 'Macropad 2 Assembly', name: 'Macropad 2 (12 Keys + 4 Encoders)' },
-  { id: 'Macropad 3 Assembly', name: 'Macropad 3 (12 Keys + 4 Pots)' },
-  { id: 'Macropad 5 Assembly', name: 'Macropad 5 (4 Encoders + 3 Faders)' }
+  { id: 'Macropad 1 Assembly', name: 'Macropad 1', detail: '16 keys' },
+  { id: 'Macropad 2 Assembly', name: 'Macropad 2', detail: '12 keys · 4 encoders' },
+  { id: 'Macropad 3 Assembly', name: 'Macropad 3', detail: '12 keys · 4 pots' },
+  { id: 'Macropad 5 Assembly', name: 'Macropad 5', detail: '4 encoders · 3 faders' },
 ];
 
-// State
-let currentModel = null;
-let modelData = null;
-let interactiveMeshes = [];
-let raycaster = new THREE.Raycaster();
-let pointer = new THREE.Vector2();
-let isDraggingKnob = false;
-let draggedMesh = null;
-let dragStartAngle = 0;
-let dragStartPointer = new THREE.Vector2();
+const DEBUG = new URLSearchParams(window.location.search).has('debug');
 
-// Three.js setup
+// ---------------------------------------------------------------------------
+// DOM
+// ---------------------------------------------------------------------------
+
 const container = document.getElementById('canvas-container');
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-console.log('Renderer created:', renderer);
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-container.appendChild(renderer.domElement);
-console.log('Canvas appended to container');
-
-const scene = new THREE.Scene();
-scene.background = null;
-console.log('Scene created');
-
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
-camera.position.set(0, 0.25, 0.25);
-
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.05;
-controls.minDistance = 0.15;
-controls.maxDistance = 0.8;
-controls.target.set(0, 0.02, 0);
-controls.maxPolarAngle = Math.PI / 2 - 0.05;
-
-// Lighting
-const roomEnv = new RoomEnvironment(renderer);
-const pmremGenerator = new THREE.PMREMGenerator(renderer);
-scene.environment = pmremGenerator.fromScene(roomEnv).texture;
-
-const keyLight = new THREE.DirectionalLight(0xffffff, 2);
-keyLight.position.set(0.3, 0.5, 0.3);
-keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(1024, 1024);
-keyLight.shadow.camera.near = 0.1;
-keyLight.shadow.camera.far = 1;
-keyLight.shadow.camera.left = -0.3;
-keyLight.shadow.camera.right = 0.3;
-keyLight.shadow.camera.top = 0.3;
-keyLight.shadow.camera.bottom = -0.3;
-scene.add(keyLight);
-
-const fillLight = new THREE.DirectionalLight(0xffffff, 0.5);
-fillLight.position.set(-0.3, 0.3, -0.3);
-scene.add(fillLight);
-
-// Contact shadow
-const contactShadow = new THREE.Mesh(
-  new THREE.PlaneGeometry(0.5, 0.5),
-  new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.15, depthWrite: false })
-);
-contactShadow.rotation.x = -Math.PI / 2;
-contactShadow.position.y = -0.001;
-scene.add(contactShadow);
-
-// GLTFLoader setup - try to set meshopt decoder if available
-let loader;
-try {
-  loader = new GLTFLoader();
-  // Try to set meshopt decoder if the API exists
-  if (typeof GLTFLoader.setMeshoptDecoder === 'function') {
-    GLTFLoader.setMeshoptDecoder(MeshoptDecoder);
-    console.log('MeshoptDecoder set successfully');
-  } else if (loader.parser && loader.parser.setMeshoptDecoder) {
-    loader.parser.setMeshoptDecoder(MeshoptDecoder);
-    console.log('MeshoptDecoder set on parser');
-  } else {
-    console.log('MeshoptDecoder API not available, loading without meshopt support');
-  }
-} catch (e) {
-  console.warn('GLTFLoader setup failed:', e);
-  loader = new GLTFLoader();
-}
-
-// DOM elements
-const modelSelect = document.getElementById('model-selector');
+const modelSelector = document.getElementById('model-selector');
 const loadingEl = document.getElementById('loading');
 const loadingText = document.getElementById('loading-text');
 const debugToggle = document.getElementById('debug-toggle');
 const debugPanel = document.getElementById('debug-panel');
-const debugModelName = document.getElementById('debug-model-name');
 const debugParts = document.getElementById('debug-parts');
 const tooltip = document.getElementById('tooltip');
 const errorDisplay = document.getElementById('error-display');
-const frameCounter = document.getElementById('frame-counter');
 
-// Global error handler
-function showError(msg) {
-  console.error(msg);
-  if (errorDisplay) {
-    errorDisplay.textContent = msg;
-    errorDisplay.style.display = 'block';
-  }
-  if (loadingText) {
-    loadingText.textContent = `Error: ${msg}`;
-    loadingEl.style.background = 'rgba(255,0,0,0.2)';
-    loadingEl.classList.remove('hidden');
-  }
+function setLoading(visible, text) {
+  if (text) loadingText.textContent = text;
+  loadingEl.classList.toggle('hidden', !visible);
 }
 
-window.addEventListener('unhandledrejection', (event) => {
-  showError('Unhandled rejection: ' + (event.reason?.message || event.reason));
-});
+function showError(message) {
+  const text = message instanceof Error ? message.message : String(message);
+  console.error('[Macropad]', message);
+  errorDisplay.textContent = text;
+  errorDisplay.classList.add('visible');
+}
+
+function clearError() {
+  errorDisplay.classList.remove('visible');
+  errorDisplay.textContent = '';
+}
 
 window.addEventListener('error', (event) => {
-  showError('Error: ' + (event.error?.message || event.message));
+  showError(event.error?.message || event.message || 'Unknown error');
 });
 
-// Populate model selector
-MODELS.forEach(m => {
-  const opt = document.createElement('option');
-  opt.value = m.id;
-  opt.textContent = m.name;
-  modelSelect.appendChild(opt);
+window.addEventListener('unhandledrejection', (event) => {
+  showError(event.reason instanceof Error ? event.reason : String(event.reason));
 });
 
-async function loadModel(modelId) {
-  loadingEl.classList.remove('hidden');
-  loadingText.textContent = `Loading ${modelId}...`;
-  updateStatus(`Loading model: ${modelId}...`);
-  console.log('Loading model:', modelId);
-  
-  // Clear previous model
-  if (currentModel) {
-    scene.remove(currentModel);
-    currentModel.traverse(obj => {
-      if (obj.geometry) obj.geometry.dispose();
-      if (obj.material) {
-        if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
-        else obj.material.dispose();
+// ---------------------------------------------------------------------------
+// Renderer / scene / camera
+// ---------------------------------------------------------------------------
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  alpha: true,
+  powerPreference: 'high-performance',
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.environmentIntensity = 1.0;
+
+const camera = new THREE.PerspectiveCamera(
+  45,
+  window.innerWidth / window.innerHeight,
+  0.0005,
+  20,
+);
+camera.position.set(0.12, 0.14, 0.18);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.zoomSpeed = 0.8;
+controls.screenSpacePanning = true;
+controls.minPolarAngle = 0.12;
+controls.maxPolarAngle = Math.PI / 2 - 0.02;
+controls.target.set(0, 0.015, 0);
+
+// Studio environment (no external HDRI needed).
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+const roomEnvironment = new RoomEnvironment();
+scene.environment = pmremGenerator.fromScene(roomEnvironment, 0.04).texture;
+roomEnvironment.dispose();
+pmremGenerator.dispose();
+
+const hemiLight = new THREE.HemisphereLight(0xbfd4ff, 0x1a2030, 0.55);
+scene.add(hemiLight);
+
+const keyLight = new THREE.DirectionalLight(0xffffff, 2.6);
+keyLight.position.set(0.2, 0.35, 0.22);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.bias = -0.0002;
+keyLight.shadow.normalBias = 0.0003;
+scene.add(keyLight);
+scene.add(keyLight.target);
+
+const fillLight = new THREE.DirectionalLight(0x8fb8ff, 1.0);
+fillLight.position.set(-0.22, 0.18, -0.16);
+scene.add(fillLight);
+
+const rimLight = new THREE.DirectionalLight(0xffffff, 0.7);
+rimLight.position.set(0.1, 0.12, -0.25);
+scene.add(rimLight);
+
+// Real shadow receiver.
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(1, 1),
+  new THREE.ShadowMaterial({
+    color: 0x000000,
+    opacity: 0.3,
+    transparent: true,
+    depthWrite: false,
+  }),
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = 0;
+ground.receiveShadow = true;
+ground.renderOrder = 2;
+scene.add(ground);
+
+// Soft contact shadow (works even when the light shadow is subtle).
+function createContactTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const gradient = ctx.createRadialGradient(128, 128, 16, 128, 128, 128);
+  gradient.addColorStop(0, 'rgba(0, 0, 0, 0.55)');
+  gradient.addColorStop(0.55, 'rgba(0, 0, 0, 0.22)');
+  gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 256, 256);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+const contactShadow = new THREE.Mesh(
+  new THREE.PlaneGeometry(1, 1),
+  new THREE.MeshBasicMaterial({
+    map: createContactTexture(),
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.85,
+  }),
+);
+contactShadow.rotation.x = -Math.PI / 2;
+contactShadow.position.y = 0.0002;
+contactShadow.renderOrder = 1;
+scene.add(contactShadow);
+
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+
+let loader = null;
+let currentModel = null;
+let currentModelId = null;
+let modelData = null;
+let loadToken = 0;
+
+let interactiveMeshes = [];
+let meshMeta = new WeakMap();
+let partStates = new WeakMap();
+let interactiveNodes = new Map();
+
+const gestures = new Map();
+let hoveredMesh = null;
+let debugHelpers = [];
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function axisFromMotion(motion) {
+  let axis = motion?.axis || '-y';
+  if (axis === 'up') axis = 'y';
+  if (axis === '-up') axis = '-y';
+  const sign = axis.startsWith('-') ? -1 : 1;
+  return { axis: axis.replace(/^[+-]/, '') || 'y', sign };
+}
+
+function mmToMeters(value, fallback) {
+  const mm = Number.isFinite(value) ? value : fallback;
+  return mm / 1000;
+}
+
+function modelLabel(modelId) {
+  const model = MODELS.find((entry) => entry.id === modelId);
+  return model ? model.name : modelId;
+}
+
+function projectNodeToScreen(node) {
+  const world = new THREE.Vector3();
+  node.getWorldPosition(world);
+  world.project(camera);
+  const rect = renderer.domElement.getBoundingClientRect();
+  return {
+    x: rect.left + (world.x * 0.5 + 0.5) * rect.width,
+    y: rect.top + (-world.y * 0.5 + 0.5) * rect.height,
+  };
+}
+
+function screenDirection(node, localAxis) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  const world = new THREE.Vector3();
+  const quaternion = new THREE.Quaternion();
+  node.getWorldPosition(world);
+  node.getWorldQuaternion(quaternion);
+
+  const axisWorld = localAxis.clone().applyQuaternion(quaternion);
+  const from = world.clone().project(camera);
+  const to = world.clone().addScaledVector(axisWorld, 0.01).project(camera);
+  const dir = new THREE.Vector2(
+    ((to.x - from.x) * rect.width) / 2,
+    (-(to.y - from.y) * rect.height) / 2,
+  );
+
+  if (dir.lengthSq() < 1e-9) dir.set(1, 0);
+  dir.normalize();
+
+  const distance = camera.position.distanceTo(world);
+  const worldPerPixel =
+    (2 * distance * Math.tan((camera.fov * DEG2RAD) / 2)) /
+    Math.max(rect.height, 1);
+
+  return { dir, axisWorld, world, worldPerPixel };
+}
+
+// ---------------------------------------------------------------------------
+// Lighting / framing
+// ---------------------------------------------------------------------------
+
+function positionLightsAndShadows(size, maxDim) {
+  const shadowExtent = maxDim * 1.25;
+
+  keyLight.position.set(maxDim * 1.1, maxDim * 3.0, maxDim * 1.5);
+  keyLight.target.position.set(0, 0, 0);
+  keyLight.shadow.camera.left = -shadowExtent;
+  keyLight.shadow.camera.right = shadowExtent;
+  keyLight.shadow.camera.top = shadowExtent;
+  keyLight.shadow.camera.bottom = -shadowExtent;
+  keyLight.shadow.camera.near = maxDim * 0.01;
+  keyLight.shadow.camera.far = maxDim * 12;
+  keyLight.shadow.camera.updateProjectionMatrix();
+
+  fillLight.position.set(-maxDim * 1.4, maxDim * 2.2, -maxDim * 1.1);
+  rimLight.position.set(maxDim * 0.4, maxDim * 1.8, -maxDim * 1.8);
+
+  ground.scale.set(maxDim * 10, maxDim * 10, 1);
+  ground.position.set(0, 0, 0);
+  contactShadow.scale.set(size.x * 1.7, size.z * 1.7, 1);
+  contactShadow.position.set(0, 0.0002, 0);
+}
+
+function frameModel(size) {
+  const maxDim = Math.max(size.x, size.y, size.z);
+  const fitDistance =
+    (maxDim * 0.5) / Math.tan((camera.fov * DEG2RAD) / 2);
+  const distance = fitDistance * 1.65;
+  const target = new THREE.Vector3(0, Math.max(size.y * 0.35, maxDim * 0.12), 0);
+  const direction = new THREE.Vector3(0.72, 0.92, 1.0).normalize();
+
+  camera.position.copy(target).addScaledVector(direction, distance);
+  camera.near = Math.max(maxDim / 400, 0.0001);
+  camera.far = Math.max(maxDim * 60, 5);
+  camera.updateProjectionMatrix();
+
+  controls.target.copy(target);
+  controls.minDistance = distance * 0.32;
+  controls.maxDistance = distance * 4.5;
+  controls.update();
+}
+
+function centerModel(root) {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const center = box.getCenter(new THREE.Vector3());
+
+  root.position.x -= center.x;
+  root.position.z -= center.z;
+  root.position.y -= box.min.y;
+  root.updateMatrixWorld(true);
+
+  return new THREE.Box3().setFromObject(root);
+}
+
+// ---------------------------------------------------------------------------
+// Model lifecycle
+// ---------------------------------------------------------------------------
+
+function disposeModel(root) {
+  const geometries = new Set();
+  const materials = new Set();
+  const textures = new Set();
+
+  root.traverse((object) => {
+    gsap.killTweensOf(object.position);
+    gsap.killTweensOf(object.rotation);
+    gsap.killTweensOf(object.scale);
+
+    if (!object.isMesh) return;
+
+    if (object.geometry) geometries.add(object.geometry);
+    const objectMaterials = Array.isArray(object.material)
+      ? object.material
+      : [object.material];
+    objectMaterials.forEach((material) => {
+      if (!material) return;
+      materials.add(material);
+      for (const value of Object.values(material)) {
+        if (value && value.isTexture) textures.add(value);
       }
     });
-    interactiveMeshes = [];
-  }
-  
-  // Test fetch first
-  try {
-    updateStatus('Testing fetch...');
-    const testFetch = await fetch(`/models/${encodeURIComponent(modelId)}.glb`, { method: 'HEAD' });
-    console.log('HEAD request status:', testFetch.status);
-    updateStatus(`Fetch OK: ${testFetch.status}`);
-  } catch (e) {
-    console.error('Fetch test failed:', e);
-    updateStatus('Fetch test failed: ' + e.message);
-  }
-  
-  try {
-    // Load GLB - encode URL for spaces
-    const encodedId = encodeURIComponent(modelId);
-    console.log('Fetching GLB:', `/models/${encodedId}.glb`);
-    loadingText.textContent = `Loading GLB...`;
-    updateStatus('Fetching GLB...');
-    // TEMP: Use no-meshopt version for testing
-    const testModelId = modelId === 'Macropad 1 Assembly' ? 'Macropad 1 Assembly-nomeshopt' : modelId;
-    const testEncodedId = encodeURIComponent(testModelId);
-    
-    const gltf = await Promise.race([
-      new Promise((resolve, reject) => {
-        try {
-          loader.load(
-            `/models/${testEncodedId}.glb`,
-            (gltf) => {
-              console.log('GLB load callback fired');
-              resolve(gltf);
-            },
-            (xhr) => { console.log('Progress:', (xhr.loaded / xhr.total * 100).toFixed(1) + '%'); loadingText.textContent = `Loading GLB: ${(xhr.loaded / xhr.total * 100).toFixed(1)}%`; updateStatus(`Loading GLB: ${(xhr.loaded / xhr.total * 100).toFixed(1)}%`); },
-            (err) => {
-              console.error('GLB load error callback:', err);
-              reject(err);
-            }
-          );
-        } catch (syncErr) {
-          console.error('Sync error in loader.load:', syncErr);
-          reject(syncErr);
-        }
-      }),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('Load timeout after 30s')), 30000))
-    ]);
-    console.log('GLB loaded:', gltf);
-    loadingText.textContent = `GLB loaded, parsing...`;
-    updateStatus('GLB loaded, parsing scene...');
-    currentModel = gltf.scene;
-    scene.add(currentModel);
-    console.log('Model added to scene');
-    
-    // Load parts JSON (use original model ID for parts)
-    console.log('Fetching parts JSON:', `/models/${encodedId}.json`);
-    loadingText.textContent = `Loading parts data...`;
-    updateStatus('Loading parts data...');
-    const partsResp = await fetch(`/models/${encodedId}.json`);
-    modelData = await partsResp.json();
-    console.log('Parts loaded:', modelData);
-    updateStatus('Parts loaded, finding interactive meshes...');
-    
-    // Find interactive meshes by matching names
-    interactiveMeshes = [];
-    currentModel.traverse(obj => {
-      if (obj.isMesh) {
-        for (const partDef of modelData.parts) {
-          const regex = new RegExp(partDef.match);
-          if (regex.test(obj.name) || regex.test(getFullPath(obj))) {
-            obj.userData.interactive = true;
-            obj.userData.partType = partDef.type;
-            obj.userData.motion = partDef.motion;
-            obj.userData.pivot = partDef.pivot;
-            obj.userData.originalPosition = obj.position.clone();
-            obj.userData.originalRotation = obj.rotation.clone();
-            obj.userData.originalScale = obj.scale.clone();
-            
-            // Store original material for highlight
-            obj.userData.originalMaterial = obj.material;
-            
-            interactiveMeshes.push(obj);
-            break;
-          }
-        }
+  });
+
+  geometries.forEach((geometry) => geometry.dispose());
+  materials.forEach((material) => material.dispose());
+  textures.forEach((texture) => texture.dispose());
+}
+
+function clearDebugHelpers() {
+  debugHelpers.forEach((helper) => {
+    scene.remove(helper);
+    if (helper.geometry) helper.geometry.dispose();
+    if (helper.material) helper.material.dispose();
+  });
+  debugHelpers = [];
+}
+
+function setupInteractiveParts(root, data) {
+  interactiveMeshes = [];
+  meshMeta = new WeakMap();
+  partStates = new WeakMap();
+  interactiveNodes = new Map();
+  hoveredMesh = null;
+  hideTooltip();
+  renderer.domElement.style.cursor = '';
+
+  const definitions = new Map(
+    (data.interactive || []).map((part) => [part.name, part]),
+  );
+
+  root.traverse((object) => {
+    if (!object.isMesh) return;
+
+    let node = object;
+    let definition = null;
+    while (node) {
+      if (definitions.has(node.name)) {
+        definition = definitions.get(node.name);
+        break;
       }
-    });
-    
-    // Center model
-    const box3 = new THREE.Box3().setFromObject(currentModel);
-    const center = box3.getCenter(new THREE.Vector3());
-    const size = box3.getSize(new THREE.Vector3());
-    console.log('Model bounds:', box3.min, box3.max, 'size:', size);
-    updateStatus('Model bounds calculated, centering...');
-    currentModel.position.sub(center);
-    controls.target.set(0, size.y * 0.1, 0);
-    
-    // Adjust camera distance based on model size
-    const maxDim = Math.max(size.x, size.y, size.z);
-    controls.minDistance = maxDim * 0.6;
-    controls.maxDistance = maxDim * 3;
-    camera.position.set(0, maxDim * 0.8, maxDim * 0.8);
-    
-    loadingEl.classList.add('hidden');
-    updateStatus('Model loaded successfully! ✓');
-    updateDebugPanel();
-    
-  } catch (err) {
-    console.error('Failed to load model:', err);
-    loadingText.textContent = `Failed to load model: ${err.message}`;
-    loadingEl.style.background = 'rgba(255,0,0,0.2)';
-    throw err;
-  }
-}
-
-function getFullPath(obj) {
-  let path = obj.name;
-  let parent = obj.parent;
-  while (parent) {
-    path = parent.name + '/' + path;
-    parent = parent.parent;
-  }
-  return path;
-}
-
-// Interaction handling
-function getIntersects(clientX, clientY) {
-  pointer.x = (clientX / window.innerWidth) * 2 - 1;
-  pointer.y = -(clientY / window.innerHeight) * 2 + 1;
-  raycaster.setFromCamera(pointer, camera);
-  return raycaster.intersectObjects(interactiveMeshes, true);
-}
-
-function onPointerDown(event) {
-  const intersects = getIntersects(event.clientX, event.clientY);
-  if (intersects.length === 0) return;
-  
-  const mesh = intersects[0].object;
-  const partType = mesh.userData.partType;
-  const motion = mesh.userData.motion;
-  
-  if (!motion) return;
-  
-  if (partType === 'key' || partType === 'button') {
-    pressKey(mesh, motion);
-  } else if (partType === 'encoder' || partType === 'pot') {
-    startDragKnob(mesh, motion, event);
-  } else if (partType === 'fader') {
-    startDragFader(mesh, motion, event);
-  }
-}
-
-function onPointerMove(event) {
-  if (isDraggingKnob && draggedMesh) {
-    dragKnob(draggedMesh, event);
-  }
-  updateTooltip(event);
-}
-
-function onPointerUp(event) {
-  if (isDraggingKnob) {
-    endDragKnob();
-  }
-}
-
-function pressKey(mesh, motion) {
-  const travel = (motion.travel_mm || 3.5) / 1000; // mm to meters
-  const duration = motion.duration || 0.08;
-  
-  gsap.to(mesh.position, {
-    y: mesh.userData.originalPosition.y - travel,
-    duration: duration,
-    ease: 'power2.out',
-    onComplete: () => {
-      gsap.to(mesh.position, {
-        y: mesh.userData.originalPosition.y,
-        duration: duration * 1.5,
-        ease: 'elastic.out(1, 0.5)'
-      });
+      node = node.parent;
     }
+    if (!definition) return;
+
+    const wasArray = Array.isArray(object.material);
+    const sourceMaterials = wasArray ? object.material : [object.material];
+    const materials = sourceMaterials.map((material) => material.clone());
+    object.material = wasArray ? materials : materials[0];
+
+    const baseEmissive = materials.map((material) => ({
+      color: material.emissive ? material.emissive.clone() : null,
+      intensity: material.emissiveIntensity ?? 1,
+    }));
+
+    meshMeta.set(object, { node, definition, materials, baseEmissive });
+
+    if (!partStates.has(node)) {
+      partStates.set(node, {
+        definition,
+        basePosition: node.position.clone(),
+        baseRotationY: node.rotation.y,
+      });
+      interactiveNodes.set(definition.name, node);
+    }
+
+    interactiveMeshes.push(object);
   });
 }
 
-function startDragKnob(mesh, motion, event) {
-  isDraggingKnob = true;
-  draggedMesh = mesh;
-  controls.enabled = false;
-  
-  // Calculate initial angle from pointer to mesh center
-  const rect = renderer.domElement.getBoundingClientRect();
-  const centerX = rect.left + rect.width / 2;
-  const centerY = rect.top + rect.height / 2;
-  
-  // Project mesh world position to screen
-  const worldPos = new THREE.Vector3();
-  mesh.getWorldPosition(worldPos);
-  const screenPos = worldPos.clone().project(camera);
-  const meshScreenX = (screenPos.x * 0.5 + 0.5) * rect.width + rect.left;
-  const meshScreenY = (-screenPos.y * 0.5 + 0.5) * rect.height + rect.top;
-  
-  dragStartAngle = Math.atan2(event.clientY - meshScreenY, event.clientX - meshScreenX);
-  dragStartPointer.set(event.clientX, event.clientY);
-  
-  // Visual feedback
-  highlightMesh(mesh, true);
+function setupModel(root, data) {
+  const box = centerModel(root);
+  const size = box.getSize(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z);
+
+  root.traverse((object) => {
+    if (!object.isMesh) return;
+    object.castShadow = true;
+    object.receiveShadow = true;
+    const objectMaterials = Array.isArray(object.material)
+      ? object.material
+      : [object.material];
+    objectMaterials.forEach((material) => {
+      if (!material) return;
+      if ('envMapIntensity' in material) material.envMapIntensity = 1.0;
+      material.needsUpdate = true;
+    });
+  });
+
+  setupInteractiveParts(root, data);
+  positionLightsAndShadows(size, maxDim);
+  frameModel(size);
+  updateDebugPanel();
+  setupDebugHelpers(maxDim);
+
+  console.info(
+    `[Macropad] ${data.model}: ${interactiveMeshes.length} interactive mesh(es), ` +
+      `bounds ${(size.x * 1000).toFixed(1)} × ${(size.y * 1000).toFixed(1)} × ` +
+      `${(size.z * 1000).toFixed(1)} mm`,
+  );
 }
 
-function dragKnob(mesh, event) {
-  const rect = renderer.domElement.getBoundingClientRect();
-  const worldPos = new THREE.Vector3();
-  mesh.getWorldPosition(worldPos);
-  const screenPos = worldPos.clone().project(camera);
-  const meshScreenX = (screenPos.x * 0.5 + 0.5) * rect.width + rect.left;
-  const meshScreenY = (-screenPos.y * 0.5 + 0.5) * rect.height + rect.top;
-  
-  const currentAngle = Math.atan2(event.clientY - meshScreenY, event.clientX - meshScreenX);
-  let deltaAngle = currentAngle - dragStartAngle;
-  
-  // Apply limits for pots
-  const motion = mesh.userData.motion;
-  if (motion.limit_deg) {
-    const [minDeg, maxDeg] = motion.limit_deg;
-    const currentRot = mesh.rotation.y;
-    const newRot = currentRot + deltaAngle;
-    const minRad = THREE.MathUtils.degToRad(minDeg);
-    const maxRad = THREE.MathUtils.degToRad(maxDeg);
-    // Clamp (simplified - just limit total rotation from original)
-    mesh.rotation.y = THREE.MathUtils.clamp(newRot, minRad, maxRad);
-  } else {
-    // Free rotation for encoders
-    mesh.rotation.y += deltaAngle;
-    
-    // Add detents for encoders
-    if (motion.detents) {
-      const detentAngle = Math.PI / 12; // 15 degrees
-      mesh.rotation.y = Math.round(mesh.rotation.y / detentAngle) * detentAngle;
+async function loadModel(modelId) {
+  if (!loader) throw new Error('GLTFLoader is not ready yet');
+  if (!MODELS.some((entry) => entry.id === modelId)) {
+    throw new Error(`Unknown model: ${modelId}`);
+  }
+
+  const token = ++loadToken;
+  const label = modelLabel(modelId);
+  clearError();
+  setLoading(true, `Loading ${label}…`);
+
+  try {
+    const encoded = encodeURIComponent(modelId);
+    const [gltf, data] = await Promise.all([
+      loader.loadAsync(`/models/${encoded}.glb`, (event) => {
+        if (token !== loadToken) return;
+        const percent =
+          event.total > 0
+            ? Math.min(100, Math.round((event.loaded / event.total) * 100))
+            : null;
+        setLoading(
+          true,
+          percent === null ? `Loading ${label}…` : `Loading ${label}… ${percent}%`,
+        );
+      }),
+      fetch(`/models/${encoded}.json`).then((response) => {
+        if (!response.ok) {
+          throw new Error(`Parts data missing (${response.status})`);
+        }
+        return response.json();
+      }),
+    ]);
+
+    if (token !== loadToken) {
+      disposeModel(gltf.scene);
+      return;
+    }
+
+    if (currentModel) {
+      cancelAllGestures();
+      scene.remove(currentModel);
+      disposeModel(currentModel);
+    }
+
+    currentModel = gltf.scene;
+    currentModelId = modelId;
+    modelData = data;
+    scene.add(currentModel);
+
+    setupModel(currentModel, data);
+    setLoading(false);
+  } catch (error) {
+    if (token !== loadToken) return;
+    setLoading(false);
+    showError(`Could not load ${label}: ${error.message || error}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Hover / highlight / tooltip
+// ---------------------------------------------------------------------------
+
+function setHovered(mesh) {
+  if (hoveredMesh === mesh) return;
+
+  if (hoveredMesh) {
+    const previous = meshMeta.get(hoveredMesh);
+    if (previous) {
+      previous.materials.forEach((material, index) => {
+        if (!material.emissive) return;
+        const base = previous.baseEmissive[index];
+        if (base.color) material.emissive.copy(base.color);
+        material.emissiveIntensity = base.intensity;
+      });
     }
   }
-  
-  dragStartAngle = currentAngle;
-}
 
-function endDragKnob() {
-  isDraggingKnob = false;
-  controls.enabled = true;
-  if (draggedMesh) {
-    highlightMesh(draggedMesh, false);
-    draggedMesh = null;
-  }
-}
+  hoveredMesh = mesh;
 
-function startDragFader(mesh, motion, event) {
-  isDraggingKnob = true;
-  draggedMesh = mesh;
-  controls.enabled = false;
-  highlightMesh(mesh, true);
-}
-
-function dragFader(mesh, event) {
-  // Simplified: just move along Y based on pointer delta
-  const deltaY = event.clientY - dragStartPointer.y;
-  const travel = (mesh.userData.motion.travel_mm || 60) / 1000;
-  const newY = mesh.userData.originalPosition.y - THREE.MathUtils.clamp(deltaY * 0.001, 0, travel);
-  mesh.position.y = newY;
-}
-
-function highlightMesh(mesh, on) {
-  if (on) {
-    mesh.userData.highlightMaterial = mesh.userData.highlightMaterial || 
-      new THREE.MeshStandardMaterial({
-        color: 0x4ade80,
-        emissive: 0x4ade80,
-        emissiveIntensity: 0.5,
-        metalness: 0,
-        roughness: 0.5,
-        transparent: true,
-        opacity: 0.8
+  if (mesh) {
+    const meta = meshMeta.get(mesh);
+    if (meta) {
+      meta.materials.forEach((material) => {
+        if (!material.emissive) return;
+        material.emissive.setHex(0x4ade80);
+        material.emissiveIntensity = 0.45;
       });
-    mesh.material = mesh.userData.highlightMaterial;
+      renderer.domElement.style.cursor = 'pointer';
+      return;
+    }
+  }
+
+  renderer.domElement.style.cursor = '';
+}
+
+function hideTooltip() {
+  tooltip.classList.remove('visible');
+}
+
+function showTooltip(mesh, event) {
+  const meta = meshMeta.get(mesh);
+  if (!meta) return;
+
+  const definition = meta.definition;
+  tooltip.innerHTML =
+    `<div class="type">${definition.type}</div>` +
+    `<div>${definition.name}</div>` +
+    `<div class="name">${definition.originalName || ''}</div>`;
+  tooltip.classList.add('visible');
+
+  const margin = 14;
+  const width = 180;
+  const left = Math.min(event.clientX + 16, window.innerWidth - width - margin);
+  const top = Math.min(event.clientY + 16, window.innerHeight - 80);
+  tooltip.style.left = `${Math.max(margin, left)}px`;
+  tooltip.style.top = `${Math.max(margin, top)}px`;
+}
+
+function pickAt(clientX, clientY) {
+  if (!interactiveMeshes.length) return null;
+
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+
+  const hits = raycaster.intersectObjects(interactiveMeshes, false);
+  if (!hits.length) return null;
+  return { mesh: hits[0].object, meta: meshMeta.get(hits[0].object) };
+}
+
+function updateHover(event) {
+  if (gestures.size) return;
+
+  const hit = pickAt(event.clientX, event.clientY);
+  if (hit) {
+    setHovered(hit.mesh);
+    showTooltip(hit.mesh, event);
   } else {
-    mesh.material = mesh.userData.originalMaterial;
+    setHovered(null);
+    hideTooltip();
   }
 }
 
-function updateTooltip(event) {
-  const intersects = getIntersects(event.clientX, event.clientY);
-  if (intersects.length > 0) {
-    const mesh = intersects[0].object;
-    tooltip.textContent = `${mesh.userData.partType}: ${mesh.name}`;
-    tooltip.style.left = event.clientX + 16 + 'px';
-    tooltip.style.top = event.clientY + 16 + 'px';
-    tooltip.classList.add('visible');
-  } else {
-    tooltip.classList.remove('visible');
+// ---------------------------------------------------------------------------
+// Interaction
+// ---------------------------------------------------------------------------
+
+function pressKey(node, state) {
+  const { axis, sign } = axisFromMotion(state.definition.motion);
+  const travel = mmToMeters(state.definition.motion?.travel_mm, 3.5);
+  const duration = state.definition.motion?.duration ?? 0.08;
+
+  gsap.killTweensOf(node.position);
+  gsap.to(node.position, {
+    [axis]: state.basePosition[axis] + sign * travel,
+    duration,
+    ease: 'power3.out',
+  });
+}
+
+function releaseKey(node, state) {
+  const { axis } = axisFromMotion(state.definition.motion);
+
+  gsap.killTweensOf(node.position);
+  gsap.to(node.position, {
+    [axis]: state.basePosition[axis],
+    duration: 0.16,
+    ease: 'back.out(2.2)',
+  });
+}
+
+function startGesture(mesh, meta, event) {
+  const state = partStates.get(meta.node);
+  if (!state) return;
+
+  const type = meta.definition.type;
+  const common = {
+    pointerId: event.pointerId,
+    node: meta.node,
+    state,
+    type,
+  };
+
+  if (type === 'key' || type === 'button') {
+    pressKey(meta.node, state);
+    gestures.set(event.pointerId, { ...common, kind: 'key' });
+    return;
+  }
+
+  if (type === 'encoder' || type === 'pot') {
+    const center = projectNodeToScreen(meta.node);
+    const angle = Math.atan2(event.clientY - center.y, event.clientX - center.x);
+    gestures.set(event.pointerId, {
+      ...common,
+      kind: 'knob',
+      center,
+      lastAngle: angle,
+      offset: 0,
+    });
+    return;
+  }
+
+  if (type === 'fader') {
+    const { axis } = axisFromMotion(meta.definition.motion);
+    const localAxis = new THREE.Vector3(
+      axis === 'x' ? 1 : 0,
+      axis === 'y' ? 1 : 0,
+      axis === 'z' ? 1 : 0,
+    );
+    const { dir, worldPerPixel } = screenDirection(meta.node, localAxis);
+    gestures.set(event.pointerId, {
+      ...common,
+      kind: 'fader',
+      startX: event.clientX,
+      startY: event.clientY,
+      dir,
+      worldPerPixel,
+      maxOffset: mmToMeters(meta.definition.motion?.travel_mm, 60) / 2,
+    });
   }
 }
 
-// Event listeners
-renderer.domElement.addEventListener('pointerdown', onPointerDown);
-renderer.domElement.addEventListener('pointermove', onPointerMove);
-renderer.domElement.addEventListener('pointerup', onPointerUp);
-renderer.domElement.addEventListener('pointerleave', onPointerUp);
-renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+function updateGesture(event) {
+  const gesture = gestures.get(event.pointerId);
+  if (!gesture) return;
 
-modelSelect.addEventListener('change', () => loadModel(modelSelect.value));
+  const { node, state } = gesture;
+
+  if (gesture.kind === 'knob') {
+    const angle = Math.atan2(
+      event.clientY - gesture.center.y,
+      event.clientX - gesture.center.x,
+    );
+    let delta = angle - gesture.lastAngle;
+    delta = Math.atan2(Math.sin(delta), Math.cos(delta));
+    gesture.lastAngle = angle;
+
+    // Screen-space angle grows clockwise; three.js +Y rotation is CCW seen
+    // from above, so subtract to make the knob follow the pointer.
+    gesture.offset -= delta;
+
+    let offset = gesture.offset;
+    const motion = gesture.state.definition.motion || {};
+    const limits = motion.limit_deg;
+
+    if (gesture.type === 'pot' && Array.isArray(limits)) {
+      const range = (limits[1] - limits[0]) * DEG2RAD;
+      offset = THREE.MathUtils.clamp(offset, -range / 2, range / 2);
+      gesture.offset = offset;
+    } else if (motion.detents) {
+      const step = (motion.detent_deg ?? 15) * DEG2RAD;
+      offset = Math.round(offset / step) * step;
+    }
+
+    node.rotation.y = state.baseRotationY + offset;
+    return;
+  }
+
+  if (gesture.kind === 'fader') {
+    const { axis, sign } = axisFromMotion(state.definition.motion);
+    const along =
+      (event.clientX - gesture.startX) * gesture.dir.x +
+      (event.clientY - gesture.startY) * gesture.dir.y;
+    const offset = THREE.MathUtils.clamp(
+      along * gesture.worldPerPixel,
+      -gesture.maxOffset,
+      gesture.maxOffset,
+    );
+
+    node.position[axis] = state.basePosition[axis] + sign * offset;
+  }
+}
+
+function finishGesture(event) {
+  const gesture = gestures.get(event.pointerId);
+  if (!gesture) return;
+
+  if (gesture.kind === 'key') {
+    releaseKey(gesture.node, gesture.state);
+  }
+
+  gestures.delete(event.pointerId);
+  if (!gestures.size) controls.enabled = true;
+
+  try {
+    renderer.domElement.releasePointerCapture(event.pointerId);
+  } catch {
+    // Pointer capture may already have been released.
+  }
+
+  if (!gestures.size) {
+    const hit = pickAt(event.clientX, event.clientY);
+    setHovered(hit ? hit.mesh : null);
+    if (hit) showTooltip(hit.mesh, event);
+    else hideTooltip();
+  }
+}
+
+function cancelAllGestures() {
+  gestures.forEach((gesture) => {
+    if (gesture.kind === 'key') releaseKey(gesture.node, gesture.state);
+  });
+  gestures.clear();
+  controls.enabled = true;
+  setHovered(null);
+  hideTooltip();
+}
+
+function onPointerDown(event) {
+  if (event.target !== renderer.domElement) return;
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+
+  const hit = pickAt(event.clientX, event.clientY);
+  if (!hit) return;
+
+  event.preventDefault();
+  event.stopPropagation();
+
+  controls.enabled = false;
+  try {
+    renderer.domElement.setPointerCapture(event.pointerId);
+  } catch {
+    // Ignore browsers that do not allow capture here.
+  }
+
+  hideTooltip();
+  setHovered(hit.mesh);
+  startGesture(hit.mesh, hit.meta, event);
+}
+
+function onPointerMove(event) {
+  if (gestures.has(event.pointerId)) {
+    updateGesture(event);
+    return;
+  }
+
+  if (event.target === renderer.domElement) {
+    updateHover(event);
+  }
+}
+
+function onPointerUp(event) {
+  finishGesture(event);
+}
+
+window.addEventListener('pointerdown', onPointerDown, true);
+window.addEventListener('pointermove', onPointerMove);
+window.addEventListener('pointerup', onPointerUp);
+window.addEventListener('pointercancel', onPointerUp);
+window.addEventListener('blur', cancelAllGestures);
+
+// ---------------------------------------------------------------------------
+// Debug panel / helpers
+// ---------------------------------------------------------------------------
+
+function updateDebugPanel() {
+  if (!debugParts) return;
+  debugParts.innerHTML = '';
+  if (!modelData) return;
+
+  (modelData.interactive || []).forEach((definition) => {
+    const row = document.createElement('div');
+    row.className = `part${definition.type === 'key' ? ' key' : ''}`;
+
+    const name = document.createElement('span');
+    name.textContent = definition.name;
+    const badge = document.createElement('span');
+    badge.className = 'badge';
+    badge.textContent = definition.type;
+
+    row.append(name, badge);
+    if (definition.type === 'key') {
+      row.addEventListener('click', () => {
+        const node = interactiveNodes.get(definition.name);
+        const state = node ? partStates.get(node) : null;
+        if (!node || !state) return;
+        pressKey(node, state);
+        window.setTimeout(() => releaseKey(node, state), 140);
+      });
+    }
+    debugParts.appendChild(row);
+  });
+}
+
+function setupDebugHelpers(maxDim) {
+  clearDebugHelpers();
+  if (!DEBUG) return;
+
+  debugPanel.classList.add('visible');
+  debugToggle.classList.add('active');
+
+  const axes = new THREE.AxesHelper(maxDim * 0.7);
+  scene.add(axes);
+  debugHelpers.push(axes);
+
+  const markerGeometry = new THREE.SphereGeometry(maxDim * 0.007, 10, 10);
+  const markerMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffd166,
+    depthTest: false,
+    transparent: true,
+    opacity: 0.95,
+  });
+
+  interactiveNodes.forEach((node) => {
+    const marker = new THREE.Mesh(markerGeometry, markerMaterial);
+    const world = new THREE.Vector3();
+    node.getWorldPosition(world);
+    marker.position.copy(world);
+    marker.renderOrder = 10;
+    scene.add(marker);
+    debugHelpers.push(marker);
+  });
+}
 
 debugToggle.addEventListener('click', () => {
   debugPanel.classList.toggle('visible');
   debugToggle.classList.toggle('active');
 });
 
-function updateDebugPanel() {
-  if (!modelData || !currentModel) return;
-  debugModelName.textContent = modelData.model;
-  debugParts.innerHTML = '';
-  
-  interactiveMeshes.forEach(mesh => {
-    const div = document.createElement('div');
-    div.className = 'part interactive';
-    div.textContent = `${mesh.userData.partType} | ${mesh.name} | pos: ${mesh.position.y.toFixed(4)} rot: ${mesh.rotation.y.toFixed(4)}`;
-    div.onclick = () => {
-      if (mesh.userData.partType === 'key') pressKey(mesh, mesh.userData.motion);
-    };
-    debugParts.appendChild(div);
-  });
-}
+// ---------------------------------------------------------------------------
+// UI wiring / resize / loop
+// ---------------------------------------------------------------------------
 
-// Resize
+MODELS.forEach((model) => {
+  const option = document.createElement('option');
+  option.value = model.id;
+  option.textContent = `${model.name} — ${model.detail}`;
+  modelSelector.appendChild(option);
+});
+modelSelector.value = MODELS[0].id;
+
+modelSelector.addEventListener('change', () => {
+  loadModel(modelSelector.value).catch((error) => showError(error));
+});
+
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-let frameCount = 0;
-
-// Animation loop
 function animate() {
-  requestAnimationFrame(animate);
   controls.update();
   renderer.render(scene, camera);
-  frameCount++;
-  if (frameCounter) frameCounter.textContent = `Frame: ${frameCount}`;
-  if (frameCount % 60 === 0) {
-    console.log('Frame:', frameCount, 'Camera:', camera.position);
+}
+
+renderer.setAnimationLoop(animate);
+
+async function init() {
+  if (!MeshoptDecoder || MeshoptDecoder.supported === false) {
+    showError(
+      'Meshopt decoder is not supported in this browser. WebAssembly is required.',
+    );
+    return;
+  }
+
+  try {
+    await MeshoptDecoder.ready;
+  } catch (error) {
+    showError(`Could not initialise the Meshopt decoder: ${error}`);
+    return;
+  }
+
+  loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+
+  try {
+    await loadModel(MODELS[0].id);
+  } catch (error) {
+    showError(error);
+  }
+
+  if (DEBUG) {
+    window.__macropad = {
+      scene,
+      camera,
+      controls,
+      renderer,
+      loadModel,
+      get model() {
+        return currentModel;
+      },
+      get modelId() {
+        return currentModelId;
+      },
+      get interactiveMeshes() {
+        return interactiveMeshes;
+      },
+    };
   }
 }
 
-// Start
-loadModel(MODELS[0].id).catch(err => {
-  console.error('Initial model load failed:', err);
-  updateStatus('Initial load failed, but continuing...');
-});
-modelSelect.value = MODELS[0].id;
-animate();
+init();

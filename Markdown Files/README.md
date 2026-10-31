@@ -5,7 +5,7 @@ A static website showcasing Fusion 360 macropad assemblies as interactive 3D mod
 ## Features
 
 - **4 Macropad models** with different configurations:
-  - Macropad 1: 12 keys
+  - Macropad 1: 16 keys
   - Macropad 2: 12 keys + 4 encoders (top row)
   - Macropad 3: 12 keys + 4 potentiometers (bottom row)
   - Macropad 5: 4 encoders (top row) + 3 faders
@@ -36,11 +36,16 @@ npm run build
 
 The `pipeline/` folder contains scripts to process Fusion 360 exports:
 
+> Export each assembly from Fusion 360 as **FBX (binary)** into `Models/` first.
+> `Models/` is git-ignored because the source exports are large and user-owned;
+> only the processed GLBs in `public/models/` and `dist/models/` are committed.
+
 ```
 Models/                 # Input: FBX exports from Fusion 360 (read-only)
 pipeline/
   inspect.py           # Blender headless: dump hierarchy, detect units/pivots
-  process.py           # Blender headless: set pivots, merge static, apply materials, export GLB
+  process.py           # Blender headless: set pivots, name parts, merge static, export GLB
+  optimize.sh          # Safe meshopt optimisation (keeps every node separate)
   parts/*.json         # Per-model part table (interactive parts, pivots, motion)
   materials.json       # Material mappings
 reports/               # Hierarchy reports, manifests, preview images
@@ -62,7 +67,10 @@ blender --background --python pipeline/process.py -- "Macropad 1 Assembly"
 
 ### Phase 3: Optimize
 ```bash
-npx gltf-transform optimize public/models/*.glb --compress meshopt --simplify --simplify-ratio 0.5
+./pipeline/optimize.sh "Macropad 1 Assembly"
+# dedup + prune + meshopt; keeps all Key_/Enc_/Pot_/Fader_ nodes intact.
+# Do NOT use `gltf-transform optimize` with default options: it flattens the
+# scene and joins named meshes, which breaks every interaction.
 ```
 
 ### Phase 4: Website
