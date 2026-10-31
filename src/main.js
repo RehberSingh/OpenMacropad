@@ -25,6 +25,7 @@ const modelSelector = document.getElementById('model-selector');
 const prevModelBtn = document.getElementById('prev-model');
 const explodeToggleBtn = document.getElementById('explode-toggle');
 const nextModelBtn = document.getElementById('next-model');
+const moduleDotBtns = Array.from(document.querySelectorAll('.module-dot'));
 const layerCalloutsEl = document.getElementById('layer-callouts');
 const loadingEl = document.getElementById('loading');
 const loadingBar = document.getElementById('loading-bar');
@@ -1062,6 +1063,12 @@ function activateModelRecord(record) {
   interactiveNodes = record.interactiveNodes;
   if (modelSelector) modelSelector.value = record.id;
 
+  moduleDotBtns.forEach((btn, idx) => {
+    const isActive = idx === record.index;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+  });
+
   updateExplodeButtonUI(record);
   positionLightsAndShadows(record.size, record.maxDim);
   updateDebugPanel();
@@ -2011,6 +2018,14 @@ if (explodeToggleBtn) {
 if (nextModelBtn) {
   nextModelBtn.addEventListener('click', () => stepModel(1));
 }
+moduleDotBtns.forEach((btn, idx) => {
+  btn.addEventListener('click', () => {
+    const model = MODELS[idx];
+    if (!model || idx === currentModelIndex) return;
+    const dir = idx > currentModelIndex ? 1 : -1;
+    loadModel(model.id, dir).catch((error) => showError(error));
+  });
+});
 
 window.addEventListener('keydown', (event) => {
   if (event.key === 'ArrowRight') {
