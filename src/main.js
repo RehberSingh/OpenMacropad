@@ -162,56 +162,6 @@ MODELS.forEach(m => {
   modelSelect.appendChild(opt);
 });
 
-// Lighting
-const roomEnv = new RoomEnvironment(renderer);
-const pmremGenerator = new THREE.PMREMGenerator(renderer);
-scene.environment = pmremGenerator.fromScene(roomEnv).texture;
-
-const keyLight = new THREE.DirectionalLight(0xffffff, 2);
-keyLight.position.set(0.3, 0.5, 0.3);
-keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(1024, 1024);
-keyLight.shadow.camera.near = 0.1;
-keyLight.shadow.camera.far = 1;
-keyLight.shadow.camera.left = -0.3;
-keyLight.shadow.camera.right = 0.3;
-keyLight.shadow.camera.top = 0.3;
-keyLight.shadow.camera.bottom = -0.3;
-scene.add(keyLight);
-
-const fillLight = new THREE.DirectionalLight(0xffffff, 0.5);
-fillLight.position.set(-0.3, 0.3, -0.3);
-scene.add(fillLight);
-
-// Contact shadow
-const contactShadow = new THREE.Mesh(
-  new THREE.PlaneGeometry(0.5, 0.5),
-  new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.15, depthWrite: false })
-);
-contactShadow.rotation.x = -Math.PI / 2;
-contactShadow.position.y = -0.001;
-scene.add(contactShadow);
-
-GLTFLoader.setMeshoptDecoder(MeshoptDecoder);
-
-const loader = new GLTFLoader();
-const modelSelect = document.getElementById('model-selector');
-const loadingEl = document.getElementById('loading');
-const loadingText = document.getElementById('loading-text');
-const debugToggle = document.getElementById('debug-toggle');
-const debugPanel = document.getElementById('debug-panel');
-const debugModelName = document.getElementById('debug-model-name');
-const debugParts = document.getElementById('debug-parts');
-const tooltip = document.getElementById('tooltip');
-
-// Populate model selector
-MODELS.forEach(m => {
-  const opt = document.createElement('option');
-  opt.value = m.id;
-  opt.textContent = m.name;
-  modelSelect.appendChild(opt);
-});
-
 async function loadModel(modelId) {
   loadingEl.classList.remove('hidden');
   loadingText.textContent = `Loading ${modelId}...`;
@@ -562,7 +512,6 @@ window.addEventListener('resize', () => {
 });
 
 let frameCount = 0;
-const frameCounter = document.getElementById('frame-counter');
 
 // Animation loop
 function animate() {
