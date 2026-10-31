@@ -408,6 +408,7 @@ function updateCameraPresetUI(view) {
 }
 
 function setCameraPreset(view = 'hero', animate = true) {
+  preExplodeCameraState = null;
   updateCameraPresetUI(view);
   const record = loadedModels.get(currentModelId);
   if (!record) return;
@@ -984,36 +985,49 @@ const EXPLODE_OFFSETS_M = {
   controls: { x: 0.022, y: 0.046, z: 0.004 },
 };
 
+const EXPLODED_CAMERA_DIR = new THREE.Vector3(0.68, 0.41, 0.61).normalize();
+let preExplodeCameraState = null;
+
 const LAYER_CALLOUT_DEFS = [
   {
     key: 'controls',
     label: 'Keycaps',
-    side: 'right',
-    anchorLocal: new THREE.Vector3(0.08, 0.0235, -0.036),
+    side: 'left',
+    anchorLocal: new THREE.Vector3(-0.048, 0.024, -0.038),
+    elbowX: -58,
+    elbowY: -26,
   },
   {
     key: 'faceplate',
     label: 'Faceplate',
     side: 'left',
-    anchorLocal: new THREE.Vector3(0.005, 0.0165, -0.048),
-  },
-  {
-    key: 'switches',
-    label: 'Outemu Switches',
-    side: 'right',
-    anchorLocal: new THREE.Vector3(0.08, 0.0155, -0.052),
+    anchorLocal: new THREE.Vector3(-0.058, 0.016, 0.002),
+    elbowX: -60,
+    elbowY: -22,
   },
   {
     key: 'pcb',
     label: 'Internal PCB',
     side: 'left',
-    anchorLocal: new THREE.Vector3(0.005, 0.0078, -0.052),
+    anchorLocal: new THREE.Vector3(-0.052, 0.006, 0.036),
+    elbowX: -62,
+    elbowY: -20,
+  },
+  {
+    key: 'switches',
+    label: 'Outemu Switches',
+    side: 'right',
+    anchorLocal: new THREE.Vector3(0.056, 0.012, -0.028),
+    elbowX: 58,
+    elbowY: -24,
   },
   {
     key: 'baseCase',
     label: 'Base Case',
     side: 'right',
-    anchorLocal: new THREE.Vector3(0.088, 0.0085, -0.048),
+    anchorLocal: new THREE.Vector3(0.062, -0.012, 0.022),
+    elbowX: 60,
+    elbowY: -20,
   },
 ];
 
@@ -1189,8 +1203,7 @@ function updateLayerCalloutsPositions() {
   const labels = MODEL_LAYER_LABELS[record.id] || {};
   const rect = renderer.domElement.getBoundingClientRect();
   const isMobile = window.innerWidth <= 720;
-  const elbowX = isMobile ? 16 : 24;
-  const elbowY = isMobile ? -15 : -20;
+  const mobileScale = isMobile ? 0.65 : 1.0;
   const worldPt = new THREE.Vector3();
 
   calloutDomItems.forEach(({ def, el, path, shelf }) => {
@@ -1204,8 +1217,15 @@ function updateLayerCalloutsPositions() {
 
     const sx = rect.left + (worldPt.x * 0.5 + 0.5) * rect.width;
     const sy = rect.top + (-worldPt.y * 0.5 + 0.5) * rect.height;
-    const sign = def.side === 'right' ? 1 : -1;
-    path.setAttribute('d', `M 0 0 L ${sign * elbowX} ${elbowY}`);
+
+    const ex = Math.round(def.elbowX * mobileScale);
+    const ey = Math.round(def.elbowY * mobileScale);
+    const shelfOffsetX = Math.abs(ex);
+
+    el.style.setProperty('--shelf-offset-x', `${shelfOffsetX}px`);
+    el.style.setProperty('--shelf-offset-y', `${ey}px`);
+
+    path.setAttribute('d', `M 0 0 L ${ex} ${ey}`);
     el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
   });
 }
@@ -1290,20 +1310,37 @@ function setRecordExploded(record, exploded, animate = true) {
 
   if (changed && record.id === currentModelId) {
     syncUrlHash();
-    const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
-    const zoomFactor = aspect < 1 ? 1.32 : 1.22;
-    const camOffset = camera.position.clone().sub(controls.target);
-    const dist = camOffset.length();
-    if (dist > 1e-5) {
-      const targetDist = THREE.MathUtils.clamp(
-        record.isExploded ? dist * zoomFactor : dist / zoomFactor,
+
+    if (record.isExploded) {
+      if (!preExplodeCameraState) {
+        preExplodeCameraState = {
+          position: camera.position.clone(),
+          target: controls.target.clone(),
+          preset: currentCameraPreset,
+        };
+      }
+
+      const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+      const maxDim = Math.max(record.size.x, record.size.y, record.size.z);
+      const fovRad = (camera.fov * Math.PI) / 180;
+      const fitDistance = maxDim / 2 / Math.tan(fovRad / 2);
+      const mobileZoomOut = aspect < 0.75 ? 1.48 : aspect < 1.0 ? 1.3 : 1.0;
+      const explodedDistance = THREE.MathUtils.clamp(
+        fitDistance * 1.68 * mobileZoomOut * (aspect < 1 ? 1.34 : 1.24),
         controls.minDistance,
         controls.maxDistance,
       );
-      const targetCamPos = controls.target
-        .clone()
-        .addScaledVector(camOffset.normalize(), targetDist);
+
+      const targetCamPos = new THREE.Vector3().addScaledVector(
+        EXPLODED_CAMERA_DIR,
+        explodedDistance,
+      );
+      const targetControlsTarget = new THREE.Vector3(0, 0, 0);
+
+      updateCameraPresetUI('');
+
       gsap.killTweensOf(camera.position);
+      gsap.killTweensOf(controls.target);
       if (animate) {
         gsap.to(camera.position, {
           x: targetCamPos.x,
@@ -1311,10 +1348,57 @@ function setRecordExploded(record, exploded, animate = true) {
           z: targetCamPos.z,
           duration: 0.76,
           ease: 'power3.inOut',
+          onUpdate: () => controls.update(),
+        });
+        gsap.to(controls.target, {
+          x: targetControlsTarget.x,
+          y: targetControlsTarget.y,
+          z: targetControlsTarget.z,
+          duration: 0.76,
+          ease: 'power3.inOut',
         });
       } else {
         camera.position.copy(targetCamPos);
+        controls.target.copy(targetControlsTarget);
+        controls.update();
       }
+    } else {
+      const returnPos =
+        preExplodeCameraState?.position ||
+        computeCameraPresetState('hero', record.size, false).position;
+      const returnTarget =
+        preExplodeCameraState?.target ||
+        computeCameraPresetState('hero', record.size, false).target;
+      const returnPreset = preExplodeCameraState?.preset || 'hero';
+
+      gsap.killTweensOf(camera.position);
+      gsap.killTweensOf(controls.target);
+      if (animate) {
+        gsap.to(camera.position, {
+          x: returnPos.x,
+          y: returnPos.y,
+          z: returnPos.z,
+          duration: 0.76,
+          ease: 'power3.inOut',
+          onUpdate: () => controls.update(),
+        });
+        gsap.to(controls.target, {
+          x: returnTarget.x,
+          y: returnTarget.y,
+          z: returnTarget.z,
+          duration: 0.76,
+          ease: 'power3.inOut',
+          onComplete: () => {
+            updateCameraPresetUI(returnPreset);
+          },
+        });
+      } else {
+        camera.position.copy(returnPos);
+        controls.target.copy(returnTarget);
+        controls.update();
+        updateCameraPresetUI(returnPreset);
+      }
+      preExplodeCameraState = null;
     }
 
     const baseShadowW = record.size.x * 1.85;
@@ -1410,6 +1494,7 @@ async function loadModel(modelId, direction = 0) {
   }
 
   cancelAllGestures();
+  preExplodeCameraState = null;
 
   const previousRecord = loadedModels.get(currentModelId);
   if (previousRecord?.isExploded) {
