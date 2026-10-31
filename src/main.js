@@ -1490,10 +1490,22 @@ function playSwitchSound(definition, phase) {
 
 let lastDetentSoundTime = 0;
 
+function triggerHaptic(durationMs = 6) {
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    try {
+      navigator.vibrate(durationMs);
+    } catch {
+      // Ignore on unsupported browsers / policies
+    }
+  }
+}
+
 function playEncoderDetentSound(definition, stepDir = 1) {
   const perfNow = performance.now();
   if (perfNow - lastDetentSoundTime < 16) return;
   lastDetentSoundTime = perfNow;
+
+  triggerHaptic(5);
 
   const ctx = ensureAudioContext();
   if (!ctx) return;
@@ -1537,6 +1549,8 @@ function playEndStopSound() {
   if (perfNow - lastEndStopSoundTime < 90) return;
   lastEndStopSoundTime = perfNow;
 
+  triggerHaptic(7);
+
   const ctx = ensureAudioContext();
   if (!ctx) return;
 
@@ -1578,6 +1592,7 @@ function executeKeyReturn(node, state) {
   }
   gsap.killTweensOf(node.position);
 
+  triggerHaptic(4);
   playSwitchSound(state.definition, 'up');
 
   const hoveredNode = hoveredMesh ? meshMeta.get(hoveredMesh)?.node : null;
@@ -1608,6 +1623,7 @@ function pressKey(node, state) {
   state.releaseQueued = false;
 
   setNodeHighlight(node, 0.42);
+  triggerHaptic(isClicky ? 8 : 6);
   playSwitchSound(state.definition, 'down');
 
   const tl = gsap.timeline({
