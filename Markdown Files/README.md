@@ -1,0 +1,91 @@
+# Macropad 3D Interactive Viewer
+
+A static website showcasing Fusion 360 macropad assemblies as interactive 3D models using three.js.
+
+## Features
+
+- **4 Macropad models** with different configurations:
+  - Macropad 1: 12 keys
+  - Macropad 2: 12 keys + 4 encoders (top row)
+  - Macropad 3: 12 keys + 4 potentiometers (bottom row)
+  - Macropad 5: 4 encoders (top row) + 3 faders
+- **Realistic interactions**:
+  - Keys: Press down with spring-back animation (MX switch travel ~3.5mm)
+  - Encoders: Infinite rotation with detents (15° steps)
+  - Potentiometers: Limited 0-270° rotation
+  - Faders: 60mm linear travel
+- **Mouse & touch support** - works on desktop and mobile
+- **Orbit controls** - pan, zoom, rotate camera
+- **Debug mode** - `?debug` shows part names, pivots, axes
+
+## Quick Start
+
+```bash
+# Install dependencies
+npm install
+
+# Development server
+npm run dev
+
+# Production build
+npm run build
+# Output in dist/
+```
+
+## Pipeline (for developers)
+
+The `pipeline/` folder contains scripts to process Fusion 360 exports:
+
+```
+Models/                 # Input: FBX exports from Fusion 360 (read-only)
+pipeline/
+  inspect.py           # Blender headless: dump hierarchy, detect units/pivots
+  process.py           # Blender headless: set pivots, merge static, apply materials, export GLB
+  parts/*.json         # Per-model part table (interactive parts, pivots, motion)
+  materials.json       # Material mappings
+reports/               # Hierarchy reports, manifests, preview images
+public/models/         # Output GLB + parts JSON for website
+src/                   # Three.js viewer
+```
+
+### Phase 1: Inspect
+```bash
+blender --background --python pipeline/inspect.py -- "Models/Macropad 1 Assembly.fbx"
+# Outputs: reports/*.hierarchy.json, pipeline/parts/*.json (draft)
+```
+
+### Phase 2: Process
+```bash
+blender --background --python pipeline/process.py -- "Macropad 1 Assembly"
+# Outputs: public/models/*.glb, reports/*.manifest.json, reports/previews/*.png
+```
+
+### Phase 3: Optimize
+```bash
+npx gltf-transform optimize public/models/*.glb --compress meshopt --simplify --simplify-ratio 0.5
+```
+
+### Phase 4: Website
+```bash
+npm run dev   # Development
+npm run build # Production (outputs to dist/)
+```
+
+## Deployment
+
+Deploy the `dist/` folder to any static hosting:
+- GitHub Pages
+- Netlify
+- Cloudflare Pages
+- Vercel
+- Any web server
+
+## Requirements
+
+- **Blender** (for pipeline): `brew install --cask blender`
+- **Node.js** (for website): `brew install node`
+- **gltf-transform** (for optimization): `npm install -g @gltf-transform/cli`
+
+## License
+
+MIT
