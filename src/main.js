@@ -246,10 +246,9 @@ function applyStudioTheme(dark, animate = true) {
 }
 
 const savedTheme = localStorage.getItem('macropad-theme');
-const prefersDark =
-  savedTheme === 'dark' ||
-  (!savedTheme && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
-applyStudioTheme(prefersDark, false);
+// Default is light mode unless user previously clicked dark mode
+const isInitialDark = savedTheme === 'dark';
+applyStudioTheme(isInitialDark, false);
 
 // ---------------------------------------------------------------------------
 // State

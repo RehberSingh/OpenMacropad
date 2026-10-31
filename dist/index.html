@@ -173,6 +173,12 @@
       border-color: var(--text);
     }
 
+    .nav-arrow.active:hover {
+      background: var(--text);
+      color: var(--bg-center);
+      border-color: var(--text);
+    }
+
     .nav-arrow.hidden {
       display: none;
     }
@@ -452,6 +458,11 @@
       color: var(--bg-center);
     }
 
+    .preset-btn.active:hover {
+      background: var(--text);
+      color: var(--bg-center);
+    }
+
     #theme-toggle {
       position: absolute;
       top: 24px;
@@ -575,11 +586,60 @@
     }
 
     [data-theme="dark"] .preset-btn {
-      color: rgba(244, 244, 245, 0.52);
+      color: rgba(244, 244, 245, 0.6);
     }
 
     [data-theme="dark"] .preset-btn:hover {
       color: #ffffff;
+    }
+
+    [data-theme="dark"] .preset-btn.active {
+      background: #ffffff;
+      color: #121215 !important;
+    }
+
+    [data-theme="dark"] .preset-btn.active:hover {
+      background: #ffffff;
+      color: #121215 !important;
+    }
+
+    [data-theme="dark"] .nav-arrow {
+      border-color: rgba(255, 255, 255, 0.12);
+      background: rgba(26, 26, 30, 0.82);
+      color: #f4f4f5;
+    }
+
+    [data-theme="dark"] .nav-arrow:hover,
+    [data-theme="dark"] .nav-arrow:focus-visible {
+      border-color: rgba(255, 255, 255, 0.28);
+      background: rgba(44, 44, 52, 0.94);
+      color: #ffffff;
+      box-shadow:
+        0 6px 22px rgba(0, 0, 0, 0.4),
+        0 1px 3px rgba(0, 0, 0, 0.2);
+    }
+
+    [data-theme="dark"] .nav-arrow.active {
+      background: #ffffff;
+      color: #121215;
+      border-color: #ffffff;
+    }
+
+    [data-theme="dark"] .nav-arrow.active:hover {
+      background: #ffffff;
+      color: #121215;
+    }
+
+    [data-theme="dark"] #theme-toggle {
+      border-color: rgba(255, 255, 255, 0.12);
+      background: rgba(26, 26, 30, 0.82);
+      color: #f4f4f5;
+    }
+
+    [data-theme="dark"] #theme-toggle:hover {
+      background: rgba(44, 44, 52, 0.94);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.28);
     }
 
     #model-selector,
@@ -616,7 +676,7 @@
       .layer-callout.left .callout-shelf { right: 16px; }
     }
   </style>
-  <script type="module" crossorigin src="/assets/index-LVXFvfg2.js"></script>
+  <script type="module" crossorigin src="/assets/index-B05A8V4d.js"></script>
 </head>
 <body>
   <div id="canvas-container"></div>
