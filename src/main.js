@@ -155,52 +155,18 @@ ground.receiveShadow = true;
 ground.renderOrder = 2;
 scene.add(ground);
 
-// Conforming soft floating drop shadow underneath the hovering rectangular macropad.
+// Soft floating drop shadow underneath the hovering product.
 function createContactTexture() {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
+  canvas.width = 256;
+  canvas.height = 256;
   const ctx = canvas.getContext('2d');
-
-  function drawRoundedRect(x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-  }
-
-  ctx.clearRect(0, 0, 512, 512);
-
-  // Outer ambient diffusion
-  ctx.save();
-  ctx.shadowColor = 'rgba(24, 24, 27, 0.08)';
-  ctx.shadowBlur = 68;
-  ctx.fillStyle = 'rgba(24, 24, 27, 0.06)';
-  drawRoundedRect(104, 124, 304, 264, 48);
-  ctx.fill();
-  ctx.restore();
-
-  // Mid diffuse body shadow
-  ctx.save();
-  ctx.shadowColor = 'rgba(24, 24, 27, 0.16)';
-  ctx.shadowBlur = 36;
-  ctx.fillStyle = 'rgba(24, 24, 27, 0.14)';
-  drawRoundedRect(124, 140, 264, 232, 38);
-  ctx.fill();
-  ctx.restore();
-
-  // Dense contact core directly underneath the case
-  ctx.save();
-  ctx.shadowColor = 'rgba(24, 24, 27, 0.28)';
-  ctx.shadowBlur = 16;
-  ctx.fillStyle = 'rgba(24, 24, 27, 0.32)';
-  drawRoundedRect(144, 156, 224, 200, 28);
-  ctx.fill();
-  ctx.restore();
-
+  const gradient = ctx.createRadialGradient(128, 128, 10, 128, 128, 128);
+  gradient.addColorStop(0, 'rgba(24, 24, 27, 0.24)');
+  gradient.addColorStop(0.5, 'rgba(24, 24, 27, 0.1)');
+  gradient.addColorStop(1, 'rgba(24, 24, 27, 0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 256, 256);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
