@@ -11,9 +11,9 @@ A static website showcasing Fusion 360 macropad assemblies as interactive 3D mod
   - Macropad 5: 4 encoders (top row) + 3 faders
 - **Realistic interactions**:
   - Keys: Press down with spring-back animation (MX switch travel ~3.5mm)
-  - Encoders: Infinite rotation with detents (15° steps)
-  - Potentiometers: Limited 0-270° rotation
-  - Faders: 60mm linear travel
+  - Encoders: Smooth infinite rotation with an off-centre amber indicator dot
+  - Potentiometers: Limited 0-270° rotation with the same indicator dot
+  - Faders: 60mm linear travel; the cap and its slider handle move together
 - **Mouse & touch support** - works on desktop and mobile
 - **Orbit controls** - pan, zoom, rotate camera
 - **Debug mode** - `?debug` shows part names, pivots, axes

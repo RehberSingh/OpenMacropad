@@ -361,6 +361,7 @@ function setupInteractiveParts(root, data) {
   const definitions = new Map(
     (data.interactive || []).map((part) => [part.name, part]),
   );
+  const indicatorNodes = [];
 
   root.traverse((object) => {
     if (!object.isMesh) return;
@@ -395,10 +396,61 @@ function setupInteractiveParts(root, data) {
         baseRotationY: node.rotation.y,
       });
       interactiveNodes.set(definition.name, node);
+      if (definition.type === 'encoder' || definition.type === 'pot') {
+        indicatorNodes.push(node);
+      }
     }
 
     interactiveMeshes.push(object);
   });
+
+  // A centred screw/dot on the knob gives no visual feedback while turning.
+  // Add an off-centre indicator that spins with each encoder/pot.
+  if (indicatorNodes.length) {
+    const indicatorGeometry = new THREE.SphereGeometry(0.001, 16, 12);
+    const indicatorMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffb020,
+      emissive: 0x7a3a00,
+      emissiveIntensity: 0.7,
+      metalness: 0.05,
+      roughness: 0.35,
+    });
+
+    indicatorNodes.forEach((node) => {
+      node.updateWorldMatrix(true, false);
+      const box = new THREE.Box3().setFromObject(node);
+      if (box.isEmpty()) return;
+
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const knobDiameter = Math.min(size.x, size.z);
+      if (knobDiameter <= 0) return;
+
+      const worldRadius = THREE.MathUtils.clamp(
+        knobDiameter * 0.055,
+        0.0005,
+        0.00125,
+      );
+      const dotWorld = new THREE.Vector3(
+        center.x + knobDiameter * 0.3,
+        box.max.y + worldRadius * 0.2,
+        center.z,
+      );
+      const dotLocal = node.worldToLocal(dotWorld.clone());
+      const worldScale = node.getWorldScale(new THREE.Vector3());
+      const averageScale = (worldScale.x + worldScale.y + worldScale.z) / 3;
+      if (!Number.isFinite(averageScale) || averageScale <= 0) return;
+
+      const marker = new THREE.Mesh(indicatorGeometry, indicatorMaterial);
+      marker.name = `${node.name}_indicator`;
+      marker.position.copy(dotLocal);
+      marker.scale.setScalar(worldRadius / (0.001 * averageScale));
+      marker.castShadow = false;
+      marker.receiveShadow = false;
+      marker.renderOrder = 5;
+      node.add(marker);
+    });
+  }
 }
 
 function setupModel(root, data) {
@@ -518,7 +570,7 @@ function setHovered(mesh) {
       meta.materials.forEach((material) => {
         if (!material.emissive) return;
         material.emissive.setHex(0x4ade80);
-        material.emissiveIntensity = 0.45;
+        material.emissiveIntensity = 0.28;
       });
       renderer.domElement.style.cursor = 'pointer';
       return;
@@ -679,13 +731,12 @@ function updateGesture(event) {
     const motion = gesture.state.definition.motion || {};
     const limits = motion.limit_deg;
 
+    // Encoders and pots share the same direct, smooth pointer tracking.
+    // Pots clamp at their mechanical range; encoders keep turning forever.
     if (gesture.type === 'pot' && Array.isArray(limits)) {
       const range = (limits[1] - limits[0]) * DEG2RAD;
       offset = THREE.MathUtils.clamp(offset, -range / 2, range / 2);
       gesture.offset = offset;
-    } else if (motion.detents) {
-      const step = (motion.detent_deg ?? 15) * DEG2RAD;
-      offset = Math.round(offset / step) * step;
     }
 
     node.rotation.y = state.baseRotationY + offset;
