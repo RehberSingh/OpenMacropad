@@ -297,7 +297,13 @@ function frameModel(size) {
   const maxDim = Math.max(size.x, size.y, size.z);
   const fitDistance =
     (maxDim * 0.5) / Math.tan((camera.fov * DEG2RAD) / 2);
-  const distance = fitDistance * 1.72;
+  const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+  // Zoom out on portrait/mobile viewports so the full macropad has breathing room
+  const mobileZoomOut =
+    aspect < 1
+      ? THREE.MathUtils.clamp(0.7 / Math.max(aspect, 0.42), 1.2, 1.5)
+      : 1.0;
+  const distance = fitDistance * 1.72 * mobileZoomOut;
   const target = new THREE.Vector3(0, 0, 0);
   // Sleek hardware-ad hero camera angle looking at the tilted hovering macropad
   const direction = new THREE.Vector3(-0.32, 0.44, 1.0).normalize();
@@ -832,7 +838,7 @@ function setNodeHighlight(node, intensity = 0) {
   });
 }
 
-function setHovered(mesh) {
+function setHovered(mesh, allowPointerCursor = true) {
   if (hoveredMesh === mesh) return;
 
   if (hoveredMesh) {
@@ -850,7 +856,9 @@ function setHovered(mesh) {
     if (meta) {
       const state = partStates.get(meta.node);
       setNodeHighlight(meta.node, state?.isPressed ? 0.42 : 0.24);
-      renderer.domElement.style.cursor = 'pointer';
+      if (allowPointerCursor) {
+        renderer.domElement.style.cursor = 'pointer';
+      }
       return;
     }
   }
@@ -1366,10 +1374,15 @@ function finishGesture(event) {
   }
 
   if (!gestures.size) {
-    const hit = pickAt(event.clientX, event.clientY);
-    setHovered(hit ? hit.mesh : null);
-    if (hit) showTooltip(hit.mesh, event);
-    else hideTooltip();
+    if (event.pointerType === 'mouse') {
+      const hit = pickAt(event.clientX, event.clientY);
+      setHovered(hit ? hit.mesh : null, true);
+      if (hit) showTooltip(hit.mesh, event);
+      else hideTooltip();
+    } else {
+      setHovered(null, false);
+      hideTooltip();
+    }
   }
 }
 
@@ -1379,7 +1392,7 @@ function cancelAllGestures() {
   });
   gestures.clear();
   controls.enabled = true;
-  setHovered(null);
+  setHovered(null, false);
   hideTooltip();
 }
 
@@ -1401,7 +1414,9 @@ function onPointerDown(event) {
   }
 
   hideTooltip();
-  setHovered(hit.mesh);
+  if (event.pointerType === 'mouse') {
+    setHovered(hit.mesh, true);
+  }
   startGesture(hit.mesh, hit.meta, event);
 }
 
@@ -1411,7 +1426,7 @@ function onPointerMove(event) {
     return;
   }
 
-  if (event.target === renderer.domElement) {
+  if (event.pointerType === 'mouse' && event.target === renderer.domElement) {
     updateHover(event);
   }
 }

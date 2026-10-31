@@ -17,9 +17,21 @@
       --text: #18181b;
     }
 
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
 
-    html, body { height: 100%; }
+    html, body {
+      height: 100%;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+    }
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
@@ -27,6 +39,7 @@
         radial-gradient(1100px 800px at 50% 44%, var(--bg-center) 0%, var(--bg-mid) 58%, var(--bg-edge) 100%);
       color: var(--text);
       overflow: hidden;
+      touch-action: none;
       -webkit-font-smoothing: antialiased;
     }
 
@@ -35,6 +48,8 @@
       inset: 0;
       opacity: 0;
       transition: opacity 320ms ease;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
     #canvas-container.ready {
@@ -45,6 +60,7 @@
       display: block;
       touch-action: none;
       outline: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
     #ui-overlay {
@@ -164,7 +180,7 @@
       .progress-track { width: 140px; }
     }
   </style>
-  <script type="module" crossorigin src="/assets/index-Dqm3MUol.js"></script>
+  <script type="module" crossorigin src="/assets/index-P7Zq0Y8I.js"></script>
 </head>
 <body>
   <div id="canvas-container"></div>
