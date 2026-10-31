@@ -214,10 +214,25 @@
       stroke-width: 1.25;
       stroke-linecap: round;
       stroke-linejoin: round;
+      stroke-dasharray: 36;
+      stroke-dashoffset: 36;
+      transition: stroke-dashoffset 220ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .callout-leader circle {
       fill: rgba(24, 24, 27, 0.65);
+      transform: scale(0);
+      transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    #layer-callouts.visible .callout-leader circle {
+      transform: scale(1);
+      transition-delay: var(--stagger, 0ms);
+    }
+
+    #layer-callouts.visible .callout-leader path {
+      stroke-dashoffset: 0;
+      transition-delay: calc(var(--stagger, 0ms) + 65ms);
     }
 
     .callout-shelf {
@@ -233,6 +248,21 @@
       text-shadow: 0 1px 6px rgba(251, 250, 247, 0.92);
     }
 
+    .callout-text {
+      display: inline-block;
+      opacity: 0;
+      transform: translateY(5px);
+      transition:
+        opacity 240ms ease,
+        transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #layer-callouts.visible .callout-text {
+      opacity: 1;
+      transform: translateY(0);
+      transition-delay: calc(var(--stagger, 0ms) + 230ms);
+    }
+
     /* Thin horizontal shelf line under the text */
     .callout-shelf::before {
       content: "";
@@ -242,6 +272,13 @@
       bottom: 0;
       height: 1.25px;
       background: rgba(24, 24, 27, 0.36);
+      transform: scaleX(0);
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #layer-callouts.visible .callout-shelf::before {
+      transform: scaleX(1);
+      transition-delay: calc(var(--stagger, 0ms) + 170ms);
     }
 
     /* Thick solid accent bar along the outer portion of the shelf (Magpie style) */
@@ -252,6 +289,13 @@
       height: 3.5px;
       width: 64%;
       background: var(--text);
+      transform: scaleX(0);
+      transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #layer-callouts.visible .callout-shelf::after {
+      transform: scaleX(1);
+      transition-delay: calc(var(--stagger, 0ms) + 250ms);
     }
 
     .layer-callout.right .callout-shelf {
@@ -261,8 +305,13 @@
       transform: translateY(-100%);
     }
 
+    .layer-callout.right .callout-shelf::before {
+      transform-origin: left center;
+    }
+
     .layer-callout.right .callout-shelf::after {
       right: 0;
+      transform-origin: left center;
     }
 
     .layer-callout.left .callout-shelf {
@@ -272,8 +321,13 @@
       transform: translateY(-100%);
     }
 
+    .layer-callout.left .callout-shelf::before {
+      transform-origin: right center;
+    }
+
     .layer-callout.left .callout-shelf::after {
       left: 0;
+      transform-origin: right center;
     }
 
     #model-selector,

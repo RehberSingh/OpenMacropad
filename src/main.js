@@ -825,9 +825,13 @@ const MODEL_LAYER_LABELS = {
 
 function initLayerCalloutsDom() {
   if (!layerCalloutsEl || calloutDomItems.length) return;
-  LAYER_CALLOUT_DEFS.forEach((def) => {
+  const total = LAYER_CALLOUT_DEFS.length;
+  LAYER_CALLOUT_DEFS.forEach((def, index) => {
     const item = document.createElement('div');
     item.className = `layer-callout ${def.side}`;
+    // Stagger from bottom layer (baseCase) to top layer (controls)
+    const staggerMs = (total - 1 - index) * 65;
+    item.style.setProperty('--stagger', `${staggerMs}ms`);
 
     const svgNS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(svgNS, 'svg');
@@ -841,11 +845,14 @@ function initLayerCalloutsDom() {
 
     const shelf = document.createElement('div');
     shelf.className = 'callout-shelf';
-    shelf.textContent = def.label;
+    const textSpan = document.createElement('span');
+    textSpan.className = 'callout-text';
+    textSpan.textContent = def.label;
+    shelf.appendChild(textSpan);
 
     item.append(svg, shelf);
     layerCalloutsEl.appendChild(item);
-    calloutDomItems.push({ def, el: item, path, shelf });
+    calloutDomItems.push({ def, el: item, path, shelf: textSpan });
   });
 }
 
