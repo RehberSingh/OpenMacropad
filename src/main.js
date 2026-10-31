@@ -676,6 +676,7 @@ function prepareModelRecord(modelId, index, holder, root, data) {
   const interactive = buildInteractiveParts(root, data, faceplateMaterial);
 
   let explodeGroups = null;
+  let recordLayerEntries = null;
   const stemEntries = [];
   if (data.explodeLayers) {
     explodeGroups = {
@@ -735,6 +736,38 @@ function prepareModelRecord(modelId, index, holder, root, data) {
       explodeGroups.pcb,
       explodeGroups.baseCase,
     );
+
+    const layerEntries = {
+      controls: [],
+      faceplate: [],
+      switches: [],
+      pcb: [],
+      baseCase: [],
+    };
+    Object.entries(explodeGroups).forEach(([key, group]) => {
+      group.traverse((obj) => {
+        if (!obj.isMesh || obj.name.endsWith('_indicator')) return;
+        const wasArray = Array.isArray(obj.material);
+        const mats = (wasArray ? obj.material : [obj.material]).filter(Boolean);
+        const clonedMats = mats.map((mat) => {
+          if (meshMeta.has(obj)) return mat;
+          return mat.clone();
+        });
+        if (!meshMeta.has(obj)) {
+          obj.material = wasArray ? clonedMats : clonedMats[0];
+        }
+        const baseEmissive = clonedMats.map((m) => ({
+          color: m.emissive ? m.emissive.clone() : new THREE.Color(0, 0, 0),
+          intensity: m.emissiveIntensity ?? 1,
+        }));
+        layerEntries[key].push({
+          mesh: obj,
+          materials: clonedMats,
+          baseEmissive,
+        });
+      });
+    });
+    recordLayerEntries = layerEntries;
   }
 
   console.info(
@@ -757,6 +790,7 @@ function prepareModelRecord(modelId, index, holder, root, data) {
     interactiveMeshes: interactive.interactiveMeshes,
     interactiveNodes: interactive.interactiveNodes,
     explodeGroups,
+    layerEntries: recordLayerEntries,
     stemEntries,
     isExploded: false,
   };
@@ -903,6 +937,85 @@ const MODEL_LAYER_LABELS = {
   },
 };
 
+let currentHighlightedLayerKey = null;
+
+const LAYER_HIGHLIGHT_THEMES = {
+  controls: {
+    color: 0x60a5fa,
+    intensity: 0.45,
+    liftY: 0.007,
+  },
+  faceplate: {
+    color: 0xe2d9c8,
+    intensity: 0.55,
+    liftY: 0.006,
+  },
+  switches: {
+    color: 0x38bdf8,
+    intensity: 0.65,
+    liftY: 0.005,
+  },
+  pcb: {
+    color: 0x22c55e,
+    intensity: 0.72,
+    liftY: 0.005,
+  },
+  baseCase: {
+    color: 0xe2d9c8,
+    intensity: 0.55,
+    liftY: -0.006,
+  },
+};
+
+function highlightExplodedLayer(layerKey) {
+  const record = loadedModels.get(currentModelId);
+  if (!record?.explodeGroups || !record.isExploded) {
+    currentHighlightedLayerKey = null;
+    calloutDomItems.forEach(({ el }) => el.classList.remove('highlighted'));
+    return;
+  }
+
+  if (currentHighlightedLayerKey === layerKey) return;
+  currentHighlightedLayerKey = layerKey;
+
+  calloutDomItems.forEach(({ def, el }) => {
+    el.classList.toggle('highlighted', def.key === layerKey);
+  });
+
+  Object.entries(record.explodeGroups).forEach(([key, group]) => {
+    const isTarget = key === layerKey;
+    const baseOffset = EXPLODE_OFFSETS_M[key];
+    if (!baseOffset) return;
+
+    const theme = LAYER_HIGHLIGHT_THEMES[key];
+    const targetY = isTarget && theme
+      ? baseOffset.y + theme.liftY
+      : baseOffset.y;
+
+    gsap.killTweensOf(group.position);
+    gsap.to(group.position, {
+      y: targetY,
+      duration: 0.22,
+      ease: 'power2.out',
+    });
+
+    const entries = record.layerEntries?.[key] || [];
+    entries.forEach(({ materials, baseEmissive }) => {
+      materials.forEach((mat, idx) => {
+        if (!mat || !mat.emissive) return;
+        if (isTarget && theme) {
+          mat.emissive.setHex(theme.color);
+          mat.emissiveIntensity = theme.intensity;
+        } else {
+          const base = baseEmissive[idx];
+          if (base?.color) mat.emissive.copy(base.color);
+          mat.emissiveIntensity = base?.intensity ?? 1;
+        }
+      });
+    });
+  });
+}
+
 function initLayerCalloutsDom() {
   if (!layerCalloutsEl || calloutDomItems.length) return;
   const total = LAYER_CALLOUT_DEFS.length;
@@ -929,6 +1042,24 @@ function initLayerCalloutsDom() {
     textSpan.className = 'callout-text';
     textSpan.textContent = def.label;
     shelf.appendChild(textSpan);
+
+    shelf.addEventListener('pointerenter', () => {
+      highlightExplodedLayer(def.key);
+    });
+    shelf.addEventListener('pointerleave', () => {
+      if (currentHighlightedLayerKey === def.key) {
+        highlightExplodedLayer(null);
+      }
+    });
+    shelf.addEventListener('click', (event) => {
+      event.stopPropagation();
+      triggerHaptic(6);
+      if (currentHighlightedLayerKey === def.key) {
+        highlightExplodedLayer(null);
+      } else {
+        highlightExplodedLayer(def.key);
+      }
+    });
 
     item.append(svg, shelf);
     layerCalloutsEl.appendChild(item);
@@ -985,6 +1116,9 @@ function updateExplodeButtonUI(record) {
 function setRecordExploded(record, exploded, animate = true) {
   if (!record?.explodeGroups) return;
   const nextExploded = Boolean(exploded);
+  if (!nextExploded) {
+    highlightExplodedLayer(null);
+  }
   const changed = record.isExploded !== nextExploded;
   record.isExploded = nextExploded;
   if (record.id === currentModelId) {
@@ -1906,6 +2040,7 @@ function onPointerDown(event) {
 
   const hit = pickAt(event.clientX, event.clientY);
   if (!hit) {
+    highlightExplodedLayer(null);
     const now = performance.now();
     const dx = event.clientX - lastBgTapX;
     const dy = event.clientY - lastBgTapY;
