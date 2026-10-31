@@ -1,16 +1,196 @@
 {
   "model": "Macropad 1 Assembly",
-  "source": "Models/Macropad 1 Assembly.fbx",
-  "sourceUnits": "cm",
-  "upAxis": "Y",
+  "sourceUnits": "m",
+  "upAxis": "+Y",
   "parts": [
     {
-      "match": "MX_Stem_MX_Size_Normal",
+      "match": "^Key_",
       "type": "key",
       "pivot": "bbox_bottom_center",
-      "motion": { "kind": "translate", "axis": "-up", "travel_mm": 3.5, "duration": 0.08 },
-      "confirmed": false
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      }
     }
   ],
-  "static": { "merge_by_material": true }
+  "interactive": [
+    {
+      "name": "Key_01",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.003"
+    },
+    {
+      "name": "Key_02",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.004"
+    },
+    {
+      "name": "Key_03",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.005"
+    },
+    {
+      "name": "Key_04",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.006"
+    },
+    {
+      "name": "Key_05",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.007"
+    },
+    {
+      "name": "Key_06",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.008"
+    },
+    {
+      "name": "Key_07",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.009"
+    },
+    {
+      "name": "Key_08",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.010"
+    },
+    {
+      "name": "Key_09",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.011"
+    },
+    {
+      "name": "Key_10",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.012"
+    },
+    {
+      "name": "Key_11",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.013"
+    },
+    {
+      "name": "Key_12",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.014"
+    },
+    {
+      "name": "Key_13",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.015"
+    },
+    {
+      "name": "Key_14",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.016"
+    },
+    {
+      "name": "Key_15",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.017"
+    },
+    {
+      "name": "Key_16",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.018"
+    }
+  ]
 }
