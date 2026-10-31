@@ -452,6 +452,136 @@
       color: var(--bg-center);
     }
 
+    #theme-toggle {
+      position: absolute;
+      top: 24px;
+      left: 24px;
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow:
+        0 4px 18px rgba(0, 0, 0, 0.04),
+        0 1px 2px rgba(0, 0, 0, 0.03);
+      transition:
+        border-color 160ms ease,
+        background-color 160ms ease,
+        transform 160ms ease,
+        color 160ms ease;
+      pointer-events: auto;
+      z-index: 15;
+    }
+
+    #theme-toggle:hover {
+      border-color: var(--panel-hover);
+      background: rgba(255, 255, 255, 0.94);
+      transform: translateY(-1px);
+    }
+
+    [data-theme="dark"] #theme-toggle:hover {
+      background: rgba(38, 38, 44, 0.94);
+    }
+
+    #theme-toggle:active {
+      transform: scale(0.94);
+    }
+
+    #theme-toggle svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+    }
+
+    #theme-toggle .sun-icon {
+      display: none;
+    }
+    #theme-toggle .moon-icon {
+      display: block;
+    }
+
+    [data-theme="dark"] #theme-toggle .sun-icon {
+      display: block;
+    }
+    [data-theme="dark"] #theme-toggle .moon-icon {
+      display: none;
+    }
+
+    [data-theme="dark"] {
+      --bg-center: #1a1a20;
+      --bg-mid: #121215;
+      --bg-edge: #09090b;
+      --panel: rgba(26, 26, 30, 0.78);
+      --panel-border: rgba(255, 255, 255, 0.12);
+      --panel-hover: rgba(255, 255, 255, 0.22);
+      --text: #f4f4f5;
+    }
+
+    [data-theme="dark"] .callout-shelf {
+      color: #f4f4f5;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
+    }
+
+    [data-theme="dark"] .callout-leader path {
+      stroke: rgba(244, 244, 245, 0.44);
+    }
+
+    [data-theme="dark"] .callout-leader circle {
+      fill: rgba(244, 244, 245, 0.75);
+    }
+
+    [data-theme="dark"] .callout-shelf::before {
+      background: rgba(244, 244, 245, 0.4);
+    }
+
+    [data-theme="dark"] .callout-shelf::after {
+      background: #f4f4f5;
+    }
+
+    [data-theme="dark"] .callout-shelf:hover,
+    [data-theme="dark"] .layer-callout.highlighted .callout-shelf {
+      color: #ffffff;
+      text-shadow: 0 1px 12px rgba(0, 0, 0, 1);
+    }
+
+    [data-theme="dark"] .layer-callout.highlighted .callout-shelf::after {
+      background: #ffffff;
+      box-shadow: 0 2px 10px rgba(255, 255, 255, 0.35);
+    }
+
+    [data-theme="dark"] .layer-callout.highlighted .callout-leader circle {
+      fill: #ffffff !important;
+    }
+
+    [data-theme="dark"] .module-dot {
+      background: rgba(244, 244, 245, 0.28);
+    }
+
+    [data-theme="dark"] .module-dot:hover,
+    [data-theme="dark"] .module-dot:focus-visible {
+      background: rgba(244, 244, 245, 0.55);
+    }
+
+    [data-theme="dark"] .preset-btn {
+      color: rgba(244, 244, 245, 0.52);
+    }
+
+    [data-theme="dark"] .preset-btn:hover {
+      color: #ffffff;
+    }
+
     #model-selector,
     #loading-text,
     #debug-toggle,
@@ -462,6 +592,12 @@
     }
 
     @media (max-width: 720px) {
+      #theme-toggle {
+        top: 16px;
+        left: 16px;
+        width: 36px;
+        height: 36px;
+      }
       #camera-presets {
         top: 16px;
         right: 16px;
@@ -485,6 +621,16 @@
   <div id="canvas-container"></div>
 
   <div id="ui-overlay">
+    <button id="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">
+      <svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="4.5" />
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+      </svg>
+      <svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+      </svg>
+    </button>
+
     <div id="camera-presets" class="camera-presets" role="group" aria-label="Camera views">
       <button class="preset-btn active" data-view="hero" type="button" aria-pressed="true">Hero</button>
       <button class="preset-btn" data-view="top" type="button" aria-pressed="false">Top</button>
