@@ -295,7 +295,7 @@ function positionLightsAndShadows(size, maxDim) {
   contactShadow.position.set(0, floorY + 0.0002, 0);
 }
 
-function frameModel(size) {
+function computeDefaultCameraState(size, isExploded = false) {
   const maxDim = Math.max(size.x, size.y, size.z);
   const fitDistance =
     (maxDim * 0.5) / Math.tan((camera.fov * DEG2RAD) / 2);
@@ -305,20 +305,62 @@ function frameModel(size) {
     aspect < 1
       ? THREE.MathUtils.clamp(0.7 / Math.max(aspect, 0.42), 1.2, 1.5)
       : 1.0;
-  const distance = fitDistance * 1.72 * mobileZoomOut;
+  const explodeZoom = isExploded ? (aspect < 1 ? 1.32 : 1.22) : 1.0;
+  const baseDistance = fitDistance * 1.72 * mobileZoomOut;
+  const distance = baseDistance * explodeZoom;
   const target = new THREE.Vector3(0, 0, 0);
   // Sleek hardware-ad hero camera angle looking at the tilted hovering macropad
   const direction = new THREE.Vector3(-0.32, 0.44, 1.0).normalize();
+  const position = target.clone().addScaledVector(direction, distance);
+  return { maxDim, baseDistance, distance, target, position };
+}
 
-  camera.position.copy(target).addScaledVector(direction, distance);
+function frameModel(size) {
+  const { maxDim, baseDistance, target, position } = computeDefaultCameraState(
+    size,
+    false,
+  );
+
+  camera.position.copy(position);
   camera.near = Math.max(maxDim / 400, 0.0001);
   camera.far = Math.max(maxDim * 60, 5);
   camera.updateProjectionMatrix();
 
   controls.target.copy(target);
-  controls.minDistance = distance * 0.32;
-  controls.maxDistance = distance * 4.5;
+  controls.minDistance = baseDistance * 0.32;
+  controls.maxDistance = baseDistance * 4.5;
   controls.update();
+}
+
+function resetCameraView(animate = true) {
+  const record = loadedModels.get(currentModelId);
+  if (!record) return;
+  const { target, position } = computeDefaultCameraState(
+    record.size,
+    Boolean(record.isExploded),
+  );
+  gsap.killTweensOf(camera.position);
+  gsap.killTweensOf(controls.target);
+  if (animate) {
+    gsap.to(camera.position, {
+      x: position.x,
+      y: position.y,
+      z: position.z,
+      duration: 0.68,
+      ease: 'power3.inOut',
+    });
+    gsap.to(controls.target, {
+      x: target.x,
+      y: target.y,
+      z: target.z,
+      duration: 0.68,
+      ease: 'power3.inOut',
+    });
+  } else {
+    camera.position.copy(position);
+    controls.target.copy(target);
+    controls.update();
+  }
 }
 
 function centerModel(root) {
@@ -1734,12 +1776,31 @@ function cancelAllGestures() {
   hideTooltip();
 }
 
+let lastBgTapTime = 0;
+let lastBgTapX = 0;
+let lastBgTapY = 0;
+
 function onPointerDown(event) {
   if (event.target !== renderer.domElement) return;
   if (event.pointerType === 'mouse' && event.button !== 0) return;
 
   const hit = pickAt(event.clientX, event.clientY);
-  if (!hit) return;
+  if (!hit) {
+    const now = performance.now();
+    const dx = event.clientX - lastBgTapX;
+    const dy = event.clientY - lastBgTapY;
+    if (now - lastBgTapTime < 320 && dx * dx + dy * dy < 576) {
+      lastBgTapTime = 0;
+      resetCameraView(true);
+    } else {
+      lastBgTapTime = now;
+      lastBgTapX = event.clientX;
+      lastBgTapY = event.clientY;
+    }
+    return;
+  }
+
+  lastBgTapTime = 0;
 
   event.preventDefault();
   event.stopPropagation();
