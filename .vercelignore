@@ -1,6 +1,9 @@
-Models/
-reports/
-pipeline/
-Markdown Files/
-node_modules/
-.git/
+*.fbx
+*.f3z
+/reports/
+/pipeline/
+/Markdown Files/
+/node_modules/
+/.git/
+!public/models/**
+!dist/models/**
