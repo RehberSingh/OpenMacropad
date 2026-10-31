@@ -598,6 +598,7 @@ function prepareModelRecord(modelId, index, holder, root, data) {
   const interactive = buildInteractiveParts(root, data, faceplateMaterial);
 
   let explodeGroups = null;
+  const stemEntries = [];
   if (data.explodeLayers) {
     explodeGroups = {
       controls: new THREE.Group(),
@@ -617,6 +618,18 @@ function prepareModelRecord(modelId, index, holder, root, data) {
     directChildren.forEach((child) => {
       if (interactiveNodeSet.has(child) || /^(Key|Enc|Pot|Fader)_/.test(child.name)) {
         explodeGroups.controls.add(child);
+        const scaleY = child.scale.y || 1;
+        child.traverse((sub) => {
+          if (!sub.isMesh) return;
+          const mats = Array.isArray(sub.material) ? sub.material : [sub.material];
+          if (mats.some((m) => m && m.name && m.name.startsWith('MX Stem'))) {
+            stemEntries.push({
+              mesh: sub,
+              baseY: sub.position.y,
+              scaleY,
+            });
+          }
+        });
       } else if (child.name.startsWith('Layer_Faceplate')) {
         explodeGroups.faceplate.add(child);
       } else if (child.name.startsWith('Layer_BaseCase')) {
@@ -654,6 +667,7 @@ function prepareModelRecord(modelId, index, holder, root, data) {
     interactiveMeshes: interactive.interactiveMeshes,
     interactiveNodes: interactive.interactiveNodes,
     explodeGroups,
+    stemEntries,
     isExploded: false,
   };
 }
@@ -762,6 +776,24 @@ function setRecordExploded(record, exploded, animate = true) {
       });
     } else {
       group.position.y = targetY;
+    }
+  });
+
+  // Keep switch stems seated inside the switch housings when exploding keycaps
+  const stemDeltaMeters = EXPLODE_OFFSETS_M.switches - EXPLODE_OFFSETS_M.controls;
+  (record.stemEntries || []).forEach(({ mesh, baseY, scaleY }) => {
+    const targetY = record.isExploded
+      ? baseY + stemDeltaMeters / scaleY
+      : baseY;
+    gsap.killTweensOf(mesh.position);
+    if (animate) {
+      gsap.to(mesh.position, {
+        y: targetY,
+        duration: 0.72,
+        ease: 'power3.inOut',
+      });
+    } else {
+      mesh.position.y = targetY;
     }
   });
 }
