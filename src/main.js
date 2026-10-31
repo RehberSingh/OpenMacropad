@@ -26,6 +26,7 @@ const prevModelBtn = document.getElementById('prev-model');
 const explodeToggleBtn = document.getElementById('explode-toggle');
 const nextModelBtn = document.getElementById('next-model');
 const moduleDotBtns = Array.from(document.querySelectorAll('.module-dot'));
+const cameraPresetBtns = Array.from(document.querySelectorAll('.preset-btn'));
 const layerCalloutsEl = document.getElementById('layer-callouts');
 const loadingEl = document.getElementById('loading');
 const loadingBar = document.getElementById('loading-bar');
@@ -330,7 +331,9 @@ function positionLightsAndShadows(size, maxDim) {
   contactShadow.position.set(0, floorY + 0.0002, 0);
 }
 
-function computeDefaultCameraState(size, isExploded = false) {
+let currentCameraPreset = 'hero';
+
+function computeCameraPresetState(view = 'hero', size, isExploded = false) {
   const maxDim = Math.max(size.x, size.y, size.z);
   const fitDistance =
     (maxDim * 0.5) / Math.tan((camera.fov * DEG2RAD) / 2);
@@ -344,33 +347,42 @@ function computeDefaultCameraState(size, isExploded = false) {
   const baseDistance = fitDistance * 1.72 * mobileZoomOut;
   const distance = baseDistance * explodeZoom;
   const target = new THREE.Vector3(0, 0, 0);
-  // Sleek hardware-ad hero camera angle looking at the tilted hovering macropad
-  const direction = new THREE.Vector3(-0.32, 0.44, 1.0).normalize();
+
+  let direction;
+  if (view === 'top') {
+    // Face-on orthogonal view tilted 26 degrees matching the macropad body
+    direction = new THREE.Vector3(0.0, 0.90, 0.44).normalize();
+  } else if (view === 'side') {
+    // Eye-level mechanical silhouette profile view
+    direction = new THREE.Vector3(1.0, 0.12, 0.16).normalize();
+  } else {
+    // Sleek hardware-ad hero camera angle looking at the tilted hovering macropad
+    direction = new THREE.Vector3(-0.32, 0.44, 1.0).normalize();
+  }
+
   const position = target.clone().addScaledVector(direction, distance);
   return { maxDim, baseDistance, distance, target, position };
 }
 
-function frameModel(size) {
-  const { maxDim, baseDistance, target, position } = computeDefaultCameraState(
-    size,
-    false,
-  );
-
-  camera.position.copy(position);
-  camera.near = Math.max(maxDim / 400, 0.0001);
-  camera.far = Math.max(maxDim * 60, 5);
-  camera.updateProjectionMatrix();
-
-  controls.target.copy(target);
-  controls.minDistance = baseDistance * 0.32;
-  controls.maxDistance = baseDistance * 4.5;
-  controls.update();
+function computeDefaultCameraState(size, isExploded = false) {
+  return computeCameraPresetState('hero', size, isExploded);
 }
 
-function resetCameraView(animate = true) {
+function updateCameraPresetUI(view) {
+  currentCameraPreset = view;
+  cameraPresetBtns.forEach((btn) => {
+    const isActive = btn.dataset.view === view;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+  });
+}
+
+function setCameraPreset(view = 'hero', animate = true) {
+  updateCameraPresetUI(view);
   const record = loadedModels.get(currentModelId);
   if (!record) return;
-  const { target, position } = computeDefaultCameraState(
+  const { target, position } = computeCameraPresetState(
+    view,
     record.size,
     Boolean(record.isExploded),
   );
@@ -396,6 +408,28 @@ function resetCameraView(animate = true) {
     controls.target.copy(target);
     controls.update();
   }
+}
+
+function frameModel(size) {
+  const { maxDim, baseDistance, target, position } = computeCameraPresetState(
+    'hero',
+    size,
+    false,
+  );
+
+  camera.position.copy(position);
+  camera.near = Math.max(maxDim / 400, 0.0001);
+  camera.far = Math.max(maxDim * 60, 5);
+  camera.updateProjectionMatrix();
+
+  controls.target.copy(target);
+  controls.minDistance = baseDistance * 0.32;
+  controls.maxDistance = baseDistance * 4.5;
+  controls.update();
+}
+
+function resetCameraView(animate = true) {
+  setCameraPreset('hero', animate);
 }
 
 function centerModel(root) {
@@ -2196,11 +2230,31 @@ moduleDotBtns.forEach((btn, idx) => {
   });
 });
 
+cameraPresetBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    triggerHaptic(5);
+    setCameraPreset(btn.dataset.view, true);
+  });
+});
+
+controls.addEventListener('start', () => {
+  if (currentCameraPreset !== 'custom') {
+    updateCameraPresetUI('custom');
+  }
+});
+
 window.addEventListener('keydown', (event) => {
   if (event.key === 'ArrowRight') {
     stepModel(1);
   } else if (event.key === 'ArrowLeft') {
     stepModel(-1);
+  } else if (event.key === 'r' || event.key === 'R') {
+    resetCameraView(true);
+  } else if (event.key === 'v' || event.key === 'V') {
+    const views = ['hero', 'top', 'side'];
+    const curIdx = views.indexOf(currentCameraPreset);
+    const nextView = views[(curIdx + 1) % views.length];
+    setCameraPreset(nextView, true);
   }
 });
 
