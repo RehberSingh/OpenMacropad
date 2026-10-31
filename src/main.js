@@ -1479,6 +1479,19 @@ function applyArcTransform(holder, u, metrics) {
   holder.rotation.set(0, u * 0.52, -u * 0.2);
 }
 
+function snapRecordToAssembled(record) {
+  if (!record?.explodeGroups) return;
+  record.isExploded = false;
+  Object.values(record.explodeGroups).forEach((group) => {
+    gsap.killTweensOf(group.position);
+    group.position.set(0, 0, 0);
+  });
+  (record.stemEntries || []).forEach(({ mesh, basePos }) => {
+    gsap.killTweensOf(mesh.position);
+    mesh.position.copy(basePos);
+  });
+}
+
 async function loadModel(modelId, direction = 0) {
   const nextRecord = loadedModels.get(modelId);
   if (!nextRecord) {
@@ -1494,11 +1507,84 @@ async function loadModel(modelId, direction = 0) {
   }
 
   cancelAllGestures();
-  preExplodeCameraState = null;
 
   const previousRecord = loadedModels.get(currentModelId);
-  if (previousRecord?.isExploded) {
-    setRecordExploded(previousRecord, false, true);
+  const wasExploded = Boolean(previousRecord?.isExploded);
+
+  if (wasExploded) {
+    // 1. Immediately hide callout HUD to prevent frozen floating labels
+    if (layerCalloutsEl) layerCalloutsEl.classList.remove('visible');
+    highlightExplodedLayer(null);
+
+    // 2. Smoothly collapse previous record in place before sliding
+    const returnPos =
+      preExplodeCameraState?.position ||
+      computeCameraPresetState('hero', previousRecord.size, false).position;
+    const returnTarget =
+      preExplodeCameraState?.target ||
+      computeCameraPresetState('hero', previousRecord.size, false).target;
+    const returnPreset = preExplodeCameraState?.preset || 'hero';
+    preExplodeCameraState = null;
+
+    previousRecord.isExploded = false;
+    updateExplodeButtonUI(previousRecord);
+
+    gsap.killTweensOf(camera.position);
+    gsap.killTweensOf(controls.target);
+    gsap.to(camera.position, {
+      x: returnPos.x,
+      y: returnPos.y,
+      z: returnPos.z,
+      duration: 0.28,
+      ease: 'power2.inOut',
+      onUpdate: () => controls.update(),
+    });
+    gsap.to(controls.target, {
+      x: returnTarget.x,
+      y: returnTarget.y,
+      z: returnTarget.z,
+      duration: 0.28,
+      ease: 'power2.inOut',
+      onComplete: () => {
+        updateCameraPresetUI(returnPreset);
+      },
+    });
+
+    const baseShadowW = previousRecord.size.x * 1.85;
+    gsap.killTweensOf(contactShadow.scale);
+    gsap.to(contactShadow.scale, {
+      x: baseShadowW,
+      duration: 0.28,
+      ease: 'power2.inOut',
+    });
+
+    Object.values(previousRecord.explodeGroups || {}).forEach((group) => {
+      gsap.killTweensOf(group.position);
+      gsap.to(group.position, {
+        x: 0,
+        y: 0,
+        z: 0,
+        duration: 0.28,
+        ease: 'power2.inOut',
+      });
+    });
+
+    (previousRecord.stemEntries || []).forEach(({ mesh, basePos }) => {
+      gsap.killTweensOf(mesh.position);
+      gsap.to(mesh.position, {
+        x: basePos.x,
+        y: basePos.y,
+        z: basePos.z,
+        duration: 0.28,
+        ease: 'power2.inOut',
+      });
+    });
+
+    // Wait for the collapse animation to finish so the macropad is solidly assembled
+    await new Promise((resolve) => setTimeout(resolve, 280));
+
+    // Ensure layers are cleanly at zero
+    snapRecordToAssembled(previousRecord);
   }
 
   const previousHolder = currentModel;
@@ -1510,6 +1596,7 @@ async function loadModel(modelId, direction = 0) {
       record.holder.visible = false;
       record.holder.position.set(0, 0, 0);
       record.holder.rotation.set(0, 0, 0);
+      snapRecordToAssembled(record);
     }
   });
 
@@ -1532,7 +1619,7 @@ async function loadModel(modelId, direction = 0) {
 
     activeTransitionTween = gsap.to(transitionState, {
       progress: 1,
-      duration: 0.78,
+      duration: wasExploded ? 0.62 : 0.78,
       ease: 'power2.inOut',
       onUpdate: () => {
         const p = transitionState.progress;
@@ -1549,12 +1636,14 @@ async function loadModel(modelId, direction = 0) {
         previousHolder.visible = false;
         previousHolder.position.set(0, 0, 0);
         previousHolder.rotation.set(0, 0, 0);
+        snapRecordToAssembled(previousRecord);
         activeTransitionTween = null;
       },
     });
   } else {
     if (previousHolder && previousHolder !== incomingHolder) {
       previousHolder.visible = false;
+      snapRecordToAssembled(previousRecord);
     }
     incomingHolder.position.set(0, 0, 0);
     incomingHolder.rotation.set(0, 0, 0);
