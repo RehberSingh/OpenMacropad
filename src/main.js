@@ -8,10 +8,10 @@ import { gsap } from 'gsap';
 const DEG2RAD = Math.PI / 180;
 
 const MODELS = [
-  { id: 'Macropad 1 Assembly', name: 'Macropad 1', detail: '16 keys' },
-  { id: 'Macropad 2 Assembly', name: 'Macropad 2', detail: '12 keys · 4 encoders' },
-  { id: 'Macropad 3 Assembly', name: 'Macropad 3', detail: '12 keys · 4 pots' },
-  { id: 'Macropad 5 Assembly', name: 'Macropad 5', detail: '4 encoders · 3 faders' },
+  { id: 'Macropad 1 Assembly', name: 'Macropad 1', detail: '16 keys', slug: 'module-1' },
+  { id: 'Macropad 2 Assembly', name: 'Macropad 2', detail: '12 keys · 4 encoders', slug: 'module-2' },
+  { id: 'Macropad 3 Assembly', name: 'Macropad 3', detail: '12 keys · 4 pots', slug: 'module-3' },
+  { id: 'Macropad 5 Assembly', name: 'Macropad 5', detail: '4 encoders · 3 faders', slug: 'module-5' },
 ];
 
 const DEBUG = new URLSearchParams(window.location.search).has('debug');
@@ -796,6 +796,50 @@ function prepareModelRecord(modelId, index, holder, root, data) {
   };
 }
 
+function parseUrlState() {
+  const hash = (window.location.hash || '').toLowerCase().replace(/^#\/?/, '');
+  let modelIndex = 0;
+  let isExploded = false;
+
+  if (hash.includes('explode')) {
+    isExploded = true;
+  }
+
+  if (hash.includes('module-2') || hash.includes('macropad-2') || hash.startsWith('2')) {
+    modelIndex = 1;
+  } else if (hash.includes('module-3') || hash.includes('macropad-3') || hash.startsWith('3')) {
+    modelIndex = 2;
+  } else if (
+    hash.includes('module-5') ||
+    hash.includes('macropad-5') ||
+    hash.includes('module-4') ||
+    hash.startsWith('4') ||
+    hash.startsWith('5')
+  ) {
+    modelIndex = 3;
+  } else if (hash.includes('module-1') || hash.includes('macropad-1') || hash.startsWith('1')) {
+    modelIndex = 0;
+  }
+
+  return { modelIndex, isExploded };
+}
+
+let isApplyingUrlHash = false;
+
+function syncUrlHash() {
+  if (isApplyingUrlHash) return;
+  const record = loadedModels.get(currentModelId);
+  if (!record) return;
+  const modelEntry = MODELS[record.index] || MODELS[0];
+  const slug = modelEntry.slug || `module-${record.index + 1}`;
+  const explodePart = record.isExploded ? '-exploded' : '';
+  const newHash = `#${slug}${explodePart}`;
+
+  if (window.location.hash !== newHash) {
+    history.replaceState(null, '', newHash);
+  }
+}
+
 async function preloadAllModels() {
   setLoadingProgress(0.04);
   setLoading(true);
@@ -836,9 +880,10 @@ async function preloadAllModels() {
     }),
   );
 
-  const first = entries[0];
-  positionLightsAndShadows(first.size, first.maxDim);
-  frameModel(first.size);
+  const { modelIndex: initialIndex, isExploded: initialExploded } = parseUrlState();
+  const initialRecord = entries[initialIndex] || entries[0];
+  positionLightsAndShadows(initialRecord.size, initialRecord.maxDim);
+  frameModel(initialRecord.size);
   hasFramedOnce = true;
 
   // Pre-compile shaders and upload all 4 models' geometry/textures to WebGL
@@ -851,13 +896,17 @@ async function preloadAllModels() {
     record.holder.visible = false;
   }
 
-  entries.forEach((record, idx) => {
-    record.holder.visible = idx === 0;
+  entries.forEach((record) => {
+    record.holder.visible = record.index === initialRecord.index;
     record.holder.position.set(0, 0, 0);
     record.holder.rotation.set(0, 0, 0);
   });
 
-  activateModelRecord(first);
+  activateModelRecord(initialRecord);
+  if (initialExploded && initialRecord.explodeGroups) {
+    setRecordExploded(initialRecord, true, false);
+  }
+  syncUrlHash();
   renderer.render(scene, camera);
   setLoadingProgress(1);
   setLoading(false);
@@ -1176,6 +1225,7 @@ function setRecordExploded(record, exploded, animate = true) {
   });
 
   if (changed && record.id === currentModelId) {
+    syncUrlHash();
     const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
     const zoomFactor = aspect < 1 ? 1.32 : 1.22;
     const camOffset = camera.position.clone().sub(controls.target);
@@ -1241,6 +1291,7 @@ function activateModelRecord(record) {
   positionLightsAndShadows(record.size, record.maxDim);
   updateDebugPanel();
   setupDebugHelpers(record.maxDim);
+  syncUrlHash();
 }
 
 function computeArcMetrics(maxDim) {
@@ -2221,6 +2272,32 @@ window.addEventListener('keydown', (event) => {
     const curIdx = views.indexOf(currentCameraPreset);
     const nextView = views[(curIdx + 1) % views.length];
     setCameraPreset(nextView, true);
+  }
+});
+
+window.addEventListener('hashchange', () => {
+  const { modelIndex, isExploded } = parseUrlState();
+  const targetModel = MODELS[modelIndex];
+  if (!targetModel) return;
+
+  isApplyingUrlHash = true;
+  const curIdx = currentModelIndex;
+  const dir = modelIndex >= curIdx ? 1 : -1;
+
+  const afterLoad = () => {
+    const record = loadedModels.get(targetModel.id);
+    if (record && Boolean(record.isExploded) !== isExploded) {
+      setRecordExploded(record, isExploded, true);
+    }
+    isApplyingUrlHash = false;
+  };
+
+  if (targetModel.id !== currentModelId) {
+    loadModel(targetModel.id, dir).then(afterLoad).catch(() => {
+      isApplyingUrlHash = false;
+    });
+  } else {
+    afterLoad();
   }
 });
 
