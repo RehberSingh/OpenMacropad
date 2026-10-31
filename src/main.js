@@ -713,6 +713,9 @@ function prepareModelRecord(modelId, index, holder, root, data) {
     index,
     holder,
     root,
+    baseRootY: root.position.y,
+    baseRootRotX: root.rotation.x,
+    baseRootRotZ: root.rotation.z,
     data,
     size,
     maxDim,
@@ -1962,7 +1965,24 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-function animate() {
+let hoverFactor = 1;
+
+function animate(timeMs) {
+  const t = (timeMs || performance.now()) * 0.001;
+  const record = loadedModels.get(currentModelId);
+  if (record) {
+    // Pause floating motion while dragging a control so pointer tracking stays exact
+    const targetHover = gestures.size ? 0 : 1;
+    hoverFactor += (targetHover - hoverFactor) * 0.08;
+    const wave = Math.sin(t * 1.45);
+    const sway = Math.cos(t * 1.05);
+    record.root.position.y = record.baseRootY + wave * 0.0016 * hoverFactor;
+    record.root.rotation.z = record.baseRootRotZ + sway * 0.0045 * hoverFactor;
+    if (contactShadow.material) {
+      contactShadow.material.opacity = 0.94 - wave * 0.06 * hoverFactor;
+    }
+  }
+
   controls.update();
   renderer.render(scene, camera);
   updateLayerCalloutsPositions();
