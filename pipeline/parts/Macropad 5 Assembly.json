@@ -35,6 +35,14 @@
     }
   ],
   "static": {
-    "merge_by_material": true
+    "merge_by_material": true,
+    "decimate_static": false,
+    "matte_case_texture": true,
+    "flatten_case_back": true,
+    "trim_hidden_switch_bottom": true,
+    "exclude_nodes": [
+      "RJ45 Port",
+      "Macropad_PCB"
+    ]
   }
 }

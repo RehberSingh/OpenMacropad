@@ -23,7 +23,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "triangles": 9586,
+      "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
       "pivot_gltf": [
         0.013912267982959747,
         0.026235172525048256,
@@ -32,7 +35,7 @@
       "bbox_gltf": {
         "min": [
           0.004917587153613567,
-          0.020600000396370888,
+          0.011499996297061443,
           -0.023001737892627716
         ],
         "max": [
@@ -42,7 +45,7 @@
         ],
         "size": [
           0.017989362590014935,
-          0.005635170266032219,
+          0.014735174365341663,
           0.017987996339797974
         ]
       }
@@ -64,7 +67,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "triangles": 9586,
+      "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
       "pivot_gltf": [
         0.03296227008104324,
         0.026235172525048256,
@@ -73,7 +79,7 @@
       "bbox_gltf": {
         "min": [
           0.023967590183019638,
-          0.020600000396370888,
+          0.011499996297061443,
           -0.023001737892627716
         ],
         "max": [
@@ -83,7 +89,7 @@
         ],
         "size": [
           0.01798936352133751,
-          0.005635170266032219,
+          0.014735174365341663,
           0.017987996339797974
         ]
       }
@@ -105,7 +111,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "triangles": 9586,
+      "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
       "pivot_gltf": [
         0.05201227217912674,
         0.026235172525048256,
@@ -114,7 +123,7 @@
       "bbox_gltf": {
         "min": [
           0.043017592281103134,
-          0.020600000396370888,
+          0.011499996297061443,
           -0.023001737892627716
         ],
         "max": [
@@ -124,7 +133,7 @@
         ],
         "size": [
           0.01798936352133751,
-          0.005635170266032219,
+          0.014735174365341663,
           0.017987996339797974
         ]
       }
@@ -146,7 +155,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "triangles": 9586,
+      "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
       "pivot_gltf": [
         0.07106226682662964,
         0.026235172525048256,
@@ -155,7 +167,7 @@
       "bbox_gltf": {
         "min": [
           0.06206759065389633,
-          0.020600000396370888,
+          0.011499996297061443,
           -0.023001737892627716
         ],
         "max": [
@@ -165,7 +177,7 @@
         ],
         "size": [
           0.01798935979604721,
-          0.005635170266032219,
+          0.014735174365341663,
           0.017987996339797974
         ]
       }
@@ -187,7 +199,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "triangles": 9586,
+      "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
       "pivot_gltf": [
         0.013912267982959747,
         0.026235172525048256,
@@ -196,7 +211,7 @@
       "bbox_gltf": {
         "min": [
           0.004917587153613567,
-          0.020600000396370888,
+          0.011499996297061443,
           -0.042051732540130615
         ],
         "max": [
@@ -206,7 +221,7 @@
         ],
         "size": [
           0.017989362590014935,
-          0.005635170266032219,
+          0.014735174365341663,
           0.017987996339797974
         ]
       }
@@ -228,7 +243,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "triangles": 9586,
+      "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
       "pivot_gltf": [
         0.03296227008104324,
         0.026235172525048256,
@@ -237,7 +255,7 @@
       "bbox_gltf": {
         "min": [
           0.023967590183019638,
-          0.020600000396370888,
+          0.011499996297061443,
           -0.042051732540130615
         ],
         "max": [
@@ -247,7 +265,7 @@
         ],
         "size": [
           0.01798936352133751,
-          0.005635170266032219,
+          0.014735174365341663,
           0.017987996339797974
         ]
       }
@@ -269,7 +287,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "triangles": 9586,
+      "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
       "pivot_gltf": [
         0.05201227217912674,
         0.026235172525048256,
@@ -278,7 +299,7 @@
       "bbox_gltf": {
         "min": [
           0.043017592281103134,
-          0.020600000396370888,
+          0.011499996297061443,
           -0.042051732540130615
         ],
         "max": [
@@ -288,7 +309,7 @@
         ],
         "size": [
           0.01798936352133751,
-          0.005635170266032219,
+          0.014735174365341663,
           0.017987996339797974
         ]
       }
@@ -310,7 +331,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "triangles": 9586,
+      "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
       "pivot_gltf": [
         0.07106226682662964,
         0.026235172525048256,
@@ -319,7 +343,7 @@
       "bbox_gltf": {
         "min": [
           0.06206759065389633,
-          0.020600000396370888,
+          0.011499996297061443,
           -0.042051732540130615
         ],
         "max": [
@@ -329,7 +353,7 @@
         ],
         "size": [
           0.01798935979604721,
-          0.005635170266032219,
+          0.014735174365341663,
           0.017987996339797974
         ]
       }
@@ -351,7 +375,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "triangles": 9586,
+      "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
       "pivot_gltf": [
         0.013912267982959747,
         0.026235170662403107,
@@ -360,7 +387,7 @@
       "bbox_gltf": {
         "min": [
           0.004917587153613567,
-          0.02059999853372574,
+          0.011499994434416294,
           -0.06090674549341202
         ],
         "max": [
@@ -370,7 +397,7 @@
         ],
         "size": [
           0.017989362590014935,
-          0.005635170266032219,
+          0.014735174365341663,
           0.017987988889217377
         ]
       }
@@ -392,7 +419,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "triangles": 9586,
+      "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
       "pivot_gltf": [
         0.03296227008104324,
         0.026235170662403107,
@@ -401,7 +431,7 @@
       "bbox_gltf": {
         "min": [
           0.023967590183019638,
-          0.02059999853372574,
+          0.011499994434416294,
           -0.06090674549341202
         ],
         "max": [
@@ -411,7 +441,7 @@
         ],
         "size": [
           0.01798936352133751,
-          0.005635170266032219,
+          0.014735174365341663,
           0.017987988889217377
         ]
       }
@@ -433,7 +463,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "triangles": 9586,
+      "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
       "pivot_gltf": [
         0.05201227217912674,
         0.026235170662403107,
@@ -442,7 +475,7 @@
       "bbox_gltf": {
         "min": [
           0.043017592281103134,
-          0.02059999853372574,
+          0.011499994434416294,
           -0.06090674549341202
         ],
         "max": [
@@ -452,7 +485,7 @@
         ],
         "size": [
           0.01798936352133751,
-          0.005635170266032219,
+          0.014735174365341663,
           0.017987988889217377
         ]
       }
@@ -474,7 +507,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "triangles": 9586,
+      "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
       "pivot_gltf": [
         0.07106226682662964,
         0.026235170662403107,
@@ -483,7 +519,7 @@
       "bbox_gltf": {
         "min": [
           0.06206759065389633,
-          0.02059999853372574,
+          0.011499994434416294,
           -0.06090674549341202
         ],
         "max": [
@@ -493,7 +529,7 @@
         ],
         "size": [
           0.01798935979604721,
-          0.005635170266032219,
+          0.014735174365341663,
           0.017987988889217377
         ]
       }
@@ -678,75 +714,48 @@
   "static_parts": [
     {
       "name": "Macropad_3_Assembly_merged_0",
-      "triangles": 1432,
+      "triangles": 7096,
       "materials": [
         "Bambu Matte Ivory White (PLA)"
       ]
     },
     {
-      "name": "Body1.001",
-      "triangles": 5806,
+      "name": "Macropad_3_Assembly_merged_1",
+      "triangles": 17280,
       "materials": [
-        "PCB Soldermask Green"
+        "Steel Satin"
       ]
     },
     {
       "name": "Macropad_3_Assembly_merged_2",
-      "triangles": 16128,
+      "triangles": 21612,
       "materials": [
-        "RJ45 Dark Plastic",
-        "Gold ENIG",
-        "White Plastic",
-        "Light Blue Plastic"
+        "Switch Lower Housing Black"
       ]
     },
     {
       "name": "Macropad_3_Assembly_merged_3",
-      "triangles": 8800,
+      "triangles": 73944,
       "materials": [
-        "Steel Satin",
-        "Resin Printer Black"
-      ]
-    },
-    {
-      "name": "Macropad_3_Assembly_merged_4",
-      "triangles": 11586,
-      "materials": [
-        "Gold/Copper Pins",
-        "Steel Satin"
-      ]
-    },
-    {
-      "name": "Macropad_3_Assembly_merged_5",
-      "triangles": 47942,
-      "materials": [
-        "Resin Printer Black"
-      ]
-    },
-    {
-      "name": "Macropad_3_Assembly_merged_6",
-      "triangles": 117878,
-      "materials": [
-        "Spring Steel",
-        "Steel Satin"
+        "Switch Upper Housing Translucent"
       ]
     }
   ],
   "bbox_blender_z_up": {
     "min": [
-      -0.0035713613033294678,
-      -0.0035713622346520424,
-      -0.009399977512657642
+      -0.003599999938160181,
+      -0.0036000022664666176,
+      -2.1139417993865095e-10
     ],
     "max": [
-      0.08854182064533234,
-      0.10357651114463806,
+      0.08860000222921371,
+      0.10360001027584076,
       0.03598500043153763
     ],
     "size": [
-      0.0921131819486618,
-      0.1071478733792901,
-      0.04538497794419527
+      0.0922000021673739,
+      0.10720001254230738,
+      0.03598500064293181
     ]
   }
 }

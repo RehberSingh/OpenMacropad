@@ -1319,7 +1319,7 @@ function updateGesture(event) {
       gesture.offset = offset;
     }
 
-    if (gesture.type === 'encoder') {
+    if (gesture.type === 'encoder' || gesture.type === 'pot') {
       const detentStep = 12 * DEG2RAD;
       const detentIndex = Math.round(offset / detentStep);
       if (detentIndex !== gesture.lastDetentIndex) {

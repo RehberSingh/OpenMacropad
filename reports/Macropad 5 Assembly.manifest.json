@@ -301,61 +301,42 @@
   "static_parts": [
     {
       "name": "Macropad_5_Assembly_merged_0",
-      "triangles": 1362,
+      "triangles": 6748,
       "materials": [
         "Bambu Matte Ivory White (PLA)"
       ]
     },
     {
-      "name": "Body1.001",
-      "triangles": 5806,
+      "name": "Macropad_5_Assembly_merged_1",
+      "triangles": 14024,
       "materials": [
-        "PCB Soldermask Green"
+        "Polished Silver",
+        "Resin Printer Black"
       ]
     },
     {
       "name": "Macropad_5_Assembly_merged_2",
-      "triangles": 16128,
+      "triangles": 29226,
       "materials": [
-        "RJ45 Dark Plastic",
-        "Gold ENIG",
-        "White Plastic",
-        "Light Blue Plastic"
-      ]
-    },
-    {
-      "name": "Macropad_5_Assembly_merged_3",
-      "triangles": 9556,
-      "materials": [
-        "Polished Silver",
-        "Resin Printer Black",
-        "Steel Satin"
-      ]
-    },
-    {
-      "name": "Macropad_5_Assembly_merged_4",
-      "triangles": 6170,
-      "materials": [
-        "Polished Silver",
-        "Steel Satin"
+        "Polished Silver"
       ]
     }
   ],
   "bbox_blender_z_up": {
     "min": [
-      -0.0035713613033294678,
-      -0.0035713622346520424,
-      -0.009399989619851112
+      -0.003599999938160181,
+      -0.0036000022664666176,
+      -2.1139417993865095e-10
     ],
     "max": [
-      0.08857455104589462,
-      0.10357651114463806,
+      0.08860000222921371,
+      0.10360001027584076,
       0.03570999205112457
     ],
     "size": [
-      0.09214591234922409,
-      0.1071478733792901,
-      0.045109981670975685
+      0.0922000021673739,
+      0.10720001254230738,
+      0.03570999226251875
     ]
   }
 }

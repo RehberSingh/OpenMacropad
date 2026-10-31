@@ -39,7 +39,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "originalName": "Body1.004"
+      "originalName": "Body1.004",
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)"
     },
     {
       "name": "Key_02",
@@ -50,7 +53,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "originalName": "Body1.005"
+      "originalName": "Body1.005",
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)"
     },
     {
       "name": "Key_03",
@@ -61,7 +67,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "originalName": "Body1.006"
+      "originalName": "Body1.006",
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)"
     },
     {
       "name": "Key_04",
@@ -72,7 +81,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "originalName": "Body1.007"
+      "originalName": "Body1.007",
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)"
     },
     {
       "name": "Key_05",
@@ -83,7 +95,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "originalName": "Body1.008"
+      "originalName": "Body1.008",
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
     },
     {
       "name": "Key_06",
@@ -94,7 +109,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "originalName": "Body1.009"
+      "originalName": "Body1.009",
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
     },
     {
       "name": "Key_07",
@@ -105,7 +123,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "originalName": "Body1.010"
+      "originalName": "Body1.010",
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
     },
     {
       "name": "Key_08",
@@ -116,7 +137,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "originalName": "Body1.011"
+      "originalName": "Body1.011",
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
     },
     {
       "name": "Key_09",
@@ -127,7 +151,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "originalName": "Body1.012"
+      "originalName": "Body1.012",
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
     },
     {
       "name": "Key_10",
@@ -138,7 +165,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "originalName": "Body1.013"
+      "originalName": "Body1.013",
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
     },
     {
       "name": "Key_11",
@@ -149,7 +179,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "originalName": "Body1.014"
+      "originalName": "Body1.014",
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
     },
     {
       "name": "Key_12",
@@ -160,7 +193,10 @@
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "originalName": "Body1.015"
+      "originalName": "Body1.015",
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
     },
     {
       "name": "Pot_01",

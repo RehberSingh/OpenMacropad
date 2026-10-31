@@ -8,6 +8,10 @@
       "match": "MX_Stem_MX_Size_Normal",
       "type": "key",
       "pivot": "bbox_bottom_center",
+      "attach": {
+        "parent": "^Switch v14(\\.\\d+)?$",
+        "match": "^Stem(\\.\\d+)?$"
+      },
       "motion": {
         "kind": "translate",
         "axis": "-y",
@@ -33,6 +37,18 @@
     }
   ],
   "static": {
-    "merge_by_material": true
+    "merge_by_material": true,
+    "decimate_static": false,
+    "matte_case_texture": true,
+    "flatten_case_back": true,
+    "trim_hidden_switch_bottom": true,
+    "exclude_nodes": [
+      "RJ45 Port",
+      "^Spring(\\.\\d+)?$",
+      "^SpringHolder(\\.\\d+)?$",
+      "^LeftPin(\\.\\d+)?$",
+      "^RightPin(\\.\\d+)?$",
+      "Macropad_PCB"
+    ]
   }
 }

@@ -912,10 +912,16 @@ def main():
         trimmed_total = 0
         for obj in static_objects:
             path = get_object_path(obj)
-            if re.search(r"^LowerHalf(\.\d+)?$", obj.name) or "Encoder v11" in path:
-                trimmed_total += trim_switch_lower_housing(obj)
+            if (
+                re.search(r"^LowerHalf(\.\d+)?$", obj.name)
+                or "Encoder v11" in path
+                or "Potentiometer v5" in path
+            ):
+                trimmed_total += trim_switch_lower_housing(obj, y_threshold=-0.0115)
+            elif "Main Housing" in obj.name and "Fader v8" in path:
+                trimmed_total += trim_switch_lower_housing(obj, y_threshold=-0.0082)
         if trimmed_total:
-            print(f"  Trimmed {trimmed_total} hidden lower switch/encoder faces")
+            print(f"  Trimmed {trimmed_total} hidden lower switch/control faces")
 
     # Materials must be resolved BEFORE merging: interactive controls and
     # switch housings are separate source objects that may share a material
