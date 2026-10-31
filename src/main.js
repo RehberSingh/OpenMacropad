@@ -978,55 +978,55 @@ async function preloadAllModels() {
 }
 
 const EXPLODE_OFFSETS_M = {
-  baseCase: { x: -0.022, y: -0.032, z: -0.004 },
-  pcb: { x: -0.011, y: -0.013, z: -0.002 },
-  switches: { x: 0.0, y: 0.004, z: 0.0 },
-  faceplate: { x: 0.011, y: 0.025, z: 0.002 },
-  controls: { x: 0.022, y: 0.046, z: 0.004 },
+  baseCase: { x: -0.026, y: -0.044, z: -0.005 },
+  pcb: { x: -0.013, y: -0.020, z: -0.003 },
+  switches: { x: 0.0, y: 0.006, z: 0.0 },
+  faceplate: { x: 0.013, y: 0.034, z: 0.003 },
+  controls: { x: 0.026, y: 0.062, z: 0.005 },
 };
 
-const EXPLODED_CAMERA_DIR = new THREE.Vector3(0.68, 0.41, 0.61).normalize();
+const EXPLODED_CAMERA_DIR = new THREE.Vector3(0.70, 0.22, 0.68).normalize();
 let preExplodeCameraState = null;
 
 const LAYER_CALLOUT_DEFS = [
   {
     key: 'controls',
     label: 'Keycaps',
-    side: 'left',
-    anchorLocal: new THREE.Vector3(-0.048, 0.024, -0.038),
-    elbowX: -58,
-    elbowY: -26,
+    side: 'right',
+    anchorLocal: new THREE.Vector3(0.076, 0.024, -0.060),
+    elbowX: 64,
+    elbowY: -24,
   },
   {
     key: 'faceplate',
     label: 'Faceplate',
     side: 'left',
-    anchorLocal: new THREE.Vector3(-0.058, 0.016, 0.002),
-    elbowX: -60,
+    anchorLocal: new THREE.Vector3(0.000, 0.0165, -0.025),
+    elbowX: -66,
+    elbowY: -22,
+  },
+  {
+    key: 'switches',
+    label: 'Outemu Switches',
+    side: 'right',
+    anchorLocal: new THREE.Vector3(0.082, 0.015, -0.045),
+    elbowX: 66,
     elbowY: -22,
   },
   {
     key: 'pcb',
     label: 'Internal PCB',
     side: 'left',
-    anchorLocal: new THREE.Vector3(-0.052, 0.006, 0.036),
-    elbowX: -62,
+    anchorLocal: new THREE.Vector3(0.002, 0.0078, -0.030),
+    elbowX: -66,
     elbowY: -20,
-  },
-  {
-    key: 'switches',
-    label: 'Outemu Switches',
-    side: 'right',
-    anchorLocal: new THREE.Vector3(0.056, 0.012, -0.028),
-    elbowX: 58,
-    elbowY: -24,
   },
   {
     key: 'baseCase',
     label: 'Base Case',
     side: 'right',
-    anchorLocal: new THREE.Vector3(0.062, -0.012, 0.022),
-    elbowX: 60,
+    anchorLocal: new THREE.Vector3(0.088, 0.0085, -0.030),
+    elbowX: 66,
     elbowY: -20,
   },
 ];
@@ -1331,11 +1331,11 @@ function setRecordExploded(record, exploded, animate = true) {
         controls.maxDistance,
       );
 
-      const targetCamPos = new THREE.Vector3().addScaledVector(
+      const targetControlsTarget = new THREE.Vector3(0, 0.006, 0);
+      const targetCamPos = targetControlsTarget.clone().addScaledVector(
         EXPLODED_CAMERA_DIR,
         explodedDistance,
       );
-      const targetControlsTarget = new THREE.Vector3(0, 0, 0);
 
       updateCameraPresetUI('');
 
