@@ -28,6 +28,7 @@ const nextModelBtn = document.getElementById('next-model');
 const moduleDotBtns = Array.from(document.querySelectorAll('.module-dot'));
 const cameraPresetBtns = Array.from(document.querySelectorAll('.preset-btn'));
 const themeToggleBtn = document.getElementById('theme-toggle');
+const highlightToggleBtn = document.getElementById('highlight-toggle');
 const layerCalloutsEl = document.getElementById('layer-callouts');
 const loadingEl = document.getElementById('loading');
 const loadingBar = document.getElementById('loading-bar');
@@ -249,6 +250,83 @@ const savedTheme = localStorage.getItem('macropad-theme');
 // Default is light mode unless user previously clicked dark mode
 const isInitialDark = savedTheme === 'dark';
 applyStudioTheme(isInitialDark, false);
+
+let highlightsEnabled = true;
+try {
+  const savedHighlights = localStorage.getItem('macropad_highlights');
+  if (savedHighlights !== null) {
+    highlightsEnabled = savedHighlights !== 'false';
+  }
+} catch {
+  // Ignore
+}
+
+function updateHighlightToggleUI() {
+  if (!highlightToggleBtn) return;
+  highlightToggleBtn.classList.toggle('active', highlightsEnabled);
+  highlightToggleBtn.setAttribute('aria-pressed', highlightsEnabled ? 'true' : 'false');
+  highlightToggleBtn.setAttribute(
+    'title',
+    highlightsEnabled
+      ? 'Highlights: On (click to remove)'
+      : 'Highlights: Off (click to enable)',
+  );
+  highlightToggleBtn.setAttribute(
+    'aria-label',
+    highlightsEnabled
+      ? 'Disable component highlights'
+      : 'Enable component highlights',
+  );
+}
+
+function setHighlightsEnabled(enabled) {
+  highlightsEnabled = Boolean(enabled);
+  try {
+    localStorage.setItem('macropad_highlights', highlightsEnabled ? 'true' : 'false');
+  } catch {
+    // Ignore
+  }
+  updateHighlightToggleUI();
+
+  if (!highlightsEnabled) {
+    if (hoveredMesh) {
+      const meta = meshMeta.get(hoveredMesh);
+      if (meta?.node) {
+        setNodeHighlight(meta.node, 0);
+      }
+    }
+    partStates.forEach((_, node) => {
+      setNodeHighlight(node, 0);
+    });
+    if (currentHighlightedLayerKey) {
+      const record = loadedModels.get(currentModelId);
+      const entries = record?.layerEntries?.[currentHighlightedLayerKey] || [];
+      entries.forEach(({ materials, baseEmissive }) => {
+        materials.forEach((mat, idx) => {
+          if (!mat || !mat.emissive) return;
+          const base = baseEmissive[idx];
+          if (base?.color) mat.emissive.copy(base.color);
+          mat.emissiveIntensity = base?.intensity ?? 1;
+        });
+      });
+    }
+  } else {
+    if (hoveredMesh) {
+      const meta = meshMeta.get(hoveredMesh);
+      if (meta?.node) {
+        const state = partStates.get(meta.node);
+        setNodeHighlight(meta.node, state?.isPressed ? 0.42 : 0.24);
+      }
+    }
+    if (currentHighlightedLayerKey) {
+      const key = currentHighlightedLayerKey;
+      currentHighlightedLayerKey = null;
+      highlightExplodedLayer(key);
+    }
+  }
+}
+
+updateHighlightToggleUI();
 
 // ---------------------------------------------------------------------------
 // State
@@ -526,7 +604,23 @@ function buildInteractiveParts(root, data, faceplateMaterial = null) {
   const modelInteractiveNodes = new Map();
 
   const definitions = new Map(
-    (data.interactive || []).map((part) => [part.name, part]),
+    (data.interactive || []).map((part) => {
+      const cloned = { ...part };
+      if ((data.id === 'macropad-2' || data.model?.includes('2')) && cloned.type === 'key') {
+        cloned.switchVariant = 'blue';
+        cloned.switchFeel = 'clicky';
+        if (!cloned.switchLabel || cloned.switchLabel.includes('Red')) {
+          cloned.switchLabel = 'Outemu Blue (Clicky)';
+        }
+      } else if ((data.id === 'macropad-3' || data.model?.includes('3')) && cloned.type === 'key') {
+        cloned.switchVariant = 'purple';
+        cloned.switchFeel = 'tactile';
+        if (!cloned.switchLabel || cloned.switchLabel.includes('Red')) {
+          cloned.switchLabel = 'Outemu Purple (Tactile)';
+        }
+      }
+      return [cloned.name, cloned];
+    }),
   );
   const indicatorNodes = [];
 
@@ -716,6 +810,21 @@ function prepareModelRecord(modelId, index, holder, root, data) {
         material.roughness = 0.18;
         material.metalness = 1.0;
         material.envMapIntensity = 1.3;
+      } else if (material.name === 'MX Stem Blue') {
+        material.color.setRGB(0.01, 0.46, 0.92);
+        material.roughness = 0.35;
+        material.metalness = 0.0;
+        material.envMapIntensity = 0.6;
+      } else if (material.name === 'MX Stem Purple') {
+        material.color.setRGB(0.48, 0.12, 0.78);
+        material.roughness = 0.35;
+        material.metalness = 0.0;
+        material.envMapIntensity = 0.6;
+      } else if (material.name === 'MX Stem Red') {
+        material.color.setRGB(0.85, 0.14, 0.14);
+        material.roughness = 0.35;
+        material.metalness = 0.0;
+        material.envMapIntensity = 0.6;
       }
 
       material.needsUpdate = true;
@@ -1130,7 +1239,7 @@ function highlightExplodedLayer(layerKey) {
     entries.forEach(({ materials, baseEmissive }) => {
       materials.forEach((mat, idx) => {
         if (!mat || !mat.emissive) return;
-        if (isTarget && theme) {
+        if (isTarget && theme && highlightsEnabled) {
           mat.emissive.setHex(theme.color);
           mat.emissiveIntensity = theme.intensity;
         } else {
@@ -1673,7 +1782,7 @@ function setNodeHighlight(node, intensity = 0) {
     if (!meta) return;
     meta.materials.forEach((material, index) => {
       if (!material.emissive) return;
-      if (intensity > 0) {
+      if (highlightsEnabled && intensity > 0) {
         material.emissive.setHex(hex);
         material.emissiveIntensity = intensity;
       } else {
@@ -2521,6 +2630,13 @@ if (themeToggleBtn) {
   });
 }
 
+if (highlightToggleBtn) {
+  highlightToggleBtn.addEventListener('click', () => {
+    triggerHaptic(6);
+    setHighlightsEnabled(!highlightsEnabled);
+  });
+}
+
 cameraPresetBtns.forEach((btn) => {
   btn.addEventListener('click', () => {
     triggerHaptic(5);
@@ -2544,6 +2660,9 @@ window.addEventListener('keydown', (event) => {
   } else if (event.key === 'd' || event.key === 'D') {
     triggerHaptic(6);
     applyStudioTheme(!isDarkMode, true);
+  } else if (event.key === 'h' || event.key === 'H') {
+    triggerHaptic(6);
+    setHighlightsEnabled(!highlightsEnabled);
   } else if (event.key === 'v' || event.key === 'V') {
     const views = ['hero', 'top', 'side'];
     const curIdx = views.indexOf(currentCameraPreset);

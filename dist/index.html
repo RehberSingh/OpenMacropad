@@ -463,10 +463,19 @@
       color: var(--bg-center);
     }
 
-    #theme-toggle {
+    #top-left-controls {
       position: absolute;
       top: 24px;
       left: 24px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: auto;
+      z-index: 15;
+    }
+
+    .top-icon-btn {
+      position: relative;
       width: 40px;
       height: 40px;
       border-radius: 999px;
@@ -486,26 +495,25 @@
         border-color 160ms ease,
         background-color 160ms ease,
         transform 160ms ease,
-        color 160ms ease;
-      pointer-events: auto;
-      z-index: 15;
+        color 160ms ease,
+        opacity 160ms ease;
     }
 
-    #theme-toggle:hover {
+    .top-icon-btn:hover {
       border-color: var(--panel-hover);
       background: rgba(255, 255, 255, 0.94);
       transform: translateY(-1px);
     }
 
-    [data-theme="dark"] #theme-toggle:hover {
+    [data-theme="dark"] .top-icon-btn:hover {
       background: rgba(38, 38, 44, 0.94);
     }
 
-    #theme-toggle:active {
+    .top-icon-btn:active {
       transform: scale(0.94);
     }
 
-    #theme-toggle svg {
+    .top-icon-btn svg {
       width: 18px;
       height: 18px;
       fill: none;
@@ -528,6 +536,24 @@
     }
     [data-theme="dark"] #theme-toggle .moon-icon {
       display: none;
+    }
+
+    #highlight-toggle .sparkle-icon {
+      display: block;
+    }
+    #highlight-toggle .sparkle-off-icon {
+      display: none;
+    }
+
+    #highlight-toggle:not(.active) {
+      opacity: 0.62;
+    }
+
+    #highlight-toggle:not(.active) .sparkle-icon {
+      display: none;
+    }
+    #highlight-toggle:not(.active) .sparkle-off-icon {
+      display: block;
     }
 
     [data-theme="dark"] {
@@ -630,13 +656,13 @@
       color: #121215;
     }
 
-    [data-theme="dark"] #theme-toggle {
+    [data-theme="dark"] .top-icon-btn {
       border-color: rgba(255, 255, 255, 0.12);
       background: rgba(26, 26, 30, 0.82);
       color: #f4f4f5;
     }
 
-    [data-theme="dark"] #theme-toggle:hover {
+    [data-theme="dark"] .top-icon-btn:hover {
       background: rgba(44, 44, 52, 0.94);
       color: #ffffff;
       border-color: rgba(255, 255, 255, 0.28);
@@ -652,9 +678,12 @@
     }
 
     @media (max-width: 720px) {
-      #theme-toggle {
+      #top-left-controls {
         top: 16px;
         left: 16px;
+        gap: 8px;
+      }
+      .top-icon-btn {
         width: 36px;
         height: 36px;
       }
@@ -674,21 +703,37 @@
       .callout-shelf { font-size: 11px; padding-bottom: 4px; }
     }
   </style>
-  <script type="module" crossorigin src="/assets/index-CPuC2KHo.js"></script>
+  <script type="module" crossorigin src="/assets/index-BF22zseJ.js"></script>
 </head>
 <body>
   <div id="canvas-container"></div>
 
   <div id="ui-overlay">
-    <button id="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">
-      <svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="4.5" />
-        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-      </svg>
-      <svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-      </svg>
-    </button>
+    <div id="top-left-controls">
+      <button id="theme-toggle" class="top-icon-btn" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">
+        <svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.5" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        </svg>
+        <svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+      </button>
+
+      <button id="highlight-toggle" class="top-icon-btn active" type="button" aria-label="Toggle component highlights" title="Highlights: On (click to remove)" aria-pressed="true">
+        <svg class="sparkle-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+          <path d="M5 3v4" />
+          <path d="M19 17v4" />
+          <path d="M3 5h4" />
+          <path d="M17 19h4" />
+        </svg>
+        <svg class="sparkle-off-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275 1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" opacity="0.38" />
+          <line x1="3" y1="3" x2="21" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </button>
+    </div>
 
     <div id="camera-presets" class="camera-presets" role="group" aria-label="Camera views">
       <button class="preset-btn active" data-view="hero" type="button" aria-pressed="true">Hero</button>

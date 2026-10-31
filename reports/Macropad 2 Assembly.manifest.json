@@ -4,7 +4,7 @@
   "sourceUnits": "cm",
   "sceneUnits": "m",
   "upAxis": "+Y",
-  "importScale": 1.0,
+  "importScale": 1,
   "interactive_parts": [
     {
       "name": "Key_01",
