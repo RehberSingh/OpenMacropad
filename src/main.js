@@ -33,6 +33,7 @@ const infoToggleBtn = document.getElementById('info-toggle');
 const infoPaneEl = document.getElementById('info-pane');
 const infoCloseBtn = document.getElementById('info-close-btn');
 const infoModuleTag = document.getElementById('info-module-tag');
+const infoModuleBadge = document.getElementById('info-module-badge');
 const infoModuleTitle = document.getElementById('info-module-title');
 const infoModuleSubtitle = document.getElementById('info-module-subtitle');
 const infoStatsGrid = document.getElementById('info-stats-grid');
@@ -511,9 +512,9 @@ let viewOffsetTween = null;
 const viewOffsetState = { progress: 0 };
 
 function updateCameraViewOffset() {
-  const paneW = infoPaneEl ? infoPaneEl.offsetWidth : 420;
-  // On desktop/tablet, shift model to the left by half the pane width
-  const maxOffset = window.innerWidth >= 720 ? paneW / 2 : 0;
+  const paneW = infoPaneEl ? infoPaneEl.offsetWidth : 520;
+  // On desktop/tablet, shift model to the left by half the floating pane width + inset
+  const maxOffset = window.innerWidth >= 861 ? (paneW + 24) / 2 : 0;
   const currentOffset = maxOffset * viewOffsetState.progress;
 
   if (currentOffset > 0.5) {
@@ -535,6 +536,7 @@ function updateInfoPaneContent(index) {
   if (!info || !infoPaneEl) return;
 
   if (infoModuleTag) infoModuleTag.textContent = info.tag;
+  if (infoModuleBadge) infoModuleBadge.textContent = info.badge || '';
   if (infoModuleTitle) infoModuleTitle.textContent = info.title;
   if (infoModuleSubtitle) infoModuleSubtitle.textContent = info.subtitle;
 
