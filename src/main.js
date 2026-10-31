@@ -5,14 +5,6 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 
-// Setup meshopt decoder
-try {
-  GLTFLoader.setMeshoptDecoder(MeshoptDecoder);
-  console.log('MeshoptDecoder set successfully');
-} catch (e) {
-  console.warn('MeshoptDecoder setup failed:', e);
-}
-
 // Debug mode
 const DEBUG = new URLSearchParams(window.location.search).has('debug');
 
@@ -51,15 +43,107 @@ let draggedMesh = null;
 let dragStartAngle = 0;
 let dragStartPointer = new THREE.Vector2();
 
-// Global error handler
+// Three.js setup
+const container = document.getElementById('canvas-container');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+console.log('Renderer created:', renderer);
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+console.log('Canvas appended to container');
+
+const scene = new THREE.Scene();
+scene.background = null;
+console.log('Scene created');
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(0, 0.25, 0.25);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.05;
+controls.minDistance = 0.15;
+controls.maxDistance = 0.8;
+controls.target.set(0, 0.02, 0);
+controls.maxPolarAngle = Math.PI / 2 - 0.05;
+
+// Lighting
+const roomEnv = new RoomEnvironment(renderer);
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+scene.environment = pmremGenerator.fromScene(roomEnv).texture;
+
+const keyLight = new THREE.DirectionalLight(0xffffff, 2);
+keyLight.position.set(0.3, 0.5, 0.3);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.camera.near = 0.1;
+keyLight.shadow.camera.far = 1;
+keyLight.shadow.camera.left = -0.3;
+keyLight.shadow.camera.right = 0.3;
+keyLight.shadow.camera.top = 0.3;
+keyLight.shadow.camera.bottom = -0.3;
+scene.add(keyLight);
+
+const fillLight = new THREE.DirectionalLight(0xffffff, 0.5);
+fillLight.position.set(-0.3, 0.3, -0.3);
+scene.add(fillLight);
+
+// Contact shadow
+const contactShadow = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.5, 0.5),
+  new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.15, depthWrite: false })
+);
+contactShadow.rotation.x = -Math.PI / 2;
+contactShadow.position.y = -0.001;
+scene.add(contactShadow);
+
+// GLTFLoader setup - try to set meshopt decoder if available
+let loader;
+try {
+  loader = new GLTFLoader();
+  // Try to set meshopt decoder if the API exists
+  if (typeof GLTFLoader.setMeshoptDecoder === 'function') {
+    GLTFLoader.setMeshoptDecoder(MeshoptDecoder);
+    console.log('MeshoptDecoder set successfully');
+  } else if (loader.parser && loader.parser.setMeshoptDecoder) {
+    loader.parser.setMeshoptDecoder(MeshoptDecoder);
+    console.log('MeshoptDecoder set on parser');
+  } else {
+    console.log('MeshoptDecoder API not available, loading without meshopt support');
+  }
+} catch (e) {
+  console.warn('GLTFLoader setup failed:', e);
+  loader = new GLTFLoader();
+}
+
+// DOM elements
+const modelSelect = document.getElementById('model-selector');
+const loadingEl = document.getElementById('loading');
+const loadingText = document.getElementById('loading-text');
+const debugToggle = document.getElementById('debug-toggle');
+const debugPanel = document.getElementById('debug-panel');
+const debugModelName = document.getElementById('debug-model-name');
+const debugParts = document.getElementById('debug-parts');
+const tooltip = document.getElementById('tooltip');
 const errorDisplay = document.getElementById('error-display');
+const frameCounter = document.getElementById('frame-counter');
+
+// Global error handler
 function showError(msg) {
   console.error(msg);
-  errorDisplay.textContent = msg;
-  errorDisplay.style.display = 'block';
-  loadingText.textContent = `Error: ${msg}`;
-  loadingEl.style.background = 'rgba(255,0,0,0.2)';
-  loadingEl.classList.remove('hidden');
+  if (errorDisplay) {
+    errorDisplay.textContent = msg;
+    errorDisplay.style.display = 'block';
+  }
+  if (loadingText) {
+    loadingText.textContent = `Error: ${msg}`;
+    loadingEl.style.background = 'rgba(255,0,0,0.2)';
+    loadingEl.classList.remove('hidden');
+  }
 }
 
 window.addEventListener('unhandledrejection', (event) => {
@@ -70,22 +154,13 @@ window.addEventListener('error', (event) => {
   showError('Error: ' + (event.error?.message || event.message));
 });
 
-// Test GLB loading directly
-async function testLoadGLB() {
-  try {
-    console.log('Testing direct GLB load...');
-    const testLoader = new GLTFLoader();
-    GLTFLoader.setMeshoptDecoder(MeshoptDecoder);
-    const gltf = await testLoader.loadAsync('/models/Macropad%201%20Assembly.glb');
-    console.log('Direct load test passed:', gltf);
-  } catch (e) {
-    console.error('Direct load test failed:', e);
-    showError('Direct load test failed: ' + e.message);
-  }
-}
-
-// Run test after a short delay
-setTimeout(testLoadGLB, 1000);
+// Populate model selector
+MODELS.forEach(m => {
+  const opt = document.createElement('option');
+  opt.value = m.id;
+  opt.textContent = m.name;
+  modelSelect.appendChild(opt);
+});
 
 // Three.js setup
 const container = document.getElementById('canvas-container');
@@ -234,11 +309,6 @@ async function loadModel(modelId) {
     scene.add(currentModel);
     console.log('Model added to scene');
     
-    // Debug: log model bounds
-    const box = new THREE.Box3().setFromObject(currentModel);
-    console.log('Model bounds:', box.min, box.max, 'size:', box.getSize(new THREE.Vector3()));
-    updateStatus('Model added to scene, loading parts...');
-    
     // Load parts JSON (use original model ID for parts)
     console.log('Fetching parts JSON:', `/models/${encodedId}.json`);
     loadingText.textContent = `Loading parts data...`;
@@ -274,9 +344,11 @@ async function loadModel(modelId) {
     });
     
     // Center model
-    const box = new THREE.Box3().setFromObject(currentModel);
-    const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
+    const box3 = new THREE.Box3().setFromObject(currentModel);
+    const center = box3.getCenter(new THREE.Vector3());
+    const size = box3.getSize(new THREE.Vector3());
+    console.log('Model bounds:', box3.min, box3.max, 'size:', size);
+    updateStatus('Model bounds calculated, centering...');
     currentModel.position.sub(center);
     controls.target.set(0, size.y * 0.1, 0);
     
@@ -533,6 +605,9 @@ function animate() {
 }
 
 // Start
-loadModel(MODELS[0].id);
+loadModel(MODELS[0].id).catch(err => {
+  console.error('Initial model load failed:', err);
+  updateStatus('Initial load failed, but continuing...');
+});
 modelSelect.value = MODELS[0].id;
 animate();
