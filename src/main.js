@@ -162,34 +162,6 @@ MODELS.forEach(m => {
   modelSelect.appendChild(opt);
 });
 
-// Three.js setup
-const container = document.getElementById('canvas-container');
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-console.log('Renderer created:', renderer);
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-container.appendChild(renderer.domElement);
-console.log('Canvas appended to container');
-
-const scene = new THREE.Scene();
-scene.background = null;
-console.log('Scene created');
-
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
-camera.position.set(0, 0.25, 0.25);
-
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.05;
-controls.minDistance = 0.15;
-controls.maxDistance = 0.8;
-controls.target.set(0, 0.02, 0);
-controls.maxPolarAngle = Math.PI / 2 - 0.05;
-
 // Lighting
 const roomEnv = new RoomEnvironment(renderer);
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
