@@ -22,7 +22,10 @@ const DEBUG = new URLSearchParams(window.location.search).has('debug');
 
 const container = document.getElementById('canvas-container');
 const modelSelector = document.getElementById('model-selector');
+const prevModelBtn = document.getElementById('prev-model');
+const nextModelBtn = document.getElementById('next-model');
 const loadingEl = document.getElementById('loading');
+const loadingBar = document.getElementById('loading-bar');
 const loadingText = document.getElementById('loading-text');
 const debugToggle = document.getElementById('debug-toggle');
 const debugPanel = document.getElementById('debug-panel');
@@ -30,8 +33,20 @@ const debugParts = document.getElementById('debug-parts');
 const tooltip = document.getElementById('tooltip');
 const errorDisplay = document.getElementById('error-display');
 
+function setLoadingProgress(progress) {
+  if (!loadingBar) return;
+  const pct = Math.max(0, Math.min(100, Math.round(progress * 100)));
+  loadingBar.style.width = `${pct}%`;
+}
+
 function setLoading(visible, text) {
-  if (text) loadingText.textContent = text;
+  if (text && loadingText) loadingText.textContent = text;
+  if (visible) {
+    container.classList.remove('ready');
+  } else {
+    setLoadingProgress(1);
+    container.classList.add('ready');
+  }
   loadingEl.classList.toggle('hidden', !visible);
 }
 
@@ -67,85 +82,85 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.environmentIntensity = 1.0;
+scene.environmentIntensity = 0.35;
 
 const camera = new THREE.PerspectiveCamera(
-  45,
+  40,
   window.innerWidth / window.innerHeight,
   0.0005,
   20,
 );
-camera.position.set(0.12, 0.14, 0.18);
+camera.position.set(-0.06, 0.08, 0.19);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.zoomSpeed = 0.8;
 controls.screenSpacePanning = true;
-controls.minPolarAngle = 0.12;
-controls.maxPolarAngle = Math.PI / 2 - 0.02;
-controls.target.set(0, 0.015, 0);
+controls.minPolarAngle = 0.08;
+controls.maxPolarAngle = Math.PI - 0.08;
+controls.target.set(0, 0, 0);
 
-// Studio environment (no external HDRI needed).
+// Studio environment (low intensity so directional lights sculpt the matte case).
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
 const roomEnvironment = new RoomEnvironment();
 scene.environment = pmremGenerator.fromScene(roomEnvironment, 0.04).texture;
 roomEnvironment.dispose();
 pmremGenerator.dispose();
 
-const hemiLight = new THREE.HemisphereLight(0xbfd4ff, 0x1a2030, 0.55);
+const hemiLight = new THREE.HemisphereLight(0xfffdf8, 0x706b60, 0.48);
 scene.add(hemiLight);
 
-const keyLight = new THREE.DirectionalLight(0xffffff, 2.6);
-keyLight.position.set(0.2, 0.35, 0.22);
+const keyLight = new THREE.DirectionalLight(0xfffcf5, 2.35);
+keyLight.position.set(-0.18, 0.32, 0.24);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(2048, 2048);
-keyLight.shadow.bias = -0.0002;
-keyLight.shadow.normalBias = 0.0003;
+keyLight.shadow.bias = -0.00015;
+keyLight.shadow.normalBias = 0.00025;
 scene.add(keyLight);
 scene.add(keyLight.target);
 
-const fillLight = new THREE.DirectionalLight(0x8fb8ff, 1.0);
-fillLight.position.set(-0.22, 0.18, -0.16);
+const fillLight = new THREE.DirectionalLight(0xeef2f8, 0.55);
+fillLight.position.set(0.24, 0.1, 0.12);
 scene.add(fillLight);
 
-const rimLight = new THREE.DirectionalLight(0xffffff, 0.7);
-rimLight.position.set(0.1, 0.12, -0.25);
+const rimLight = new THREE.DirectionalLight(0xffffff, 0.65);
+rimLight.position.set(0.06, 0.26, -0.24);
 scene.add(rimLight);
 
-// Real shadow receiver.
+// Floating studio floor shadow receiver below the hovering macropad.
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(1, 1),
   new THREE.ShadowMaterial({
-    color: 0x000000,
-    opacity: 0.3,
+    color: 0x18181b,
+    opacity: 0.1,
     transparent: true,
     depthWrite: false,
   }),
 );
 ground.rotation.x = -Math.PI / 2;
-ground.position.y = 0;
+ground.position.y = -0.06;
 ground.receiveShadow = true;
 ground.renderOrder = 2;
 scene.add(ground);
 
-// Soft contact shadow (works even when the light shadow is subtle).
+// Soft floating drop shadow underneath the hovering product.
 function createContactTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
-  const gradient = ctx.createRadialGradient(128, 128, 16, 128, 128, 128);
-  gradient.addColorStop(0, 'rgba(0, 0, 0, 0.55)');
-  gradient.addColorStop(0.55, 'rgba(0, 0, 0, 0.22)');
-  gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  const gradient = ctx.createRadialGradient(128, 128, 10, 128, 128, 128);
+  gradient.addColorStop(0, 'rgba(24, 24, 27, 0.24)');
+  gradient.addColorStop(0.5, 'rgba(24, 24, 27, 0.1)');
+  gradient.addColorStop(1, 'rgba(24, 24, 27, 0)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 256, 256);
   const texture = new THREE.CanvasTexture(canvas);
@@ -163,7 +178,7 @@ const contactShadow = new THREE.Mesh(
   }),
 );
 contactShadow.rotation.x = -Math.PI / 2;
-contactShadow.position.y = 0.0002;
+contactShadow.position.y = -0.0598;
 contactShadow.renderOrder = 1;
 scene.add(contactShadow);
 
@@ -177,12 +192,15 @@ const pointer = new THREE.Vector2();
 let loader = null;
 let currentModel = null;
 let currentModelId = null;
+let currentModelIndex = 0;
 let modelData = null;
-let loadToken = 0;
+let hasFramedOnce = false;
+let activeTransitionTween = null;
+const loadedModels = new Map();
 
 let interactiveMeshes = [];
-let meshMeta = new WeakMap();
-let partStates = new WeakMap();
+const meshMeta = new WeakMap();
+const partStates = new WeakMap();
 let interactiveNodes = new Map();
 
 const gestures = new Map();
@@ -253,9 +271,10 @@ function screenDirection(node, localAxis) {
 // ---------------------------------------------------------------------------
 
 function positionLightsAndShadows(size, maxDim) {
-  const shadowExtent = maxDim * 1.25;
+  const shadowExtent = maxDim * 1.35;
+  const floorY = -maxDim * 0.58;
 
-  keyLight.position.set(maxDim * 1.1, maxDim * 3.0, maxDim * 1.5);
+  keyLight.position.set(-maxDim * 1.35, maxDim * 2.5, maxDim * 1.9);
   keyLight.target.position.set(0, 0, 0);
   keyLight.shadow.camera.left = -shadowExtent;
   keyLight.shadow.camera.right = shadowExtent;
@@ -265,22 +284,23 @@ function positionLightsAndShadows(size, maxDim) {
   keyLight.shadow.camera.far = maxDim * 12;
   keyLight.shadow.camera.updateProjectionMatrix();
 
-  fillLight.position.set(-maxDim * 1.4, maxDim * 2.2, -maxDim * 1.1);
-  rimLight.position.set(maxDim * 0.4, maxDim * 1.8, -maxDim * 1.8);
+  fillLight.position.set(maxDim * 1.6, maxDim * 0.9, maxDim * 0.9);
+  rimLight.position.set(maxDim * 0.3, maxDim * 2.0, -maxDim * 1.8);
 
   ground.scale.set(maxDim * 10, maxDim * 10, 1);
-  ground.position.set(0, 0, 0);
-  contactShadow.scale.set(size.x * 1.7, size.z * 1.7, 1);
-  contactShadow.position.set(0, 0.0002, 0);
+  ground.position.set(0, floorY, 0);
+  contactShadow.scale.set(size.x * 1.85, size.z * 1.65, 1);
+  contactShadow.position.set(0, floorY + 0.0002, 0);
 }
 
 function frameModel(size) {
   const maxDim = Math.max(size.x, size.y, size.z);
   const fitDistance =
     (maxDim * 0.5) / Math.tan((camera.fov * DEG2RAD) / 2);
-  const distance = fitDistance * 1.65;
-  const target = new THREE.Vector3(0, Math.max(size.y * 0.35, maxDim * 0.12), 0);
-  const direction = new THREE.Vector3(0.72, 0.92, 1.0).normalize();
+  const distance = fitDistance * 1.72;
+  const target = new THREE.Vector3(0, 0, 0);
+  // Sleek hardware-ad hero camera angle looking at the tilted hovering macropad
+  const direction = new THREE.Vector3(-0.32, 0.44, 1.0).normalize();
 
   camera.position.copy(target).addScaledVector(direction, distance);
   camera.near = Math.max(maxDim / 400, 0.0001);
@@ -294,13 +314,15 @@ function frameModel(size) {
 }
 
 function centerModel(root) {
+  // Hover in the middle, tilted up ~26 degrees toward the viewer like a phone/hardware ad
+  root.position.set(0, 0, 0);
+  root.rotation.set(26 * DEG2RAD, 0, 0);
   root.updateMatrixWorld(true);
+
   const box = new THREE.Box3().setFromObject(root);
   const center = box.getCenter(new THREE.Vector3());
 
-  root.position.x -= center.x;
-  root.position.z -= center.z;
-  root.position.y -= box.min.y;
+  root.position.sub(center);
   root.updateMatrixWorld(true);
 
   return new THREE.Box3().setFromObject(root);
@@ -320,7 +342,7 @@ function disposeModel(root) {
     gsap.killTweensOf(object.rotation);
     gsap.killTweensOf(object.scale);
 
-    if (!object.isMesh) return;
+    if (!object.isMesh && !object.isLineSegments) return;
 
     if (object.geometry) geometries.add(object.geometry);
     const objectMaterials = Array.isArray(object.material)
@@ -349,14 +371,9 @@ function clearDebugHelpers() {
   debugHelpers = [];
 }
 
-function setupInteractiveParts(root, data) {
-  interactiveMeshes = [];
-  meshMeta = new WeakMap();
-  partStates = new WeakMap();
-  interactiveNodes = new Map();
-  hoveredMesh = null;
-  hideTooltip();
-  renderer.domElement.style.cursor = '';
+function buildInteractiveParts(root, data, faceplateMaterial = null) {
+  const modelInteractiveMeshes = [];
+  const modelInteractiveNodes = new Map();
 
   const definitions = new Map(
     (data.interactive || []).map((part) => [part.name, part]),
@@ -394,69 +411,107 @@ function setupInteractiveParts(root, data) {
         definition,
         basePosition: node.position.clone(),
         baseRotationY: node.rotation.y,
+        meshes: [],
+        isPressed: false,
+        pressComplete: false,
+        releaseQueued: false,
+        activeTimeline: null,
       });
-      interactiveNodes.set(definition.name, node);
+      modelInteractiveNodes.set(definition.name, node);
       if (definition.type === 'encoder' || definition.type === 'pot') {
         indicatorNodes.push(node);
       }
     }
 
-    interactiveMeshes.push(object);
+    partStates.get(node).meshes.push(object);
+    modelInteractiveMeshes.push(object);
   });
 
-  // A centred screw/dot on the knob gives no visual feedback while turning.
-  // Add an off-centre indicator that spins with each encoder/pot.
+  // Add a short radial index line on the top face of each encoder/pot knob
+  // extending from near the outer edge toward (but not reaching) the center,
+  // using the exact same matte ivory material as the faceplate.
   if (indicatorNodes.length) {
-    const indicatorGeometry = new THREE.SphereGeometry(0.001, 16, 12);
-    const indicatorMaterial = new THREE.MeshStandardMaterial({
-      color: 0xffb020,
-      emissive: 0x7a3a00,
-      emissiveIntensity: 0.7,
-      metalness: 0.05,
-      roughness: 0.35,
-    });
+    const indicatorMaterial = faceplateMaterial
+      ? faceplateMaterial.clone()
+      : new THREE.MeshStandardMaterial({
+          color: new THREE.Color(0.84, 0.81, 0.75),
+          metalness: 0.0,
+          roughness: 0.95,
+          envMapIntensity: 0.2,
+        });
 
     indicatorNodes.forEach((node) => {
-      node.updateWorldMatrix(true, false);
-      const box = new THREE.Box3().setFromObject(node);
-      if (box.isEmpty()) return;
+      const state = partStates.get(node);
+      if (!state || !state.meshes.length) return;
 
-      const size = box.getSize(new THREE.Vector3());
-      const center = box.getCenter(new THREE.Vector3());
-      const knobDiameter = Math.min(size.x, size.z);
-      if (knobDiameter <= 0) return;
+      // Find the primary knob mesh with the highest top surface in local space
+      let knobMesh = state.meshes[0];
+      let bestMaxY = -Infinity;
+      state.meshes.forEach((mesh) => {
+        if (!mesh.geometry) return;
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        const bb = mesh.geometry.boundingBox;
+        if (bb && bb.max.y > bestMaxY) {
+          bestMaxY = bb.max.y;
+          knobMesh = mesh;
+        }
+      });
 
-      const worldRadius = THREE.MathUtils.clamp(
-        knobDiameter * 0.055,
-        0.0005,
-        0.00125,
+      if (!knobMesh.geometry) return;
+      if (!knobMesh.geometry.boundingBox) {
+        knobMesh.geometry.computeBoundingBox();
+      }
+      const bbox = knobMesh.geometry.boundingBox;
+      if (!bbox || bbox.isEmpty()) return;
+
+      const sizeX = bbox.max.x - bbox.min.x;
+      const sizeY = bbox.max.y - bbox.min.y;
+      const sizeZ = bbox.max.z - bbox.min.z;
+      const outerRadius = Math.min(sizeX, sizeZ) * 0.5;
+      if (outerRadius <= 0) return;
+
+      const cx = (bbox.min.x + bbox.max.x) * 0.5;
+      const cz = (bbox.min.z + bbox.max.z) * 0.5;
+      const topY = bbox.max.y;
+
+      // Radial line from near the outer top rim (just inside the top chamfer)
+      // partway toward the center, stopping well before the center
+      const rOuter = outerRadius * 0.8;
+      const rInner = outerRadius * 0.34;
+      const lineLength = rOuter - rInner;
+      const rMid = (rOuter + rInner) * 0.5;
+      const lineWidth = outerRadius * 0.095;
+      const lineHeight = Math.max(sizeY * 0.015, outerRadius * 0.025);
+
+      const lineGeometry = new THREE.BoxGeometry(
+        lineWidth,
+        lineHeight,
+        lineLength,
       );
-      const dotWorld = new THREE.Vector3(
-        center.x + knobDiameter * 0.3,
-        box.max.y + worldRadius * 0.2,
-        center.z,
-      );
-      const dotLocal = node.worldToLocal(dotWorld.clone());
-      const worldScale = node.getWorldScale(new THREE.Vector3());
-      const averageScale = (worldScale.x + worldScale.y + worldScale.z) / 3;
-      if (!Number.isFinite(averageScale) || averageScale <= 0) return;
-
-      const marker = new THREE.Mesh(indicatorGeometry, indicatorMaterial);
+      const marker = new THREE.Mesh(lineGeometry, indicatorMaterial);
       marker.name = `${node.name}_indicator`;
-      marker.position.copy(dotLocal);
-      marker.scale.setScalar(worldRadius / (0.001 * averageScale));
+      marker.position.set(cx, topY + lineHeight * 0.35, cz - rMid);
       marker.castShadow = false;
-      marker.receiveShadow = false;
-      marker.renderOrder = 5;
-      node.add(marker);
+      marker.receiveShadow = true;
+      marker.raycast = () => {};
+      knobMesh.add(marker);
     });
   }
+
+  return {
+    interactiveMeshes: modelInteractiveMeshes,
+    interactiveNodes: modelInteractiveNodes,
+  };
 }
 
-function setupModel(root, data) {
+function prepareModelRecord(modelId, index, holder, root, data) {
   const box = centerModel(root);
   const size = box.getSize(new THREE.Vector3());
   const maxDim = Math.max(size.x, size.y, size.z);
+
+  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
+  const caseMeshes = [];
+  let faceplateMaterial = null;
 
   root.traverse((object) => {
     if (!object.isMesh) return;
@@ -467,79 +522,278 @@ function setupModel(root, data) {
       : [object.material];
     objectMaterials.forEach((material) => {
       if (!material) return;
-      if ('envMapIntensity' in material) material.envMapIntensity = 1.0;
+      if ('envMapIntensity' in material) material.envMapIntensity = 0.7;
+
+      if (material.name === 'Bambu Matte Ivory White (PLA)') {
+        material.color.setRGB(0.84, 0.81, 0.75);
+        material.envMapIntensity = 0.2;
+        material.roughness = 0.95;
+        material.metalness = 0.0;
+        if (material.map) {
+          material.map.wrapS = THREE.RepeatWrapping;
+          material.map.wrapT = THREE.RepeatWrapping;
+          material.map.anisotropy = maxAniso;
+          material.map.needsUpdate = true;
+        }
+        if (material.normalMap) {
+          material.normalMap.wrapS = THREE.RepeatWrapping;
+          material.normalMap.wrapT = THREE.RepeatWrapping;
+          material.normalMap.anisotropy = maxAniso;
+          material.normalScale.set(0.48, 0.48);
+          material.normalMap.needsUpdate = true;
+        }
+        if (!faceplateMaterial) faceplateMaterial = material;
+        if (object.geometry) caseMeshes.push(object);
+      } else if (material.name === 'Resin Printer Black') {
+        material.color.setRGB(0.024, 0.024, 0.027);
+        material.roughness = 0.88;
+        material.metalness = 0.0;
+        material.envMapIntensity = 0.22;
+      } else if (material.name === 'Switch Upper Housing Translucent') {
+        material.transparent = true;
+        material.opacity = 0.36;
+        material.depthWrite = false;
+        material.roughness = 0.12;
+        material.envMapIntensity = 1.4;
+        object.castShadow = false;
+      }
+
       material.needsUpdate = true;
     });
   });
 
-  setupInteractiveParts(root, data);
-  positionLightsAndShadows(size, maxDim);
-  frameModel(size);
-  updateDebugPanel();
-  setupDebugHelpers(maxDim);
+  // Add subtle architectural seam/crease definition to the matte ivory case
+  if (caseMeshes.length) {
+    const caseEdgeMaterial = new THREE.LineBasicMaterial({
+      color: 0x827b6e,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    });
+    caseMeshes.forEach((mesh) => {
+      const edgesGeo = new THREE.EdgesGeometry(mesh.geometry, 26);
+      const lines = new THREE.LineSegments(edgesGeo, caseEdgeMaterial);
+      lines.raycast = () => {};
+      mesh.add(lines);
+    });
+  }
+
+  const interactive = buildInteractiveParts(root, data, faceplateMaterial);
 
   console.info(
-    `[Macropad] ${data.model}: ${interactiveMeshes.length} interactive mesh(es), ` +
+    `[Macropad] Preloaded ${data.model}: ${interactive.interactiveMeshes.length} interactive mesh(es), ` +
       `bounds ${(size.x * 1000).toFixed(1)} × ${(size.y * 1000).toFixed(1)} × ` +
       `${(size.z * 1000).toFixed(1)} mm`,
   );
+
+  return {
+    id: modelId,
+    index,
+    holder,
+    root,
+    data,
+    size,
+    maxDim,
+    interactiveMeshes: interactive.interactiveMeshes,
+    interactiveNodes: interactive.interactiveNodes,
+  };
 }
 
-async function loadModel(modelId) {
-  if (!loader) throw new Error('GLTFLoader is not ready yet');
-  if (!MODELS.some((entry) => entry.id === modelId)) {
-    throw new Error(`Unknown model: ${modelId}`);
+async function preloadAllModels() {
+  setLoadingProgress(0.04);
+  setLoading(true);
+
+  const modelProgress = new Array(MODELS.length).fill(0);
+  const updateCombinedProgress = () => {
+    const sum = modelProgress.reduce((acc, val) => acc + val, 0);
+    setLoadingProgress(0.04 + (sum / MODELS.length) * 0.9);
+  };
+
+  const entries = await Promise.all(
+    MODELS.map(async (entry, index) => {
+      const encoded = encodeURIComponent(entry.id);
+      const [gltf, data] = await Promise.all([
+        loader.loadAsync(`/models/${encoded}.glb`, (event) => {
+          if (event.total > 0) {
+            modelProgress[index] = Math.min(0.95, event.loaded / event.total);
+            updateCombinedProgress();
+          }
+        }),
+        fetch(`/models/${encoded}.json`).then((response) => {
+          if (!response.ok) {
+            throw new Error(`Parts data missing for ${entry.id} (${response.status})`);
+          }
+          return response.json();
+        }),
+      ]);
+      const holder = new THREE.Group();
+      holder.name = `${entry.id}_holder`;
+      holder.visible = false;
+      holder.add(gltf.scene);
+      scene.add(holder);
+      const record = prepareModelRecord(entry.id, index, holder, gltf.scene, data);
+      loadedModels.set(entry.id, record);
+      modelProgress[index] = 1;
+      updateCombinedProgress();
+      return record;
+    }),
+  );
+
+  const first = entries[0];
+  positionLightsAndShadows(first.size, first.maxDim);
+  frameModel(first.size);
+  hasFramedOnce = true;
+
+  // Pre-compile shaders and upload all 4 models' geometry/textures to WebGL
+  // one by one while the canvas is still hidden behind the progress screen.
+  for (const record of entries) {
+    record.holder.visible = true;
+    scene.updateMatrixWorld(true);
+    renderer.compile(scene, camera);
+    renderer.render(scene, camera);
+    record.holder.visible = false;
   }
 
-  const token = ++loadToken;
-  const label = modelLabel(modelId);
-  clearError();
-  setLoading(true, `Loading ${label}…`);
+  entries.forEach((record, idx) => {
+    record.holder.visible = idx === 0;
+    record.holder.position.set(0, 0, 0);
+    record.holder.rotation.set(0, 0, 0);
+  });
 
-  try {
-    const encoded = encodeURIComponent(modelId);
-    const [gltf, data] = await Promise.all([
-      loader.loadAsync(`/models/${encoded}.glb`, (event) => {
-        if (token !== loadToken) return;
-        const percent =
-          event.total > 0
-            ? Math.min(100, Math.round((event.loaded / event.total) * 100))
-            : null;
-        setLoading(
-          true,
-          percent === null ? `Loading ${label}…` : `Loading ${label}… ${percent}%`,
-        );
-      }),
-      fetch(`/models/${encoded}.json`).then((response) => {
-        if (!response.ok) {
-          throw new Error(`Parts data missing (${response.status})`);
-        }
-        return response.json();
-      }),
-    ]);
+  activateModelRecord(first);
+  renderer.render(scene, camera);
+  setLoadingProgress(1);
+  setLoading(false);
+}
 
-    if (token !== loadToken) {
-      disposeModel(gltf.scene);
-      return;
+function activateModelRecord(record) {
+  hoveredMesh = null;
+  hideTooltip();
+  renderer.domElement.style.cursor = '';
+
+  currentModel = record.holder;
+  currentModelId = record.id;
+  currentModelIndex = record.index;
+  modelData = record.data;
+  interactiveMeshes = record.interactiveMeshes;
+  interactiveNodes = record.interactiveNodes;
+  if (modelSelector) modelSelector.value = record.id;
+
+  positionLightsAndShadows(record.size, record.maxDim);
+  updateDebugPanel();
+  setupDebugHelpers(record.maxDim);
+}
+
+function computeArcMetrics(maxDim) {
+  const camDist = Math.max(camera.position.distanceTo(controls.target), maxDim * 2);
+  const halfH = camDist * Math.tan((camera.fov * DEG2RAD) / 2);
+  const halfW = halfH * camera.aspect;
+
+  const rightVec = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+  rightVec.y = 0;
+  if (rightVec.lengthSq() < 1e-6) rightVec.set(1, 0, 0);
+  else rightVec.normalize();
+
+  const forwardVec = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  forwardVec.y = 0;
+  if (forwardVec.lengthSq() < 1e-6) forwardVec.set(0, 0, -1);
+  else forwardVec.normalize();
+
+  return {
+    rightVec,
+    forwardVec,
+    // Guarantee the model travels well past the left/right edges of the viewport
+    spanX: halfW * 2.45 + maxDim * 1.9,
+    arcY: halfH * 0.55 + maxDim * 0.45,
+    arcZ: maxDim * 1.15,
+  };
+}
+
+function applyArcTransform(holder, u, metrics) {
+  const curve = u * u;
+  const offsetRight = u * metrics.spanX;
+  const offsetY = -curve * metrics.arcY;
+  const offsetDepth = -curve * metrics.arcZ;
+
+  holder.position.set(0, offsetY, 0);
+  holder.position.addScaledVector(metrics.rightVec, offsetRight);
+  holder.position.addScaledVector(metrics.forwardVec, offsetDepth);
+  holder.rotation.set(0, u * 0.52, -u * 0.2);
+}
+
+async function loadModel(modelId, direction = 0) {
+  const nextRecord = loadedModels.get(modelId);
+  if (!nextRecord) {
+    throw new Error(`Unknown or unloaded model: ${modelId}`);
+  }
+  if (nextRecord.id === currentModelId && !activeTransitionTween) {
+    return;
+  }
+
+  if (activeTransitionTween) {
+    activeTransitionTween.kill();
+    activeTransitionTween = null;
+  }
+
+  cancelAllGestures();
+
+  const previousHolder = currentModel;
+  const incomingHolder = nextRecord.holder;
+
+  // Hide any other preloaded models that might have been mid-transition
+  loadedModels.forEach((record) => {
+    if (record.holder !== previousHolder && record.holder !== incomingHolder) {
+      record.holder.visible = false;
+      record.holder.position.set(0, 0, 0);
+      record.holder.rotation.set(0, 0, 0);
     }
+  });
 
-    if (currentModel) {
-      cancelAllGestures();
-      scene.remove(currentModel);
-      disposeModel(currentModel);
+  const autoDir =
+    direction !== 0 ? direction : nextRecord.index >= currentModelIndex ? 1 : -1;
+
+  activateModelRecord(nextRecord);
+  incomingHolder.visible = true;
+
+  if (previousHolder && previousHolder !== incomingHolder && autoDir !== 0) {
+    previousHolder.visible = true;
+    previousHolder.position.set(0, 0, 0);
+    previousHolder.rotation.set(0, 0, 0);
+
+    const dirSign = autoDir > 0 ? 1 : -1;
+    const metrics = computeArcMetrics(nextRecord.maxDim);
+    const transitionState = { progress: 0 };
+
+    applyArcTransform(incomingHolder, dirSign, metrics);
+
+    activeTransitionTween = gsap.to(transitionState, {
+      progress: 1,
+      duration: 0.78,
+      ease: 'power2.inOut',
+      onUpdate: () => {
+        const p = transitionState.progress;
+        const uOut = -dirSign * p;
+        const uIn = dirSign * (1 - p);
+        applyArcTransform(previousHolder, uOut, metrics);
+        applyArcTransform(incomingHolder, uIn, metrics);
+      },
+      onComplete: () => {
+        incomingHolder.position.set(0, 0, 0);
+        incomingHolder.rotation.set(0, 0, 0);
+        incomingHolder.updateMatrixWorld(true);
+
+        previousHolder.visible = false;
+        previousHolder.position.set(0, 0, 0);
+        previousHolder.rotation.set(0, 0, 0);
+        activeTransitionTween = null;
+      },
+    });
+  } else {
+    if (previousHolder && previousHolder !== incomingHolder) {
+      previousHolder.visible = false;
     }
-
-    currentModel = gltf.scene;
-    currentModelId = modelId;
-    modelData = data;
-    scene.add(currentModel);
-
-    setupModel(currentModel, data);
-    setLoading(false);
-  } catch (error) {
-    if (token !== loadToken) return;
-    setLoading(false);
-    showError(`Could not load ${label}: ${error.message || error}`);
+    incomingHolder.position.set(0, 0, 0);
+    incomingHolder.rotation.set(0, 0, 0);
   }
 }
 
@@ -547,18 +801,45 @@ async function loadModel(modelId) {
 // Hover / highlight / tooltip
 // ---------------------------------------------------------------------------
 
+function accentColorForDefinition(definition) {
+  if (definition?.switchVariant === 'blue' || definition?.switchFeel === 'clicky') {
+    return 0x38bdf8; // Outemu Blue (Clicky)
+  }
+  if (definition?.switchVariant === 'purple' || definition?.switchFeel === 'tactile') {
+    return 0xa855f7; // Outemu Purple (Tactile)
+  }
+  return 0x4ade80;
+}
+
+function setNodeHighlight(node, intensity = 0) {
+  const state = node ? partStates.get(node) : null;
+  if (!state) return;
+  const hex = accentColorForDefinition(state.definition);
+  state.meshes.forEach((meshObj) => {
+    const meta = meshMeta.get(meshObj);
+    if (!meta) return;
+    meta.materials.forEach((material, index) => {
+      if (!material.emissive) return;
+      if (intensity > 0) {
+        material.emissive.setHex(hex);
+        material.emissiveIntensity = intensity;
+      } else {
+        const base = meta.baseEmissive[index];
+        if (base?.color) material.emissive.copy(base.color);
+        material.emissiveIntensity = base?.intensity ?? 1;
+      }
+    });
+  });
+}
+
 function setHovered(mesh) {
   if (hoveredMesh === mesh) return;
 
   if (hoveredMesh) {
     const previous = meshMeta.get(hoveredMesh);
     if (previous) {
-      previous.materials.forEach((material, index) => {
-        if (!material.emissive) return;
-        const base = previous.baseEmissive[index];
-        if (base.color) material.emissive.copy(base.color);
-        material.emissiveIntensity = base.intensity;
-      });
+      const prevState = partStates.get(previous.node);
+      setNodeHighlight(previous.node, prevState?.isPressed ? 0.36 : 0);
     }
   }
 
@@ -567,11 +848,8 @@ function setHovered(mesh) {
   if (mesh) {
     const meta = meshMeta.get(mesh);
     if (meta) {
-      meta.materials.forEach((material) => {
-        if (!material.emissive) return;
-        material.emissive.setHex(0x4ade80);
-        material.emissiveIntensity = 0.28;
-      });
+      const state = partStates.get(meta.node);
+      setNodeHighlight(meta.node, state?.isPressed ? 0.42 : 0.24);
       renderer.domElement.style.cursor = 'pointer';
       return;
     }
@@ -589,10 +867,13 @@ function showTooltip(mesh, event) {
   if (!meta) return;
 
   const definition = meta.definition;
+  const switchInfo = definition.switchLabel
+    ? `<div class="name">${definition.switchLabel}</div>`
+    : `<div class="name">${definition.originalName || ''}</div>`;
   tooltip.innerHTML =
-    `<div class="type">${definition.type}</div>` +
+    `<div class="type">${definition.switchFeel ? `${definition.type} · ${definition.switchFeel}` : definition.type}</div>` +
     `<div>${definition.name}</div>` +
-    `<div class="name">${definition.originalName || ''}</div>`;
+    switchInfo;
   tooltip.classList.add('visible');
 
   const margin = 14;
@@ -630,31 +911,328 @@ function updateHover(event) {
 }
 
 // ---------------------------------------------------------------------------
+// Mechanical Switch Acoustic Synthesizer (Outemu Blue Clicky vs Purple Tactile)
+// ---------------------------------------------------------------------------
+
+let audioCtx = null;
+let switchNoiseBuffer = null;
+
+function ensureAudioContext() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return null;
+  if (!audioCtx) {
+    audioCtx = new AudioContextClass();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  if (!switchNoiseBuffer && audioCtx) {
+    const sampleRate = audioCtx.sampleRate;
+    const length = Math.floor(sampleRate * 0.15);
+    switchNoiseBuffer = audioCtx.createBuffer(1, length, sampleRate);
+    const data = switchNoiseBuffer.getChannelData(0);
+    for (let i = 0; i < length; i += 1) {
+      data[i] = Math.random() * 2 - 1;
+    }
+  }
+  return audioCtx;
+}
+
+function triggerFilteredNoise(ctx, startTime, duration, freq, q, peakGain) {
+  if (!switchNoiseBuffer) return;
+  const src = ctx.createBufferSource();
+  src.buffer = switchNoiseBuffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(freq, startTime);
+  filter.Q.setValueAtTime(q, startTime);
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, startTime);
+  gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.0008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+
+  src.start(startTime);
+  src.stop(startTime + duration + 0.002);
+}
+
+function triggerToneDrop(ctx, startTime, duration, type, startFreq, endFreq, peakGain) {
+  const osc = ctx.createOscillator();
+  osc.type = type;
+  osc.frequency.setValueAtTime(startFreq, startTime);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), startTime + duration);
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, startTime);
+  gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.001);
+  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+
+  osc.start(startTime);
+  osc.stop(startTime + duration + 0.002);
+}
+
+function playSwitchSound(definition, phase) {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const keyMatch = definition?.name?.match(/(\d+)$/);
+  const keyIdx = keyMatch ? Number.parseInt(keyMatch[1], 10) : 1;
+  // Subtle natural per-key + per-press pitch variation
+  const pitchFactor =
+    (1 + ((keyIdx % 4) - 1.5) * 0.018) * (0.98 + Math.random() * 0.04);
+
+  const isClicky =
+    definition?.switchVariant === 'blue' || definition?.switchFeel === 'clicky';
+
+  if (isClicky) {
+    // Outemu Blue (Clicky): sharp high-frequency click-jacket snap + bottom-out
+    if (phase === 'down') {
+      const clickTime = now + 0.018;
+      triggerFilteredNoise(ctx, clickTime, 0.0055, 3600 * pitchFactor, 5.5, 0.48);
+      triggerFilteredNoise(ctx, clickTime, 0.0038, 5600 * pitchFactor, 7.0, 0.35);
+      triggerToneDrop(
+        ctx,
+        clickTime,
+        0.007,
+        'triangle',
+        3100 * pitchFactor,
+        1420 * pitchFactor,
+        0.24,
+      );
+
+      const bottomTime = now + 0.042;
+      triggerToneDrop(
+        ctx,
+        bottomTime,
+        0.026,
+        'sine',
+        195 * pitchFactor,
+        82 * pitchFactor,
+        0.26,
+      );
+      triggerFilteredNoise(ctx, bottomTime, 0.011, 1150 * pitchFactor, 2.2, 0.22);
+    } else {
+      // Upstroke reset click + top-out
+      const resetClickTime = now + 0.01;
+      triggerFilteredNoise(ctx, resetClickTime, 0.004, 4100 * pitchFactor, 6.0, 0.25);
+      triggerToneDrop(
+        ctx,
+        resetClickTime,
+        0.005,
+        'sine',
+        2700 * pitchFactor,
+        1550 * pitchFactor,
+        0.13,
+      );
+
+      const topOutTime = now + 0.032;
+      triggerToneDrop(
+        ctx,
+        topOutTime,
+        0.018,
+        'sine',
+        235 * pitchFactor,
+        105 * pitchFactor,
+        0.16,
+      );
+      triggerFilteredNoise(ctx, topOutTime, 0.008, 1280 * pitchFactor, 2.5, 0.14);
+    }
+  } else {
+    // Outemu Purple (Tactile): early rounded tactile leaf bump + deep muted thock (no click jacket)
+    if (phase === 'down') {
+      const bumpTime = now + 0.006;
+      triggerToneDrop(
+        ctx,
+        bumpTime,
+        0.012,
+        'sine',
+        520 * pitchFactor,
+        240 * pitchFactor,
+        0.14,
+      );
+      triggerFilteredNoise(ctx, bumpTime, 0.008, 780 * pitchFactor, 2.0, 0.12);
+
+      const bottomTime = now + 0.036;
+      triggerToneDrop(
+        ctx,
+        bottomTime,
+        0.034,
+        'sine',
+        148 * pitchFactor,
+        60 * pitchFactor,
+        0.34,
+      );
+      triggerToneDrop(
+        ctx,
+        bottomTime,
+        0.019,
+        'triangle',
+        280 * pitchFactor,
+        110 * pitchFactor,
+        0.16,
+      );
+      triggerFilteredNoise(ctx, bottomTime, 0.013, 640 * pitchFactor, 1.8, 0.2);
+    } else {
+      const topOutTime = now + 0.018;
+      triggerToneDrop(
+        ctx,
+        topOutTime,
+        0.022,
+        'sine',
+        175 * pitchFactor,
+        82 * pitchFactor,
+        0.18,
+      );
+      triggerFilteredNoise(ctx, topOutTime, 0.009, 720 * pitchFactor, 2.0, 0.12);
+    }
+  }
+}
+
+let lastDetentSoundTime = 0;
+
+function playEncoderDetentSound(definition, stepDir = 1) {
+  const perfNow = performance.now();
+  if (perfNow - lastDetentSoundTime < 16) return;
+  lastDetentSoundTime = perfNow;
+
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const encMatch = definition?.name?.match(/(\d+)$/);
+  const encIdx = encMatch ? Number.parseInt(encMatch[1], 10) : 1;
+  const dirFactor = stepDir >= 0 ? 1.015 : 0.985;
+  const pitchFactor =
+    (1 + ((encIdx % 4) - 1.5) * 0.022) *
+    dirFactor *
+    (0.985 + Math.random() * 0.03);
+
+  // Crisp EC11 mechanical rotary detent click + damped resin knob body tick
+  const tickTime = now + 0.001;
+  triggerFilteredNoise(ctx, tickTime, 0.0045, 2450 * pitchFactor, 4.5, 0.26);
+  triggerToneDrop(
+    ctx,
+    tickTime,
+    0.0085,
+    'triangle',
+    820 * pitchFactor,
+    220 * pitchFactor,
+    0.19,
+  );
+  triggerToneDrop(
+    ctx,
+    tickTime + 0.0015,
+    0.012,
+    'sine',
+    195 * pitchFactor,
+    92 * pitchFactor,
+    0.15,
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Interaction
 // ---------------------------------------------------------------------------
+
+function executeKeyReturn(node, state) {
+  const { axis } = axisFromMotion(state.definition.motion);
+  const isClicky =
+    state.definition?.switchVariant === 'blue' ||
+    state.definition?.switchFeel === 'clicky';
+
+  if (state.activeTimeline) {
+    state.activeTimeline.kill();
+    state.activeTimeline = null;
+  }
+  gsap.killTweensOf(node.position);
+
+  playSwitchSound(state.definition, 'up');
+
+  const hoveredNode = hoveredMesh ? meshMeta.get(hoveredMesh)?.node : null;
+  setNodeHighlight(node, hoveredNode === node ? 0.24 : 0);
+
+  gsap.to(node.position, {
+    [axis]: state.basePosition[axis],
+    duration: isClicky ? 0.11 : 0.14,
+    ease: isClicky ? 'back.out(2.6)' : 'power3.out',
+  });
+}
 
 function pressKey(node, state) {
   const { axis, sign } = axisFromMotion(state.definition.motion);
   const travel = mmToMeters(state.definition.motion?.travel_mm, 3.5);
-  const duration = state.definition.motion?.duration ?? 0.08;
+  const isClicky =
+    state.definition?.switchVariant === 'blue' ||
+    state.definition?.switchFeel === 'clicky';
 
+  if (state.activeTimeline) {
+    state.activeTimeline.kill();
+    state.activeTimeline = null;
+  }
   gsap.killTweensOf(node.position);
-  gsap.to(node.position, {
-    [axis]: state.basePosition[axis] + sign * travel,
-    duration,
-    ease: 'power3.out',
+
+  state.isPressed = true;
+  state.pressComplete = false;
+  state.releaseQueued = false;
+
+  setNodeHighlight(node, 0.42);
+  playSwitchSound(state.definition, 'down');
+
+  const tl = gsap.timeline({
+    onComplete: () => {
+      state.pressComplete = true;
+      state.activeTimeline = null;
+      if (state.releaseQueued || !state.isPressed) {
+        state.releaseQueued = false;
+        executeKeyReturn(node, state);
+      }
+    },
   });
+
+  if (isClicky) {
+    // Outemu Blue (Clicky): build up to actuation barrier (1.7mm), then snap sharply to 3.5mm
+    tl.to(node.position, {
+      [axis]: state.basePosition[axis] + sign * (travel * 0.48),
+      duration: 0.024,
+      ease: 'power1.in',
+    }).to(node.position, {
+      [axis]: state.basePosition[axis] + sign * travel,
+      duration: 0.022,
+      ease: 'power4.out',
+    });
+  } else {
+    // Outemu Purple (Tactile): immediate rounded tactile bump at top, then smooth bottom-out
+    tl.to(node.position, {
+      [axis]: state.basePosition[axis] + sign * (travel * 0.36),
+      duration: 0.018,
+      ease: 'sine.inOut',
+    }).to(node.position, {
+      [axis]: state.basePosition[axis] + sign * travel,
+      duration: 0.038,
+      ease: 'power2.out',
+    });
+  }
+
+  state.activeTimeline = tl;
 }
 
 function releaseKey(node, state) {
-  const { axis } = axisFromMotion(state.definition.motion);
-
-  gsap.killTweensOf(node.position);
-  gsap.to(node.position, {
-    [axis]: state.basePosition[axis],
-    duration: 0.16,
-    ease: 'back.out(2.2)',
-  });
+  state.isPressed = false;
+  if (state.pressComplete) {
+    executeKeyReturn(node, state);
+  } else {
+    // Quick click/tap: let the key complete its full 3.5mm stroke before returning
+    state.releaseQueued = true;
+  }
 }
 
 function startGesture(mesh, meta, event) {
@@ -676,6 +1254,7 @@ function startGesture(mesh, meta, event) {
   }
 
   if (type === 'encoder' || type === 'pot') {
+    ensureAudioContext();
     const center = projectNodeToScreen(meta.node);
     const angle = Math.atan2(event.clientY - center.y, event.clientX - center.x);
     gestures.set(event.pointerId, {
@@ -684,6 +1263,7 @@ function startGesture(mesh, meta, event) {
       center,
       lastAngle: angle,
       offset: 0,
+      lastDetentIndex: 0,
     });
     return;
   }
@@ -737,6 +1317,16 @@ function updateGesture(event) {
       const range = (limits[1] - limits[0]) * DEG2RAD;
       offset = THREE.MathUtils.clamp(offset, -range / 2, range / 2);
       gesture.offset = offset;
+    }
+
+    if (gesture.type === 'encoder') {
+      const detentStep = 12 * DEG2RAD;
+      const detentIndex = Math.round(offset / detentStep);
+      if (detentIndex !== gesture.lastDetentIndex) {
+        const stepDir = detentIndex > gesture.lastDetentIndex ? 1 : -1;
+        gesture.lastDetentIndex = detentIndex;
+        playEncoderDetentSound(state.definition, stepDir);
+      }
     }
 
     node.rotation.y = state.baseRotationY + offset;
@@ -853,7 +1443,9 @@ function updateDebugPanel() {
     name.textContent = definition.name;
     const badge = document.createElement('span');
     badge.className = 'badge';
-    badge.textContent = definition.type;
+    badge.textContent = definition.switchFeel
+      ? `${definition.type} · ${definition.switchFeel}`
+      : definition.type;
 
     row.append(name, badge);
     if (definition.type === 'key') {
@@ -908,6 +1500,26 @@ debugToggle.addEventListener('click', () => {
 // UI wiring / resize / loop
 // ---------------------------------------------------------------------------
 
+function stepModel(direction) {
+  const nextIndex = (currentModelIndex + direction + MODELS.length) % MODELS.length;
+  loadModel(MODELS[nextIndex].id, direction).catch((error) => showError(error));
+}
+
+if (prevModelBtn) {
+  prevModelBtn.addEventListener('click', () => stepModel(-1));
+}
+if (nextModelBtn) {
+  nextModelBtn.addEventListener('click', () => stepModel(1));
+}
+
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'ArrowRight') {
+    stepModel(1);
+  } else if (event.key === 'ArrowLeft') {
+    stepModel(-1);
+  }
+});
+
 MODELS.forEach((model) => {
   const option = document.createElement('option');
   option.value = model.id;
@@ -917,7 +1529,9 @@ MODELS.forEach((model) => {
 modelSelector.value = MODELS[0].id;
 
 modelSelector.addEventListener('change', () => {
-  loadModel(modelSelector.value).catch((error) => showError(error));
+  const idx = MODELS.findIndex((entry) => entry.id === modelSelector.value);
+  const dir = idx >= currentModelIndex ? 1 : -1;
+  loadModel(modelSelector.value, dir).catch((error) => showError(error));
 });
 
 window.addEventListener('resize', () => {
@@ -953,8 +1567,9 @@ async function init() {
   loader.setMeshoptDecoder(MeshoptDecoder);
 
   try {
-    await loadModel(MODELS[0].id);
+    await preloadAllModels();
   } catch (error) {
+    setLoading(false);
     showError(error);
   }
 

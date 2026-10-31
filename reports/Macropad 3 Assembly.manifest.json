@@ -680,7 +680,7 @@
       "name": "Macropad_3_Assembly_merged_0",
       "triangles": 1432,
       "materials": [
-        "White Plastic.002"
+        "Bambu Matte Ivory White (PLA)"
       ]
     },
     {
@@ -696,7 +696,7 @@
       "materials": [
         "RJ45 Dark Plastic",
         "Gold ENIG",
-        "White Plastic.003",
+        "White Plastic",
         "Light Blue Plastic"
       ]
     },
@@ -705,7 +705,7 @@
       "triangles": 8800,
       "materials": [
         "Steel Satin",
-        "White Plastic"
+        "Resin Printer Black"
       ]
     },
     {
@@ -713,15 +713,14 @@
       "triangles": 11586,
       "materials": [
         "Gold/Copper Pins",
-        "Steel Satin.003"
+        "Steel Satin"
       ]
     },
     {
       "name": "Macropad_3_Assembly_merged_5",
-      "triangles": 18254,
+      "triangles": 47942,
       "materials": [
-        "Black Plastic.002",
-        "Steel Satin.001"
+        "Resin Printer Black"
       ]
     },
     {
@@ -729,23 +728,7 @@
       "triangles": 117878,
       "materials": [
         "Spring Steel",
-        "Steel Satin.004"
-      ]
-    },
-    {
-      "name": "Macropad_3_Assembly_merged_7",
-      "triangles": 14898,
-      "materials": [
-        "Copper Alloy",
-        "Steel Satin.005"
-      ]
-    },
-    {
-      "name": "Macropad_3_Assembly_merged_8",
-      "triangles": 14788,
-      "materials": [
-        "White Plastic.001",
-        "Steel Satin.002"
+        "Steel Satin"
       ]
     }
   ],

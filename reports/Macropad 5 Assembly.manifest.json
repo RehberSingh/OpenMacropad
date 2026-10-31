@@ -303,7 +303,7 @@
       "name": "Macropad_5_Assembly_merged_0",
       "triangles": 1362,
       "materials": [
-        "White Plastic.002"
+        "Bambu Matte Ivory White (PLA)"
       ]
     },
     {
@@ -319,7 +319,7 @@
       "materials": [
         "RJ45 Dark Plastic",
         "Gold ENIG",
-        "White Plastic.001",
+        "White Plastic",
         "Light Blue Plastic"
       ]
     },
@@ -328,7 +328,7 @@
       "triangles": 9556,
       "materials": [
         "Polished Silver",
-        "Encoder Knob Black",
+        "Resin Printer Black",
         "Steel Satin"
       ]
     },
@@ -336,8 +336,8 @@
       "name": "Macropad_5_Assembly_merged_4",
       "triangles": 6170,
       "materials": [
-        "Polished Silver.001",
-        "Steel Satin.001"
+        "Polished Silver",
+        "Steel Satin"
       ]
     }
   ],

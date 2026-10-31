@@ -14,6 +14,10 @@ A static website showcasing Fusion 360 macropad assemblies as interactive 3D mod
   - Encoders: Smooth infinite rotation with an off-centre amber indicator dot
   - Potentiometers: Limited 0-270° rotation with the same indicator dot
   - Faders: 60mm linear travel; the cap and its slider handle move together
+- **Production materials**:
+  - Case and faceplate: Bambu Lab PLA Matte Ivory White (`#EBEBE3`)
+  - Keycaps, knobs, fader caps, and switch housings: black resin
+  - PCB, pins, springs, and fader rails keep their metal/soldermask finishes
 - **Mouse & touch support** - works on desktop and mobile
 - **Orbit controls** - pan, zoom, rotate camera
 - **Debug mode** - `?debug` shows part names, pivots, axes
@@ -47,7 +51,7 @@ pipeline/
   process.py           # Blender headless: set pivots, name parts, merge static, export GLB
   optimize.sh          # Safe meshopt optimisation (keeps every node separate)
   parts/*.json         # Per-model part table (interactive parts, pivots, motion)
-  materials.json       # Material mappings
+  materials.json       # Material roles + per-node overrides
 reports/               # Hierarchy reports, manifests, preview images
 public/models/         # Output GLB + parts JSON for website
 src/                   # Three.js viewer
