@@ -1,23 +1,113 @@
 {
   "model": "Macropad 5 Assembly",
-  "source": "Models/Macropad 5 Assembly.fbx",
-  "sourceUnits": "cm",
-  "upAxis": "Y",
+  "sourceUnits": "m",
+  "upAxis": "+Y",
   "parts": [
     {
-      "match": "D19H20 Knurled Encoder Knobs",
+      "match": "^Enc_",
       "type": "encoder",
-      "pivot": "bbox_center_xy",
-      "motion": { "kind": "rotate", "axis": "up", "mode": "drag", "detents": true, "limit_deg": null },
-      "confirmed": false
+      "pivot": "bbox_center",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "detents": true,
+        "limit_deg": null
+      }
     },
     {
-      "match": "Fader Knob v1",
+      "match": "^Fader_",
       "type": "fader",
       "pivot": "bbox_bottom_center",
-      "motion": { "kind": "translate", "axis": "-up", "travel_mm": 60, "duration": 0.15 },
-      "confirmed": false
+      "motion": {
+        "kind": "translate",
+        "axis": "x",
+        "travel_mm": 60,
+        "duration": 0.15
+      }
     }
   ],
-  "static": { "merge_by_material": true }
+  "interactive": [
+    {
+      "name": "Enc_01",
+      "type": "encoder",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "detents": true,
+        "limit_deg": null
+      },
+      "originalName": "Body1.008"
+    },
+    {
+      "name": "Enc_02",
+      "type": "encoder",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "detents": true,
+        "limit_deg": null
+      },
+      "originalName": "Body1.010"
+    },
+    {
+      "name": "Enc_03",
+      "type": "encoder",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "detents": true,
+        "limit_deg": null
+      },
+      "originalName": "Body1.012"
+    },
+    {
+      "name": "Enc_04",
+      "type": "encoder",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "detents": true,
+        "limit_deg": null
+      },
+      "originalName": "Body1.014"
+    },
+    {
+      "name": "Fader_01",
+      "type": "fader",
+      "motion": {
+        "kind": "translate",
+        "axis": "x",
+        "travel_mm": 60,
+        "duration": 0.15
+      },
+      "originalName": "Body1.006"
+    },
+    {
+      "name": "Fader_02",
+      "type": "fader",
+      "motion": {
+        "kind": "translate",
+        "axis": "x",
+        "travel_mm": 60,
+        "duration": 0.15
+      },
+      "originalName": "Body1.005"
+    },
+    {
+      "name": "Fader_03",
+      "type": "fader",
+      "motion": {
+        "kind": "translate",
+        "axis": "x",
+        "travel_mm": 60,
+        "duration": 0.15
+      },
+      "originalName": "Body1.004"
+    }
+  ]
 }

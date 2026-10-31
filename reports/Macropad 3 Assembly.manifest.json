@@ -1,572 +1,769 @@
 {
   "model": "Macropad 3 Assembly",
   "source": "Models/Macropad 3 Assembly.fbx",
+  "sourceUnits": "cm",
+  "sceneUnits": "m",
+  "upAxis": "+Y",
+  "importScale": 1.0,
   "interactive_parts": [
     {
-      "name": "Body1.004",
+      "name": "Key_01",
+      "original_name": "Body1.004",
       "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Switch v14:1/Switch v14/MX_Stem_MX_Size_Normal v3:1/MX_Stem_MX_Size_Normal v3/Body1.004",
       "type": "key",
       "pivot": "bbox_bottom_center",
-      "pivot_world": [
-        0.00013912268332205713,
-        -0.00026235170662403107,
-        0.0003199573257006705
+      "pivot_blender_z_up": [
+        0.013912267982959747,
+        -0.026235174387693405,
+        0.0319957360625267
       ],
       "motion": {
         "kind": "translate",
-        "axis": "-up",
+        "axis": "-y",
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "bbox": {
-        "min": [
-          4.917429760098457e-05,
-          -0.000318703445373103,
-          0.00023001208319328725
-        ],
-        "max": [
-          0.00022906792582944036,
-          -0.0002623517357278615,
-          0.00040989203262142837
-        ]
-      },
-      "triangles": 9586
-    },
-    {
-      "name": "Body1.013",
-      "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Switch v14:10/Switch v14.009/MX_Stem_MX_Size_Normal v3:1.009/MX_Stem_MX_Size_Normal v3.009/Body1.013",
-      "type": "key",
-      "pivot": "bbox_bottom_center",
-      "pivot_world": [
-        0.0003296226786915213,
-        -0.00026235170662403107,
-        0.0006990074180066586
+      "triangles": 9586,
+      "pivot_gltf": [
+        0.013912267982959747,
+        0.026235172525048256,
+        -0.0319957360625267
       ],
-      "motion": {
-        "kind": "translate",
-        "axis": "-up",
-        "travel_mm": 3.5,
-        "duration": 0.08
-      },
-      "bbox": {
+      "bbox_gltf": {
         "min": [
-          0.0002396743220742792,
-          -0.000318703445373103,
-          0.0006090622046031058
+          0.004917587153613567,
+          0.020600000396370888,
+          -0.023001737892627716
         ],
         "max": [
-          0.00041956795030273497,
-          -0.0002623517357278615,
-          0.000788942095823586
-        ]
-      },
-      "triangles": 9586
-    },
-    {
-      "name": "Body1.014",
-      "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Switch v14:11/Switch v14.010/MX_Stem_MX_Size_Normal v3:1.010/MX_Stem_MX_Size_Normal v3.010/Body1.014",
-      "type": "key",
-      "pivot": "bbox_bottom_center",
-      "pivot_world": [
-        0.000520122644957155,
-        -0.00026235170662403107,
-        0.0006990074180066586
-      ],
-      "motion": {
-        "kind": "translate",
-        "axis": "-up",
-        "travel_mm": 3.5,
-        "duration": 0.08
-      },
-      "bbox": {
-        "min": [
-          0.00043017431744374335,
-          -0.000318703445373103,
-          0.0006090622046031058
+          0.022906949743628502,
+          0.026235170662403107,
+          -0.04098973423242569
         ],
-        "max": [
-          0.0006100679165683687,
-          -0.0002623517357278615,
-          0.000788942095823586
+        "size": [
+          0.017989362590014935,
+          0.005635170266032219,
+          0.017987996339797974
         ]
-      },
-      "triangles": 9586
+      }
     },
     {
-      "name": "Body1.015",
-      "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Switch v14:12/Switch v14.011/MX_Stem_MX_Size_Normal v3:1.011/MX_Stem_MX_Size_Normal v3.011/Body1.015",
-      "type": "key",
-      "pivot": "bbox_bottom_center",
-      "pivot_world": [
-        0.0007106226403266191,
-        -0.00026235170662403107,
-        0.0006990074180066586
-      ],
-      "motion": {
-        "kind": "translate",
-        "axis": "-up",
-        "travel_mm": 3.5,
-        "duration": 0.08
-      },
-      "bbox": {
-        "min": [
-          0.000620674341917038,
-          -0.000318703445373103,
-          0.0006090622046031058
-        ],
-        "max": [
-          0.0008005679701454937,
-          -0.0002623517357278615,
-          0.000788942095823586
-        ]
-      },
-      "triangles": 9586
-    },
-    {
-      "name": "Body1.005",
+      "name": "Key_02",
+      "original_name": "Body1.005",
       "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Switch v14:2/Switch v14.001/MX_Stem_MX_Size_Normal v3:1.001/MX_Stem_MX_Size_Normal v3.001/Body1.005",
       "type": "key",
       "pivot": "bbox_bottom_center",
-      "pivot_world": [
-        0.0003296226786915213,
-        -0.00026235170662403107,
-        0.0003199573257006705
+      "pivot_blender_z_up": [
+        0.03296227008104324,
+        -0.026235174387693405,
+        0.0319957360625267
       ],
       "motion": {
         "kind": "translate",
-        "axis": "-up",
+        "axis": "-y",
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "bbox": {
+      "triangles": 9586,
+      "pivot_gltf": [
+        0.03296227008104324,
+        0.026235172525048256,
+        -0.0319957360625267
+      ],
+      "bbox_gltf": {
         "min": [
-          0.0002396743220742792,
-          -0.000318703445373103,
-          0.00023001208319328725
+          0.023967590183019638,
+          0.020600000396370888,
+          -0.023001737892627716
         ],
         "max": [
-          0.00041956795030273497,
-          -0.0002623517357278615,
-          0.00040989203262142837
+          0.04195695370435715,
+          0.026235170662403107,
+          -0.04098973423242569
+        ],
+        "size": [
+          0.01798936352133751,
+          0.005635170266032219,
+          0.017987996339797974
         ]
-      },
-      "triangles": 9586
+      }
     },
     {
-      "name": "Body1.006",
+      "name": "Key_03",
+      "original_name": "Body1.006",
       "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Switch v14:3/Switch v14.002/MX_Stem_MX_Size_Normal v3:1.002/MX_Stem_MX_Size_Normal v3.002/Body1.006",
       "type": "key",
       "pivot": "bbox_bottom_center",
-      "pivot_world": [
-        0.000520122644957155,
-        -0.00026235170662403107,
-        0.0003199573257006705
+      "pivot_blender_z_up": [
+        0.05201227217912674,
+        -0.026235174387693405,
+        0.0319957360625267
       ],
       "motion": {
         "kind": "translate",
-        "axis": "-up",
+        "axis": "-y",
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "bbox": {
+      "triangles": 9586,
+      "pivot_gltf": [
+        0.05201227217912674,
+        0.026235172525048256,
+        -0.0319957360625267
+      ],
+      "bbox_gltf": {
         "min": [
-          0.00043017431744374335,
-          -0.000318703445373103,
-          0.00023001208319328725
+          0.043017592281103134,
+          0.020600000396370888,
+          -0.023001737892627716
         ],
         "max": [
-          0.0006100679165683687,
-          -0.0002623517357278615,
-          0.00040989203262142837
+          0.06100695580244064,
+          0.026235170662403107,
+          -0.04098973423242569
+        ],
+        "size": [
+          0.01798936352133751,
+          0.005635170266032219,
+          0.017987996339797974
         ]
-      },
-      "triangles": 9586
+      }
     },
     {
-      "name": "Body1.007",
+      "name": "Key_04",
+      "original_name": "Body1.007",
       "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Switch v14:4/Switch v14.003/MX_Stem_MX_Size_Normal v3:1.003/MX_Stem_MX_Size_Normal v3.003/Body1.007",
       "type": "key",
       "pivot": "bbox_bottom_center",
-      "pivot_world": [
-        0.0007106226403266191,
-        -0.00026235170662403107,
-        0.0003199573257006705
+      "pivot_blender_z_up": [
+        0.07106226682662964,
+        -0.026235174387693405,
+        0.0319957360625267
       ],
       "motion": {
         "kind": "translate",
-        "axis": "-up",
+        "axis": "-y",
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "bbox": {
+      "triangles": 9586,
+      "pivot_gltf": [
+        0.07106226682662964,
+        0.026235172525048256,
+        -0.0319957360625267
+      ],
+      "bbox_gltf": {
         "min": [
-          0.000620674341917038,
-          -0.000318703445373103,
-          0.00023001208319328725
+          0.06206759065389633,
+          0.020600000396370888,
+          -0.023001737892627716
         ],
         "max": [
-          0.0008005679701454937,
-          -0.0002623517357278615,
-          0.00040989203262142837
+          0.08005695044994354,
+          0.026235170662403107,
+          -0.04098973423242569
+        ],
+        "size": [
+          0.01798935979604721,
+          0.005635170266032219,
+          0.017987996339797974
         ]
-      },
-      "triangles": 9586
+      }
     },
     {
-      "name": "Body1.008",
+      "name": "Key_05",
+      "original_name": "Body1.008",
       "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Switch v14:5/Switch v14.004/MX_Stem_MX_Size_Normal v3:1.004/MX_Stem_MX_Size_Normal v3.004/Body1.008",
       "type": "key",
       "pivot": "bbox_bottom_center",
-      "pivot_world": [
-        0.00013912268332205713,
-        -0.00026235170662403107,
-        0.0005104572628624737
+      "pivot_blender_z_up": [
+        0.013912267982959747,
+        -0.026235174387693405,
+        0.0510457307100296
       ],
       "motion": {
         "kind": "translate",
-        "axis": "-up",
+        "axis": "-y",
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "bbox": {
+      "triangles": 9586,
+      "pivot_gltf": [
+        0.013912267982959747,
+        0.026235172525048256,
+        -0.0510457307100296
+      ],
+      "bbox_gltf": {
         "min": [
-          4.917429760098457e-05,
-          -0.000318703445373103,
-          0.0004205120203550905
+          0.004917587153613567,
+          0.020600000396370888,
+          -0.042051732540130615
         ],
         "max": [
-          0.00022906792582944036,
-          -0.0002623517357278615,
-          0.0006003919988870621
+          0.022906949743628502,
+          0.026235170662403107,
+          -0.06003972887992859
+        ],
+        "size": [
+          0.017989362590014935,
+          0.005635170266032219,
+          0.017987996339797974
         ]
-      },
-      "triangles": 9586
+      }
     },
     {
-      "name": "Body1.009",
+      "name": "Key_06",
+      "original_name": "Body1.009",
       "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Switch v14:6/Switch v14.005/MX_Stem_MX_Size_Normal v3:1.005/MX_Stem_MX_Size_Normal v3.005/Body1.009",
       "type": "key",
       "pivot": "bbox_bottom_center",
-      "pivot_world": [
-        0.0003296226786915213,
-        -0.00026235170662403107,
-        0.0005104572628624737
+      "pivot_blender_z_up": [
+        0.03296227008104324,
+        -0.026235174387693405,
+        0.0510457307100296
       ],
       "motion": {
         "kind": "translate",
-        "axis": "-up",
+        "axis": "-y",
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "bbox": {
+      "triangles": 9586,
+      "pivot_gltf": [
+        0.03296227008104324,
+        0.026235172525048256,
+        -0.0510457307100296
+      ],
+      "bbox_gltf": {
         "min": [
-          0.0002396743220742792,
-          -0.000318703445373103,
-          0.0004205120203550905
+          0.023967590183019638,
+          0.020600000396370888,
+          -0.042051732540130615
         ],
         "max": [
-          0.00041956795030273497,
-          -0.0002623517357278615,
-          0.0006003919988870621
+          0.04195695370435715,
+          0.026235170662403107,
+          -0.06003972887992859
+        ],
+        "size": [
+          0.01798936352133751,
+          0.005635170266032219,
+          0.017987996339797974
         ]
-      },
-      "triangles": 9586
+      }
     },
     {
-      "name": "Body1.010",
+      "name": "Key_07",
+      "original_name": "Body1.010",
       "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Switch v14:7/Switch v14.006/MX_Stem_MX_Size_Normal v3:1.006/MX_Stem_MX_Size_Normal v3.006/Body1.010",
       "type": "key",
       "pivot": "bbox_bottom_center",
-      "pivot_world": [
-        0.000520122644957155,
-        -0.00026235170662403107,
-        0.0005104572628624737
+      "pivot_blender_z_up": [
+        0.05201227217912674,
+        -0.026235174387693405,
+        0.0510457307100296
       ],
       "motion": {
         "kind": "translate",
-        "axis": "-up",
+        "axis": "-y",
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "bbox": {
+      "triangles": 9586,
+      "pivot_gltf": [
+        0.05201227217912674,
+        0.026235172525048256,
+        -0.0510457307100296
+      ],
+      "bbox_gltf": {
         "min": [
-          0.00043017431744374335,
-          -0.000318703445373103,
-          0.0004205120203550905
+          0.043017592281103134,
+          0.020600000396370888,
+          -0.042051732540130615
         ],
         "max": [
-          0.0006100679165683687,
-          -0.0002623517357278615,
-          0.0006003919988870621
+          0.06100695580244064,
+          0.026235170662403107,
+          -0.06003972887992859
+        ],
+        "size": [
+          0.01798936352133751,
+          0.005635170266032219,
+          0.017987996339797974
         ]
-      },
-      "triangles": 9586
+      }
     },
     {
-      "name": "Body1.011",
+      "name": "Key_08",
+      "original_name": "Body1.011",
       "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Switch v14:8/Switch v14.007/MX_Stem_MX_Size_Normal v3:1.007/MX_Stem_MX_Size_Normal v3.007/Body1.011",
       "type": "key",
       "pivot": "bbox_bottom_center",
-      "pivot_world": [
-        0.0007106226403266191,
-        -0.00026235170662403107,
-        0.0005104572628624737
+      "pivot_blender_z_up": [
+        0.07106226682662964,
+        -0.026235174387693405,
+        0.0510457307100296
       ],
       "motion": {
         "kind": "translate",
-        "axis": "-up",
+        "axis": "-y",
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "bbox": {
+      "triangles": 9586,
+      "pivot_gltf": [
+        0.07106226682662964,
+        0.026235172525048256,
+        -0.0510457307100296
+      ],
+      "bbox_gltf": {
         "min": [
-          0.000620674341917038,
-          -0.000318703445373103,
-          0.0004205120203550905
+          0.06206759065389633,
+          0.020600000396370888,
+          -0.042051732540130615
         ],
         "max": [
-          0.0008005679701454937,
-          -0.0002623517357278615,
-          0.0006003919988870621
+          0.08005695044994354,
+          0.026235170662403107,
+          -0.06003972887992859
+        ],
+        "size": [
+          0.01798935979604721,
+          0.005635170266032219,
+          0.017987996339797974
         ]
-      },
-      "triangles": 9586
+      }
     },
     {
-      "name": "Body1.012",
+      "name": "Key_09",
+      "original_name": "Body1.012",
       "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Switch v14:9/Switch v14.008/MX_Stem_MX_Size_Normal v3:1.008/MX_Stem_MX_Size_Normal v3.008/Body1.012",
       "type": "key",
       "pivot": "bbox_bottom_center",
-      "pivot_world": [
-        0.00013912268332205713,
-        -0.00026235170662403107,
-        0.0006990074180066586
+      "pivot_blender_z_up": [
+        0.013912267982959747,
+        -0.026235174387693405,
+        0.06990073621273041
       ],
       "motion": {
         "kind": "translate",
-        "axis": "-up",
+        "axis": "-y",
         "travel_mm": 3.5,
         "duration": 0.08
       },
-      "bbox": {
+      "triangles": 9586,
+      "pivot_gltf": [
+        0.013912267982959747,
+        0.026235170662403107,
+        -0.06990073621273041
+      ],
+      "bbox_gltf": {
         "min": [
-          4.917429760098457e-05,
-          -0.000318703445373103,
-          0.0006090622046031058
+          0.004917587153613567,
+          0.02059999853372574,
+          -0.06090674549341202
         ],
         "max": [
-          0.00022906792582944036,
-          -0.0002623517357278615,
-          0.000788942095823586
+          0.022906949743628502,
+          0.026235168799757957,
+          -0.0788947343826294
+        ],
+        "size": [
+          0.017989362590014935,
+          0.005635170266032219,
+          0.017987988889217377
         ]
-      },
-      "triangles": 9586
+      }
     },
     {
-      "name": "Body1.017",
+      "name": "Key_10",
+      "original_name": "Body1.013",
+      "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Switch v14:10/Switch v14.009/MX_Stem_MX_Size_Normal v3:1.009/MX_Stem_MX_Size_Normal v3.009/Body1.013",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.03296227008104324,
+        -0.026235174387693405,
+        0.06990073621273041
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 9586,
+      "pivot_gltf": [
+        0.03296227008104324,
+        0.026235170662403107,
+        -0.06990073621273041
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.023967590183019638,
+          0.02059999853372574,
+          -0.06090674549341202
+        ],
+        "max": [
+          0.04195695370435715,
+          0.026235168799757957,
+          -0.0788947343826294
+        ],
+        "size": [
+          0.01798936352133751,
+          0.005635170266032219,
+          0.017987988889217377
+        ]
+      }
+    },
+    {
+      "name": "Key_11",
+      "original_name": "Body1.014",
+      "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Switch v14:11/Switch v14.010/MX_Stem_MX_Size_Normal v3:1.010/MX_Stem_MX_Size_Normal v3.010/Body1.014",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.05201227217912674,
+        -0.026235174387693405,
+        0.06990073621273041
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 9586,
+      "pivot_gltf": [
+        0.05201227217912674,
+        0.026235170662403107,
+        -0.06990073621273041
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.043017592281103134,
+          0.02059999853372574,
+          -0.06090674549341202
+        ],
+        "max": [
+          0.06100695580244064,
+          0.026235168799757957,
+          -0.0788947343826294
+        ],
+        "size": [
+          0.01798936352133751,
+          0.005635170266032219,
+          0.017987988889217377
+        ]
+      }
+    },
+    {
+      "name": "Key_12",
+      "original_name": "Body1.015",
+      "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Switch v14:12/Switch v14.011/MX_Stem_MX_Size_Normal v3:1.011/MX_Stem_MX_Size_Normal v3.011/Body1.015",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.07106226682662964,
+        -0.026235174387693405,
+        0.06990073621273041
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 9586,
+      "pivot_gltf": [
+        0.07106226682662964,
+        0.026235170662403107,
+        -0.06990073621273041
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.06206759065389633,
+          0.02059999853372574,
+          -0.06090674549341202
+        ],
+        "max": [
+          0.08005695044994354,
+          0.026235168799757957,
+          -0.0788947343826294
+        ],
+        "size": [
+          0.01798935979604721,
+          0.005635170266032219,
+          0.017987988889217377
+        ]
+      }
+    },
+    {
+      "name": "Pot_01",
+      "original_name": "Body1.017",
       "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Potentiometer v5:1/Potentiometer v5/Encoder Knob v4:1/Encoder Knob v4/D19H20 Knurled Encoder Knobs - Champfered Top:1/D19H20 Knurled Encoder Knobs - Champfered Top/Body1.017",
       "type": "pot",
-      "pivot": "bbox_center_xy",
-      "pivot_world": [
-        0.00013895001029595733,
-        -0.0002748499973677099,
-        6.604994996450841e-05
+      "pivot": "bbox_center",
+      "pivot_blender_z_up": [
+        0.013894999399781227,
+        -0.02748499996960163,
+        0.014680013060569763
       ],
       "motion": {
         "kind": "rotate",
-        "axis": "up",
+        "axis": "y",
         "mode": "drag",
         "limit_deg": [
           0,
           270
         ]
       },
-      "bbox": {
+      "triangles": 41876,
+      "pivot_gltf": [
+        0.013894999399781227,
+        0.02748500183224678,
+        -0.014680013060569763
+      ],
+      "bbox_gltf": {
         "min": [
-          4.3950021790806204e-05,
-          -0.000473350053653121,
-          -1.4700053725391626e-05
+          0.005819998681545258,
+          0.018984999507665634,
+          -0.006605013273656368
         ],
         "max": [
-          0.00020545002189464867,
-          -0.0003033500397577882,
-          0.00014679995365440845
+          0.021970000118017197,
+          0.03598500043153763,
+          -0.022755015641450882
+        ],
+        "size": [
+          0.01615000143647194,
+          0.017000000923871994,
+          0.016150002367794514
         ]
-      },
-      "triangles": 41876
+      }
     },
     {
-      "name": "Body1.019",
+      "name": "Pot_02",
+      "original_name": "Body1.019",
       "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Potentiometer v5:2/Potentiometer v5.001/Encoder Knob v4:1.001/Encoder Knob v4.001/D19H20 Knurled Encoder Knobs - Champfered Top:1.001/D19H20 Knurled Encoder Knobs - Champfered Top.001/Body1.019",
       "type": "pot",
-      "pivot": "bbox_center_xy",
-      "pivot_world": [
-        0.0003294500056654215,
-        -0.0002748499973677099,
-        6.605006637983024e-05
+      "pivot": "bbox_center",
+      "pivot_blender_z_up": [
+        0.032944999635219574,
+        -0.02748499996960163,
+        0.01467999815940857
       ],
       "motion": {
         "kind": "rotate",
-        "axis": "up",
+        "axis": "y",
         "mode": "drag",
         "limit_deg": [
           0,
           270
         ]
       },
-      "bbox": {
+      "triangles": 41876,
+      "pivot_gltf": [
+        0.032944999635219574,
+        0.02748500183224678,
+        -0.014680000022053719
+      ],
+      "bbox_gltf": {
         "min": [
-          0.00023445002443622798,
-          -0.00047335002454929054,
-          -1.4699930034112185e-05
+          0.024870000779628754,
+          0.018984999507665634,
+          -0.0066049974411726
         ],
         "max": [
-          0.0003959500463679433,
-          -0.0003033500106539577,
-          0.0001468000846216455
+          0.04102000221610069,
+          0.03598500043153763,
+          -0.022755000740289688
+        ],
+        "size": [
+          0.01615000143647194,
+          0.017000000923871994,
+          0.01615000329911709
         ]
-      },
-      "triangles": 41876
+      }
     },
     {
-      "name": "Body1.021",
+      "name": "Pot_03",
+      "original_name": "Body1.021",
       "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Potentiometer v5:3/Potentiometer v5.002/Encoder Knob v4:1.002/Encoder Knob v4.002/D19H20 Knurled Encoder Knobs - Champfered Top:1.002/D19H20 Knurled Encoder Knobs - Champfered Top.002/Body1.021",
       "type": "pot",
-      "pivot": "bbox_center_xy",
-      "pivot_world": [
-        0.0005199500010348856,
-        -0.0002748499973677099,
-        6.604994996450841e-05
+      "pivot": "bbox_center",
+      "pivot_blender_z_up": [
+        0.05199500173330307,
+        -0.02748499996960163,
+        0.014680013060569763
       ],
       "motion": {
         "kind": "rotate",
-        "axis": "up",
+        "axis": "y",
         "mode": "drag",
         "limit_deg": [
           0,
           270
         ]
       },
-      "bbox": {
+      "triangles": 41876,
+      "pivot_gltf": [
+        0.05199500173330307,
+        0.02748500183224678,
+        -0.014680013060569763
+      ],
+      "bbox_gltf": {
         "min": [
-          0.0004249500052537769,
-          -0.000473350053653121,
-          -1.4700053725391626e-05
+          0.04391999915242195,
+          0.018984999507665634,
+          -0.006605013273656368
         ],
         "max": [
-          0.0005864499835297465,
-          -0.0003033500397577882,
-          0.00014679995365440845
+          0.06007000058889389,
+          0.03598500043153763,
+          -0.022755015641450882
+        ],
+        "size": [
+          0.01615000143647194,
+          0.017000000923871994,
+          0.016150002367794514
         ]
-      },
-      "triangles": 41876
+      }
     },
     {
-      "name": "Body1.023",
+      "name": "Pot_04",
+      "original_name": "Body1.023",
       "path": "Macropad 3 Assembly v26/Module 3 v14:1/Module 3 v14/Potentiometer v5:4/Potentiometer v5.003/Encoder Knob v4:1.003/Encoder Knob v4.003/D19H20 Knurled Encoder Knobs - Champfered Top:1.003/D19H20 Knurled Encoder Knobs - Champfered Top.003/Body1.023",
       "type": "pot",
-      "pivot": "bbox_center_xy",
-      "pivot_world": [
-        0.0007106999401003122,
-        -0.0002748499973677099,
-        6.605006637983024e-05
+      "pivot": "bbox_center",
+      "pivot_blender_z_up": [
+        0.07107000052928925,
+        -0.02748500183224678,
+        0.014679983258247375
       ],
       "motion": {
         "kind": "rotate",
-        "axis": "up",
+        "axis": "y",
         "mode": "drag",
         "limit_deg": [
           0,
           270
         ]
       },
-      "bbox": {
+      "triangles": 41876,
+      "pivot_gltf": [
+        0.07107000052928925,
+        0.02748500369489193,
+        -0.014679985120892525
+      ],
+      "bbox_gltf": {
         "min": [
-          0.000615699915215373,
-          -0.000473350053653121,
-          -1.4699930034112185e-05
+          0.06299500167369843,
+          0.018984999507665634,
+          -0.006604982540011406
         ],
         "max": [
-          0.0007771999225951731,
-          -0.0003033500397577882,
-          0.0001468000846216455
+          0.07914500683546066,
+          0.03598500043153763,
+          -0.022754985839128494
+        ],
+        "size": [
+          0.016150005161762238,
+          0.017000000923871994,
+          0.01615000329911709
         ]
-      },
-      "triangles": 41876
+      }
     }
   ],
   "static_parts": [
     {
       "name": "Macropad_3_Assembly_merged_0",
-      "triangles": 2148,
+      "triangles": 1432,
       "materials": [
-        "Switch_WhitePlastic"
+        "White Plastic.002"
       ]
     },
     {
       "name": "Body1.001",
-      "triangles": 8710,
+      "triangles": 5806,
       "materials": [
-        "PCB"
+        "PCB Soldermask Green"
       ]
     },
     {
       "name": "Macropad_3_Assembly_merged_2",
-      "triangles": 24192,
+      "triangles": 16128,
       "materials": [
-        "RJ45_Plastic",
-        "PCB_Gold",
-        "RJ45_White",
-        "RJ45_Blue"
+        "RJ45 Dark Plastic",
+        "Gold ENIG",
+        "White Plastic.003",
+        "Light Blue Plastic"
       ]
     },
     {
       "name": "Macropad_3_Assembly_merged_3",
-      "triangles": 13200,
+      "triangles": 8800,
       "materials": [
-        "Switch_Steel",
-        "Switch_WhitePlastic.001"
+        "Steel Satin",
+        "White Plastic"
       ]
     },
     {
       "name": "Macropad_3_Assembly_merged_4",
-      "triangles": 17380,
+      "triangles": 11586,
       "materials": [
-        "Switch_Pins",
-        "Switch_Steel.001"
+        "Gold/Copper Pins",
+        "Steel Satin.003"
       ]
     },
     {
       "name": "Macropad_3_Assembly_merged_5",
-      "triangles": 27380,
+      "triangles": 18254,
       "materials": [
-        "Switch_BlackPlastic.002",
-        "Switch_Steel.002"
+        "Black Plastic.002",
+        "Steel Satin.001"
       ]
     },
     {
       "name": "Macropad_3_Assembly_merged_6",
-      "triangles": 176816,
+      "triangles": 117878,
       "materials": [
-        "Switch_Spring",
-        "Switch_Steel.003"
+        "Spring Steel",
+        "Steel Satin.004"
       ]
     },
     {
       "name": "Macropad_3_Assembly_merged_7",
-      "triangles": 22348,
+      "triangles": 14898,
       "materials": [
-        "Switch_SpringHolder",
-        "Switch_Steel.004"
+        "Copper Alloy",
+        "Steel Satin.005"
       ]
     },
     {
       "name": "Macropad_3_Assembly_merged_8",
-      "triangles": 22182,
+      "triangles": 14788,
       "materials": [
-        "RJ45_White.001",
-        "Switch_Steel.005"
+        "White Plastic.001",
+        "Steel Satin.002"
       ]
     }
-  ]
+  ],
+  "bbox_blender_z_up": {
+    "min": [
+      -0.0035713613033294678,
+      -0.0035713622346520424,
+      -0.009399977512657642
+    ],
+    "max": [
+      0.08854182064533234,
+      0.10357651114463806,
+      0.03598500043153763
+    ],
+    "size": [
+      0.0921131819486618,
+      0.1071478733792901,
+      0.04538497794419527
+    ]
+  }
 }

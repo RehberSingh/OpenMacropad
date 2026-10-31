@@ -8,16 +8,31 @@
       "match": "MX_Stem_MX_Size_Normal",
       "type": "key",
       "pivot": "bbox_bottom_center",
-      "motion": { "kind": "translate", "axis": "-up", "travel_mm": 3.5, "duration": 0.08 },
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
       "confirmed": false
     },
     {
       "match": "D19H20 Knurled Encoder Knobs",
       "type": "pot",
-      "pivot": "bbox_center_xy",
-      "motion": { "kind": "rotate", "axis": "up", "mode": "drag", "limit_deg": [0, 270] },
+      "pivot": "bbox_center",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "limit_deg": [
+          0,
+          270
+        ]
+      },
       "confirmed": false
     }
   ],
-  "static": { "merge_by_material": true }
+  "static": {
+    "merge_by_material": true
+  }
 }

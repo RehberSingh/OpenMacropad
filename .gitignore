@@ -18,3 +18,7 @@ node_modules/
 # IDE
 .vscode/
 .idea/
+# Source models are never committed (large, user-owned).
+# Anchor to the repo root: an unanchored Models/ also matches public/models
+# and dist/models on case-insensitive filesystems (macOS default).
+/Models/
