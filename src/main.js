@@ -1742,8 +1742,7 @@ function updateExplodeScrubberUI(progress) {
   if (explodeScrubberEl) {
     const record = loadedModels.get(currentModelId);
     const supported = Boolean(record?.explodeGroups);
-    const isVisible = supported && p > 0.005;
-    explodeScrubberEl.classList.toggle('visible', isVisible);
+    explodeScrubberEl.classList.toggle('hidden', !supported);
     explodeScrubberEl.setAttribute('aria-valuenow', pct);
   }
 }
@@ -4183,10 +4182,10 @@ if (highlightToggleBtn) {
 if (explodeScrubberEl) {
   let isDraggingScrubber = false;
 
-  function setProgressFromPointer(e) {
+  function updateScrubberFromClientY(clientY) {
     const rect = explodeScrubberEl.getBoundingClientRect();
     if (rect.height <= 0) return;
-    const progress = THREE.MathUtils.clamp((rect.bottom - e.clientY) / rect.height, 0, 1);
+    const progress = THREE.MathUtils.clamp((rect.bottom - clientY) / rect.height, 0, 1);
     const record = loadedModels.get(currentModelId);
     if (!record?.explodeGroups) return;
     if (activeExplodeTween) {
@@ -4194,31 +4193,27 @@ if (explodeScrubberEl) {
       activeExplodeTween = null;
     }
     applyRecordExplodeProgress(record, progress);
+    updateExplodeButtonUI(record);
   }
 
-  explodeScrubberEl.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    isDraggingScrubber = true;
-    explodeScrubberEl.classList.add('dragging');
-    try {
-      explodeScrubberEl.setPointerCapture(e.pointerId);
-    } catch {}
-    setProgressFromPointer(e);
-  });
-
-  explodeScrubberEl.addEventListener('pointermove', (e) => {
+  function onPointerMove(e) {
     if (!isDraggingScrubber) return;
     e.preventDefault();
-    setProgressFromPointer(e);
-  });
+    updateScrubberFromClientY(e.clientY);
+  }
 
   function endScrubberDrag(e) {
     if (!isDraggingScrubber) return;
     isDraggingScrubber = false;
     explodeScrubberEl.classList.remove('dragging');
-    try {
-      explodeScrubberEl.releasePointerCapture(e.pointerId);
-    } catch {}
+    document.body.style.userSelect = '';
+    document.body.style.webkitUserSelect = '';
+    if (controls) controls.enabled = true;
+
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', endScrubberDrag);
+    window.removeEventListener('pointercancel', endScrubberDrag);
+
     const record = loadedModels.get(currentModelId);
     if (record) {
       record.isExploded = (record.explodeProgress || 0) > 0.05;
@@ -4227,30 +4222,23 @@ if (explodeScrubberEl) {
     }
   }
 
-  explodeScrubberEl.addEventListener('pointerup', endScrubberDrag);
-  explodeScrubberEl.addEventListener('pointercancel', endScrubberDrag);
+  function startScrubberDrag(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    isDraggingScrubber = true;
+    explodeScrubberEl.classList.add('dragging');
+    document.body.style.userSelect = 'none';
+    document.body.style.webkitUserSelect = 'none';
+    if (controls) controls.enabled = false;
 
-  explodeScrubberEl.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const record = loadedModels.get(currentModelId);
-      if (!record?.explodeGroups) return;
-      if (activeExplodeTween) {
-        activeExplodeTween.kill();
-        activeExplodeTween = null;
-      }
-      const delta = -Math.sign(e.deltaY) * 0.04;
-      const current = record.explodeProgress ?? 1;
-      const nextVal = THREE.MathUtils.clamp(current + delta, 0, 1);
-      applyRecordExplodeProgress(record, nextVal);
-      record.isExploded = nextVal > 0.05;
-      updateExplodeButtonUI(record);
-      syncUrlHash();
-    },
-    { passive: false },
-  );
+    updateScrubberFromClientY(e.clientY);
+
+    window.addEventListener('pointermove', onPointerMove, { passive: false });
+    window.addEventListener('pointerup', endScrubberDrag, { passive: false });
+    window.addEventListener('pointercancel', endScrubberDrag, { passive: false });
+  }
+
+  explodeScrubberEl.addEventListener('pointerdown', startScrubberDrag);
 
   explodeScrubberEl.addEventListener('keydown', (e) => {
     let delta = 0;
@@ -4269,7 +4257,7 @@ if (explodeScrubberEl) {
       activeExplodeTween.kill();
       activeExplodeTween = null;
     }
-    const current = record.explodeProgress ?? 1;
+    const current = record.explodeProgress ?? 0;
     const nextVal = THREE.MathUtils.clamp(current + delta, 0, 1);
     applyRecordExplodeProgress(record, nextVal);
     record.isExploded = nextVal > 0.05;

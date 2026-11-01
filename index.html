@@ -1159,34 +1159,31 @@
       position: fixed;
       right: 28px;
       top: 50%;
-      transform: translateY(-50%) scale(0.96);
+      transform: translateY(-50%);
       height: 60vh;
       min-height: 240px;
       max-height: 560px;
-      width: 24px;
+      width: 32px;
       display: flex;
       align-items: center;
       justify-content: center;
-      z-index: 20;
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-      cursor: pointer;
+      z-index: 25;
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
       touch-action: none;
       outline: none;
       user-select: none;
       -webkit-user-select: none;
       transition:
         opacity 280ms cubic-bezier(0.16, 1, 0.3, 1),
-        transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
         visibility 280ms ease;
     }
 
-    .vertical-scrubber.visible {
-      opacity: 1;
-      visibility: visible;
-      pointer-events: auto;
-      transform: translateY(-50%) scale(1);
+    .vertical-scrubber.hidden {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
     }
 
     .info-pane-open .vertical-scrubber {
@@ -1202,6 +1199,7 @@
       border-radius: 999px;
       background: rgba(24, 24, 27, 0.12);
       box-shadow: 0 0 0 1px rgba(24, 24, 27, 0.04) inset;
+      cursor: pointer;
       transition: width 140ms ease, background-color 200ms ease;
     }
 
@@ -1237,8 +1235,8 @@
       position: absolute;
       left: 50%;
       bottom: 0%;
-      width: 13px;
-      height: 13px;
+      width: 14px;
+      height: 14px;
       border-radius: 999px;
       background: var(--text);
       border: 2px solid var(--panel);
@@ -1246,8 +1244,18 @@
         0 2px 8px rgba(0, 0, 0, 0.22),
         0 1px 3px rgba(0, 0, 0, 0.1);
       transform: translate(-50%, 50%);
-      pointer-events: none;
+      cursor: grab;
+      pointer-events: auto;
+      touch-action: none;
       transition: transform 120ms ease, box-shadow 120ms ease;
+    }
+
+    .v-thumb::before {
+      content: '';
+      position: absolute;
+      inset: -14px;
+      border-radius: 999px;
+      cursor: grab;
     }
 
     .vertical-scrubber:hover .v-thumb {
@@ -1257,7 +1265,11 @@
         0 1px 4px rgba(0, 0, 0, 0.15);
     }
 
-    .vertical-scrubber.dragging .v-thumb {
+    .vertical-scrubber.dragging,
+    .vertical-scrubber.dragging .v-thumb::before,
+    .vertical-scrubber.dragging .v-thumb,
+    .v-thumb:active {
+      cursor: grabbing;
       transform: translate(-50%, 50%) scale(1.35);
       box-shadow:
         0 4px 16px rgba(0, 0, 0, 0.4),
@@ -1268,6 +1280,13 @@
       box-shadow:
         0 0 10px rgba(255, 255, 255, 0.25),
         0 2px 8px rgba(0, 0, 0, 0.6);
+    }
+
+    [data-theme="dark"] .vertical-scrubber.dragging .v-thumb,
+    [data-theme="dark"] .v-thumb:active {
+      box-shadow:
+        0 0 16px rgba(255, 255, 255, 0.4),
+        0 4px 16px rgba(0, 0, 0, 0.7);
     }
 
     @media (max-width: 860px) {
