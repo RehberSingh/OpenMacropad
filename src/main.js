@@ -4187,7 +4187,7 @@ if (explodeScrubberEl) {
   let dragStartProgress = 0;
   let dragIsThumbTarget = false;
 
-  function onPointerMove(e) {
+  const onScrubberPointerMove = (e) => {
     if (!isDraggingScrubber) return;
     e.preventDefault();
     const record = loadedModels.get(currentModelId);
@@ -4213,9 +4213,9 @@ if (explodeScrubberEl) {
 
     applyRecordExplodeProgress(record, nextProgress);
     updateExplodeScrubberUI(nextProgress, true);
-  }
+  };
 
-  function endScrubberDrag(e) {
+  const endScrubberDrag = (e) => {
     if (!isDraggingScrubber) return;
     isDraggingScrubber = false;
     explodeScrubberEl.classList.remove('dragging');
@@ -4223,7 +4223,7 @@ if (explodeScrubberEl) {
     document.body.style.webkitUserSelect = '';
     if (controls) controls.enabled = true;
 
-    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointermove', onScrubberPointerMove);
     window.removeEventListener('pointerup', endScrubberDrag);
     window.removeEventListener('pointercancel', endScrubberDrag);
 
@@ -4232,9 +4232,9 @@ if (explodeScrubberEl) {
       updateExplodeButtonUI(record);
       syncUrlHash();
     }
-  }
+  };
 
-  function startScrubberDrag(e) {
+  const startScrubberDrag = (e) => {
     e.preventDefault();
     e.stopPropagation();
 
@@ -4267,10 +4267,10 @@ if (explodeScrubberEl) {
       updateExplodeScrubberUI(nextProgress, true);
     }
 
-    window.addEventListener('pointermove', onPointerMove, { passive: false });
+    window.addEventListener('pointermove', onScrubberPointerMove, { passive: false });
     window.addEventListener('pointerup', endScrubberDrag, { passive: false });
     window.addEventListener('pointercancel', endScrubberDrag, { passive: false });
-  }
+  };
 
   explodeScrubberEl.addEventListener('pointerdown', startScrubberDrag);
 
