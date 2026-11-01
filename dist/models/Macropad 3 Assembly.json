@@ -38,8 +38,7 @@
         "kind": "translate",
         "axis": "-y",
         "travel_mm": 3.5,
-        "duration": 0.08,
-        "type": "tactile"
+        "duration": 0.08
       },
       "originalName": "Body1.004",
       "switchVariant": "purple",
@@ -53,8 +52,7 @@
         "kind": "translate",
         "axis": "-y",
         "travel_mm": 3.5,
-        "duration": 0.08,
-        "type": "tactile"
+        "duration": 0.08
       },
       "originalName": "Body1.005",
       "switchVariant": "purple",
@@ -68,8 +66,7 @@
         "kind": "translate",
         "axis": "-y",
         "travel_mm": 3.5,
-        "duration": 0.08,
-        "type": "tactile"
+        "duration": 0.08
       },
       "originalName": "Body1.006",
       "switchVariant": "purple",
@@ -83,8 +80,7 @@
         "kind": "translate",
         "axis": "-y",
         "travel_mm": 3.5,
-        "duration": 0.08,
-        "type": "tactile"
+        "duration": 0.08
       },
       "originalName": "Body1.007",
       "switchVariant": "purple",
@@ -98,13 +94,12 @@
         "kind": "translate",
         "axis": "-y",
         "travel_mm": 3.5,
-        "duration": 0.08,
-        "type": "tactile"
+        "duration": 0.08
       },
       "originalName": "Body1.008",
-      "switchVariant": "purple",
-      "switchFeel": "tactile",
-      "switchLabel": "Outemu Purple (Tactile)"
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
     },
     {
       "name": "Key_06",
@@ -113,13 +108,12 @@
         "kind": "translate",
         "axis": "-y",
         "travel_mm": 3.5,
-        "duration": 0.08,
-        "type": "tactile"
+        "duration": 0.08
       },
       "originalName": "Body1.009",
-      "switchVariant": "purple",
-      "switchFeel": "tactile",
-      "switchLabel": "Outemu Purple (Tactile)"
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
     },
     {
       "name": "Key_07",
@@ -128,13 +122,12 @@
         "kind": "translate",
         "axis": "-y",
         "travel_mm": 3.5,
-        "duration": 0.08,
-        "type": "tactile"
+        "duration": 0.08
       },
       "originalName": "Body1.010",
-      "switchVariant": "purple",
-      "switchFeel": "tactile",
-      "switchLabel": "Outemu Purple (Tactile)"
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
     },
     {
       "name": "Key_08",
@@ -143,13 +136,12 @@
         "kind": "translate",
         "axis": "-y",
         "travel_mm": 3.5,
-        "duration": 0.08,
-        "type": "tactile"
+        "duration": 0.08
       },
       "originalName": "Body1.011",
-      "switchVariant": "purple",
-      "switchFeel": "tactile",
-      "switchLabel": "Outemu Purple (Tactile)"
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
     },
     {
       "name": "Key_09",
@@ -158,13 +150,12 @@
         "kind": "translate",
         "axis": "-y",
         "travel_mm": 3.5,
-        "duration": 0.08,
-        "type": "tactile"
+        "duration": 0.08
       },
       "originalName": "Body1.012",
-      "switchVariant": "purple",
-      "switchFeel": "tactile",
-      "switchLabel": "Outemu Purple (Tactile)"
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
     },
     {
       "name": "Key_10",
@@ -173,13 +164,12 @@
         "kind": "translate",
         "axis": "-y",
         "travel_mm": 3.5,
-        "duration": 0.08,
-        "type": "tactile"
+        "duration": 0.08
       },
       "originalName": "Body1.013",
-      "switchVariant": "purple",
-      "switchFeel": "tactile",
-      "switchLabel": "Outemu Purple (Tactile)"
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
     },
     {
       "name": "Key_11",
@@ -188,13 +178,12 @@
         "kind": "translate",
         "axis": "-y",
         "travel_mm": 3.5,
-        "duration": 0.08,
-        "type": "tactile"
+        "duration": 0.08
       },
       "originalName": "Body1.014",
-      "switchVariant": "purple",
-      "switchFeel": "tactile",
-      "switchLabel": "Outemu Purple (Tactile)"
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
     },
     {
       "name": "Key_12",
@@ -203,13 +192,12 @@
         "kind": "translate",
         "axis": "-y",
         "travel_mm": 3.5,
-        "duration": 0.08,
-        "type": "tactile"
+        "duration": 0.08
       },
       "originalName": "Body1.015",
-      "switchVariant": "purple",
-      "switchFeel": "tactile",
-      "switchLabel": "Outemu Purple (Tactile)"
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
     },
     {
       "name": "Pot_01",

@@ -316,7 +316,7 @@
     },
     {
       "name": "Layer_Switches_1",
-      "triangles": 14024,
+      "triangles": 44864,
       "materials": [
         "Polished Silver",
         "Resin Printer Black"
@@ -331,7 +331,7 @@
     },
     {
       "name": "Layer_Switches_2",
-      "triangles": 29226,
+      "triangles": 29346,
       "materials": [
         "Polished Silver"
       ]

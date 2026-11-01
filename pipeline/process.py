@@ -632,8 +632,8 @@ def flatten_case_rj45_cutouts(obj):
     print(f"  Flattened RJ45 cutouts on {obj.name} (removed {len(to_del)} cutout faces)")
 
 
-def trim_switch_lower_housing(obj, y_threshold=-0.0115):
-    """Remove hidden underside/PCB pegs of LowerHalf below the solid switch floor."""
+def trim_switch_lower_housing(obj, y_threshold=-0.0086, cap_holes=True):
+    """Remove hidden underside/PCB pegs of LowerHalf below the solid switch floor and cap the bottom flat."""
     if obj.type != "MESH" or not obj.data:
         return 0
     saved_normals = _save_loop_custom_normals(obj)
@@ -653,6 +653,16 @@ def trim_switch_lower_housing(obj, y_threshold=-0.0115):
         return 0
 
     bmesh.ops.delete(bm, geom=to_del, context="FACES")
+
+    if cap_holes:
+        b_edges = [e for e in bm.edges if e.is_boundary]
+        if b_edges:
+            bmesh.ops.holes_fill(bm, edges=b_edges, sides=0)
+            rem_edges = [e for e in bm.edges if e.is_boundary]
+            if rem_edges:
+                bmesh.ops.triangle_fill(bm, use_beauty=True, edges=rem_edges)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+
     bm.to_mesh(mesh)
     bm.free()
     mesh.update()
@@ -970,9 +980,9 @@ def main():
                 or "Encoder v11" in path
                 or "Potentiometer v5" in path
             ):
-                trimmed_total += trim_switch_lower_housing(obj, y_threshold=-0.0115)
+                trimmed_total += trim_switch_lower_housing(obj, y_threshold=-0.0086, cap_holes=True)
             elif "Main Housing" in obj.name and "Fader v8" in path:
-                trimmed_total += trim_switch_lower_housing(obj, y_threshold=-0.0082)
+                trimmed_total += trim_switch_lower_housing(obj, y_threshold=-0.0082, cap_holes=True)
         if trimmed_total:
             print(f"  Trimmed {trimmed_total} hidden lower switch/control faces")
 

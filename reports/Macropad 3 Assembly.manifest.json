@@ -4,7 +4,7 @@
   "sourceUnits": "cm",
   "sceneUnits": "m",
   "upAxis": "+Y",
-  "importScale": 1,
+  "importScale": 1.0,
   "interactive_parts": [
     {
       "name": "Key_01",
@@ -729,7 +729,7 @@
     },
     {
       "name": "Layer_Switches_1",
-      "triangles": 17280,
+      "triangles": 37200,
       "materials": [
         "Steel Satin"
       ]
@@ -743,7 +743,7 @@
     },
     {
       "name": "Layer_Switches_2",
-      "triangles": 21612,
+      "triangles": 75360,
       "materials": [
         "Switch Lower Housing Black"
       ]
