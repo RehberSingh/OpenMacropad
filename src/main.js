@@ -1721,14 +1721,13 @@ function updateExplodeButtonUI(record) {
   if (!explodeToggleBtn) return;
   const supported = Boolean(record?.explodeGroups);
   explodeToggleBtn.classList.toggle('hidden', !supported);
-  const p = record?.explodeProgress ?? (record?.isExploded ? 1 : 0);
-  const active = Boolean(supported && p > 0.005);
-  explodeToggleBtn.classList.toggle('active', active);
-  explodeToggleBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
-  updateExplodeScrubberUI(p);
+  const isExplodedMode = Boolean(supported && record?.isExploded);
+  explodeToggleBtn.classList.toggle('active', isExplodedMode);
+  explodeToggleBtn.setAttribute('aria-pressed', isExplodedMode ? 'true' : 'false');
+  updateExplodeScrubberUI(record?.explodeProgress ?? (isExplodedMode ? 1 : 0), isExplodedMode);
 }
 
-function updateExplodeScrubberUI(progress) {
+function updateExplodeScrubberUI(progress, isExplodedMode) {
   const p = THREE.MathUtils.clamp(progress, 0, 1);
   const pct = Math.round(p * 100);
 
@@ -1742,7 +1741,8 @@ function updateExplodeScrubberUI(progress) {
   if (explodeScrubberEl) {
     const record = loadedModels.get(currentModelId);
     const supported = Boolean(record?.explodeGroups);
-    explodeScrubberEl.classList.toggle('hidden', !supported);
+    const visible = supported && (isExplodedMode ?? Boolean(record?.isExploded));
+    explodeScrubberEl.classList.toggle('visible', visible);
     explodeScrubberEl.setAttribute('aria-valuenow', pct);
   }
 }
@@ -1751,7 +1751,6 @@ function applyRecordExplodeProgress(record, progress) {
   if (!record?.explodeGroups) return;
   const p = THREE.MathUtils.clamp(progress, 0, 1);
   record.explodeProgress = p;
-  record.isExploded = p > 0.005;
 
   Object.entries(EXPLODE_OFFSETS_M).forEach(([key, offset]) => {
     const group = record.explodeGroups[key];
@@ -1932,8 +1931,10 @@ function animateExplodeTo(record, targetProgress, duration = 0.76) {
 }
 
 function setRecordExploded(record, exploded, animate = true) {
+  record.isExploded = Boolean(exploded);
   const target = exploded ? 1.0 : 0.0;
   animateExplodeTo(record, target, animate ? 0.76 : 0);
+  updateExplodeButtonUI(record);
 }
 
 function activateModelRecord(record, direction = 0, duration = 0) {
@@ -4147,7 +4148,8 @@ if (explodeToggleBtn) {
   explodeToggleBtn.addEventListener('click', () => {
     const record = loadedModels.get(currentModelId);
     if (!record?.explodeGroups) return;
-    const isCurrentlyExploded = (record.explodeProgress || 0) > 0.05;
+    triggerHaptic(6);
+    const isCurrentlyExploded = Boolean(record.isExploded);
     setRecordExploded(record, !isCurrentlyExploded, true);
   });
 }
@@ -4181,25 +4183,36 @@ if (highlightToggleBtn) {
 
 if (explodeScrubberEl) {
   let isDraggingScrubber = false;
-
-  function updateScrubberFromClientY(clientY) {
-    const rect = explodeScrubberEl.getBoundingClientRect();
-    if (rect.height <= 0) return;
-    const progress = THREE.MathUtils.clamp((rect.bottom - clientY) / rect.height, 0, 1);
-    const record = loadedModels.get(currentModelId);
-    if (!record?.explodeGroups) return;
-    if (activeExplodeTween) {
-      activeExplodeTween.kill();
-      activeExplodeTween = null;
-    }
-    applyRecordExplodeProgress(record, progress);
-    updateExplodeButtonUI(record);
-  }
+  let dragStartClientY = 0;
+  let dragStartProgress = 0;
+  let dragIsThumbTarget = false;
 
   function onPointerMove(e) {
     if (!isDraggingScrubber) return;
     e.preventDefault();
-    updateScrubberFromClientY(e.clientY);
+    const record = loadedModels.get(currentModelId);
+    if (!record?.explodeGroups) return;
+
+    const rect = explodeScrubberEl.getBoundingClientRect();
+    if (rect.height <= 0) return;
+
+    let nextProgress;
+    if (dragIsThumbTarget) {
+      // Relative drag from where user grabbed the thumb - ZERO JUMP on click!
+      const deltaY = e.clientY - dragStartClientY;
+      nextProgress = THREE.MathUtils.clamp(dragStartProgress - (deltaY / rect.height), 0, 1);
+    } else {
+      // Direct track positioning
+      nextProgress = THREE.MathUtils.clamp((rect.bottom - e.clientY) / rect.height, 0, 1);
+    }
+
+    if (activeExplodeTween) {
+      activeExplodeTween.kill();
+      activeExplodeTween = null;
+    }
+
+    applyRecordExplodeProgress(record, nextProgress);
+    updateExplodeScrubberUI(nextProgress, true);
   }
 
   function endScrubberDrag(e) {
@@ -4216,7 +4229,6 @@ if (explodeScrubberEl) {
 
     const record = loadedModels.get(currentModelId);
     if (record) {
-      record.isExploded = (record.explodeProgress || 0) > 0.05;
       updateExplodeButtonUI(record);
       syncUrlHash();
     }
@@ -4225,13 +4237,35 @@ if (explodeScrubberEl) {
   function startScrubberDrag(e) {
     e.preventDefault();
     e.stopPropagation();
+
+    const record = loadedModels.get(currentModelId);
+    if (!record?.explodeGroups) return;
+
     isDraggingScrubber = true;
     explodeScrubberEl.classList.add('dragging');
     document.body.style.userSelect = 'none';
     document.body.style.webkitUserSelect = 'none';
     if (controls) controls.enabled = false;
 
-    updateScrubberFromClientY(e.clientY);
+    const rect = explodeScrubberEl.getBoundingClientRect();
+    dragStartClientY = e.clientY;
+    dragStartProgress = record.explodeProgress ?? 1;
+
+    // Check if user clicked on or near the thumb
+    const isThumb = e.target === explodeThumbEl || Boolean(e.target?.closest?.('#explode-thumb'));
+    dragIsThumbTarget = isThumb;
+
+    if (!isThumb && rect.height > 0) {
+      // Clicked on the track: move to that point
+      const nextProgress = THREE.MathUtils.clamp((rect.bottom - e.clientY) / rect.height, 0, 1);
+      dragStartProgress = nextProgress;
+      if (activeExplodeTween) {
+        activeExplodeTween.kill();
+        activeExplodeTween = null;
+      }
+      applyRecordExplodeProgress(record, nextProgress);
+      updateExplodeScrubberUI(nextProgress, true);
+    }
 
     window.addEventListener('pointermove', onPointerMove, { passive: false });
     window.addEventListener('pointerup', endScrubberDrag, { passive: false });
@@ -4340,7 +4374,7 @@ window.addEventListener('keydown', (event) => {
     const record = loadedModels.get(currentModelId);
     if (record?.explodeGroups) {
       triggerHaptic(6);
-      const isCurrentlyExploded = (record.explodeProgress || 0) > 0.05;
+      const isCurrentlyExploded = Boolean(record.isExploded);
       setRecordExploded(record, !isCurrentlyExploded, true);
     }
   } else if ((event.key === '[' || event.key === ']') && (loadedModels.get(currentModelId)?.explodeProgress || 0) > 0.005) {
