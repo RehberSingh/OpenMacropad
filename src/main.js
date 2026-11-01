@@ -1644,6 +1644,9 @@ function initLayerCalloutsDom() {
     shelf.appendChild(textSpan);
 
     shelf.addEventListener('pointerenter', () => {
+      if (currentHighlightedLayerKey !== def.key) {
+        playLayerFocusSound(true);
+      }
       highlightExplodedLayer(def.key);
     });
     shelf.addEventListener('pointerleave', () => {
@@ -1655,8 +1658,10 @@ function initLayerCalloutsDom() {
       event.stopPropagation();
       triggerHaptic(6);
       if (currentHighlightedLayerKey === def.key) {
+        playLayerFocusSound(false);
         highlightExplodedLayer(null);
       } else {
+        playLayerFocusSound(true);
         highlightExplodedLayer(def.key);
       }
     });
@@ -1783,6 +1788,9 @@ function setRecordExploded(record, exploded, animate = true) {
 
   if (changed && record.id === currentModelId) {
     syncUrlHash();
+    if (animate) {
+      playExplodeSound(record.isExploded);
+    }
 
     if (record.isExploded) {
       if (!preExplodeCameraState) {
@@ -1989,6 +1997,7 @@ async function loadModel(modelId, direction = 0) {
     // 1. Immediately hide callout HUD to prevent frozen floating labels
     if (layerCalloutsEl) layerCalloutsEl.classList.remove('visible');
     highlightExplodedLayer(null);
+    playExplodeSound(false);
 
     // 2. Smoothly collapse previous record in place before sliding
     const returnPos =
@@ -2087,6 +2096,7 @@ async function loadModel(modelId, direction = 0) {
   incomingHolder.visible = true;
 
   if (isTransitioning) {
+    playModuleTransitionSound(autoDir, transitionDuration);
     previousHolder.visible = true;
     previousHolder.position.set(0, 0, 0);
     previousHolder.rotation.set(0, 0, 0);
@@ -2246,11 +2256,100 @@ function updateHover(event) {
 }
 
 // ---------------------------------------------------------------------------
-// Mechanical Switch Acoustic Synthesizer (Outemu Blue Clicky vs Purple Tactile)
+// Physical-Modeling Studio Acoustic Synthesizer
 // ---------------------------------------------------------------------------
 
 let audioCtx = null;
-let switchNoiseBuffer = null;
+let masterBus = null;
+let whiteNoiseBuffer = null;
+let pinkNoiseBuffer = null;
+let brownNoiseBuffer = null;
+
+function buildNoiseBuffers(ctx) {
+  const sampleRate = ctx.sampleRate;
+  const durationSec = 0.45;
+  const length = Math.floor(sampleRate * durationSec);
+
+  whiteNoiseBuffer = ctx.createBuffer(1, length, sampleRate);
+  pinkNoiseBuffer = ctx.createBuffer(1, length, sampleRate);
+  brownNoiseBuffer = ctx.createBuffer(1, length, sampleRate);
+
+  const white = whiteNoiseBuffer.getChannelData(0);
+  const pink = pinkNoiseBuffer.getChannelData(0);
+  const brown = brownNoiseBuffer.getChannelData(0);
+
+  // Paul Kellet 1/f pink noise filter state + leaky integrator for brown noise
+  let b0 = 0;
+  let b1 = 0;
+  let b2 = 0;
+  let b3 = 0;
+  let b4 = 0;
+  let b5 = 0;
+  let b6 = 0;
+  let lastBrown = 0;
+
+  for (let i = 0; i < length; i += 1) {
+    const w = Math.random() * 2 - 1;
+    white[i] = w;
+
+    b0 = 0.99886 * b0 + w * 0.0555179;
+    b1 = 0.99332 * b1 + w * 0.0750759;
+    b2 = 0.96900 * b2 + w * 0.1538520;
+    b3 = 0.86650 * b3 + w * 0.3104856;
+    b4 = 0.55000 * b4 + w * 0.5329522;
+    b5 = -0.7616 * b5 - w * 0.0168980;
+    pink[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.19;
+    b6 = w * 0.115926;
+
+    lastBrown = (lastBrown + 0.025 * w) / 1.025;
+    brown[i] = THREE.MathUtils.clamp(lastBrown * 3.2, -1, 1);
+  }
+}
+
+function createEnclosureImpulseBuffer(ctx) {
+  const sampleRate = ctx.sampleRate;
+  const duration = 0.058; // 58ms close-mic PLA enclosure + studio desk early reflections
+  const length = Math.floor(sampleRate * duration);
+  const impulse = ctx.createBuffer(2, length, sampleRate);
+  const left = impulse.getChannelData(0);
+  const right = impulse.getChannelData(1);
+
+  // Discrete early reflections (internal PLA cavity walls + FR4 plate + wooden desk bounce)
+  const taps = [
+    { timeMs: 0.9, gainL: 0.52, gainR: 0.46 },
+    { timeMs: 2.1, gainL: -0.34, gainR: -0.38 },
+    { timeMs: 3.8, gainL: 0.28, gainR: 0.22 },
+    { timeMs: 6.4, gainL: -0.19, gainR: 0.24 },
+    { timeMs: 10.2, gainL: 0.15, gainR: -0.16 },
+    { timeMs: 15.8, gainL: 0.11, gainR: 0.12 },
+    { timeMs: 23.5, gainL: -0.07, gainR: -0.08 },
+    { timeMs: 34.0, gainL: 0.04, gainR: 0.05 },
+  ];
+
+  taps.forEach(({ timeMs, gainL, gainR }) => {
+    const idx = Math.floor((timeMs / 1000) * sampleRate);
+    if (idx < length) {
+      left[idx] += gainL;
+      right[idx] += gainR;
+    }
+  });
+
+  // Warm damped micro-room tail
+  let lpL = 0;
+  let lpR = 0;
+  for (let i = 0; i < length; i += 1) {
+    const t = i / length;
+    const env = Math.pow(1 - t, 3.4) * 0.14;
+    const nL = (Math.random() * 2 - 1) * env;
+    const nR = (Math.random() * 2 - 1) * env;
+    lpL = lpL * 0.68 + nL * 0.32;
+    lpR = lpR * 0.68 + nR * 0.32;
+    left[i] += lpL;
+    right[i] += lpR;
+  }
+
+  return impulse;
+}
 
 function ensureAudioContext() {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -2261,173 +2360,684 @@ function ensureAudioContext() {
   if (audioCtx.state === 'suspended') {
     audioCtx.resume().catch(() => {});
   }
-  if (!switchNoiseBuffer && audioCtx) {
-    const sampleRate = audioCtx.sampleRate;
-    const length = Math.floor(sampleRate * 0.15);
-    switchNoiseBuffer = audioCtx.createBuffer(1, length, sampleRate);
-    const data = switchNoiseBuffer.getChannelData(0);
-    for (let i = 0; i < length; i += 1) {
-      data[i] = Math.random() * 2 - 1;
-    }
+  if (!whiteNoiseBuffer && audioCtx) {
+    buildNoiseBuffers(audioCtx);
+  }
+  if (!masterBus && audioCtx) {
+    const input = audioCtx.createGain();
+    input.gain.value = 1.0;
+
+    // Sub-bass DC / rumble blocker
+    const highpass = audioCtx.createBiquadFilter();
+    highpass.type = 'highpass';
+    highpass.frequency.value = 32;
+    highpass.Q.value = 0.707;
+
+    // Subtle woody body warmth around 210 Hz
+    const bodyWarmth = audioCtx.createBiquadFilter();
+    bodyWarmth.type = 'peaking';
+    bodyWarmth.frequency.value = 210;
+    bodyWarmth.Q.value = 1.1;
+    bodyWarmth.gain.value = 2.2;
+
+    // Dry signal path
+    const dryGain = audioCtx.createGain();
+    dryGain.gain.value = 0.88;
+
+    // Close-mic enclosure & desk reflection path
+    const convolver = audioCtx.createConvolver();
+    convolver.buffer = createEnclosureImpulseBuffer(audioCtx);
+    const wetFilter = audioCtx.createBiquadFilter();
+    wetFilter.type = 'lowpass';
+    wetFilter.frequency.value = 3400;
+    const wetGain = audioCtx.createGain();
+    wetGain.gain.value = 0.24;
+
+    // Studio compressor / peak limiter so rapid clicks & chords never clip
+    const compressor = audioCtx.createDynamicsCompressor();
+    compressor.threshold.value = -11;
+    compressor.knee.value = 10;
+    compressor.ratio.value = 3.5;
+    compressor.attack.value = 0.0015;
+    compressor.release.value = 0.075;
+
+    const masterOut = audioCtx.createGain();
+    masterOut.gain.value = 1.08;
+
+    input.connect(highpass);
+    highpass.connect(bodyWarmth);
+
+    bodyWarmth.connect(dryGain);
+    dryGain.connect(compressor);
+
+    bodyWarmth.connect(convolver);
+    convolver.connect(wetFilter);
+    wetFilter.connect(wetGain);
+    wetGain.connect(compressor);
+
+    compressor.connect(masterOut);
+    masterOut.connect(audioCtx.destination);
+
+    masterBus = input;
   }
   return audioCtx;
 }
 
-function triggerFilteredNoise(ctx, startTime, duration, freq, q, peakGain) {
-  if (!switchNoiseBuffer) return;
+function getControlPan(node, definition) {
+  if (node && node.position) {
+    // Map local X coordinate (~ -0.045m .. +0.045m) to subtle stereo pan (-0.28 .. +0.28)
+    return THREE.MathUtils.clamp(node.position.x * 5.2, -0.28, 0.28);
+  }
+  const match = definition?.name?.match(/(\d+)$/);
+  if (match) {
+    const idx = Number.parseInt(match[1], 10);
+    return (((idx - 1) % 4) - 1.5) * 0.12;
+  }
+  return 0;
+}
+
+function createVoiceTarget(ctx, pan = 0) {
+  const dest = masterBus || ctx.destination;
+  if (typeof ctx.createStereoPanner === 'function' && Math.abs(pan) > 0.005) {
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = THREE.MathUtils.clamp(pan, -1, 1);
+    panner.connect(dest);
+    return panner;
+  }
+  return dest;
+}
+
+function triggerNoiseBurst(
+  ctx,
+  dest,
+  {
+    color = 'pink',
+    startTime,
+    attack = 0.0006,
+    duration = 0.012,
+    filterType = 'bandpass',
+    freq = 1200,
+    endFreq = null,
+    q = 2.0,
+    peakGain = 0.2,
+  },
+) {
+  const buffer =
+    color === 'white'
+      ? whiteNoiseBuffer
+      : color === 'brown'
+        ? brownNoiseBuffer
+        : pinkNoiseBuffer;
+  if (!buffer) return;
+
   const src = ctx.createBufferSource();
-  src.buffer = switchNoiseBuffer;
+  src.buffer = buffer;
 
   const filter = ctx.createBiquadFilter();
-  filter.type = 'bandpass';
-  filter.frequency.setValueAtTime(freq, startTime);
+  filter.type = filterType;
+  const safeStartFreq = Math.max(24, Math.min(freq, ctx.sampleRate * 0.45));
+  filter.frequency.setValueAtTime(safeStartFreq, startTime);
+  if (endFreq && endFreq !== freq) {
+    const safeEndFreq = Math.max(24, Math.min(endFreq, ctx.sampleRate * 0.45));
+    filter.frequency.exponentialRampToValueAtTime(safeEndFreq, startTime + duration);
+  }
   filter.Q.setValueAtTime(q, startTime);
 
   const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.0001, startTime);
-  gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.0008);
-  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  gain.gain.setValueAtTime(0.00001, startTime);
+  gain.gain.linearRampToValueAtTime(
+    Math.max(0.0001, peakGain),
+    startTime + Math.min(attack, duration * 0.45),
+  );
+  gain.gain.exponentialRampToValueAtTime(0.00001, startTime + duration);
 
   src.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(dest);
 
-  src.start(startTime);
-  src.stop(startTime + duration + 0.002);
+  // Randomize start offset inside noise buffer so every single transient has unique organic grain
+  const maxOffset = Math.max(0.01, buffer.duration - duration - 0.02);
+  const randomOffset = Math.random() * maxOffset;
+  src.start(startTime, randomOffset, duration + 0.004);
+  src.stop(startTime + duration + 0.005);
 }
 
-function triggerToneDrop(ctx, startTime, duration, type, startFreq, endFreq, peakGain) {
+function triggerModalResonator(
+  ctx,
+  dest,
+  {
+    startTime,
+    attack = 0.0007,
+    duration = 0.022,
+    type = 'sine',
+    startFreq = 180,
+    endFreq = 75,
+    peakGain = 0.2,
+  },
+) {
   const osc = ctx.createOscillator();
   osc.type = type;
-  osc.frequency.setValueAtTime(startFreq, startTime);
-  osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), startTime + duration);
+  osc.frequency.setValueAtTime(Math.max(20, startFreq), startTime);
+  osc.frequency.exponentialRampToValueAtTime(
+    Math.max(20, endFreq),
+    startTime + duration,
+  );
 
   const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.0001, startTime);
-  gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.001);
-  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  gain.gain.setValueAtTime(0.00001, startTime);
+  gain.gain.linearRampToValueAtTime(
+    Math.max(0.0001, peakGain),
+    startTime + Math.min(attack, duration * 0.4),
+  );
+  gain.gain.exponentialRampToValueAtTime(0.00001, startTime + duration);
 
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(dest);
 
   osc.start(startTime);
-  osc.stop(startTime + duration + 0.002);
+  osc.stop(startTime + duration + 0.003);
 }
 
-function playSwitchSound(definition, phase) {
+function triggerInharmonicPing(
+  ctx,
+  dest,
+  {
+    startTime,
+    duration = 0.01,
+    baseFreq = 3800,
+    endFreq = null,
+    ratio = 2.74,
+    modIndex = 1200,
+    peakGain = 0.14,
+  },
+) {
+  const carrier = ctx.createOscillator();
+  const modulator = ctx.createOscillator();
+  const modGain = ctx.createGain();
+  const outGain = ctx.createGain();
+
+  carrier.type = 'sine';
+  modulator.type = 'triangle';
+
+  carrier.frequency.setValueAtTime(baseFreq, startTime);
+  if (endFreq && endFreq !== baseFreq) {
+    carrier.frequency.exponentialRampToValueAtTime(
+      Math.max(40, endFreq),
+      startTime + duration,
+    );
+  }
+
+  modulator.frequency.setValueAtTime(baseFreq * ratio, startTime);
+  modGain.gain.setValueAtTime(modIndex, startTime);
+  modGain.gain.exponentialRampToValueAtTime(1, startTime + duration);
+
+  outGain.gain.setValueAtTime(0.00001, startTime);
+  outGain.gain.linearRampToValueAtTime(peakGain, startTime + 0.0004);
+  outGain.gain.exponentialRampToValueAtTime(0.00001, startTime + duration);
+
+  modulator.connect(modGain);
+  modGain.connect(carrier.frequency);
+  carrier.connect(outGain);
+  outGain.connect(dest);
+
+  modulator.start(startTime);
+  carrier.start(startTime);
+  modulator.stop(startTime + duration + 0.002);
+  carrier.stop(startTime + duration + 0.002);
+}
+
+function playSwitchSound(definition, phase, node = null) {
   const ctx = ensureAudioContext();
   if (!ctx) return;
 
   const now = ctx.currentTime;
   const keyMatch = definition?.name?.match(/(\d+)$/);
   const keyIdx = keyMatch ? Number.parseInt(keyMatch[1], 10) : 1;
-  // Subtle natural per-key + per-press pitch variation
-  const pitchFactor =
-    (1 + ((keyIdx % 4) - 1.5) * 0.018) * (0.98 + Math.random() * 0.04);
+
+  // Natural cavity & plate modal variation across key rows/columns + human micro-variance
+  const rowFactor = 1 + (Math.floor((keyIdx - 1) / 4) - 1.5) * 0.014;
+  const colFactor = 1 + (((keyIdx - 1) % 4) - 1.5) * 0.016;
+  const humanJitter = 0.984 + Math.random() * 0.032;
+  const pitchFactor = rowFactor * colFactor * humanJitter;
+  const velJitter = 0.92 + Math.random() * 0.16;
+
+  const dest = createVoiceTarget(ctx, getControlPan(node, definition));
 
   const isClicky =
     definition?.switchVariant === 'blue' || definition?.switchFeel === 'clicky';
+  const isLinear =
+    definition?.switchVariant === 'red' || definition?.switchFeel === 'linear';
 
   if (isClicky) {
-    // Outemu Blue (Clicky): sharp high-frequency click-jacket snap + bottom-out
+    // -------------------------------------------------------------------------
+    // OUTEMU BLUE (CLICKY):
+    // 1. Finger-pad keycap contact + POM stem pre-travel slide
+    // 2. Crisp two-piece click-jacket snap + copper click-leaf metallic ping
+    // 3. Solid bottom-out impact against housing + FR4 plate + PLA case cavity
+    // -------------------------------------------------------------------------
     if (phase === 'down') {
-      const clickTime = now + 0.018;
-      triggerFilteredNoise(ctx, clickTime, 0.0055, 3600 * pitchFactor, 5.5, 0.48);
-      triggerFilteredNoise(ctx, clickTime, 0.0038, 5600 * pitchFactor, 7.0, 0.35);
-      triggerToneDrop(
-        ctx,
-        clickTime,
-        0.007,
-        'triangle',
-        3100 * pitchFactor,
-        1420 * pitchFactor,
-        0.24,
-      );
+      // Stage 1: Initial finger contact on matte resin cap + stem guide entry
+      const touchTime = now + 0.0005;
+      triggerNoiseBurst(ctx, dest, {
+        color: 'pink',
+        startTime: touchTime,
+        attack: 0.0004,
+        duration: 0.006,
+        freq: 1450 * pitchFactor,
+        endFreq: 980 * pitchFactor,
+        q: 2.2,
+        peakGain: 0.075 * velJitter,
+      });
+      triggerModalResonator(ctx, dest, {
+        startTime: touchTime,
+        duration: 0.007,
+        type: 'sine',
+        startFreq: 290 * pitchFactor,
+        endFreq: 135 * pitchFactor,
+        peakGain: 0.045 * velJitter,
+      });
 
-      const bottomTime = now + 0.042;
-      triggerToneDrop(
-        ctx,
-        bottomTime,
-        0.026,
-        'sine',
-        195 * pitchFactor,
-        82 * pitchFactor,
-        0.26,
-      );
-      triggerFilteredNoise(ctx, bottomTime, 0.011, 1150 * pitchFactor, 2.2, 0.22);
+      // Stage 2: Click-jacket snap at ~1.7mm actuation point
+      const clickTime = now + 0.0165 + Math.random() * 0.0015;
+      // Copper leaf + jacket high-frequency metallic/plastic snap
+      triggerInharmonicPing(ctx, dest, {
+        startTime: clickTime,
+        duration: 0.0062,
+        baseFreq: 4450 * pitchFactor,
+        endFreq: 2650 * pitchFactor,
+        ratio: 2.68,
+        modIndex: 1850,
+        peakGain: 0.21 * velJitter,
+      });
+      triggerNoiseBurst(ctx, dest, {
+        color: 'white',
+        startTime: clickTime,
+        attack: 0.0003,
+        duration: 0.0052,
+        freq: 4850 * pitchFactor,
+        endFreq: 3400 * pitchFactor,
+        q: 5.2,
+        peakGain: 0.42 * velJitter,
+      });
+      triggerNoiseBurst(ctx, dest, {
+        color: 'pink',
+        startTime: clickTime + 0.0004,
+        attack: 0.0004,
+        duration: 0.0068,
+        freq: 2240 * pitchFactor,
+        endFreq: 1480 * pitchFactor,
+        q: 3.4,
+        peakGain: 0.31 * velJitter,
+      });
+      triggerModalResonator(ctx, dest, {
+        startTime: clickTime,
+        duration: 0.0075,
+        type: 'triangle',
+        startFreq: 3250 * pitchFactor,
+        endFreq: 1320 * pitchFactor,
+        peakGain: 0.22 * velJitter,
+      });
+      // Subtle copper leaf ring-out tail
+      triggerInharmonicPing(ctx, dest, {
+        startTime: clickTime + 0.002,
+        duration: 0.018,
+        baseFreq: 3780 * pitchFactor,
+        endFreq: 3620 * pitchFactor,
+        ratio: 3.12,
+        modIndex: 420,
+        peakGain: 0.028 * velJitter,
+      });
+
+      // Stage 3: Bottom-out impact at 3.5mm travel
+      const bottomTime = now + 0.039 + Math.random() * 0.002;
+      // Deep PLA case hollow cavity mode
+      triggerModalResonator(ctx, dest, {
+        startTime: bottomTime,
+        attack: 0.0008,
+        duration: 0.036,
+        type: 'sine',
+        startFreq: 174 * pitchFactor,
+        endFreq: 64 * pitchFactor,
+        peakGain: 0.31 * velJitter,
+      });
+      // Boxy resin keycap + FR4 plate mid-body resonance
+      triggerModalResonator(ctx, dest, {
+        startTime: bottomTime,
+        attack: 0.0006,
+        duration: 0.021,
+        type: 'triangle',
+        startFreq: 335 * pitchFactor,
+        endFreq: 142 * pitchFactor,
+        peakGain: 0.17 * velJitter,
+      });
+      // Stem-to-housing plastic clack transient
+      triggerNoiseBurst(ctx, dest, {
+        color: 'pink',
+        startTime: bottomTime,
+        attack: 0.0005,
+        duration: 0.013,
+        freq: 1180 * pitchFactor,
+        endFreq: 680 * pitchFactor,
+        q: 2.0,
+        peakGain: 0.25 * velJitter,
+      });
+      triggerNoiseBurst(ctx, dest, {
+        color: 'white',
+        startTime: bottomTime,
+        attack: 0.0003,
+        duration: 0.0045,
+        freq: 2650 * pitchFactor,
+        q: 3.2,
+        peakGain: 0.14 * velJitter,
+      });
+      // Faint helical spring micro-ping inside housing
+      triggerInharmonicPing(ctx, dest, {
+        startTime: bottomTime + 0.002,
+        duration: 0.028,
+        baseFreq: 2190 * pitchFactor,
+        ratio: 3.38,
+        modIndex: 310,
+        peakGain: 0.013 * velJitter,
+      });
     } else {
-      // Upstroke reset click + top-out
-      const resetClickTime = now + 0.01;
-      triggerFilteredNoise(ctx, resetClickTime, 0.004, 4100 * pitchFactor, 6.0, 0.25);
-      triggerToneDrop(
-        ctx,
-        resetClickTime,
-        0.005,
-        'sine',
-        2700 * pitchFactor,
-        1550 * pitchFactor,
-        0.13,
-      );
+      // Upstroke: Click-jacket reset tick + polycarbonate top-housing return clack
+      const resetClickTime = now + 0.0085 + Math.random() * 0.001;
+      triggerInharmonicPing(ctx, dest, {
+        startTime: resetClickTime,
+        duration: 0.0048,
+        baseFreq: 4100 * pitchFactor,
+        endFreq: 2550 * pitchFactor,
+        ratio: 2.55,
+        modIndex: 1100,
+        peakGain: 0.11 * velJitter,
+      });
+      triggerNoiseBurst(ctx, dest, {
+        color: 'white',
+        startTime: resetClickTime,
+        attack: 0.0003,
+        duration: 0.0042,
+        freq: 4350 * pitchFactor,
+        q: 5.5,
+        peakGain: 0.21 * velJitter,
+      });
+      triggerNoiseBurst(ctx, dest, {
+        color: 'pink',
+        startTime: resetClickTime,
+        attack: 0.0004,
+        duration: 0.0055,
+        freq: 2100 * pitchFactor,
+        q: 3.2,
+        peakGain: 0.14 * velJitter,
+      });
 
-      const topOutTime = now + 0.032;
-      triggerToneDrop(
-        ctx,
-        topOutTime,
-        0.018,
-        'sine',
-        235 * pitchFactor,
-        105 * pitchFactor,
-        0.16,
-      );
-      triggerFilteredNoise(ctx, topOutTime, 0.008, 1280 * pitchFactor, 2.5, 0.14);
+      const topOutTime = now + 0.027 + Math.random() * 0.0015;
+      // Top-housing polycarbonate impact
+      triggerModalResonator(ctx, dest, {
+        startTime: topOutTime,
+        attack: 0.0006,
+        duration: 0.022,
+        type: 'sine',
+        startFreq: 232 * pitchFactor,
+        endFreq: 96 * pitchFactor,
+        peakGain: 0.19 * velJitter,
+      });
+      triggerModalResonator(ctx, dest, {
+        startTime: topOutTime,
+        attack: 0.0005,
+        duration: 0.013,
+        type: 'triangle',
+        startFreq: 440 * pitchFactor,
+        endFreq: 195 * pitchFactor,
+        peakGain: 0.11 * velJitter,
+      });
+      triggerNoiseBurst(ctx, dest, {
+        color: 'pink',
+        startTime: topOutTime,
+        attack: 0.0004,
+        duration: 0.0095,
+        freq: 1480 * pitchFactor,
+        endFreq: 960 * pitchFactor,
+        q: 2.2,
+        peakGain: 0.18 * velJitter,
+      });
+      triggerNoiseBurst(ctx, dest, {
+        color: 'white',
+        startTime: topOutTime,
+        attack: 0.0003,
+        duration: 0.0038,
+        freq: 2950 * pitchFactor,
+        q: 3.8,
+        peakGain: 0.095 * velJitter,
+      });
     }
-  } else {
-    // Outemu Purple (Tactile): early rounded tactile leaf bump + deep muted thock (no click jacket)
+  } else if (isLinear) {
+    // -------------------------------------------------------------------------
+    // OUTEMU RED (LINEAR):
+    // Smooth POM stem rail glide + clean deep bottom-out thock + crisp top-out
+    // -------------------------------------------------------------------------
     if (phase === 'down') {
-      const bumpTime = now + 0.006;
-      triggerToneDrop(
-        ctx,
-        bumpTime,
-        0.012,
-        'sine',
-        520 * pitchFactor,
-        240 * pitchFactor,
-        0.14,
-      );
-      triggerFilteredNoise(ctx, bumpTime, 0.008, 780 * pitchFactor, 2.0, 0.12);
+      const glideTime = now + 0.001;
+      triggerNoiseBurst(ctx, dest, {
+        color: 'pink',
+        startTime: glideTime,
+        attack: 0.003,
+        duration: 0.026,
+        freq: 980 * pitchFactor,
+        endFreq: 1320 * pitchFactor,
+        q: 2.6,
+        peakGain: 0.055 * velJitter,
+      });
 
-      const bottomTime = now + 0.036;
-      triggerToneDrop(
-        ctx,
-        bottomTime,
-        0.034,
-        'sine',
-        148 * pitchFactor,
-        60 * pitchFactor,
-        0.34,
-      );
-      triggerToneDrop(
-        ctx,
-        bottomTime,
-        0.019,
-        'triangle',
-        280 * pitchFactor,
-        110 * pitchFactor,
-        0.16,
-      );
-      triggerFilteredNoise(ctx, bottomTime, 0.013, 640 * pitchFactor, 1.8, 0.2);
+      const bottomTime = now + 0.031 + Math.random() * 0.002;
+      triggerModalResonator(ctx, dest, {
+        startTime: bottomTime,
+        duration: 0.038,
+        type: 'sine',
+        startFreq: 152 * pitchFactor,
+        endFreq: 56 * pitchFactor,
+        peakGain: 0.36 * velJitter,
+      });
+      triggerModalResonator(ctx, dest, {
+        startTime: bottomTime,
+        duration: 0.022,
+        type: 'triangle',
+        startFreq: 290 * pitchFactor,
+        endFreq: 118 * pitchFactor,
+        peakGain: 0.18 * velJitter,
+      });
+      triggerNoiseBurst(ctx, dest, {
+        color: 'pink',
+        startTime: bottomTime,
+        duration: 0.013,
+        freq: 820 * pitchFactor,
+        endFreq: 480 * pitchFactor,
+        q: 1.8,
+        peakGain: 0.24 * velJitter,
+      });
     } else {
       const topOutTime = now + 0.018;
-      triggerToneDrop(
-        ctx,
-        topOutTime,
-        0.022,
-        'sine',
-        175 * pitchFactor,
-        82 * pitchFactor,
-        0.18,
-      );
-      triggerFilteredNoise(ctx, topOutTime, 0.009, 720 * pitchFactor, 2.0, 0.12);
+      triggerModalResonator(ctx, dest, {
+        startTime: topOutTime,
+        duration: 0.022,
+        type: 'sine',
+        startFreq: 192 * pitchFactor,
+        endFreq: 84 * pitchFactor,
+        peakGain: 0.2 * velJitter,
+      });
+      triggerNoiseBurst(ctx, dest, {
+        color: 'pink',
+        startTime: topOutTime,
+        duration: 0.009,
+        freq: 1240 * pitchFactor,
+        q: 2.1,
+        peakGain: 0.15 * velJitter,
+      });
+    }
+  } else {
+    // -------------------------------------------------------------------------
+    // OUTEMU PURPLE (TACTILE):
+    // 1. Soft matte keycap touch + POM stem engaging the tactile leaf ramp
+    // 2. Early rounded tactile bump (~0.5mm-1.2mm) with muted leaf deflection
+    // 3. Deep, warm, lube-damped "thock" bottom-out against PLA enclosure & FR4
+    // -------------------------------------------------------------------------
+    if (phase === 'down') {
+      // Stage 1: Initial finger pad touch + stem rail friction whisper
+      const touchTime = now + 0.0005;
+      triggerNoiseBurst(ctx, dest, {
+        color: 'pink',
+        startTime: touchTime,
+        attack: 0.001,
+        duration: 0.014,
+        freq: 1080 * pitchFactor,
+        endFreq: 760 * pitchFactor,
+        q: 2.2,
+        peakGain: 0.068 * velJitter,
+      });
+
+      // Stage 2: Early rounded tactile leaf bump (woody/muted step, no click jacket)
+      const bumpTime = now + 0.0075 + Math.random() * 0.001;
+      triggerModalResonator(ctx, dest, {
+        startTime: bumpTime,
+        attack: 0.0012,
+        duration: 0.013,
+        type: 'sine',
+        startFreq: 540 * pitchFactor,
+        endFreq: 215 * pitchFactor,
+        peakGain: 0.16 * velJitter,
+      });
+      triggerModalResonator(ctx, dest, {
+        startTime: bumpTime + 0.001,
+        attack: 0.0008,
+        duration: 0.009,
+        type: 'triangle',
+        startFreq: 1180 * pitchFactor,
+        endFreq: 520 * pitchFactor,
+        peakGain: 0.075 * velJitter,
+      });
+      triggerNoiseBurst(ctx, dest, {
+        color: 'pink',
+        startTime: bumpTime,
+        attack: 0.0008,
+        duration: 0.0095,
+        freq: 840 * pitchFactor,
+        endFreq: 510 * pitchFactor,
+        q: 2.1,
+        peakGain: 0.15 * velJitter,
+      });
+
+      // Stage 3: Deep muted resonant "thock" bottom-out
+      const bottomTime = now + 0.034 + Math.random() * 0.002;
+      // Primary low-frequency enclosure cavity thock
+      triggerModalResonator(ctx, dest, {
+        startTime: bottomTime,
+        attack: 0.0009,
+        duration: 0.042,
+        type: 'sine',
+        startFreq: 142 * pitchFactor,
+        endFreq: 52 * pitchFactor,
+        peakGain: 0.42 * velJitter,
+      });
+      // Warm woody mid-low resonance (PBT/resin cap + PLA shell)
+      triggerModalResonator(ctx, dest, {
+        startTime: bottomTime,
+        attack: 0.0007,
+        duration: 0.025,
+        type: 'triangle',
+        startFreq: 256 * pitchFactor,
+        endFreq: 102 * pitchFactor,
+        peakGain: 0.22 * velJitter,
+      });
+      // Damped FR4 PCB plate knock
+      triggerModalResonator(ctx, dest, {
+        startTime: bottomTime + 0.0005,
+        attack: 0.0005,
+        duration: 0.014,
+        type: 'sine',
+        startFreq: 420 * pitchFactor,
+        endFreq: 185 * pitchFactor,
+        peakGain: 0.11 * velJitter,
+      });
+      // Muted pink/brown noise impact transient
+      triggerNoiseBurst(ctx, dest, {
+        color: 'brown',
+        startTime: bottomTime,
+        attack: 0.0006,
+        duration: 0.018,
+        filterType: 'lowpass',
+        freq: 520 * pitchFactor,
+        q: 1.2,
+        peakGain: 0.26 * velJitter,
+      });
+      triggerNoiseBurst(ctx, dest, {
+        color: 'pink',
+        startTime: bottomTime,
+        attack: 0.0005,
+        duration: 0.014,
+        freq: 740 * pitchFactor,
+        endFreq: 420 * pitchFactor,
+        q: 1.7,
+        peakGain: 0.24 * velJitter,
+      });
+      triggerNoiseBurst(ctx, dest, {
+        color: 'pink',
+        startTime: bottomTime,
+        attack: 0.0004,
+        duration: 0.007,
+        freq: 1480 * pitchFactor,
+        q: 2.4,
+        peakGain: 0.11 * velJitter,
+      });
+    } else {
+      // Upstroke: Subtle tactile leaf return + warm polycarbonate top-out
+      const leafPassTime = now + 0.006;
+      triggerNoiseBurst(ctx, dest, {
+        color: 'pink',
+        startTime: leafPassTime,
+        attack: 0.0008,
+        duration: 0.0065,
+        freq: 760 * pitchFactor,
+        q: 2.2,
+        peakGain: 0.065 * velJitter,
+      });
+
+      const topOutTime = now + 0.019 + Math.random() * 0.0015;
+      triggerModalResonator(ctx, dest, {
+        startTime: topOutTime,
+        attack: 0.0007,
+        duration: 0.025,
+        type: 'sine',
+        startFreq: 184 * pitchFactor,
+        endFreq: 78 * pitchFactor,
+        peakGain: 0.23 * velJitter,
+      });
+      triggerModalResonator(ctx, dest, {
+        startTime: topOutTime,
+        attack: 0.0005,
+        duration: 0.014,
+        type: 'triangle',
+        startFreq: 345 * pitchFactor,
+        endFreq: 152 * pitchFactor,
+        peakGain: 0.12 * velJitter,
+      });
+      triggerNoiseBurst(ctx, dest, {
+        color: 'pink',
+        startTime: topOutTime,
+        attack: 0.0005,
+        duration: 0.011,
+        freq: 1120 * pitchFactor,
+        endFreq: 680 * pitchFactor,
+        q: 2.0,
+        peakGain: 0.16 * velJitter,
+      });
+      triggerNoiseBurst(ctx, dest, {
+        color: 'pink',
+        startTime: topOutTime,
+        attack: 0.0003,
+        duration: 0.005,
+        freq: 2050 * pitchFactor,
+        q: 2.8,
+        peakGain: 0.075 * velJitter,
+      });
     }
   }
 }
@@ -2444,9 +3054,10 @@ function triggerHaptic(durationMs = 6) {
   }
 }
 
-function playEncoderDetentSound(definition, stepDir = 1) {
+function playEncoderDetentSound(definition, stepDir = 1, node = null) {
   const perfNow = performance.now();
-  if (perfNow - lastDetentSoundTime < 16) return;
+  const dtMs = perfNow - lastDetentSoundTime;
+  if (dtMs < 14) return;
   lastDetentSoundTime = perfNow;
 
   triggerHaptic(5);
@@ -2457,67 +3068,567 @@ function playEncoderDetentSound(definition, stepDir = 1) {
   const now = ctx.currentTime;
   const encMatch = definition?.name?.match(/(\d+)$/);
   const encIdx = encMatch ? Number.parseInt(encMatch[1], 10) : 1;
-  const dirFactor = stepDir >= 0 ? 1.015 : 0.985;
+
+  // Faster rotation slightly brightens & tightens the ratchet detent click
+  const speedNorm = THREE.MathUtils.clamp(1 - (dtMs - 16) / 140, 0, 1);
+  const dirFactor = stepDir >= 0 ? 1.016 : 0.984;
+  const speedPitch = 1 + speedNorm * 0.045;
   const pitchFactor =
     (1 + ((encIdx % 4) - 1.5) * 0.022) *
     dirFactor *
-    (0.985 + Math.random() * 0.03);
+    speedPitch *
+    (0.986 + Math.random() * 0.028);
+  const gainScale = 1 - speedNorm * 0.18;
 
-  // Crisp EC11 mechanical rotary detent click + damped resin knob body tick
-  const tickTime = now + 0.001;
-  triggerFilteredNoise(ctx, tickTime, 0.0045, 2450 * pitchFactor, 4.5, 0.26);
-  triggerToneDrop(
-    ctx,
-    tickTime,
-    0.0085,
-    'triangle',
-    820 * pitchFactor,
-    220 * pitchFactor,
-    0.19,
-  );
-  triggerToneDrop(
-    ctx,
-    tickTime + 0.0015,
-    0.012,
-    'sine',
-    195 * pitchFactor,
-    92 * pitchFactor,
-    0.15,
-  );
+  const dest = createVoiceTarget(ctx, getControlPan(node, definition));
+
+  // Layer 1: Crisp EC11 spring-leaf metallic detent snap
+  const tickTime = now + 0.0008;
+  triggerInharmonicPing(ctx, dest, {
+    startTime: tickTime,
+    duration: 0.0055,
+    baseFreq: 2880 * pitchFactor,
+    endFreq: 1620 * pitchFactor,
+    ratio: 2.46,
+    modIndex: 920,
+    peakGain: 0.14 * gainScale,
+  });
+  triggerNoiseBurst(ctx, dest, {
+    color: 'white',
+    startTime: tickTime,
+    attack: 0.0003,
+    duration: 0.0045,
+    freq: 3350 * pitchFactor,
+    endFreq: 2150 * pitchFactor,
+    q: 4.6,
+    peakGain: 0.24 * gainScale,
+  });
+
+  // Layer 2: Knurled resin knob cavity resonance
+  triggerModalResonator(ctx, dest, {
+    startTime: tickTime,
+    attack: 0.0005,
+    duration: 0.0095,
+    type: 'triangle',
+    startFreq: 760 * pitchFactor,
+    endFreq: 235 * pitchFactor,
+    peakGain: 0.21 * gainScale,
+  });
+  triggerNoiseBurst(ctx, dest, {
+    color: 'pink',
+    startTime: tickTime + 0.0004,
+    attack: 0.0004,
+    duration: 0.0075,
+    freq: 1320 * pitchFactor,
+    endFreq: 780 * pitchFactor,
+    q: 2.8,
+    peakGain: 0.18 * gainScale,
+  });
+
+  // Layer 3: Shaft bearing / PCB mount low thud
+  triggerModalResonator(ctx, dest, {
+    startTime: tickTime + 0.001,
+    attack: 0.0006,
+    duration: 0.015,
+    type: 'sine',
+    startFreq: 192 * pitchFactor,
+    endFreq: 78 * pitchFactor,
+    peakGain: 0.18 * gainScale,
+  });
+
+  // Layer 4: Subtle secondary seating micro-tick when turning deliberately
+  if (speedNorm < 0.65) {
+    const settleTime = tickTime + 0.0065;
+    triggerNoiseBurst(ctx, dest, {
+      color: 'pink',
+      startTime: settleTime,
+      attack: 0.0003,
+      duration: 0.0038,
+      freq: 1950 * pitchFactor,
+      q: 3.5,
+      peakGain: 0.065 * (1 - speedNorm),
+    });
+  }
+}
+
+let lastPotGrainTime = 0;
+
+function playPotentiometerGrain(definition, angularDelta, node = null) {
+  const perfNow = performance.now();
+  if (perfNow - lastPotGrainTime < 18) return;
+  lastPotGrainTime = perfNow;
+
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  // Normalize angular delta (~0.004 .. 0.12 rad per pointer event)
+  const speedNorm = THREE.MathUtils.clamp(Math.abs(angularDelta) / 0.065, 0.08, 1.0);
+  const now = ctx.currentTime + 0.001;
+  const dest = createVoiceTarget(ctx, getControlPan(node, definition));
+
+  // Damped silicone grease shear + conductive carbon wiper brush
+  const greaseFreq = 310 + speedNorm * 290;
+  const wiperFreq = 920 + speedNorm * 580;
+  const baseGain = 0.022 + speedNorm * 0.065;
+
+  triggerNoiseBurst(ctx, dest, {
+    color: 'brown',
+    startTime: now,
+    attack: 0.004,
+    duration: 0.028,
+    filterType: 'bandpass',
+    freq: greaseFreq,
+    q: 1.8,
+    peakGain: baseGain * 1.15,
+  });
+  triggerNoiseBurst(ctx, dest, {
+    color: 'pink',
+    startTime: now,
+    attack: 0.003,
+    duration: 0.024,
+    filterType: 'bandpass',
+    freq: wiperFreq,
+    q: 2.6,
+    peakGain: baseGain * 0.65,
+  });
 }
 
 let lastEndStopSoundTime = 0;
 
-function playEndStopSound() {
+function playEndStopSound(controlType = 'pot', node = null, definition = null) {
   const perfNow = performance.now();
-  if (perfNow - lastEndStopSoundTime < 90) return;
+  if (perfNow - lastEndStopSoundTime < 85) return;
   lastEndStopSoundTime = perfNow;
 
-  triggerHaptic(7);
+  triggerHaptic(8);
 
   const ctx = ensureAudioContext();
   if (!ctx) return;
 
   const now = ctx.currentTime + 0.001;
-  triggerToneDrop(ctx, now, 0.018, 'sine', 180, 66, 0.24);
-  triggerFilteredNoise(ctx, now, 0.007, 640, 2.0, 0.14);
+  const dest = createVoiceTarget(ctx, getControlPan(node, definition));
+
+  if (controlType === 'fader') {
+    // Cushioned felt/rubber bumper + metal fader lever hitting end of 40mm travel slot
+    triggerModalResonator(ctx, dest, {
+      startTime: now,
+      attack: 0.0008,
+      duration: 0.028,
+      type: 'sine',
+      startFreq: 154,
+      endFreq: 54,
+      peakGain: 0.28,
+    });
+    triggerModalResonator(ctx, dest, {
+      startTime: now,
+      attack: 0.0005,
+      duration: 0.015,
+      type: 'triangle',
+      startFreq: 340,
+      endFreq: 135,
+      peakGain: 0.14,
+    });
+    triggerNoiseBurst(ctx, dest, {
+      color: 'pink',
+      startTime: now,
+      attack: 0.0005,
+      duration: 0.011,
+      freq: 820,
+      endFreq: 460,
+      q: 2.0,
+      peakGain: 0.18,
+    });
+  } else {
+    // Potentiometer internal metal stop-tab hitting housing limit at ±150°
+    triggerModalResonator(ctx, dest, {
+      startTime: now,
+      attack: 0.0006,
+      duration: 0.024,
+      type: 'sine',
+      startFreq: 176,
+      endFreq: 62,
+      peakGain: 0.26,
+    });
+    triggerModalResonator(ctx, dest, {
+      startTime: now,
+      attack: 0.0004,
+      duration: 0.012,
+      type: 'triangle',
+      startFreq: 480,
+      endFreq: 185,
+      peakGain: 0.15,
+    });
+    triggerNoiseBurst(ctx, dest, {
+      color: 'pink',
+      startTime: now,
+      attack: 0.0004,
+      duration: 0.0085,
+      freq: 1120,
+      endFreq: 640,
+      q: 2.4,
+      peakGain: 0.17,
+    });
+  }
 }
 
 let lastFaderGrainTime = 0;
 
-function playFaderSlideGrain(speedNorm) {
+function playFaderSlideGrain(speedNorm, node = null, definition = null) {
   const perfNow = performance.now();
-  if (perfNow - lastFaderGrainTime < 22) return;
+  if (perfNow - lastFaderGrainTime < 18) return;
   lastFaderGrainTime = perfNow;
 
   const ctx = ensureAudioContext();
   if (!ctx) return;
 
-  const clamped = THREE.MathUtils.clamp(speedNorm, 0.1, 1.0);
+  const clamped = THREE.MathUtils.clamp(speedNorm, 0.08, 1.0);
   const now = ctx.currentTime + 0.001;
-  const freq = 980 + clamped * 540;
-  const gain = 0.018 + clamped * 0.055;
-  triggerFilteredNoise(ctx, now, 0.024, freq, 2.8, gain);
+  const dest = createVoiceTarget(ctx, getControlPan(node, definition));
+
+  // Dual-band 40mm studio fader: warm felt dust-strip + metallic dual-rail carbon wiper
+  const velvetFreq = 540 + clamped * 580;
+  const railFreq = 1580 + clamped * 1350;
+  const gain = 0.024 + clamped * 0.072;
+
+  triggerNoiseBurst(ctx, dest, {
+    color: 'pink',
+    startTime: now,
+    attack: 0.003,
+    duration: 0.028,
+    filterType: 'bandpass',
+    freq: velvetFreq,
+    q: 2.2,
+    peakGain: gain,
+  });
+  triggerNoiseBurst(ctx, dest, {
+    color: 'white',
+    startTime: now,
+    attack: 0.003,
+    duration: 0.024,
+    filterType: 'bandpass',
+    freq: railFreq,
+    q: 3.4,
+    peakGain: gain * (0.28 + clamped * 0.35),
+  });
+}
+
+function playControlTouchSound(type, phase = 'down', node = null, definition = null) {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime + 0.0005;
+  const dest = createVoiceTarget(ctx, getControlPan(node, definition));
+  const isDown = phase === 'down';
+  const pitch = isDown ? 1.0 : 1.12;
+  const gainScale = isDown ? 1.0 : 0.65;
+
+  // Subtle fingertip contact on matte resin knob or aluminum fader cap
+  triggerNoiseBurst(ctx, dest, {
+    color: 'pink',
+    startTime: now,
+    attack: 0.0004,
+    duration: 0.0065,
+    freq: (type === 'fader' ? 1380 : 1120) * pitch,
+    endFreq: (type === 'fader' ? 860 : 720) * pitch,
+    q: 2.2,
+    peakGain: 0.065 * gainScale,
+  });
+  triggerModalResonator(ctx, dest, {
+    startTime: now,
+    attack: 0.0006,
+    duration: 0.011,
+    type: 'sine',
+    startFreq: (type === 'fader' ? 240 : 210) * pitch,
+    endFreq: 88 * pitch,
+    peakGain: 0.055 * gainScale,
+  });
+}
+
+function playExplodeSound(isExploding) {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime + 0.002;
+  const dest = createVoiceTarget(ctx, 0);
+
+  if (isExploding) {
+    // 1. Initial enclosure magnetic latch release click
+    triggerModalResonator(ctx, dest, {
+      startTime: now,
+      duration: 0.022,
+      type: 'triangle',
+      startFreq: 320,
+      endFreq: 110,
+      peakGain: 0.16,
+    });
+    triggerNoiseBurst(ctx, dest, {
+      color: 'pink',
+      startTime: now,
+      duration: 0.01,
+      freq: 1650,
+      endFreq: 920,
+      q: 2.8,
+      peakGain: 0.14,
+    });
+
+    // 2. Smooth pneumatic air-cushion expansion sweep
+    triggerNoiseBurst(ctx, dest, {
+      color: 'pink',
+      startTime: now + 0.015,
+      attack: 0.08,
+      duration: 0.48,
+      filterType: 'bandpass',
+      freq: 320,
+      endFreq: 980,
+      q: 1.9,
+      peakGain: 0.065,
+    });
+
+    // 3. Five staggered precision hardware layer separation ticks
+    const layerSteps = [0.035, 0.095, 0.16, 0.23, 0.305];
+    layerSteps.forEach((delay, idx) => {
+      const t = now + delay;
+      const p = 1 + idx * 0.11;
+      const pan = ((idx % 2 === 0 ? 1 : -1) * 0.16);
+      const layerDest = createVoiceTarget(ctx, pan);
+      triggerNoiseBurst(ctx, layerDest, {
+        color: 'pink',
+        startTime: t,
+        duration: 0.006,
+        freq: 1350 * p,
+        q: 3.2,
+        peakGain: 0.075,
+      });
+      triggerModalResonator(ctx, layerDest, {
+        startTime: t,
+        duration: 0.012,
+        type: 'sine',
+        startFreq: 260 * p,
+        endFreq: 115 * p,
+        peakGain: 0.055,
+      });
+    });
+  } else {
+    // Collapse: reverse pneumatic glide + staggered magnetic lock + solid case seat thock
+    triggerNoiseBurst(ctx, dest, {
+      color: 'pink',
+      startTime: now,
+      attack: 0.05,
+      duration: 0.36,
+      filterType: 'bandpass',
+      freq: 920,
+      endFreq: 280,
+      q: 1.8,
+      peakGain: 0.06,
+    });
+
+    const lockSteps = [0.08, 0.16, 0.24, 0.32];
+    lockSteps.forEach((delay, idx) => {
+      const t = now + delay;
+      const p = 1.35 - idx * 0.09;
+      triggerNoiseBurst(ctx, dest, {
+        color: 'pink',
+        startTime: t,
+        duration: 0.0055,
+        freq: 1280 * p,
+        q: 3.0,
+        peakGain: 0.065,
+      });
+    });
+
+    // Final assembly lock thock
+    const seatTime = now + 0.38;
+    triggerModalResonator(ctx, dest, {
+      startTime: seatTime,
+      duration: 0.038,
+      type: 'sine',
+      startFreq: 158,
+      endFreq: 56,
+      peakGain: 0.24,
+    });
+    triggerModalResonator(ctx, dest, {
+      startTime: seatTime,
+      duration: 0.02,
+      type: 'triangle',
+      startFreq: 295,
+      endFreq: 120,
+      peakGain: 0.12,
+    });
+    triggerNoiseBurst(ctx, dest, {
+      color: 'pink',
+      startTime: seatTime,
+      duration: 0.012,
+      freq: 880,
+      endFreq: 480,
+      q: 2.0,
+      peakGain: 0.15,
+    });
+  }
+}
+
+let lastLayerFocusSoundTime = 0;
+
+function playLayerFocusSound(active = true) {
+  const perfNow = performance.now();
+  if (perfNow - lastLayerFocusSoundTime < 45) return;
+  lastLayerFocusSoundTime = perfNow;
+
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime + 0.001;
+  const dest = createVoiceTarget(ctx, 0);
+  const pitch = active ? 1.06 : 0.92;
+
+  triggerNoiseBurst(ctx, dest, {
+    color: 'pink',
+    startTime: now,
+    attack: 0.0003,
+    duration: 0.005,
+    freq: 1950 * pitch,
+    q: 3.6,
+    peakGain: 0.085,
+  });
+  triggerModalResonator(ctx, dest, {
+    startTime: now,
+    attack: 0.0004,
+    duration: 0.009,
+    type: 'sine',
+    startFreq: 420 * pitch,
+    endFreq: 180 * pitch,
+    peakGain: 0.065,
+  });
+}
+
+function playModuleTransitionSound(direction = 1, duration = 0.78) {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime + 0.002;
+  const dirSign = direction >= 0 ? 1 : -1;
+  const startPan = dirSign * 0.22;
+  const endPan = -dirSign * 0.12;
+
+  const startDest = createVoiceTarget(ctx, startPan);
+  const endDest = createVoiceTarget(ctx, endPan);
+
+  // Subtle initial carriage release click
+  triggerNoiseBurst(ctx, startDest, {
+    color: 'pink',
+    startTime: now,
+    duration: 0.007,
+    freq: dirSign > 0 ? 1480 : 1320,
+    q: 2.8,
+    peakGain: 0.09,
+  });
+  triggerModalResonator(ctx, startDest, {
+    startTime: now,
+    duration: 0.014,
+    type: 'sine',
+    startFreq: dirSign > 0 ? 240 : 215,
+    endFreq: 95,
+    peakGain: 0.08,
+  });
+
+  // Soft studio air carriage glide matching the 3D arc
+  triggerNoiseBurst(ctx, startDest, {
+    color: 'brown',
+    startTime: now + 0.02,
+    attack: duration * 0.32,
+    duration: Math.min(0.46, duration * 0.65),
+    filterType: 'bandpass',
+    freq: 260,
+    endFreq: dirSign > 0 ? 480 : 380,
+    q: 1.6,
+    peakGain: 0.055,
+  });
+
+  // Gentle arrival index detent settle
+  const settleTime = now + duration * 0.72;
+  triggerModalResonator(ctx, endDest, {
+    startTime: settleTime,
+    duration: 0.024,
+    type: 'sine',
+    startFreq: 168,
+    endFreq: 68,
+    peakGain: 0.11,
+  });
+  triggerNoiseBurst(ctx, endDest, {
+    color: 'pink',
+    startTime: settleTime,
+    duration: 0.008,
+    freq: 940,
+    q: 2.4,
+    peakGain: 0.065,
+  });
+}
+
+function playUiClickSound(variant = 'toggle', active = true) {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime + 0.001;
+  const dest = createVoiceTarget(ctx, 0);
+  const pitch = active ? 1.05 : 0.94;
+
+  if (variant === 'drawer') {
+    // Tactile studio latch + soft glass card slide
+    triggerNoiseBurst(ctx, dest, {
+      color: 'pink',
+      startTime: now,
+      duration: 0.006,
+      freq: 1720 * pitch,
+      q: 3.0,
+      peakGain: 0.11,
+    });
+    triggerModalResonator(ctx, dest, {
+      startTime: now,
+      duration: 0.016,
+      type: 'triangle',
+      startFreq: 340 * pitch,
+      endFreq: 135 * pitch,
+      peakGain: 0.095,
+    });
+    triggerNoiseBurst(ctx, dest, {
+      color: 'pink',
+      startTime: now + 0.01,
+      attack: 0.03,
+      duration: 0.16,
+      filterType: 'bandpass',
+      freq: active ? 420 : 680,
+      endFreq: active ? 760 : 340,
+      q: 1.8,
+      peakGain: 0.038,
+    });
+  } else {
+    // Crisp precision micro-switch button click
+    triggerNoiseBurst(ctx, dest, {
+      color: 'white',
+      startTime: now,
+      attack: 0.0003,
+      duration: 0.0042,
+      freq: 3200 * pitch,
+      q: 4.2,
+      peakGain: 0.11,
+    });
+    triggerNoiseBurst(ctx, dest, {
+      color: 'pink',
+      startTime: now,
+      attack: 0.0004,
+      duration: 0.0065,
+      freq: 1450 * pitch,
+      q: 2.5,
+      peakGain: 0.1,
+    });
+    triggerModalResonator(ctx, dest, {
+      startTime: now,
+      duration: 0.012,
+      type: 'sine',
+      startFreq: 280 * pitch,
+      endFreq: 112 * pitch,
+      peakGain: 0.09,
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2537,7 +3648,7 @@ function executeKeyReturn(node, state) {
   gsap.killTweensOf(node.position);
 
   triggerHaptic(4);
-  playSwitchSound(state.definition, 'up');
+  playSwitchSound(state.definition, 'up', node);
 
   const hoveredNode = hoveredMesh ? meshMeta.get(hoveredMesh)?.node : null;
   setNodeHighlight(node, hoveredNode === node ? 0.24 : 0);
@@ -2568,7 +3679,7 @@ function pressKey(node, state) {
 
   setNodeHighlight(node, 0.42);
   triggerHaptic(isClicky ? 8 : 6);
-  playSwitchSound(state.definition, 'down');
+  playSwitchSound(state.definition, 'down', node);
 
   const tl = gsap.timeline({
     onComplete: () => {
@@ -2638,6 +3749,7 @@ function startGesture(mesh, meta, event) {
 
   if (type === 'encoder' || type === 'pot') {
     ensureAudioContext();
+    playControlTouchSound(type, 'down', meta.node, meta.definition);
     const center = projectNodeToScreen(meta.node);
     const angle = Math.atan2(event.clientY - center.y, event.clientX - center.x);
     gestures.set(event.pointerId, {
@@ -2654,6 +3766,7 @@ function startGesture(mesh, meta, event) {
 
   if (type === 'fader') {
     ensureAudioContext();
+    playControlTouchSound(type, 'down', meta.node, meta.definition);
     const { axis } = axisFromMotion(meta.definition.motion);
     const localAxis = new THREE.Vector3(
       axis === 'x' ? 1 : 0,
@@ -2706,11 +3819,14 @@ function updateGesture(event) {
       const hitLimit =
         offset <= -halfRange ? -1 : offset >= halfRange ? 1 : 0;
       if (hitLimit !== 0 && hitLimit !== gesture.atLimit) {
-        playEndStopSound();
+        playEndStopSound('pot', node, state.definition);
       }
       gesture.atLimit = hitLimit;
       offset = THREE.MathUtils.clamp(offset, -halfRange, halfRange);
       gesture.offset = offset;
+      if (hitLimit === 0 && Math.abs(delta) > 0.0035) {
+        playPotentiometerGrain(state.definition, delta, node);
+      }
     }
 
     if (gesture.type === 'encoder') {
@@ -2719,7 +3835,7 @@ function updateGesture(event) {
       if (detentIndex !== gesture.lastDetentIndex) {
         const stepDir = detentIndex > gesture.lastDetentIndex ? 1 : -1;
         gesture.lastDetentIndex = detentIndex;
-        playEncoderDetentSound(state.definition, stepDir);
+        playEncoderDetentSound(state.definition, stepDir, node);
       }
     }
 
@@ -2740,7 +3856,7 @@ function updateGesture(event) {
           ? 1
           : 0;
     if (hitLimit !== 0 && hitLimit !== gesture.atLimit) {
-      playEndStopSound();
+      playEndStopSound('fader', node, state.definition);
     }
     gesture.atLimit = hitLimit;
 
@@ -2752,7 +3868,7 @@ function updateGesture(event) {
     const stepDelta = Math.abs(offset - (gesture.lastOffset || 0));
     gesture.lastOffset = offset;
     if (stepDelta > 0.00018) {
-      playFaderSlideGrain(stepDelta / 0.004);
+      playFaderSlideGrain(stepDelta / 0.004, node, state.definition);
     }
 
     node.position[axis] = state.basePosition[axis] + sign * offset;
@@ -2765,6 +3881,13 @@ function finishGesture(event) {
 
   if (gesture.kind === 'key') {
     releaseKey(gesture.node, gesture.state);
+  } else if (gesture.kind === 'knob' || gesture.kind === 'fader') {
+    playControlTouchSound(
+      gesture.type,
+      'up',
+      gesture.node,
+      gesture.state?.definition,
+    );
   }
 
   gestures.delete(event.pointerId);
@@ -2997,6 +4120,7 @@ moduleDotBtns.forEach((btn, idx) => {
 if (themeToggleBtn) {
   themeToggleBtn.addEventListener('click', () => {
     triggerHaptic(6);
+    playUiClickSound('toggle', !isDarkMode);
     applyStudioTheme(!isDarkMode, true);
   });
 }
@@ -3004,6 +4128,7 @@ if (themeToggleBtn) {
 if (highlightToggleBtn) {
   highlightToggleBtn.addEventListener('click', () => {
     triggerHaptic(6);
+    playUiClickSound('toggle', !highlightsEnabled);
     setHighlightsEnabled(!highlightsEnabled);
   });
 }
@@ -3011,6 +4136,7 @@ if (highlightToggleBtn) {
 if (infoToggleBtn) {
   infoToggleBtn.addEventListener('click', () => {
     triggerHaptic(6);
+    playUiClickSound('drawer', !infoPaneOpen);
     setInfoPaneOpen(!infoPaneOpen);
   });
 }
@@ -3018,6 +4144,7 @@ if (infoToggleBtn) {
 if (infoCloseBtn) {
   infoCloseBtn.addEventListener('click', () => {
     triggerHaptic(5);
+    playUiClickSound('drawer', false);
     setInfoPaneOpen(false);
   });
 }
@@ -3035,6 +4162,7 @@ infoTabBtns.forEach((btn, idx) => {
 cameraPresetBtns.forEach((btn) => {
   btn.addEventListener('click', () => {
     triggerHaptic(5);
+    playUiClickSound('toggle', true);
     setCameraPreset(btn.dataset.view, true);
   });
 });
@@ -3051,23 +4179,29 @@ window.addEventListener('keydown', (event) => {
   } else if (event.key === 'ArrowLeft') {
     stepModel(-1);
   } else if (event.key === 'r' || event.key === 'R') {
+    playUiClickSound('toggle', true);
     resetCameraView(true);
   } else if (event.key === 'd' || event.key === 'D') {
     triggerHaptic(6);
+    playUiClickSound('toggle', !isDarkMode);
     applyStudioTheme(!isDarkMode, true);
   } else if (event.key === 'h' || event.key === 'H') {
     triggerHaptic(6);
+    playUiClickSound('toggle', !highlightsEnabled);
     setHighlightsEnabled(!highlightsEnabled);
   } else if (event.key === 'i' || event.key === 'I') {
     triggerHaptic(6);
+    playUiClickSound('drawer', !infoPaneOpen);
     setInfoPaneOpen(!infoPaneOpen);
   } else if (event.key === 'Escape' && infoPaneOpen) {
     triggerHaptic(5);
+    playUiClickSound('drawer', false);
     setInfoPaneOpen(false);
   } else if (event.key === 'v' || event.key === 'V') {
     const views = ['hero', 'top', 'side'];
     const curIdx = views.indexOf(currentCameraPreset);
     const nextView = views[(curIdx + 1) % views.length];
+    playUiClickSound('toggle', true);
     setCameraPreset(nextView, true);
   }
 });
