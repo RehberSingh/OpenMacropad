@@ -412,57 +412,9 @@
       transform-origin: right center;
     }
 
-    #camera-presets {
-      position: absolute;
-      top: 24px;
-      right: 24px;
-      display: flex;
-      align-items: center;
-      gap: 3px;
-      padding: 4px;
-      border-radius: 999px;
-      border: 1px solid var(--panel-border);
-      background: var(--panel);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      box-shadow:
-        0 4px 18px rgba(0, 0, 0, 0.04),
-        0 1px 2px rgba(0, 0, 0, 0.03);
-      pointer-events: auto;
-      z-index: 15;
-    }
-
-    .preset-btn {
-      appearance: none;
-      border: none;
-      background: transparent;
-      color: rgba(24, 24, 27, 0.52);
-      font-size: 11px;
-      font-weight: 560;
-      letter-spacing: 0.03em;
-      padding: 5px 12px;
-      border-radius: 999px;
-      cursor: pointer;
-      transition:
-        background-color 160ms ease,
-        color 160ms ease,
-        transform 160ms ease;
-    }
-
-    .preset-btn:hover {
-      color: var(--text);
-    }
-
-    .preset-btn.active {
-      background: var(--text);
-      color: var(--bg-center);
-    }
-
-    .preset-btn.active:hover {
-      background: var(--text);
-      color: var(--bg-center);
-    }
-
+    /* -------------------------------------------------------------------------
+       CAD View Navigation & Controls (Top Left)
+       ------------------------------------------------------------------------- */
     #top-left-controls {
       position: absolute;
       top: 24px;
@@ -471,7 +423,252 @@
       align-items: center;
       gap: 10px;
       pointer-events: auto;
-      z-index: 15;
+      z-index: 25;
+    }
+
+    .cad-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+    }
+
+    .cad-cube-stage {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      perspective: 260px;
+      border-radius: 12px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow:
+        0 4px 18px rgba(0, 0, 0, 0.04),
+        0 1px 2px rgba(0, 0, 0, 0.03);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: visible;
+      cursor: grab;
+      touch-action: none;
+      transition:
+        border-color 160ms ease,
+        background-color 780ms cubic-bezier(0.45, 0, 0.55, 1);
+    }
+
+    .cad-cube-stage:hover {
+      border-color: var(--panel-hover);
+    }
+
+    .cad-cube-stage.is-dragging {
+      cursor: grabbing;
+    }
+
+    .cad-home-btn {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 17px;
+      height: 17px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      opacity: 0.42;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 20;
+      padding: 0;
+      transition:
+        opacity 140ms ease,
+        transform 140ms ease;
+    }
+
+    .cad-home-btn:hover {
+      opacity: 1;
+      transform: scale(1.15);
+    }
+
+    .cad-cube {
+      width: 32px;
+      height: 32px;
+      position: relative;
+      transform-style: preserve-3d;
+      pointer-events: auto;
+      user-select: none;
+    }
+
+    .cube-face {
+      position: absolute;
+      width: 32px;
+      height: 32px;
+      box-sizing: border-box;
+      border: 1px solid var(--panel-border);
+      background: var(--panel);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      color: var(--text);
+      font-size: 7px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      margin: 0;
+      cursor: pointer;
+      border-radius: 3px;
+      backface-visibility: visible;
+      transition:
+        background-color 140ms ease,
+        color 140ms ease,
+        border-color 140ms ease,
+        box-shadow 140ms ease;
+    }
+
+    .cube-face:hover {
+      background: var(--text);
+      color: var(--bg-center);
+      border-color: var(--text);
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.16);
+      z-index: 10;
+    }
+
+    .cube-face.active {
+      border-color: var(--text);
+      font-weight: 800;
+    }
+
+    .cube-face.face-front  { transform: rotateY(0deg) translateZ(16px); }
+    .cube-face.face-back   { transform: rotateY(180deg) translateZ(16px); }
+    .cube-face.face-right  { transform: rotateY(90deg) translateZ(16px); }
+    .cube-face.face-left   { transform: rotateY(-90deg) translateZ(16px); }
+    .cube-face.face-top    { transform: rotateX(90deg) translateZ(16px); }
+    .cube-face.face-bottom { transform: rotateX(-90deg) translateZ(16px); }
+
+    .cad-view-badge-wrap {
+      position: relative;
+    }
+
+    .cad-view-pill {
+      appearance: none;
+      height: 32px;
+      padding: 0 10px 0 11px;
+      border-radius: 999px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      color: var(--text);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      box-shadow:
+        0 4px 18px rgba(0, 0, 0, 0.04),
+        0 1px 2px rgba(0, 0, 0, 0.03);
+      transition:
+        background-color 160ms ease,
+        border-color 160ms ease,
+        transform 140ms ease;
+    }
+
+    .cad-view-pill:hover {
+      border-color: var(--panel-hover);
+    }
+
+    .cad-view-pill .pill-chevron {
+      transition: transform 180ms ease;
+      opacity: 0.55;
+    }
+
+    .cad-view-pill[aria-expanded="true"] .pill-chevron {
+      transform: rotate(180deg);
+      opacity: 1;
+    }
+
+    .cad-view-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      min-width: 156px;
+      padding: 5px;
+      border-radius: 12px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.08),
+        0 2px 6px rgba(0, 0, 0, 0.03);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      z-index: 50;
+    }
+
+    .cad-view-menu.visible {
+      display: flex;
+      animation: cadMenuFadeIn 150ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes cadMenuFadeIn {
+      from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .cad-menu-item {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 520;
+      padding: 6px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      transition:
+        background-color 120ms ease,
+        color 120ms ease;
+    }
+
+    .cad-menu-item:hover {
+      background: rgba(24, 24, 27, 0.06);
+    }
+
+    .cad-menu-item.active {
+      background: var(--text);
+      color: var(--bg-center);
+      font-weight: 600;
+    }
+
+    .cad-menu-item.active .view-item-tag {
+      color: var(--bg-center);
+      opacity: 0.72;
+    }
+
+    .view-item-tag {
+      font-size: 8.5px;
+      font-weight: 650;
+      letter-spacing: 0.05em;
+      opacity: 0.46;
+    }
+
+    .top-nav-divider {
+      width: 1px;
+      height: 22px;
+      background: var(--panel-border);
+      margin: 0 2px;
     }
 
     .top-icon-btn {
@@ -623,22 +820,57 @@
       background: rgba(244, 244, 245, 0.55);
     }
 
-    [data-theme="dark"] .preset-btn {
-      color: rgba(244, 244, 245, 0.6);
+    [data-theme="dark"] .cad-cube-stage {
+      background: rgba(24, 24, 28, 0.82);
+      border-color: rgba(255, 255, 255, 0.12);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.28);
     }
 
-    [data-theme="dark"] .preset-btn:hover {
+    [data-theme="dark"] .cube-face {
+      background: rgba(30, 30, 36, 0.82);
+      border-color: rgba(255, 255, 255, 0.12);
+      color: rgba(244, 244, 245, 0.82);
+    }
+
+    [data-theme="dark"] .cube-face:hover {
+      background: #ffffff;
+      color: #121215;
+      border-color: #ffffff;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.25);
+    }
+
+    [data-theme="dark"] .cube-face.active {
+      border-color: #ffffff;
       color: #ffffff;
     }
 
-    [data-theme="dark"] .preset-btn.active {
-      background: #ffffff;
-      color: #121215 !important;
+    [data-theme="dark"] .cad-view-pill {
+      background: rgba(24, 24, 28, 0.82);
+      border-color: rgba(255, 255, 255, 0.12);
+      color: #f4f4f5;
     }
 
-    [data-theme="dark"] .preset-btn.active:hover {
+    [data-theme="dark"] .cad-view-menu {
+      background: rgba(26, 26, 32, 0.94);
+      border-color: rgba(255, 255, 255, 0.14);
+      box-shadow: 0 16px 44px rgba(0, 0, 0, 0.5);
+    }
+
+    [data-theme="dark"] .cad-menu-item:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    [data-theme="dark"] .cad-menu-item.active {
       background: #ffffff;
-      color: #121215 !important;
+      color: #121215;
+    }
+
+    [data-theme="dark"] .cad-menu-item.active .view-item-tag {
+      color: #121215;
+    }
+
+    [data-theme="dark"] .top-nav-divider {
+      background: rgba(255, 255, 255, 0.12);
     }
 
     [data-theme="dark"] .nav-arrow {
@@ -683,13 +915,6 @@
     /* -------------------------------------------------------------------------
        Info Pane & Transitions
        ------------------------------------------------------------------------- */
-    #camera-presets {
-      transition:
-        right 420ms cubic-bezier(0.22, 1, 0.36, 1),
-        background-color 780ms cubic-bezier(0.45, 0, 0.55, 1),
-        border-color 780ms cubic-bezier(0.45, 0, 0.55, 1);
-    }
-
     #bottom-nav {
       transition:
         left 420ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -701,9 +926,6 @@
     }
 
     @media (min-width: 861px) {
-      .info-pane-open #camera-presets {
-        right: calc(520px + 24px + 16px);
-      }
       .info-pane-open #bottom-nav {
         left: calc((100% - 544px) / 2);
       }
@@ -1327,20 +1549,35 @@
       #top-left-controls {
         top: 16px;
         left: 16px;
-        gap: 8px;
+        gap: 6px;
       }
       .top-icon-btn {
         width: 36px;
         height: 36px;
       }
-      #camera-presets {
-        top: 16px;
-        right: 16px;
-        padding: 3px;
+      .cad-cube-stage {
+        width: 44px;
+        height: 44px;
       }
-      .preset-btn {
+      .cad-cube {
+        width: 28px;
+        height: 28px;
+      }
+      .cube-face {
+        width: 28px;
+        height: 28px;
+        font-size: 6.5px;
+      }
+      .cube-face.face-front  { transform: rotateY(0deg) translateZ(14px); }
+      .cube-face.face-back   { transform: rotateY(180deg) translateZ(14px); }
+      .cube-face.face-right  { transform: rotateY(90deg) translateZ(14px); }
+      .cube-face.face-left   { transform: rotateY(-90deg) translateZ(14px); }
+      .cube-face.face-top    { transform: rotateX(90deg) translateZ(14px); }
+      .cube-face.face-bottom { transform: rotateX(-90deg) translateZ(14px); }
+      .cad-view-pill {
+        height: 30px;
+        padding: 0 8px;
         font-size: 10px;
-        padding: 4px 9px;
       }
       .vertical-scrubber {
         right: 14px;
@@ -1356,7 +1593,7 @@
       .callout-shelf { font-size: 11px; padding-bottom: 4px; }
     }
   </style>
-  <script type="module" crossorigin src="/assets/index-B0Wam6RE.js"></script>
+  <script type="module" crossorigin src="/assets/index-ZcLbUGnr.js"></script>
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -1394,12 +1631,67 @@
           <circle cx="12" cy="8" r="1.1" fill="currentColor" />
         </svg>
       </button>
-    </div>
 
-    <div id="camera-presets" class="camera-presets" role="group" aria-label="Camera views">
-      <button class="preset-btn active" data-view="hero" type="button" aria-pressed="true">Hero</button>
-      <button class="preset-btn" data-view="top" type="button" aria-pressed="false">Top</button>
-      <button class="preset-btn" data-view="side" type="button" aria-pressed="false">Side</button>
+      <div class="top-nav-divider" aria-hidden="true"></div>
+
+      <div id="cad-nav" class="cad-nav" role="region" aria-label="CAD View Controls">
+        <div id="cad-cube-stage" class="cad-cube-stage" title="CAD ViewCube: Drag to orbit, click face to align" aria-label="CAD ViewCube">
+          <button id="cad-home-btn" class="cad-home-btn" type="button" title="Isometric / Home view (H)" aria-label="Isometric Home View" data-view="hero">
+            <svg viewBox="0 0 24 24" width="10" height="10" aria-hidden="true">
+              <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              <polyline points="9 22 9 12 15 12 15 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <div id="cad-cube" class="cad-cube">
+            <div class="cube-face face-front" data-view="front">FRT</div>
+            <div class="cube-face face-back" data-view="back">BCK</div>
+            <div class="cube-face face-right" data-view="right">RGT</div>
+            <div class="cube-face face-left" data-view="left">LFT</div>
+            <div class="cube-face face-top" data-view="top">TOP</div>
+            <div class="cube-face face-bottom" data-view="bottom">BTM</div>
+          </div>
+        </div>
+
+        <div class="cad-view-badge-wrap">
+          <button id="cad-view-pill" class="cad-view-pill" type="button" aria-haspopup="true" aria-expanded="false" title="Projection view menu">
+            <span id="cad-current-view">ISO</span>
+            <svg class="pill-chevron" viewBox="0 0 24 24" width="10" height="10" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+
+          <div id="cad-view-menu" class="cad-view-menu" role="menu" aria-label="Standard CAD Views">
+            <button class="cad-menu-item active" data-view="hero" role="menuitem" type="button">
+              <span>Isometric</span>
+              <span class="view-item-tag">ISO · H</span>
+            </button>
+            <button class="cad-menu-item" data-view="top" role="menuitem" type="button">
+              <span>Top</span>
+              <span class="view-item-tag">TOP · T</span>
+            </button>
+            <button class="cad-menu-item" data-view="front" role="menuitem" type="button">
+              <span>Front</span>
+              <span class="view-item-tag">FRT · F</span>
+            </button>
+            <button class="cad-menu-item" data-view="right" role="menuitem" type="button">
+              <span>Right</span>
+              <span class="view-item-tag">RGT · R</span>
+            </button>
+            <button class="cad-menu-item" data-view="left" role="menuitem" type="button">
+              <span>Left</span>
+              <span class="view-item-tag">LFT · L</span>
+            </button>
+            <button class="cad-menu-item" data-view="back" role="menuitem" type="button">
+              <span>Back</span>
+              <span class="view-item-tag">BCK · B</span>
+            </button>
+            <button class="cad-menu-item" data-view="bottom" role="menuitem" type="button">
+              <span>Bottom</span>
+              <span class="view-item-tag">BTM</span>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div id="layer-callouts" aria-hidden="true"></div>

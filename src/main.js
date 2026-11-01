@@ -26,7 +26,15 @@ const prevModelBtn = document.getElementById('prev-model');
 const explodeToggleBtn = document.getElementById('explode-toggle');
 const nextModelBtn = document.getElementById('next-model');
 const moduleDotBtns = Array.from(document.querySelectorAll('.module-dot'));
-const cameraPresetBtns = Array.from(document.querySelectorAll('.preset-btn'));
+const cadNavEl = document.getElementById('cad-nav');
+const cadCubeStageEl = document.getElementById('cad-cube-stage');
+const cadCubeEl = document.getElementById('cad-cube');
+const cadHomeBtn = document.getElementById('cad-home-btn');
+const cadViewPillBtn = document.getElementById('cad-view-pill');
+const cadCurrentViewLabel = document.getElementById('cad-current-view');
+const cadViewMenuEl = document.getElementById('cad-view-menu');
+const cadCubeFaces = Array.from(document.querySelectorAll('.cube-face'));
+const cadMenuItems = Array.from(document.querySelectorAll('.cad-menu-item'));
 const themeToggleBtn = document.getElementById('theme-toggle');
 const highlightToggleBtn = document.getElementById('highlight-toggle');
 const infoToggleBtn = document.getElementById('info-toggle');
@@ -806,6 +814,47 @@ function positionLightsAndShadows(size, maxDim) {
 
 let currentCameraPreset = 'hero';
 
+const CAD_VIEW_LABELS = {
+  hero: 'ISO',
+  top: 'TOP',
+  front: 'FRT',
+  right: 'RGT',
+  side: 'RGT',
+  left: 'LFT',
+  back: 'BCK',
+  bottom: 'BTM',
+  custom: 'FREE',
+};
+
+const _cubeCamMat = new THREE.Matrix4();
+const _cubeModelMat = new THREE.Matrix4();
+const _cubeRelativeMat = new THREE.Matrix4();
+const _camOffset = new THREE.Vector3();
+const _camSpherical = new THREE.Spherical();
+
+function updateCadViewCube() {
+  if (!cadCubeEl) return;
+  const record = loadedModels.get(currentModelId);
+
+  _cubeCamMat.extractRotation(camera.matrixWorldInverse);
+
+  if (record?.root) {
+    _cubeModelMat.extractRotation(record.root.matrixWorld);
+    _cubeRelativeMat.multiplyMatrices(_cubeCamMat, _cubeModelMat);
+  } else {
+    _cubeRelativeMat.copy(_cubeCamMat);
+  }
+
+  // Convert eye space rotation to CSS 3D coordinate system (Y inverted: S * R * S)
+  const e = _cubeRelativeMat.elements;
+  cadCubeEl.style.transform = `matrix3d(
+    ${e[0].toFixed(5)}, ${(-e[1]).toFixed(5)}, ${e[2].toFixed(5)}, 0,
+    ${(-e[4]).toFixed(5)}, ${e[5].toFixed(5)}, ${(-e[6]).toFixed(5)}, 0,
+    ${e[8].toFixed(5)}, ${(-e[9]).toFixed(5)}, ${e[10].toFixed(5)}, 0,
+    0, 0, 0, 1
+  )`;
+}
+
 function computeCameraPresetState(view = 'hero', size, isExploded = false) {
   const maxDim = Math.max(size.x, size.y, size.z);
   const fitDistance =
@@ -821,16 +870,42 @@ function computeCameraPresetState(view = 'hero', size, isExploded = false) {
   const distance = baseDistance * explodeZoom;
   const target = new THREE.Vector3(0, 0, 0);
 
+  // 26° upward tilt matching the macropad body
+  const cos26 = 0.898794;
+  const sin26 = 0.438371;
+
   let direction;
-  if (view === 'top') {
-    // Face-on orthogonal view tilted 26 degrees matching the macropad body
-    direction = new THREE.Vector3(0.0, 0.90, 0.44).normalize();
-  } else if (view === 'side') {
-    // Eye-level mechanical silhouette profile view
-    direction = new THREE.Vector3(1.0, 0.12, 0.16).normalize();
-  } else {
-    // Sleek hardware-ad hero camera angle looking at the tilted hovering macropad
-    direction = new THREE.Vector3(-0.32, 0.44, 1.0).normalize();
+  switch (view) {
+    case 'top':
+      // Face-on orthogonal top view (normal to macropad face)
+      direction = new THREE.Vector3(0, cos26, sin26).normalize();
+      break;
+    case 'bottom':
+      // Underside view
+      direction = new THREE.Vector3(0, -cos26, -sin26).normalize();
+      break;
+    case 'front':
+      // Front wrist-edge profile view
+      direction = new THREE.Vector3(0, -sin26, cos26).normalize();
+      break;
+    case 'back':
+      // Rear connector-edge profile view
+      direction = new THREE.Vector3(0, sin26, -cos26).normalize();
+      break;
+    case 'right':
+    case 'side':
+      // Right side profile view
+      direction = new THREE.Vector3(1, 0, 0).normalize();
+      break;
+    case 'left':
+      // Left side profile view
+      direction = new THREE.Vector3(-1, 0, 0).normalize();
+      break;
+    case 'hero':
+    default:
+      // Iconic CAD isometric perspective
+      direction = new THREE.Vector3(-0.32, 0.44, 1.0).normalize();
+      break;
   }
 
   const position = target.clone().addScaledVector(direction, distance);
@@ -843,10 +918,19 @@ function computeDefaultCameraState(size, isExploded = false) {
 
 function updateCameraPresetUI(view) {
   currentCameraPreset = view;
-  cameraPresetBtns.forEach((btn) => {
-    const isActive = btn.dataset.view === view;
-    btn.classList.toggle('active', isActive);
-    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+  const label = CAD_VIEW_LABELS[view] || 'FREE';
+  if (cadCurrentViewLabel) {
+    cadCurrentViewLabel.textContent = label;
+  }
+
+  cadCubeFaces.forEach((face) => {
+    const isActive = face.dataset.view === view;
+    face.classList.toggle('active', isActive);
+  });
+
+  cadMenuItems.forEach((item) => {
+    const isActive = item.dataset.view === view || (view === 'side' && item.dataset.view === 'right');
+    item.classList.toggle('active', isActive);
   });
 }
 
@@ -4326,13 +4410,120 @@ infoTabBtns.forEach((btn, idx) => {
   });
 });
 
-cameraPresetBtns.forEach((btn) => {
-  btn.addEventListener('click', () => {
+// CAD ViewCube & Dropdown interactions
+if (cadHomeBtn) {
+  cadHomeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
     triggerHaptic(5);
     playUiClickSound('toggle', true);
-    setCameraPreset(btn.dataset.view, true);
+    setCameraPreset('hero', true);
+  });
+}
+
+let isCubeDragging = false;
+let cubeDragStartX = 0;
+let cubeDragStartY = 0;
+let cubeLastX = 0;
+let cubeLastY = 0;
+let cubeHasMoved = false;
+
+if (cadCubeStageEl) {
+  cadCubeStageEl.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('#cad-home-btn')) return;
+    isCubeDragging = true;
+    cubeHasMoved = false;
+    cubeDragStartX = e.clientX;
+    cubeDragStartY = e.clientY;
+    cubeLastX = e.clientX;
+    cubeLastY = e.clientY;
+    cadCubeStageEl.classList.add('is-dragging');
+    try {
+      cadCubeStageEl.setPointerCapture(e.pointerId);
+    } catch (_) {}
+  });
+
+  cadCubeStageEl.addEventListener('pointermove', (e) => {
+    if (!isCubeDragging) return;
+    const dx = e.clientX - cubeLastX;
+    const dy = e.clientY - cubeLastY;
+    cubeLastX = e.clientX;
+    cubeLastY = e.clientY;
+
+    if (Math.hypot(e.clientX - cubeDragStartX, e.clientY - cubeDragStartY) > 3) {
+      cubeHasMoved = true;
+    }
+
+    if (dx !== 0 || dy !== 0) {
+      const rotSpeed = 0.012;
+      _camOffset.subVectors(camera.position, controls.target);
+      _camSpherical.setFromVector3(_camOffset);
+      _camSpherical.theta -= dx * rotSpeed;
+      _camSpherical.phi = THREE.MathUtils.clamp(
+        _camSpherical.phi - dy * rotSpeed,
+        controls.minPolarAngle,
+        controls.maxPolarAngle,
+      );
+      _camOffset.setFromSpherical(_camSpherical);
+      camera.position.addVectors(controls.target, _camOffset);
+      controls.update();
+      if (currentCameraPreset !== 'custom') {
+        updateCameraPresetUI('custom');
+      }
+    }
+  });
+
+  const finishCubeDrag = (e) => {
+    if (!isCubeDragging) return;
+    isCubeDragging = false;
+    cadCubeStageEl.classList.remove('is-dragging');
+    try {
+      cadCubeStageEl.releasePointerCapture(e.pointerId);
+    } catch (_) {}
+  };
+
+  cadCubeStageEl.addEventListener('pointerup', finishCubeDrag);
+  cadCubeStageEl.addEventListener('pointercancel', finishCubeDrag);
+}
+
+cadCubeFaces.forEach((face) => {
+  face.addEventListener('click', (e) => {
+    if (cubeHasMoved) return;
+    e.stopPropagation();
+    triggerHaptic(5);
+    playUiClickSound('toggle', true);
+    setCameraPreset(face.dataset.view, true);
   });
 });
+
+if (cadViewPillBtn && cadViewMenuEl) {
+  cadViewPillBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerHaptic(4);
+    playUiClickSound('toggle', true);
+    const isOpen = cadViewMenuEl.classList.toggle('visible');
+    cadViewPillBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  });
+
+  cadMenuItems.forEach((item) => {
+    item.addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerHaptic(5);
+      playUiClickSound('toggle', true);
+      cadViewMenuEl.classList.remove('visible');
+      cadViewPillBtn.setAttribute('aria-expanded', 'false');
+      setCameraPreset(item.dataset.view, true);
+    });
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#cad-nav')) {
+      if (cadViewMenuEl.classList.contains('visible')) {
+        cadViewMenuEl.classList.remove('visible');
+        cadViewPillBtn.setAttribute('aria-expanded', 'false');
+      }
+    }
+  });
+}
 
 controls.addEventListener('start', () => {
   if (currentCameraPreset !== 'custom') {
@@ -4360,16 +4551,29 @@ window.addEventListener('keydown', (event) => {
     triggerHaptic(6);
     playUiClickSound('drawer', !infoPaneOpen);
     setInfoPaneOpen(!infoPaneOpen);
-  } else if (event.key === 'Escape' && infoPaneOpen) {
-    triggerHaptic(5);
-    playUiClickSound('drawer', false);
-    setInfoPaneOpen(false);
+  } else if (event.key === 'Escape') {
+    if (cadViewMenuEl?.classList.contains('visible')) {
+      cadViewMenuEl.classList.remove('visible');
+      cadViewPillBtn?.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    if (infoPaneOpen) {
+      triggerHaptic(5);
+      playUiClickSound('drawer', false);
+      setInfoPaneOpen(false);
+    }
   } else if (event.key === 'v' || event.key === 'V') {
-    const views = ['hero', 'top', 'side'];
+    const views = ['hero', 'top', 'front', 'right', 'left', 'back', 'bottom'];
     const curIdx = views.indexOf(currentCameraPreset);
     const nextView = views[(curIdx + 1) % views.length];
     playUiClickSound('toggle', true);
     setCameraPreset(nextView, true);
+  } else if (event.key === 't' || event.key === 'T') {
+    playUiClickSound('toggle', true);
+    setCameraPreset('top', true);
+  } else if (event.key === 'f' || event.key === 'F') {
+    playUiClickSound('toggle', true);
+    setCameraPreset('front', true);
   } else if (event.key === 'e' || event.key === 'E') {
     const record = loadedModels.get(currentModelId);
     if (record?.explodeGroups) {
@@ -4456,6 +4660,7 @@ function animate(timeMs) {
   }
 
   controls.update();
+  updateCadViewCube();
   renderer.render(scene, camera);
   updateLayerCalloutsPositions();
 }
