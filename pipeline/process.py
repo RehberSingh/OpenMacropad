@@ -632,8 +632,8 @@ def flatten_case_rj45_cutouts(obj):
     print(f"  Flattened RJ45 cutouts on {obj.name} (removed {len(to_del)} cutout faces)")
 
 
-def trim_switch_lower_housing(obj, y_threshold=-0.0086, cap_holes=True):
-    """Remove hidden underside/PCB pegs of LowerHalf below the solid switch floor and cap the bottom flat."""
+def trim_switch_lower_housing(obj, y_threshold=-0.0085, cap_holes=True):
+    """Remove hidden underside/PCB pegs of LowerHalf, Encoder, Pot, and Fader below the solid floor and cap the bottom flat."""
     if obj.type != "MESH" or not obj.data:
         return 0
     saved_normals = _save_loop_custom_normals(obj)
@@ -979,12 +979,11 @@ def main():
                 re.search(r"^LowerHalf(\.\d+)?$", obj.name)
                 or "Encoder v11" in path
                 or "Potentiometer v5" in path
+                or ("Main Housing" in obj.name and "Fader v8" in path)
             ):
-                trimmed_total += trim_switch_lower_housing(obj, y_threshold=-0.0086, cap_holes=True)
-            elif "Main Housing" in obj.name and "Fader v8" in path:
-                trimmed_total += trim_switch_lower_housing(obj, y_threshold=-0.0082, cap_holes=True)
+                trimmed_total += trim_switch_lower_housing(obj, y_threshold=-0.0085, cap_holes=True)
         if trimmed_total:
-            print(f"  Trimmed {trimmed_total} hidden lower switch/control faces")
+            print(f"  Trimmed {trimmed_total} hidden lower switch/pot/encoder/fader faces and capped planar bottoms")
 
     # Materials must be resolved BEFORE merging: interactive controls and
     # switch housings are separate source objects that may share a material

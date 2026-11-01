@@ -729,7 +729,7 @@
     },
     {
       "name": "Layer_Switches_1",
-      "triangles": 37200,
+      "triangles": 38136,
       "materials": [
         "Steel Satin"
       ]
@@ -743,7 +743,7 @@
     },
     {
       "name": "Layer_Switches_2",
-      "triangles": 75360,
+      "triangles": 78456,
       "materials": [
         "Switch Lower Housing Black"
       ]
