@@ -29,26 +29,10 @@ const moduleDotBtns = Array.from(document.querySelectorAll('.module-dot'));
 const cameraPresetBtns = Array.from(document.querySelectorAll('.preset-btn'));
 const themeToggleBtn = document.getElementById('theme-toggle');
 const highlightToggleBtn = document.getElementById('highlight-toggle');
-const blueprintToggleBtn = document.getElementById('blueprint-toggle');
 const infoToggleBtn = document.getElementById('info-toggle');
 const explodeScrubberEl = document.getElementById('explode-scrubber');
-const explodeSliderEl = document.getElementById('explode-slider');
-const explodePctEl = document.getElementById('explode-pct');
 const explodeFillEl = document.getElementById('explode-fill');
-const scrubberStepBtns = Array.from(document.querySelectorAll('.scrubber-step-btn'));
-
-const blueprintOverlayEl = document.getElementById('blueprint-overlay');
-const blueprintStampEl = document.getElementById('blueprint-stamp');
-const stampModuleNameEl = document.getElementById('stamp-module-name');
-const stampDimensionsEl = document.getElementById('stamp-dimensions');
-
-const dimWidthEl = document.getElementById('dim-width');
-const dimDepthEl = document.getElementById('dim-depth');
-const dimHeightEl = document.getElementById('dim-height');
-const dimAngleEl = document.getElementById('dim-angle');
-const dimFeatureEl = document.getElementById('dim-feature');
-const dimFeatureValEl = document.getElementById('dim-feature-val');
-const dimFeatureLblEl = document.getElementById('dim-feature-lbl');
+const explodeThumbEl = document.getElementById('explode-thumb');
 const infoPaneEl = document.getElementById('info-pane');
 const infoCloseBtn = document.getElementById('info-close-btn');
 const infoHeaderMetaEl = document.querySelector('.info-header-meta');
@@ -229,31 +213,7 @@ let hasFramedOnce = false;
 let activeTransitionTween = null;
 const loadedModels = new Map();
 
-let isBlueprintMode = false;
-let blueprintGrid = null;
-const _blueprintWorldVec = new THREE.Vector3();
-
 let isDarkMode = false;
-
-function updateBlueprintThemeColors() {
-  const lineColor = isDarkMode ? 0x06b6d4 : 0x0284c7;
-  const centerColor = isDarkMode ? 0x38bdf8 : 0x0369a1;
-
-  if (blueprintGrid && blueprintGrid.material) {
-    blueprintGrid.material.color.setHex(centerColor);
-    blueprintGrid.material.opacity = isDarkMode ? 0.35 : 0.22;
-  }
-
-  if (loadedModels && loadedModels.size > 0) {
-    loadedModels.forEach((record) => {
-      (record.blueprintMaterials || []).forEach((mat, idx) => {
-        if (!mat || !mat.color) return;
-        mat.color.setHex(lineColor);
-        mat.opacity = idx === 0 ? (isDarkMode ? 0.92 : 0.82) : (isDarkMode ? 0.44 : 0.32);
-      });
-    });
-  }
-}
 
 function applyStudioTheme(dark, animate = true) {
   isDarkMode = Boolean(dark);
@@ -305,7 +265,6 @@ function applyStudioTheme(dark, animate = true) {
   hemiLight.groundColor.setHex(hemiGround);
   rimLight.color.setHex(rimColor);
   ground.material.color.setHex(groundColor);
-  updateBlueprintThemeColors();
 
   try {
     localStorage.setItem('macropad-theme', isDarkMode ? 'dark' : 'light');
@@ -1359,8 +1318,6 @@ function prepareModelRecord(modelId, index, holder, root, data) {
       `${(size.z * 1000).toFixed(1)} mm`,
   );
 
-  const blueprintObj = buildBlueprint3DLines(root, size, modelId);
-
   return {
     id: modelId,
     index,
@@ -1379,9 +1336,6 @@ function prepareModelRecord(modelId, index, holder, root, data) {
     stemEntries,
     isExploded: false,
     explodeProgress: 0,
-    blueprintLines: blueprintObj.linesGroup,
-    blueprintAnchors: blueprintObj.anchors,
-    blueprintMaterials: blueprintObj.materials,
   };
 }
 
@@ -1778,27 +1732,19 @@ function updateExplodeScrubberUI(progress) {
   const p = THREE.MathUtils.clamp(progress, 0, 1);
   const pct = Math.round(p * 100);
 
-  if (explodeSliderEl && Number(explodeSliderEl.value) !== pct) {
-    explodeSliderEl.value = pct;
-  }
-  if (explodePctEl) {
-    explodePctEl.textContent = `${pct}%`;
-  }
   if (explodeFillEl) {
-    explodeFillEl.style.width = `${pct}%`;
+    explodeFillEl.style.height = `${pct}%`;
   }
-
-  scrubberStepBtns.forEach((btn) => {
-    const preset = Number(btn.dataset.preset);
-    const isMatching = Math.abs(preset - p) < 0.06;
-    btn.classList.toggle('active', isMatching);
-  });
+  if (explodeThumbEl) {
+    explodeThumbEl.style.bottom = `${pct}%`;
+  }
 
   if (explodeScrubberEl) {
     const record = loadedModels.get(currentModelId);
     const supported = Boolean(record?.explodeGroups);
     const isVisible = supported && p > 0.005;
     explodeScrubberEl.classList.toggle('visible', isVisible);
+    explodeScrubberEl.setAttribute('aria-valuenow', pct);
   }
 }
 
@@ -1991,304 +1937,6 @@ function setRecordExploded(record, exploded, animate = true) {
   animateExplodeTo(record, target, animate ? 0.76 : 0);
 }
 
-// ---------------------------------------------------------------------------
-// Architectural Blueprint & Dimensions Engine
-// ---------------------------------------------------------------------------
-
-function buildBlueprint3DLines(root, size, modelId) {
-  const linesGroup = new THREE.Group();
-  linesGroup.name = `BlueprintLines_${modelId}`;
-  linesGroup.visible = false;
-
-  const halfX = size.x * 0.5;
-  const halfY = size.y * 0.5;
-  const halfZ = size.z * 0.5;
-
-  const minX = -halfX;
-  const maxX = halfX;
-  const minY = -halfY;
-  const maxY = halfY;
-  const minZ = -halfZ;
-  const maxZ = halfZ;
-
-  const lineColor = isDarkMode ? 0x06b6d4 : 0x0284c7;
-
-  const mainMat = new THREE.LineBasicMaterial({
-    color: lineColor,
-    transparent: true,
-    opacity: 0.85,
-    depthWrite: false,
-  });
-
-  const faintMat = new THREE.LineBasicMaterial({
-    color: lineColor,
-    transparent: true,
-    opacity: 0.38,
-    depthWrite: false,
-  });
-
-  const materials = [mainMat, faintMat];
-
-  // 1. Subtle 12-edge bounding box wireframe
-  const boxPoints = [];
-  boxPoints.push(
-    new THREE.Vector3(minX, minY, minZ), new THREE.Vector3(maxX, minY, minZ),
-    new THREE.Vector3(maxX, minY, minZ), new THREE.Vector3(maxX, minY, maxZ),
-    new THREE.Vector3(maxX, minY, maxZ), new THREE.Vector3(minX, minY, maxZ),
-    new THREE.Vector3(minX, minY, maxZ), new THREE.Vector3(minX, minY, minZ),
-    new THREE.Vector3(minX, maxY, minZ), new THREE.Vector3(maxX, maxY, minZ),
-    new THREE.Vector3(maxX, maxY, minZ), new THREE.Vector3(maxX, maxY, maxZ),
-    new THREE.Vector3(maxX, maxY, maxZ), new THREE.Vector3(minX, maxY, maxZ),
-    new THREE.Vector3(minX, maxY, maxZ), new THREE.Vector3(minX, maxY, minZ),
-    new THREE.Vector3(minX, minY, minZ), new THREE.Vector3(minX, maxY, minZ),
-    new THREE.Vector3(maxX, minY, minZ), new THREE.Vector3(maxX, maxY, minZ),
-    new THREE.Vector3(maxX, minY, maxZ), new THREE.Vector3(maxX, maxY, maxZ),
-    new THREE.Vector3(minX, minY, maxZ), new THREE.Vector3(minX, maxY, maxZ),
-  );
-  const boxGeo = new THREE.BufferGeometry().setFromPoints(boxPoints);
-  const boxLines = new THREE.LineSegments(boxGeo, faintMat);
-  boxLines.raycast = () => {};
-  linesGroup.add(boxLines);
-
-  // 2. Corner crosshairs (+) at the 8 bounding vertices
-  const crossPoints = [];
-  const arm = 0.0035;
-  [minX, maxX].forEach((x) => {
-    [minY, maxY].forEach((y) => {
-      [minZ, maxZ].forEach((z) => {
-        crossPoints.push(
-          new THREE.Vector3(x - arm, y, z), new THREE.Vector3(x + arm, y, z),
-          new THREE.Vector3(x, y - arm, z), new THREE.Vector3(x, y + arm, z),
-          new THREE.Vector3(x, y, z - arm), new THREE.Vector3(x, y, z + arm),
-        );
-      });
-    });
-  });
-  const crossGeo = new THREE.BufferGeometry().setFromPoints(crossPoints);
-  const crossLines = new THREE.LineSegments(crossGeo, mainMat);
-  crossLines.raycast = () => {};
-  linesGroup.add(crossLines);
-
-  // 3. Width Dimension Line (X axis) along front edge
-  const dimPoints = [];
-  const zOffW = maxZ + 0.014;
-  const tickL = 0.003;
-  dimPoints.push(
-    new THREE.Vector3(minX, minY, zOffW), new THREE.Vector3(maxX, minY, zOffW),
-    new THREE.Vector3(minX, minY, maxZ + 0.002), new THREE.Vector3(minX, minY, zOffW + tickL),
-    new THREE.Vector3(maxX, minY, maxZ + 0.002), new THREE.Vector3(maxX, minY, zOffW + tickL),
-    new THREE.Vector3(minX, minY - tickL, zOffW), new THREE.Vector3(minX, minY + tickL, zOffW),
-    new THREE.Vector3(maxX, minY - tickL, zOffW), new THREE.Vector3(maxX, minY + tickL, zOffW),
-  );
-  const widthAnchor = new THREE.Vector3(0, minY, zOffW);
-
-  // 4. Depth Dimension Line (Z axis) along right edge
-  const xOffD = maxX + 0.014;
-  dimPoints.push(
-    new THREE.Vector3(xOffD, minY, minZ), new THREE.Vector3(xOffD, minY, maxZ),
-    new THREE.Vector3(maxX + 0.002, minY, minZ), new THREE.Vector3(xOffD + tickL, minY, minZ),
-    new THREE.Vector3(maxX + 0.002, minY, maxZ), new THREE.Vector3(xOffD + tickL, minY, maxZ),
-    new THREE.Vector3(xOffD, minY - tickL, minZ), new THREE.Vector3(xOffD, minY + tickL, minZ),
-    new THREE.Vector3(xOffD, minY - tickL, maxZ), new THREE.Vector3(xOffD, minY + tickL, maxZ),
-  );
-  const depthAnchor = new THREE.Vector3(xOffD, minY, 0);
-
-  // 5. Height Dimension Line (Y axis) at rear right corner
-  const xOffH = maxX + 0.014;
-  const zOffH = minZ - 0.008;
-  dimPoints.push(
-    new THREE.Vector3(xOffH, minY, zOffH), new THREE.Vector3(xOffH, maxY, zOffH),
-    new THREE.Vector3(maxX + 0.002, minY, minZ), new THREE.Vector3(xOffH + tickL, minY, zOffH),
-    new THREE.Vector3(maxX + 0.002, maxY, minZ), new THREE.Vector3(xOffH + tickL, maxY, zOffH),
-    new THREE.Vector3(xOffH - tickL, minY, zOffH), new THREE.Vector3(xOffH + tickL, minY, zOffH),
-    new THREE.Vector3(xOffH - tickL, maxY, zOffH), new THREE.Vector3(xOffH + tickL, maxY, zOffH),
-  );
-  const heightAnchor = new THREE.Vector3(xOffH, 0, zOffH);
-
-  // 6. Incline slope arc on left profile (26.0° angle)
-  const xOffA = minX - 0.014;
-  const arcCenter = new THREE.Vector3(xOffA, minY, maxZ);
-  const arcRadius = 0.038;
-  const arcSegments = 16;
-  const maxAngle = 26 * DEG2RAD;
-  dimPoints.push(
-    arcCenter, new THREE.Vector3(xOffA, minY, maxZ - arcRadius * 1.25),
-    arcCenter, new THREE.Vector3(xOffA, minY + Math.sin(maxAngle) * arcRadius * 1.25, maxZ - Math.cos(maxAngle) * arcRadius * 1.25),
-  );
-  for (let i = 0; i < arcSegments; i++) {
-    const a1 = (i / arcSegments) * maxAngle;
-    const a2 = ((i + 1) / arcSegments) * maxAngle;
-    dimPoints.push(
-      new THREE.Vector3(xOffA, minY + Math.sin(a1) * arcRadius, maxZ - Math.cos(a1) * arcRadius),
-      new THREE.Vector3(xOffA, minY + Math.sin(a2) * arcRadius, maxZ - Math.cos(a2) * arcRadius),
-    );
-  }
-  const midAngle = maxAngle * 0.5;
-  const angleAnchor = new THREE.Vector3(
-    xOffA,
-    minY + Math.sin(midAngle) * (arcRadius + 0.008),
-    maxZ - Math.cos(midAngle) * (arcRadius + 0.008),
-  );
-
-  // 7. Component Specific Feature Line
-  let featureAnchor;
-  if (modelId.includes('5')) {
-    // 40mm Linear Fader Stroke
-    const faderY = maxY + 0.004;
-    const faderZ = 0.015;
-    const faderHalfStroke = 0.020;
-    dimPoints.push(
-      new THREE.Vector3(-faderHalfStroke, faderY, faderZ),
-      new THREE.Vector3(faderHalfStroke, faderY, faderZ),
-      new THREE.Vector3(-faderHalfStroke, faderY, faderZ - tickL),
-      new THREE.Vector3(-faderHalfStroke, faderY, faderZ + tickL),
-      new THREE.Vector3(faderHalfStroke, faderY, faderZ - tickL),
-      new THREE.Vector3(faderHalfStroke, faderY, faderZ + tickL),
-    );
-    featureAnchor = new THREE.Vector3(0, faderY + 0.008, faderZ);
-  } else {
-    // 3.5mm Key Travel
-    const keyY = maxY;
-    const keyX = halfX * 0.55;
-    const keyZ = -halfZ * 0.45;
-    const travelStroke = 0.0035;
-    dimPoints.push(
-      new THREE.Vector3(keyX, keyY - travelStroke, keyZ),
-      new THREE.Vector3(keyX, keyY, keyZ),
-      new THREE.Vector3(keyX - tickL, keyY - travelStroke, keyZ),
-      new THREE.Vector3(keyX + tickL, keyY - travelStroke, keyZ),
-      new THREE.Vector3(keyX - tickL, keyY, keyZ),
-      new THREE.Vector3(keyX + tickL, keyY, keyZ),
-    );
-    featureAnchor = new THREE.Vector3(keyX + 0.008, keyY - travelStroke * 0.5, keyZ);
-  }
-
-  const dimsGeo = new THREE.BufferGeometry().setFromPoints(dimPoints);
-  const dimsLines = new THREE.LineSegments(dimsGeo, mainMat);
-  dimsLines.raycast = () => {};
-  linesGroup.add(dimsLines);
-
-  root.add(linesGroup);
-
-  return {
-    linesGroup,
-    anchors: {
-      width: widthAnchor,
-      depth: depthAnchor,
-      height: heightAnchor,
-      angle: angleAnchor,
-      feature: featureAnchor,
-    },
-    materials,
-  };
-}
-
-function initBlueprintGrid() {
-  if (blueprintGrid) return;
-  const gridColor = isDarkMode ? 0x06b6d4 : 0x0284c7;
-  const centerColor = isDarkMode ? 0x38bdf8 : 0x0369a1;
-  blueprintGrid = new THREE.GridHelper(0.36, 36, centerColor, gridColor);
-  blueprintGrid.position.set(0, ground.position.y + 0.0004, 0);
-  blueprintGrid.material.transparent = true;
-  blueprintGrid.material.opacity = isDarkMode ? 0.35 : 0.22;
-  blueprintGrid.material.depthWrite = false;
-  blueprintGrid.renderOrder = 3;
-  blueprintGrid.visible = false;
-  scene.add(blueprintGrid);
-}
-
-function updateBlueprintStamp(record) {
-  if (!record) return;
-  const info = MODULE_INFO_DATA[record.index] || MODULE_INFO_DATA[0];
-
-  if (stampModuleNameEl) {
-    stampModuleNameEl.textContent = `${info.title} · ${info.badge || info.detail || ''}`;
-  }
-  if (stampDimensionsEl) {
-    const w = (record.size.x * 1000).toFixed(1);
-    const d = (record.size.z * 1000).toFixed(1);
-    const h = (record.size.y * 1000).toFixed(1);
-    stampDimensionsEl.textContent = `${w} × ${d} × ${h} mm`;
-  }
-
-  if (dimFeatureValEl && dimFeatureLblEl) {
-    if (record.id.includes('5')) {
-      dimFeatureValEl.textContent = '40.0 mm';
-      dimFeatureLblEl.textContent = 'STROKE';
-    } else {
-      dimFeatureValEl.textContent = '3.5 mm';
-      dimFeatureLblEl.textContent = 'MX TRAVEL';
-    }
-  }
-}
-
-function setBlueprintMode(enable) {
-  isBlueprintMode = Boolean(enable);
-  initBlueprintGrid();
-
-  if (blueprintToggleBtn) {
-    blueprintToggleBtn.classList.toggle('active', isBlueprintMode);
-    blueprintToggleBtn.setAttribute('aria-pressed', isBlueprintMode ? 'true' : 'false');
-  }
-
-  if (blueprintOverlayEl) {
-    blueprintOverlayEl.classList.toggle('visible', isBlueprintMode);
-  }
-  if (blueprintStampEl) {
-    blueprintStampEl.classList.toggle('visible', isBlueprintMode);
-  }
-
-  if (blueprintGrid) {
-    blueprintGrid.visible = isBlueprintMode;
-  }
-
-  loadedModels.forEach((record) => {
-    if (record.blueprintLines) {
-      record.blueprintLines.visible = isBlueprintMode && record.id === currentModelId;
-    }
-  });
-
-  const currentRecord = loadedModels.get(currentModelId);
-  if (currentRecord) {
-    updateBlueprintStamp(currentRecord);
-    updateBlueprintPositions();
-  }
-}
-
-function updateBlueprintPositions() {
-  if (!isBlueprintMode || !blueprintOverlayEl) return;
-  const record = loadedModels.get(currentModelId);
-  if (!record || !record.blueprintAnchors) return;
-
-  const anchors = record.blueprintAnchors;
-  const matrix = record.root.matrixWorld;
-  const rect = renderer.domElement.getBoundingClientRect();
-
-  const updateBadge = (el, localAnchor) => {
-    if (!el || !localAnchor) return;
-    _blueprintWorldVec.copy(localAnchor).applyMatrix4(matrix);
-    _blueprintWorldVec.project(camera);
-
-    const isBehind = _blueprintWorldVec.z > 1.0;
-    const sx = rect.left + (_blueprintWorldVec.x * 0.5 + 0.5) * rect.width;
-    const sy = rect.top + (-_blueprintWorldVec.y * 0.5 + 0.5) * rect.height;
-
-    if (isBehind || sx < -80 || sx > rect.width + 80 || sy < -80 || sy > rect.height + 80) {
-      el.style.opacity = '0';
-      return;
-    }
-
-    el.style.opacity = '1';
-    el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`;
-  };
-
-  updateBadge(dimWidthEl, anchors.width);
-  updateBadge(dimDepthEl, anchors.depth);
-  updateBadge(dimHeightEl, anchors.height);
-  updateBadge(dimAngleEl, anchors.angle);
-  updateBadge(dimFeatureEl, anchors.feature);
-}
-
 function activateModelRecord(record, direction = 0, duration = 0) {
   hoveredMesh = null;
   hideTooltip();
@@ -2314,12 +1962,6 @@ function activateModelRecord(record, direction = 0, duration = 0) {
   setupDebugHelpers(record.maxDim);
   syncUrlHash();
   updateInfoPaneContent(record.index, direction, duration);
-  updateBlueprintStamp(record);
-  loadedModels.forEach((rec) => {
-    if (rec.blueprintLines) {
-      rec.blueprintLines.visible = isBlueprintMode && rec.id === record.id;
-    }
-  });
 }
 
 function computeArcMetrics(maxDim) {
@@ -4538,58 +4180,102 @@ if (highlightToggleBtn) {
   });
 }
 
-if (blueprintToggleBtn) {
-  blueprintToggleBtn.addEventListener('click', () => {
-    triggerHaptic(6);
-    playUiClickSound('toggle', !isBlueprintMode);
-    setBlueprintMode(!isBlueprintMode);
-  });
-}
+if (explodeScrubberEl) {
+  let isDraggingScrubber = false;
 
-if (explodeSliderEl) {
-  explodeSliderEl.addEventListener('input', () => {
+  function setProgressFromPointer(e) {
+    const rect = explodeScrubberEl.getBoundingClientRect();
+    if (rect.height <= 0) return;
+    const progress = THREE.MathUtils.clamp((rect.bottom - e.clientY) / rect.height, 0, 1);
     const record = loadedModels.get(currentModelId);
     if (!record?.explodeGroups) return;
     if (activeExplodeTween) {
       activeExplodeTween.kill();
       activeExplodeTween = null;
     }
-    const val = Number(explodeSliderEl.value) / 100;
-    applyRecordExplodeProgress(record, val);
+    applyRecordExplodeProgress(record, progress);
+  }
+
+  explodeScrubberEl.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    isDraggingScrubber = true;
+    explodeScrubberEl.classList.add('dragging');
+    try {
+      explodeScrubberEl.setPointerCapture(e.pointerId);
+    } catch {}
+    setProgressFromPointer(e);
   });
 
-  explodeSliderEl.addEventListener('change', () => {
+  explodeScrubberEl.addEventListener('pointermove', (e) => {
+    if (!isDraggingScrubber) return;
+    e.preventDefault();
+    setProgressFromPointer(e);
+  });
+
+  function endScrubberDrag(e) {
+    if (!isDraggingScrubber) return;
+    isDraggingScrubber = false;
+    explodeScrubberEl.classList.remove('dragging');
+    try {
+      explodeScrubberEl.releasePointerCapture(e.pointerId);
+    } catch {}
+    const record = loadedModels.get(currentModelId);
+    if (record) {
+      record.isExploded = (record.explodeProgress || 0) > 0.05;
+      updateExplodeButtonUI(record);
+      syncUrlHash();
+    }
+  }
+
+  explodeScrubberEl.addEventListener('pointerup', endScrubberDrag);
+  explodeScrubberEl.addEventListener('pointercancel', endScrubberDrag);
+
+  explodeScrubberEl.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const record = loadedModels.get(currentModelId);
+      if (!record?.explodeGroups) return;
+      if (activeExplodeTween) {
+        activeExplodeTween.kill();
+        activeExplodeTween = null;
+      }
+      const delta = -Math.sign(e.deltaY) * 0.04;
+      const current = record.explodeProgress ?? 1;
+      const nextVal = THREE.MathUtils.clamp(current + delta, 0, 1);
+      applyRecordExplodeProgress(record, nextVal);
+      record.isExploded = nextVal > 0.05;
+      updateExplodeButtonUI(record);
+      syncUrlHash();
+    },
+    { passive: false },
+  );
+
+  explodeScrubberEl.addEventListener('keydown', (e) => {
+    let delta = 0;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') delta = 0.05;
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') delta = -0.05;
+    else if (e.key === 'PageUp') delta = 0.2;
+    else if (e.key === 'PageDown') delta = -0.2;
+    else if (e.key === 'Home') delta = -1;
+    else if (e.key === 'End') delta = 1;
+    else return;
+
+    e.preventDefault();
     const record = loadedModels.get(currentModelId);
     if (!record?.explodeGroups) return;
+    if (activeExplodeTween) {
+      activeExplodeTween.kill();
+      activeExplodeTween = null;
+    }
+    const current = record.explodeProgress ?? 1;
+    const nextVal = THREE.MathUtils.clamp(current + delta, 0, 1);
+    applyRecordExplodeProgress(record, nextVal);
+    record.isExploded = nextVal > 0.05;
+    updateExplodeButtonUI(record);
     syncUrlHash();
   });
-}
-
-scrubberStepBtns.forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const targetProgress = Number(btn.dataset.preset);
-    const record = loadedModels.get(currentModelId);
-    if (!record?.explodeGroups) return;
-    triggerHaptic(5);
-    animateExplodeTo(record, targetProgress, 0.65);
-  });
-});
-
-if (explodeScrubberEl) {
-  explodeScrubberEl.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const record = loadedModels.get(currentModelId);
-    if (!record?.explodeGroups) return;
-    if (activeExplodeTween) {
-      activeExplodeTween.kill();
-      activeExplodeTween = null;
-    }
-    const delta = (e.deltaY || e.deltaX) * 0.0016;
-    const current = record.explodeProgress ?? 1;
-    const nextVal = THREE.MathUtils.clamp(current - delta, 0, 1);
-    applyRecordExplodeProgress(record, nextVal);
-  }, { passive: false });
 }
 
 if (infoToggleBtn) {
@@ -4662,10 +4348,6 @@ window.addEventListener('keydown', (event) => {
     const nextView = views[(curIdx + 1) % views.length];
     playUiClickSound('toggle', true);
     setCameraPreset(nextView, true);
-  } else if (event.key === 'b' || event.key === 'B') {
-    triggerHaptic(6);
-    playUiClickSound('toggle', !isBlueprintMode);
-    setBlueprintMode(!isBlueprintMode);
   } else if (event.key === 'e' || event.key === 'E') {
     const record = loadedModels.get(currentModelId);
     if (record?.explodeGroups) {
@@ -4754,7 +4436,6 @@ function animate(timeMs) {
   controls.update();
   renderer.render(scene, camera);
   updateLayerCalloutsPositions();
-  updateBlueprintPositions();
 }
 
 renderer.setAnimationLoop(animate);
