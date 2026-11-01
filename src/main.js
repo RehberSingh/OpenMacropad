@@ -32,6 +32,8 @@ const highlightToggleBtn = document.getElementById('highlight-toggle');
 const infoToggleBtn = document.getElementById('info-toggle');
 const infoPaneEl = document.getElementById('info-pane');
 const infoCloseBtn = document.getElementById('info-close-btn');
+const infoHeaderMetaEl = document.querySelector('.info-header-meta');
+const infoPaneScrollEl = document.getElementById('info-pane-scroll');
 const infoModuleTag = document.getElementById('info-module-tag');
 const infoModuleBadge = document.getElementById('info-module-badge');
 const infoModuleTitle = document.getElementById('info-module-title');
@@ -531,7 +533,9 @@ function updateCameraViewOffset() {
   }
 }
 
-function updateInfoPaneContent(index) {
+let activeInfoTextTween = null;
+
+function applyInfoPaneData(index) {
   const info = MODULE_INFO_DATA[index];
   if (!info || !infoPaneEl) return;
 
@@ -539,14 +543,6 @@ function updateInfoPaneContent(index) {
   if (infoModuleBadge) infoModuleBadge.textContent = info.badge || '';
   if (infoModuleTitle) infoModuleTitle.textContent = info.title;
   if (infoModuleSubtitle) infoModuleSubtitle.textContent = info.subtitle;
-
-  if (infoTabBtns.length) {
-    infoTabBtns.forEach((btn, idx) => {
-      const isSelected = idx === index;
-      btn.classList.toggle('active', isSelected);
-      btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
-    });
-  }
 
   if (infoStatsGrid) {
     infoStatsGrid.innerHTML = info.stats
@@ -591,6 +587,70 @@ function updateInfoPaneContent(index) {
       .map((t) => `<span class="info-tag-chip">${t}</span>`)
       .join('');
   }
+}
+
+function updateInfoPaneContent(index, direction = 0, duration = 0) {
+  if (infoTabBtns.length) {
+    infoTabBtns.forEach((btn, idx) => {
+      const isSelected = idx === index;
+      btn.classList.toggle('active', isSelected);
+      btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+    });
+  }
+
+  const animTargets = [
+    infoHeaderMetaEl || document.querySelector('.info-header-meta'),
+    infoPaneScrollEl || document.getElementById('info-pane-scroll'),
+  ].filter(Boolean);
+
+  if (activeInfoTextTween) {
+    activeInfoTextTween.kill();
+    activeInfoTextTween = null;
+  }
+
+  // If pane is closed or duration is 0, update instantly
+  if (!infoPaneOpen || duration <= 0 || direction === 0 || !animTargets.length) {
+    gsap.set(animTargets, { opacity: 1, x: 0 });
+    applyInfoPaneData(index);
+    if (infoPaneScrollEl) infoPaneScrollEl.scrollTop = 0;
+    return;
+  }
+
+  const dirSign = direction > 0 ? 1 : -1;
+  const slideDist = 24; // px to slide in sync with the 3D model arc
+  const halfDuration = duration * 0.46;
+  const secondHalfDuration = duration - halfDuration;
+
+  activeInfoTextTween = gsap.timeline({
+    onComplete: () => {
+      gsap.set(animTargets, { opacity: 1, x: 0 });
+      activeInfoTextTween = null;
+    },
+  });
+
+  // Phase 1: Slide out in direction of transition and fade out
+  activeInfoTextTween.to(animTargets, {
+    opacity: 0,
+    x: -dirSign * slideDist,
+    duration: halfDuration,
+    ease: 'power2.in',
+    onComplete: () => {
+      applyInfoPaneData(index);
+      if (infoPaneScrollEl) infoPaneScrollEl.scrollTop = 0;
+      gsap.set(animTargets, {
+        opacity: 0,
+        x: dirSign * slideDist,
+      });
+    },
+  });
+
+  // Phase 2: Slide in from opposite side and fade in over remaining time
+  activeInfoTextTween.to(animTargets, {
+    opacity: 1,
+    x: 0,
+    duration: secondHalfDuration,
+    ease: 'power2.out',
+  });
 }
 
 function setInfoPaneOpen(open) {
@@ -1829,7 +1889,7 @@ function setRecordExploded(record, exploded, animate = true) {
   }
 }
 
-function activateModelRecord(record) {
+function activateModelRecord(record, direction = 0, duration = 0) {
   hoveredMesh = null;
   hideTooltip();
   renderer.domElement.style.cursor = '';
@@ -1853,7 +1913,7 @@ function activateModelRecord(record) {
   updateDebugPanel();
   setupDebugHelpers(record.maxDim);
   syncUrlHash();
-  updateInfoPaneContent(record.index);
+  updateInfoPaneContent(record.index, direction, duration);
 }
 
 function computeArcMetrics(maxDim) {
@@ -2016,11 +2076,17 @@ async function loadModel(modelId, direction = 0) {
 
   const autoDir =
     direction !== 0 ? direction : nextRecord.index >= currentModelIndex ? 1 : -1;
+  const isTransitioning = previousHolder && previousHolder !== incomingHolder && autoDir !== 0;
+  const transitionDuration = wasExploded ? 0.62 : 0.78;
 
-  activateModelRecord(nextRecord);
+  activateModelRecord(
+    nextRecord,
+    isTransitioning ? autoDir : 0,
+    isTransitioning ? transitionDuration : 0,
+  );
   incomingHolder.visible = true;
 
-  if (previousHolder && previousHolder !== incomingHolder && autoDir !== 0) {
+  if (isTransitioning) {
     previousHolder.visible = true;
     previousHolder.position.set(0, 0, 0);
     previousHolder.rotation.set(0, 0, 0);
@@ -2033,7 +2099,7 @@ async function loadModel(modelId, direction = 0) {
 
     activeTransitionTween = gsap.to(transitionState, {
       progress: 1,
-      duration: wasExploded ? 0.62 : 0.78,
+      duration: transitionDuration,
       ease: 'power2.inOut',
       onUpdate: () => {
         const p = transitionState.progress;
