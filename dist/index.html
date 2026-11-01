@@ -1152,6 +1152,466 @@
       display: none !important;
     }
 
+    /* -------------------------------------------------------------------------
+       Blueprint Toggle
+       ------------------------------------------------------------------------- */
+    #blueprint-toggle.active {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #0284c7;
+      box-shadow: 0 0 16px rgba(2, 132, 199, 0.4);
+    }
+
+    [data-theme="dark"] #blueprint-toggle.active {
+      background: #06b6d4;
+      color: #09090b;
+      border-color: #06b6d4;
+      box-shadow: 0 0 20px rgba(6, 182, 212, 0.5);
+    }
+
+    /* -------------------------------------------------------------------------
+       Exploded Assembly Scrubber
+       ------------------------------------------------------------------------- */
+    .explode-scrubber {
+      width: 330px;
+      max-width: calc(100vw - 48px);
+      padding: 10px 14px 12px;
+      border-radius: 18px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      box-shadow:
+        0 12px 32px -4px rgba(24, 24, 27, 0.08),
+        0 2px 6px rgba(24, 24, 27, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(12px) scale(0.96);
+      pointer-events: none;
+      transition:
+        opacity 280ms cubic-bezier(0.16, 1, 0.3, 1),
+        transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
+        visibility 280ms ease,
+        border-color 200ms ease;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .explode-scrubber.visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    [data-theme="dark"] .explode-scrubber {
+      box-shadow:
+        0 16px 40px -4px rgba(0, 0, 0, 0.5),
+        0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+
+    .scrubber-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .scrubber-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text);
+    }
+
+    .scrubber-icon {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0.75;
+    }
+
+    .scrubber-label {
+      font-size: 10px;
+      font-weight: 650;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #71717a;
+    }
+
+    [data-theme="dark"] .scrubber-label {
+      color: #a1a1aa;
+    }
+
+    .scrubber-pct {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      font-weight: 650;
+      letter-spacing: 0.02em;
+      color: var(--text);
+      background: rgba(0, 0, 0, 0.04);
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--panel-border);
+    }
+
+    [data-theme="dark"] .scrubber-pct {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .scrubber-slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .scrubber-step-btn {
+      appearance: none;
+      border: 1px solid var(--panel-border);
+      background: rgba(0, 0, 0, 0.03);
+      color: #71717a;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 3px 6px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 160ms ease;
+      flex-shrink: 0;
+    }
+
+    [data-theme="dark"] .scrubber-step-btn {
+      background: rgba(255, 255, 255, 0.04);
+      color: #9ca3af;
+    }
+
+    .scrubber-step-btn:hover {
+      background: var(--text);
+      color: var(--bg-center);
+      border-color: var(--text);
+    }
+
+    .scrubber-step-btn.active {
+      background: var(--text);
+      color: var(--bg-center);
+      border-color: var(--text);
+    }
+
+    .scrubber-track-wrap {
+      position: relative;
+      flex: 1;
+      height: 22px;
+      display: flex;
+      align-items: center;
+    }
+
+    .explode-slider {
+      position: relative;
+      width: 100%;
+      height: 6px;
+      appearance: none;
+      -webkit-appearance: none;
+      background: rgba(0, 0, 0, 0.08);
+      border-radius: 999px;
+      outline: none;
+      margin: 0;
+      cursor: ew-resize;
+      z-index: 2;
+    }
+
+    [data-theme="dark"] .explode-slider {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .explode-slider::-webkit-slider-thumb {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      background: var(--text);
+      border: 2px solid var(--bg-center);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+      cursor: grab;
+      transition: transform 120ms ease, box-shadow 120ms ease;
+    }
+
+    .explode-slider::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.2);
+      box-shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    .explode-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      background: var(--text);
+      border: 2px solid var(--bg-center);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+      cursor: grab;
+    }
+
+    .scrubber-fill {
+      position: absolute;
+      left: 0;
+      top: 8px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--text);
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.35;
+    }
+
+    .scrubber-markers {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      top: 9px;
+      height: 4px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .scrubber-marker {
+      position: absolute;
+      top: 0;
+      width: 2px;
+      height: 4px;
+      border-radius: 1px;
+      background: rgba(24, 24, 27, 0.28);
+      transform: translateX(-50%);
+    }
+
+    [data-theme="dark"] .scrubber-marker {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    /* -------------------------------------------------------------------------
+       Blueprint Mode & Dimensions Overlay
+       ------------------------------------------------------------------------- */
+    #blueprint-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 320ms cubic-bezier(0.16, 1, 0.3, 1), visibility 320ms ease;
+      z-index: 12;
+    }
+
+    #blueprint-overlay.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .dimension-badge {
+      position: absolute;
+      left: 0;
+      top: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      pointer-events: auto;
+      transform: translate(-50%, -50%);
+      will-change: transform;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(2, 132, 199, 0.35);
+      color: #0369a1;
+      box-shadow:
+        0 4px 16px rgba(2, 132, 199, 0.12),
+        0 1px 3px rgba(0, 0, 0, 0.06);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+    }
+
+    [data-theme="dark"] .dimension-badge {
+      background: rgba(15, 23, 42, 0.88);
+      border-color: rgba(6, 182, 212, 0.45);
+      color: #38bdf8;
+      box-shadow:
+        0 4px 20px rgba(6, 182, 212, 0.22),
+        0 0 10px rgba(6, 182, 212, 0.15);
+    }
+
+    .dimension-badge:hover {
+      transform: translate(-50%, -50%) scale(1.08);
+      border-color: #0284c7;
+    }
+
+    [data-theme="dark"] .dimension-badge:hover {
+      border-color: #38bdf8;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.4);
+    }
+
+    .dim-axis {
+      font-size: 9.5px;
+      font-weight: 700;
+      opacity: 0.72;
+    }
+
+    .dim-val {
+      font-size: 11px;
+      font-weight: 700;
+      color: inherit;
+    }
+
+    .dim-lbl {
+      font-size: 8.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      opacity: 0.65;
+      padding-left: 2px;
+      border-left: 1px solid currentColor;
+    }
+
+    /* Architectural Title Block Stamp */
+    .blueprint-stamp {
+      position: absolute;
+      left: 24px;
+      bottom: 24px;
+      width: 250px;
+      border-radius: 12px;
+      border: 1px solid rgba(2, 132, 199, 0.28);
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow:
+        0 12px 32px rgba(2, 132, 199, 0.08),
+        0 2px 6px rgba(0, 0, 0, 0.04);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(12px) scale(0.96);
+      pointer-events: none;
+      transition:
+        opacity 320ms cubic-bezier(0.16, 1, 0.3, 1),
+        transform 320ms cubic-bezier(0.16, 1, 0.3, 1),
+        visibility 320ms ease;
+      z-index: 12;
+      user-select: none;
+    }
+
+    .blueprint-stamp.visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    [data-theme="dark"] .blueprint-stamp {
+      background: rgba(15, 23, 42, 0.84);
+      border-color: rgba(6, 182, 212, 0.32);
+      box-shadow:
+        0 16px 40px rgba(0, 0, 0, 0.5),
+        0 0 14px rgba(6, 182, 212, 0.12);
+    }
+
+    .stamp-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(2, 132, 199, 0.2);
+      padding-bottom: 5px;
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #0369a1;
+    }
+
+    [data-theme="dark"] .stamp-header {
+      border-color: rgba(6, 182, 212, 0.25);
+      color: #38bdf8;
+    }
+
+    .stamp-body {
+      display: flex;
+      flex-direction: column;
+      gap: 3.5px;
+      font-size: 9.5px;
+    }
+
+    .stamp-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .stamp-lbl {
+      color: #64748b;
+      font-size: 8.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+    }
+
+    [data-theme="dark"] .stamp-lbl {
+      color: #94a3b8;
+    }
+
+    .stamp-val {
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 170px;
+    }
+
+    .stamp-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid rgba(2, 132, 199, 0.2);
+      padding-top: 5px;
+      font-size: 8px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: #64748b;
+    }
+
+    [data-theme="dark"] .stamp-footer {
+      border-color: rgba(6, 182, 212, 0.25);
+      color: #94a3b8;
+    }
+
+    .stamp-badge {
+      display: inline-block;
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-size: 7.5px;
+      font-weight: 700;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #059669;
+    }
+
+    [data-theme="dark"] .stamp-badge {
+      background: rgba(52, 211, 153, 0.15);
+      border-color: rgba(52, 211, 153, 0.35);
+      color: #34d399;
+    }
+
     @media (max-width: 860px) {
       .info-pane {
         top: 12px;
@@ -1179,7 +1639,14 @@
       .info-pane-footer {
         padding: 14px 20px;
       }
+      .blueprint-stamp {
+        left: 12px;
+        bottom: 84px;
+        width: 220px;
+      }
     }
+
+    @media (max-width: 640px) {
       #top-left-controls {
         top: 16px;
         left: 16px;
@@ -1199,13 +1666,20 @@
         padding: 4px 9px;
       }
       #bottom-nav { bottom: 18px; gap: 8px; }
+      .explode-scrubber {
+        width: 280px;
+        padding: 8px 10px 10px;
+      }
       .nav-controls { gap: 12px; }
       .nav-arrow { width: 38px; height: 38px; }
       .progress-track { width: 140px; }
       .callout-shelf { font-size: 11px; padding-bottom: 4px; }
+      .blueprint-stamp {
+        display: none;
+      }
     }
   </style>
-  <script type="module" crossorigin src="/assets/index-CLAq5sHp.js"></script>
+  <script type="module" crossorigin src="/assets/index-M2Q5MaI8.js"></script>
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -1236,6 +1710,16 @@
         </svg>
       </button>
 
+      <button id="blueprint-toggle" class="top-icon-btn" type="button" aria-label="Toggle CAD blueprint and dimensions" title="Blueprint & Dimensions (b)" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <line x1="3" y1="5" x2="3" y2="19" />
+          <line x1="21" y1="5" x2="21" y2="19" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <polyline points="7 8 3 12 7 16" />
+          <polyline points="17 8 21 12 17 16" />
+        </svg>
+      </button>
+
       <button id="info-toggle" class="top-icon-btn" type="button" aria-label="Toggle module specifications" title="Module Specifications (i)" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="9" />
@@ -1252,6 +1736,67 @@
     </div>
 
     <div id="layer-callouts" aria-hidden="true"></div>
+
+    <div id="blueprint-overlay" class="blueprint-overlay" aria-hidden="true">
+      <div id="dim-width" class="dimension-badge dim-width">
+        <span class="dim-axis">X</span>
+        <span class="dim-val">92.2 mm</span>
+        <span class="dim-lbl">WIDTH</span>
+      </div>
+      <div id="dim-depth" class="dimension-badge dim-depth">
+        <span class="dim-axis">Z</span>
+        <span class="dim-val">107.2 mm</span>
+        <span class="dim-lbl">DEPTH</span>
+      </div>
+      <div id="dim-height" class="dimension-badge dim-height">
+        <span class="dim-axis">Y</span>
+        <span class="dim-val">24.5 mm</span>
+        <span class="dim-lbl">HEIGHT</span>
+      </div>
+      <div id="dim-angle" class="dimension-badge dim-angle">
+        <span class="dim-axis">∠</span>
+        <span class="dim-val">26.0°</span>
+        <span class="dim-lbl">INCLINE</span>
+      </div>
+      <div id="dim-feature" class="dimension-badge dim-feature">
+        <span class="dim-axis">◈</span>
+        <span class="dim-val" id="dim-feature-val">3.5 mm</span>
+        <span class="dim-lbl" id="dim-feature-lbl">MX TRAVEL</span>
+      </div>
+    </div>
+
+    <aside id="blueprint-stamp" class="blueprint-stamp" aria-label="CAD engineering specifications" aria-hidden="true">
+      <div class="stamp-header">
+        <span class="stamp-cad">CAD SPECIFICATION · METRIC</span>
+        <span class="stamp-tol">TOL: ±0.15 mm</span>
+      </div>
+      <div class="stamp-body">
+        <div class="stamp-row">
+          <span class="stamp-lbl">PROJECT</span>
+          <span class="stamp-val">MODULAR MACROPAD SERIES</span>
+        </div>
+        <div class="stamp-row">
+          <span class="stamp-lbl">MODULE</span>
+          <span class="stamp-val" id="stamp-module-name">MODULE 01 · 16-KEY MATRIX</span>
+        </div>
+        <div class="stamp-row">
+          <span class="stamp-lbl">ENVELOPE</span>
+          <span class="stamp-val" id="stamp-dimensions">92.2 × 107.2 × 24.5 mm</span>
+        </div>
+        <div class="stamp-row">
+          <span class="stamp-lbl">PROFILE</span>
+          <span class="stamp-val">26.0° ERGONOMIC TILT</span>
+        </div>
+        <div class="stamp-row">
+          <span class="stamp-lbl">MATERIAL</span>
+          <span class="stamp-val">BAMBU MATTE PLA · FR4 · PBT</span>
+        </div>
+      </div>
+      <div class="stamp-footer">
+        <span class="stamp-scale">SCALE 1:1 (ISO 5457)</span>
+        <span class="stamp-badge">ENGINEERING SPEC</span>
+      </div>
+    </aside>
 
     <aside id="info-pane" class="info-pane" aria-label="Module specifications" aria-hidden="true">
       <div class="info-pane-header">
@@ -1302,6 +1847,38 @@
     </aside>
 
     <nav id="bottom-nav" aria-label="Module navigation">
+      <div id="explode-scrubber" class="explode-scrubber" aria-label="Exploded view scrubber">
+        <div class="scrubber-header">
+          <div class="scrubber-title-wrap">
+            <svg class="scrubber-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2L2 7l10 5 10-5-10-5z" />
+              <path d="M2 17l10 5 10-5" />
+              <path d="M2 12l10 5 10-5" />
+            </svg>
+            <span class="scrubber-label">EXPLODED ASSEMBLY</span>
+          </div>
+          <div class="scrubber-stats">
+            <span class="scrubber-pct" id="explode-pct">100%</span>
+          </div>
+        </div>
+        <div class="scrubber-slider-row">
+          <button class="scrubber-step-btn" data-preset="0" type="button" title="Assembled (0%)">0%</button>
+          <div class="scrubber-track-wrap">
+            <input type="range" id="explode-slider" class="explode-slider" min="0" max="100" value="100" step="1" aria-label="Exploded assembly expansion percentage" />
+            <div class="scrubber-fill" id="explode-fill" style="width: 100%;"></div>
+            <div class="scrubber-markers">
+              <span class="scrubber-marker" style="left: 0%;" title="Assembled (0%)"></span>
+              <span class="scrubber-marker" style="left: 25%;" title="Faceplate (25%)"></span>
+              <span class="scrubber-marker" style="left: 50%;" title="Switches (50%)"></span>
+              <span class="scrubber-marker" style="left: 75%;" title="PCB (75%)"></span>
+              <span class="scrubber-marker" style="left: 100%;" title="Expanded (100%)"></span>
+            </div>
+          </div>
+          <button class="scrubber-step-btn" data-preset="0.5" type="button" title="Halfway (50%)">50%</button>
+          <button class="scrubber-step-btn active" data-preset="1" type="button" title="Full (100%)">100%</button>
+        </div>
+      </div>
+
       <div id="module-dots" class="module-dots" role="tablist" aria-label="Select module">
         <button class="module-dot active" type="button" data-index="0" aria-label="Module 1" aria-selected="true"></button>
         <button class="module-dot" type="button" data-index="1" aria-label="Module 2" aria-selected="false"></button>

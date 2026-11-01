@@ -29,7 +29,26 @@ const moduleDotBtns = Array.from(document.querySelectorAll('.module-dot'));
 const cameraPresetBtns = Array.from(document.querySelectorAll('.preset-btn'));
 const themeToggleBtn = document.getElementById('theme-toggle');
 const highlightToggleBtn = document.getElementById('highlight-toggle');
+const blueprintToggleBtn = document.getElementById('blueprint-toggle');
 const infoToggleBtn = document.getElementById('info-toggle');
+const explodeScrubberEl = document.getElementById('explode-scrubber');
+const explodeSliderEl = document.getElementById('explode-slider');
+const explodePctEl = document.getElementById('explode-pct');
+const explodeFillEl = document.getElementById('explode-fill');
+const scrubberStepBtns = Array.from(document.querySelectorAll('.scrubber-step-btn'));
+
+const blueprintOverlayEl = document.getElementById('blueprint-overlay');
+const blueprintStampEl = document.getElementById('blueprint-stamp');
+const stampModuleNameEl = document.getElementById('stamp-module-name');
+const stampDimensionsEl = document.getElementById('stamp-dimensions');
+
+const dimWidthEl = document.getElementById('dim-width');
+const dimDepthEl = document.getElementById('dim-depth');
+const dimHeightEl = document.getElementById('dim-height');
+const dimAngleEl = document.getElementById('dim-angle');
+const dimFeatureEl = document.getElementById('dim-feature');
+const dimFeatureValEl = document.getElementById('dim-feature-val');
+const dimFeatureLblEl = document.getElementById('dim-feature-lbl');
 const infoPaneEl = document.getElementById('info-pane');
 const infoCloseBtn = document.getElementById('info-close-btn');
 const infoHeaderMetaEl = document.querySelector('.info-header-meta');
@@ -254,6 +273,7 @@ function applyStudioTheme(dark, animate = true) {
   hemiLight.groundColor.setHex(hemiGround);
   rimLight.color.setHex(rimColor);
   ground.material.color.setHex(groundColor);
+  updateBlueprintThemeColors();
 
   try {
     localStorage.setItem('macropad-theme', isDarkMode ? 'dark' : 'light');
@@ -668,7 +688,7 @@ function setInfoPaneOpen(open) {
   if (infoPaneOpen) {
     // If currently exploded, smoothly collapse back to assembled
     const record = loadedModels.get(currentModelId);
-    if (record?.isExploded) {
+    if ((record?.explodeProgress || 0) > 0.005 || record?.isExploded) {
       setRecordExploded(record, false, true);
     }
     updateInfoPaneContent(currentModelIndex);
@@ -1314,6 +1334,8 @@ function prepareModelRecord(modelId, index, holder, root, data) {
       `${(size.z * 1000).toFixed(1)} mm`,
   );
 
+  const blueprintObj = buildBlueprint3DLines(root, size, modelId);
+
   return {
     id: modelId,
     index,
@@ -1331,6 +1353,10 @@ function prepareModelRecord(modelId, index, holder, root, data) {
     layerEntries: recordLayerEntries,
     stemEntries,
     isExploded: false,
+    explodeProgress: 0,
+    blueprintLines: blueprintObj.linesGroup,
+    blueprintAnchors: blueprintObj.anchors,
+    blueprintMaterials: blueprintObj.materials,
   };
 }
 
@@ -1675,7 +1701,8 @@ function initLayerCalloutsDom() {
 function updateLayerCalloutsPositions() {
   if (!layerCalloutsEl) return;
   const record = loadedModels.get(currentModelId);
-  if (!record?.explodeGroups || !record.isExploded) return;
+  const progress = record?.explodeProgress ?? (record?.isExploded ? 1 : 0);
+  if (!record?.explodeGroups || progress < 0.04) return;
 
   initLayerCalloutsDom();
   const labels = MODEL_LAYER_LABELS[record.id] || {};
@@ -1708,52 +1735,58 @@ function updateLayerCalloutsPositions() {
   });
 }
 
+let activeExplodeTween = null;
+let lastScrubberSoundDetent = -1;
+
 function updateExplodeButtonUI(record) {
   if (!explodeToggleBtn) return;
   const supported = Boolean(record?.explodeGroups);
   explodeToggleBtn.classList.toggle('hidden', !supported);
-  const active = Boolean(supported && record.isExploded);
+  const p = record?.explodeProgress ?? (record?.isExploded ? 1 : 0);
+  const active = Boolean(supported && p > 0.005);
   explodeToggleBtn.classList.toggle('active', active);
   explodeToggleBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
-  if (layerCalloutsEl) {
-    if (active) {
-      initLayerCalloutsDom();
-      updateLayerCalloutsPositions();
-    }
-    layerCalloutsEl.classList.toggle('visible', active);
+  updateExplodeScrubberUI(p);
+}
+
+function updateExplodeScrubberUI(progress) {
+  const p = THREE.MathUtils.clamp(progress, 0, 1);
+  const pct = Math.round(p * 100);
+
+  if (explodeSliderEl && Number(explodeSliderEl.value) !== pct) {
+    explodeSliderEl.value = pct;
+  }
+  if (explodePctEl) {
+    explodePctEl.textContent = `${pct}%`;
+  }
+  if (explodeFillEl) {
+    explodeFillEl.style.width = `${pct}%`;
+  }
+
+  scrubberStepBtns.forEach((btn) => {
+    const preset = Number(btn.dataset.preset);
+    const isMatching = Math.abs(preset - p) < 0.06;
+    btn.classList.toggle('active', isMatching);
+  });
+
+  if (explodeScrubberEl) {
+    const record = loadedModels.get(currentModelId);
+    const supported = Boolean(record?.explodeGroups);
+    const isVisible = supported && p > 0.005;
+    explodeScrubberEl.classList.toggle('visible', isVisible);
   }
 }
 
-function setRecordExploded(record, exploded, animate = true) {
+function applyRecordExplodeProgress(record, progress) {
   if (!record?.explodeGroups) return;
-  const nextExploded = Boolean(exploded);
-  if (!nextExploded) {
-    highlightExplodedLayer(null);
-  }
-  const changed = record.isExploded !== nextExploded;
-  record.isExploded = nextExploded;
-  if (record.id === currentModelId) {
-    updateExplodeButtonUI(record);
-  }
+  const p = THREE.MathUtils.clamp(progress, 0, 1);
+  record.explodeProgress = p;
+  record.isExploded = p > 0.005;
 
   Object.entries(EXPLODE_OFFSETS_M).forEach(([key, offset]) => {
     const group = record.explodeGroups[key];
     if (!group) return;
-    const targetX = record.isExploded ? offset.x : 0;
-    const targetY = record.isExploded ? offset.y : 0;
-    const targetZ = record.isExploded ? offset.z : 0;
-    gsap.killTweensOf(group.position);
-    if (animate) {
-      gsap.to(group.position, {
-        x: targetX,
-        y: targetY,
-        z: targetZ,
-        duration: 0.76,
-        ease: 'power3.inOut',
-      });
-    } else {
-      group.position.set(targetX, targetY, targetZ);
-    }
+    group.position.set(offset.x * p, offset.y * p, offset.z * p);
   });
 
   // Keep switch stems seated inside the switch housings when exploding keycaps
@@ -1763,36 +1796,79 @@ function setRecordExploded(record, exploded, animate = true) {
     z: EXPLODE_OFFSETS_M.switches.z - EXPLODE_OFFSETS_M.controls.z,
   };
   (record.stemEntries || []).forEach(({ mesh, basePos, scale }) => {
-    const targetX = record.isExploded
-      ? basePos.x + stemDelta.x / (scale.x || 1)
-      : basePos.x;
-    const targetY = record.isExploded
-      ? basePos.y + stemDelta.y / (scale.y || 1)
-      : basePos.y;
-    const targetZ = record.isExploded
-      ? basePos.z + stemDelta.z / (scale.z || 1)
-      : basePos.z;
-    gsap.killTweensOf(mesh.position);
-    if (animate) {
-      gsap.to(mesh.position, {
-        x: targetX,
-        y: targetY,
-        z: targetZ,
-        duration: 0.76,
-        ease: 'power3.inOut',
-      });
-    } else {
-      mesh.position.set(targetX, targetY, targetZ);
-    }
+    mesh.position.set(
+      basePos.x + (stemDelta.x / (scale.x || 1)) * p,
+      basePos.y + (stemDelta.y / (scale.y || 1)) * p,
+      basePos.z + (stemDelta.z / (scale.z || 1)) * p,
+    );
   });
 
-  if (changed && record.id === currentModelId) {
-    syncUrlHash();
-    if (animate) {
-      playExplodeSound(record.isExploded);
+  const baseShadowW = record.size.x * 1.85;
+  contactShadow.scale.x = baseShadowW * (1 + 0.4 * p);
+
+  if (record.id === currentModelId) {
+    updateExplodeButtonUI(record);
+
+    if (layerCalloutsEl) {
+      const showCallouts = p > 0.08;
+      layerCalloutsEl.classList.toggle('visible', showCallouts);
+      const calloutAlpha = THREE.MathUtils.clamp((p - 0.08) / 0.32, 0, 1);
+      layerCalloutsEl.style.opacity = calloutAlpha.toFixed(3);
+      if (showCallouts) {
+        initLayerCalloutsDom();
+        updateLayerCalloutsPositions();
+      }
     }
 
-    if (record.isExploded) {
+    // Physical detent audio ticks when scrubbing through 5 discrete assembly layers
+    const detentStep = Math.round(p * 4);
+    if (detentStep !== lastScrubberSoundDetent) {
+      lastScrubberSoundDetent = detentStep;
+      if (p > 0.04 && p < 0.96) {
+        playLayerFocusSound(true);
+        triggerHaptic(4);
+      }
+    }
+  }
+}
+
+function computeExplodedCameraPosition(record) {
+  const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+  const maxDim = Math.max(record.size.x, record.size.y, record.size.z);
+  const fovRad = (camera.fov * Math.PI) / 180;
+  const fitDistance = maxDim / 2 / Math.tan(fovRad / 2);
+  const mobileZoomOut = aspect < 0.75 ? 1.48 : aspect < 1.0 ? 1.3 : 1.0;
+  const explodedDistance = THREE.MathUtils.clamp(
+    fitDistance * 1.68 * mobileZoomOut * (aspect < 1 ? 1.34 : 1.24),
+    controls.minDistance,
+    controls.maxDistance,
+  );
+  const targetControlsTarget = new THREE.Vector3(0, 0.006, 0);
+  const targetCamPos = targetControlsTarget.clone().addScaledVector(
+    EXPLODED_CAMERA_DIR,
+    explodedDistance,
+  );
+  return { targetCamPos, targetControlsTarget };
+}
+
+function animateExplodeTo(record, targetProgress, duration = 0.76) {
+  if (!record?.explodeGroups) return;
+  if (activeExplodeTween) {
+    activeExplodeTween.kill();
+    activeExplodeTween = null;
+  }
+
+  const p = THREE.MathUtils.clamp(targetProgress, 0, 1);
+  const isOpening = p > 0.5;
+  record.isExploded = isOpening;
+
+  if (record.id === currentModelId) {
+    syncUrlHash();
+    if (duration > 0) {
+      playExplodeSound(isOpening);
+    }
+
+    if (isOpening) {
       if (!preExplodeCameraState) {
         preExplodeCameraState = {
           position: camera.position.clone(),
@@ -1800,34 +1876,17 @@ function setRecordExploded(record, exploded, animate = true) {
           preset: currentCameraPreset,
         };
       }
-
-      const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
-      const maxDim = Math.max(record.size.x, record.size.y, record.size.z);
-      const fovRad = (camera.fov * Math.PI) / 180;
-      const fitDistance = maxDim / 2 / Math.tan(fovRad / 2);
-      const mobileZoomOut = aspect < 0.75 ? 1.48 : aspect < 1.0 ? 1.3 : 1.0;
-      const explodedDistance = THREE.MathUtils.clamp(
-        fitDistance * 1.68 * mobileZoomOut * (aspect < 1 ? 1.34 : 1.24),
-        controls.minDistance,
-        controls.maxDistance,
-      );
-
-      const targetControlsTarget = new THREE.Vector3(0, 0.006, 0);
-      const targetCamPos = targetControlsTarget.clone().addScaledVector(
-        EXPLODED_CAMERA_DIR,
-        explodedDistance,
-      );
-
+      const { targetCamPos, targetControlsTarget } = computeExplodedCameraPosition(record);
       updateCameraPresetUI('');
 
       gsap.killTweensOf(camera.position);
       gsap.killTweensOf(controls.target);
-      if (animate) {
+      if (duration > 0) {
         gsap.to(camera.position, {
           x: targetCamPos.x,
           y: targetCamPos.y,
           z: targetCamPos.z,
-          duration: 0.76,
+          duration,
           ease: 'power3.inOut',
           onUpdate: () => controls.update(),
         });
@@ -1835,7 +1894,7 @@ function setRecordExploded(record, exploded, animate = true) {
           x: targetControlsTarget.x,
           y: targetControlsTarget.y,
           z: targetControlsTarget.z,
-          duration: 0.76,
+          duration,
           ease: 'power3.inOut',
         });
       } else {
@@ -1854,12 +1913,12 @@ function setRecordExploded(record, exploded, animate = true) {
 
       gsap.killTweensOf(camera.position);
       gsap.killTweensOf(controls.target);
-      if (animate) {
+      if (duration > 0) {
         gsap.to(camera.position, {
           x: returnPos.x,
           y: returnPos.y,
           z: returnPos.z,
-          duration: 0.76,
+          duration,
           ease: 'power3.inOut',
           onUpdate: () => controls.update(),
         });
@@ -1867,7 +1926,7 @@ function setRecordExploded(record, exploded, animate = true) {
           x: returnTarget.x,
           y: returnTarget.y,
           z: returnTarget.z,
-          duration: 0.76,
+          duration,
           ease: 'power3.inOut',
           onComplete: () => {
             updateCameraPresetUI(returnPreset);
@@ -1881,20 +1940,349 @@ function setRecordExploded(record, exploded, animate = true) {
       }
       preExplodeCameraState = null;
     }
+  }
 
-    const baseShadowW = record.size.x * 1.85;
-    const targetShadowW = record.isExploded ? baseShadowW * 1.4 : baseShadowW;
-    gsap.killTweensOf(contactShadow.scale);
-    if (animate) {
-      gsap.to(contactShadow.scale, {
-        x: targetShadowW,
-        duration: 0.76,
-        ease: 'power3.inOut',
+  if (duration > 0) {
+    const animObj = { progress: record.explodeProgress || 0 };
+    activeExplodeTween = gsap.to(animObj, {
+      progress: p,
+      duration,
+      ease: 'power3.inOut',
+      onUpdate: () => {
+        applyRecordExplodeProgress(record, animObj.progress);
+      },
+      onComplete: () => {
+        activeExplodeTween = null;
+        applyRecordExplodeProgress(record, p);
+      },
+    });
+  } else {
+    applyRecordExplodeProgress(record, p);
+  }
+}
+
+function setRecordExploded(record, exploded, animate = true) {
+  const target = exploded ? 1.0 : 0.0;
+  animateExplodeTo(record, target, animate ? 0.76 : 0);
+}
+
+// ---------------------------------------------------------------------------
+// Architectural Blueprint & Dimensions Engine
+// ---------------------------------------------------------------------------
+
+let isBlueprintMode = false;
+let blueprintGrid = null;
+const _blueprintWorldVec = new THREE.Vector3();
+
+function buildBlueprint3DLines(root, size, modelId) {
+  const linesGroup = new THREE.Group();
+  linesGroup.name = `BlueprintLines_${modelId}`;
+  linesGroup.visible = false;
+
+  const halfX = size.x * 0.5;
+  const halfY = size.y * 0.5;
+  const halfZ = size.z * 0.5;
+
+  const minX = -halfX;
+  const maxX = halfX;
+  const minY = -halfY;
+  const maxY = halfY;
+  const minZ = -halfZ;
+  const maxZ = halfZ;
+
+  const lineColor = isDarkMode ? 0x06b6d4 : 0x0284c7;
+
+  const mainMat = new THREE.LineBasicMaterial({
+    color: lineColor,
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false,
+  });
+
+  const faintMat = new THREE.LineBasicMaterial({
+    color: lineColor,
+    transparent: true,
+    opacity: 0.38,
+    depthWrite: false,
+  });
+
+  const materials = [mainMat, faintMat];
+
+  // 1. Subtle 12-edge bounding box wireframe
+  const boxPoints = [];
+  boxPoints.push(
+    new THREE.Vector3(minX, minY, minZ), new THREE.Vector3(maxX, minY, minZ),
+    new THREE.Vector3(maxX, minY, minZ), new THREE.Vector3(maxX, minY, maxZ),
+    new THREE.Vector3(maxX, minY, maxZ), new THREE.Vector3(minX, minY, maxZ),
+    new THREE.Vector3(minX, minY, maxZ), new THREE.Vector3(minX, minY, minZ),
+    new THREE.Vector3(minX, maxY, minZ), new THREE.Vector3(maxX, maxY, minZ),
+    new THREE.Vector3(maxX, maxY, minZ), new THREE.Vector3(maxX, maxY, maxZ),
+    new THREE.Vector3(maxX, maxY, maxZ), new THREE.Vector3(minX, maxY, maxZ),
+    new THREE.Vector3(minX, maxY, maxZ), new THREE.Vector3(minX, maxY, minZ),
+    new THREE.Vector3(minX, minY, minZ), new THREE.Vector3(minX, maxY, minZ),
+    new THREE.Vector3(maxX, minY, minZ), new THREE.Vector3(maxX, maxY, minZ),
+    new THREE.Vector3(maxX, minY, maxZ), new THREE.Vector3(maxX, maxY, maxZ),
+    new THREE.Vector3(minX, minY, maxZ), new THREE.Vector3(minX, maxY, maxZ),
+  );
+  const boxGeo = new THREE.BufferGeometry().setFromPoints(boxPoints);
+  const boxLines = new THREE.LineSegments(boxGeo, faintMat);
+  boxLines.raycast = () => {};
+  linesGroup.add(boxLines);
+
+  // 2. Corner crosshairs (+) at the 8 bounding vertices
+  const crossPoints = [];
+  const arm = 0.0035;
+  [minX, maxX].forEach((x) => {
+    [minY, maxY].forEach((y) => {
+      [minZ, maxZ].forEach((z) => {
+        crossPoints.push(
+          new THREE.Vector3(x - arm, y, z), new THREE.Vector3(x + arm, y, z),
+          new THREE.Vector3(x, y - arm, z), new THREE.Vector3(x, y + arm, z),
+          new THREE.Vector3(x, y, z - arm), new THREE.Vector3(x, y, z + arm),
+        );
       });
+    });
+  });
+  const crossGeo = new THREE.BufferGeometry().setFromPoints(crossPoints);
+  const crossLines = new THREE.LineSegments(crossGeo, mainMat);
+  crossLines.raycast = () => {};
+  linesGroup.add(crossLines);
+
+  // 3. Width Dimension Line (X axis) along front edge
+  const dimPoints = [];
+  const zOffW = maxZ + 0.014;
+  const tickL = 0.003;
+  dimPoints.push(
+    new THREE.Vector3(minX, minY, zOffW), new THREE.Vector3(maxX, minY, zOffW),
+    new THREE.Vector3(minX, minY, maxZ + 0.002), new THREE.Vector3(minX, minY, zOffW + tickL),
+    new THREE.Vector3(maxX, minY, maxZ + 0.002), new THREE.Vector3(maxX, minY, zOffW + tickL),
+    new THREE.Vector3(minX, minY - tickL, zOffW), new THREE.Vector3(minX, minY + tickL, zOffW),
+    new THREE.Vector3(maxX, minY - tickL, zOffW), new THREE.Vector3(maxX, minY + tickL, zOffW),
+  );
+  const widthAnchor = new THREE.Vector3(0, minY, zOffW);
+
+  // 4. Depth Dimension Line (Z axis) along right edge
+  const xOffD = maxX + 0.014;
+  dimPoints.push(
+    new THREE.Vector3(xOffD, minY, minZ), new THREE.Vector3(xOffD, minY, maxZ),
+    new THREE.Vector3(maxX + 0.002, minY, minZ), new THREE.Vector3(xOffD + tickL, minY, minZ),
+    new THREE.Vector3(maxX + 0.002, minY, maxZ), new THREE.Vector3(xOffD + tickL, minY, maxZ),
+    new THREE.Vector3(xOffD, minY - tickL, minZ), new THREE.Vector3(xOffD, minY + tickL, minZ),
+    new THREE.Vector3(xOffD, minY - tickL, maxZ), new THREE.Vector3(xOffD, minY + tickL, maxZ),
+  );
+  const depthAnchor = new THREE.Vector3(xOffD, minY, 0);
+
+  // 5. Height Dimension Line (Y axis) at rear right corner
+  const xOffH = maxX + 0.014;
+  const zOffH = minZ - 0.008;
+  dimPoints.push(
+    new THREE.Vector3(xOffH, minY, zOffH), new THREE.Vector3(xOffH, maxY, zOffH),
+    new THREE.Vector3(maxX + 0.002, minY, minZ), new THREE.Vector3(xOffH + tickL, minY, zOffH),
+    new THREE.Vector3(maxX + 0.002, maxY, minZ), new THREE.Vector3(xOffH + tickL, maxY, zOffH),
+    new THREE.Vector3(xOffH - tickL, minY, zOffH), new THREE.Vector3(xOffH + tickL, minY, zOffH),
+    new THREE.Vector3(xOffH - tickL, maxY, zOffH), new THREE.Vector3(xOffH + tickL, maxY, zOffH),
+  );
+  const heightAnchor = new THREE.Vector3(xOffH, 0, zOffH);
+
+  // 6. Incline slope arc on left profile (26.0° angle)
+  const xOffA = minX - 0.014;
+  const arcCenter = new THREE.Vector3(xOffA, minY, maxZ);
+  const arcRadius = 0.038;
+  const arcSegments = 16;
+  const maxAngle = 26 * DEG2RAD;
+  dimPoints.push(
+    arcCenter, new THREE.Vector3(xOffA, minY, maxZ - arcRadius * 1.25),
+    arcCenter, new THREE.Vector3(xOffA, minY + Math.sin(maxAngle) * arcRadius * 1.25, maxZ - Math.cos(maxAngle) * arcRadius * 1.25),
+  );
+  for (let i = 0; i < arcSegments; i++) {
+    const a1 = (i / arcSegments) * maxAngle;
+    const a2 = ((i + 1) / arcSegments) * maxAngle;
+    dimPoints.push(
+      new THREE.Vector3(xOffA, minY + Math.sin(a1) * arcRadius, maxZ - Math.cos(a1) * arcRadius),
+      new THREE.Vector3(xOffA, minY + Math.sin(a2) * arcRadius, maxZ - Math.cos(a2) * arcRadius),
+    );
+  }
+  const midAngle = maxAngle * 0.5;
+  const angleAnchor = new THREE.Vector3(
+    xOffA,
+    minY + Math.sin(midAngle) * (arcRadius + 0.008),
+    maxZ - Math.cos(midAngle) * (arcRadius + 0.008),
+  );
+
+  // 7. Component Specific Feature Line
+  let featureAnchor;
+  if (modelId.includes('5')) {
+    // 40mm Linear Fader Stroke
+    const faderY = maxY + 0.004;
+    const faderZ = 0.015;
+    const faderHalfStroke = 0.020;
+    dimPoints.push(
+      new THREE.Vector3(-faderHalfStroke, faderY, faderZ),
+      new THREE.Vector3(faderHalfStroke, faderY, faderZ),
+      new THREE.Vector3(-faderHalfStroke, faderY, faderZ - tickL),
+      new THREE.Vector3(-faderHalfStroke, faderY, faderZ + tickL),
+      new THREE.Vector3(faderHalfStroke, faderY, faderZ - tickL),
+      new THREE.Vector3(faderHalfStroke, faderY, faderZ + tickL),
+    );
+    featureAnchor = new THREE.Vector3(0, faderY + 0.008, faderZ);
+  } else {
+    // 3.5mm Key Travel
+    const keyY = maxY;
+    const keyX = halfX * 0.55;
+    const keyZ = -halfZ * 0.45;
+    const travelStroke = 0.0035;
+    dimPoints.push(
+      new THREE.Vector3(keyX, keyY - travelStroke, keyZ),
+      new THREE.Vector3(keyX, keyY, keyZ),
+      new THREE.Vector3(keyX - tickL, keyY - travelStroke, keyZ),
+      new THREE.Vector3(keyX + tickL, keyY - travelStroke, keyZ),
+      new THREE.Vector3(keyX - tickL, keyY, keyZ),
+      new THREE.Vector3(keyX + tickL, keyY, keyZ),
+    );
+    featureAnchor = new THREE.Vector3(keyX + 0.008, keyY - travelStroke * 0.5, keyZ);
+  }
+
+  const dimsGeo = new THREE.BufferGeometry().setFromPoints(dimPoints);
+  const dimsLines = new THREE.LineSegments(dimsGeo, mainMat);
+  dimsLines.raycast = () => {};
+  linesGroup.add(dimsLines);
+
+  root.add(linesGroup);
+
+  return {
+    linesGroup,
+    anchors: {
+      width: widthAnchor,
+      depth: depthAnchor,
+      height: heightAnchor,
+      angle: angleAnchor,
+      feature: featureAnchor,
+    },
+    materials,
+  };
+}
+
+function initBlueprintGrid() {
+  if (blueprintGrid) return;
+  const gridColor = isDarkMode ? 0x06b6d4 : 0x0284c7;
+  const centerColor = isDarkMode ? 0x38bdf8 : 0x0369a1;
+  blueprintGrid = new THREE.GridHelper(0.36, 36, centerColor, gridColor);
+  blueprintGrid.position.set(0, ground.position.y + 0.0004, 0);
+  blueprintGrid.material.transparent = true;
+  blueprintGrid.material.opacity = isDarkMode ? 0.35 : 0.22;
+  blueprintGrid.material.depthWrite = false;
+  blueprintGrid.renderOrder = 3;
+  blueprintGrid.visible = false;
+  scene.add(blueprintGrid);
+}
+
+function updateBlueprintThemeColors() {
+  const lineColor = isDarkMode ? 0x06b6d4 : 0x0284c7;
+  const centerColor = isDarkMode ? 0x38bdf8 : 0x0369a1;
+
+  if (blueprintGrid) {
+    blueprintGrid.material.color.setHex(centerColor);
+    blueprintGrid.material.opacity = isDarkMode ? 0.35 : 0.22;
+  }
+
+  loadedModels.forEach((record) => {
+    (record.blueprintMaterials || []).forEach((mat, idx) => {
+      mat.color.setHex(lineColor);
+      mat.opacity = idx === 0 ? (isDarkMode ? 0.92 : 0.82) : (isDarkMode ? 0.44 : 0.32);
+    });
+  });
+}
+
+function updateBlueprintStamp(record) {
+  if (!record) return;
+  const info = MODULE_INFO_DATA[record.index] || MODULE_INFO_DATA[0];
+
+  if (stampModuleNameEl) {
+    stampModuleNameEl.textContent = `${info.title} · ${info.badge || info.detail || ''}`;
+  }
+  if (stampDimensionsEl) {
+    const w = (record.size.x * 1000).toFixed(1);
+    const d = (record.size.z * 1000).toFixed(1);
+    const h = (record.size.y * 1000).toFixed(1);
+    stampDimensionsEl.textContent = `${w} × ${d} × ${h} mm`;
+  }
+
+  if (dimFeatureValEl && dimFeatureLblEl) {
+    if (record.id.includes('5')) {
+      dimFeatureValEl.textContent = '40.0 mm';
+      dimFeatureLblEl.textContent = 'STROKE';
     } else {
-      contactShadow.scale.x = targetShadowW;
+      dimFeatureValEl.textContent = '3.5 mm';
+      dimFeatureLblEl.textContent = 'MX TRAVEL';
     }
   }
+}
+
+function setBlueprintMode(enable) {
+  isBlueprintMode = Boolean(enable);
+  initBlueprintGrid();
+
+  if (blueprintToggleBtn) {
+    blueprintToggleBtn.classList.toggle('active', isBlueprintMode);
+    blueprintToggleBtn.setAttribute('aria-pressed', isBlueprintMode ? 'true' : 'false');
+  }
+
+  if (blueprintOverlayEl) {
+    blueprintOverlayEl.classList.toggle('visible', isBlueprintMode);
+  }
+  if (blueprintStampEl) {
+    blueprintStampEl.classList.toggle('visible', isBlueprintMode);
+  }
+
+  if (blueprintGrid) {
+    blueprintGrid.visible = isBlueprintMode;
+  }
+
+  loadedModels.forEach((record) => {
+    if (record.blueprintLines) {
+      record.blueprintLines.visible = isBlueprintMode && record.id === currentModelId;
+    }
+  });
+
+  const currentRecord = loadedModels.get(currentModelId);
+  if (currentRecord) {
+    updateBlueprintStamp(currentRecord);
+    updateBlueprintPositions();
+  }
+}
+
+function updateBlueprintPositions() {
+  if (!isBlueprintMode || !blueprintOverlayEl) return;
+  const record = loadedModels.get(currentModelId);
+  if (!record || !record.blueprintAnchors) return;
+
+  const anchors = record.blueprintAnchors;
+  const matrix = record.root.matrixWorld;
+  const rect = renderer.domElement.getBoundingClientRect();
+
+  const updateBadge = (el, localAnchor) => {
+    if (!el || !localAnchor) return;
+    _blueprintWorldVec.copy(localAnchor).applyMatrix4(matrix);
+    _blueprintWorldVec.project(camera);
+
+    const isBehind = _blueprintWorldVec.z > 1.0;
+    const sx = rect.left + (_blueprintWorldVec.x * 0.5 + 0.5) * rect.width;
+    const sy = rect.top + (-_blueprintWorldVec.y * 0.5 + 0.5) * rect.height;
+
+    if (isBehind || sx < -80 || sx > rect.width + 80 || sy < -80 || sy > rect.height + 80) {
+      el.style.opacity = '0';
+      return;
+    }
+
+    el.style.opacity = '1';
+    el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`;
+  };
+
+  updateBadge(dimWidthEl, anchors.width);
+  updateBadge(dimDepthEl, anchors.depth);
+  updateBadge(dimHeightEl, anchors.height);
+  updateBadge(dimAngleEl, anchors.angle);
+  updateBadge(dimFeatureEl, anchors.feature);
 }
 
 function activateModelRecord(record, direction = 0, duration = 0) {
@@ -1922,6 +2310,12 @@ function activateModelRecord(record, direction = 0, duration = 0) {
   setupDebugHelpers(record.maxDim);
   syncUrlHash();
   updateInfoPaneContent(record.index, direction, duration);
+  updateBlueprintStamp(record);
+  loadedModels.forEach((rec) => {
+    if (rec.blueprintLines) {
+      rec.blueprintLines.visible = isBlueprintMode && rec.id === record.id;
+    }
+  });
 }
 
 function computeArcMetrics(maxDim) {
@@ -1964,6 +2358,11 @@ function applyArcTransform(holder, u, metrics) {
 function snapRecordToAssembled(record) {
   if (!record?.explodeGroups) return;
   record.isExploded = false;
+  record.explodeProgress = 0;
+  if (record.id === currentModelId) {
+    updateExplodeButtonUI(record);
+    updateExplodeScrubberUI(0);
+  }
   Object.values(record.explodeGroups).forEach((group) => {
     gsap.killTweensOf(group.position);
     group.position.set(0, 0, 0);
@@ -1991,7 +2390,7 @@ async function loadModel(modelId, direction = 0) {
   cancelAllGestures();
 
   const previousRecord = loadedModels.get(currentModelId);
-  const wasExploded = Boolean(previousRecord?.isExploded);
+  const wasExploded = Boolean(previousRecord?.isExploded || (previousRecord?.explodeProgress || 0) > 0.05);
 
   if (wasExploded) {
     // 1. Immediately hide callout HUD to prevent frozen floating labels
@@ -2010,6 +2409,7 @@ async function loadModel(modelId, direction = 0) {
     preExplodeCameraState = null;
 
     previousRecord.isExploded = false;
+    previousRecord.explodeProgress = 0;
     updateExplodeButtonUI(previousRecord);
 
     gsap.killTweensOf(camera.position);
@@ -4102,7 +4502,8 @@ if (explodeToggleBtn) {
   explodeToggleBtn.addEventListener('click', () => {
     const record = loadedModels.get(currentModelId);
     if (!record?.explodeGroups) return;
-    setRecordExploded(record, !record.isExploded, true);
+    const isCurrentlyExploded = (record.explodeProgress || 0) > 0.05;
+    setRecordExploded(record, !isCurrentlyExploded, true);
   });
 }
 if (nextModelBtn) {
@@ -4131,6 +4532,60 @@ if (highlightToggleBtn) {
     playUiClickSound('toggle', !highlightsEnabled);
     setHighlightsEnabled(!highlightsEnabled);
   });
+}
+
+if (blueprintToggleBtn) {
+  blueprintToggleBtn.addEventListener('click', () => {
+    triggerHaptic(6);
+    playUiClickSound('toggle', !isBlueprintMode);
+    setBlueprintMode(!isBlueprintMode);
+  });
+}
+
+if (explodeSliderEl) {
+  explodeSliderEl.addEventListener('input', () => {
+    const record = loadedModels.get(currentModelId);
+    if (!record?.explodeGroups) return;
+    if (activeExplodeTween) {
+      activeExplodeTween.kill();
+      activeExplodeTween = null;
+    }
+    const val = Number(explodeSliderEl.value) / 100;
+    applyRecordExplodeProgress(record, val);
+  });
+
+  explodeSliderEl.addEventListener('change', () => {
+    const record = loadedModels.get(currentModelId);
+    if (!record?.explodeGroups) return;
+    syncUrlHash();
+  });
+}
+
+scrubberStepBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const targetProgress = Number(btn.dataset.preset);
+    const record = loadedModels.get(currentModelId);
+    if (!record?.explodeGroups) return;
+    triggerHaptic(5);
+    animateExplodeTo(record, targetProgress, 0.65);
+  });
+});
+
+if (explodeScrubberEl) {
+  explodeScrubberEl.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const record = loadedModels.get(currentModelId);
+    if (!record?.explodeGroups) return;
+    if (activeExplodeTween) {
+      activeExplodeTween.kill();
+      activeExplodeTween = null;
+    }
+    const delta = (e.deltaY || e.deltaX) * 0.0016;
+    const current = record.explodeProgress ?? 1;
+    const nextVal = THREE.MathUtils.clamp(current - delta, 0, 1);
+    applyRecordExplodeProgress(record, nextVal);
+  }, { passive: false });
 }
 
 if (infoToggleBtn) {
@@ -4203,6 +4658,24 @@ window.addEventListener('keydown', (event) => {
     const nextView = views[(curIdx + 1) % views.length];
     playUiClickSound('toggle', true);
     setCameraPreset(nextView, true);
+  } else if (event.key === 'b' || event.key === 'B') {
+    triggerHaptic(6);
+    playUiClickSound('toggle', !isBlueprintMode);
+    setBlueprintMode(!isBlueprintMode);
+  } else if (event.key === 'e' || event.key === 'E') {
+    const record = loadedModels.get(currentModelId);
+    if (record?.explodeGroups) {
+      triggerHaptic(6);
+      const isCurrentlyExploded = (record.explodeProgress || 0) > 0.05;
+      setRecordExploded(record, !isCurrentlyExploded, true);
+    }
+  } else if ((event.key === '[' || event.key === ']') && (loadedModels.get(currentModelId)?.explodeProgress || 0) > 0.005) {
+    const record = loadedModels.get(currentModelId);
+    if (record?.explodeGroups) {
+      const step = event.key === ']' ? 0.05 : -0.05;
+      const nextProgress = THREE.MathUtils.clamp((record.explodeProgress || 0) + step, 0, 1);
+      applyRecordExplodeProgress(record, nextProgress);
+    }
   }
 });
 
@@ -4277,6 +4750,7 @@ function animate(timeMs) {
   controls.update();
   renderer.render(scene, camera);
   updateLayerCalloutsPositions();
+  updateBlueprintPositions();
 }
 
 renderer.setAnimationLoop(animate);
