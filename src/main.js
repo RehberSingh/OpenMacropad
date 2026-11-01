@@ -221,7 +221,39 @@ contactShadow.position.y = -0.0598;
 contactShadow.renderOrder = 1;
 scene.add(contactShadow);
 
+let currentModel = null;
+let currentModelId = null;
+let currentModelIndex = 0;
+let modelData = null;
+let hasFramedOnce = false;
+let activeTransitionTween = null;
+const loadedModels = new Map();
+
+let isBlueprintMode = false;
+let blueprintGrid = null;
+const _blueprintWorldVec = new THREE.Vector3();
+
 let isDarkMode = false;
+
+function updateBlueprintThemeColors() {
+  const lineColor = isDarkMode ? 0x06b6d4 : 0x0284c7;
+  const centerColor = isDarkMode ? 0x38bdf8 : 0x0369a1;
+
+  if (blueprintGrid && blueprintGrid.material) {
+    blueprintGrid.material.color.setHex(centerColor);
+    blueprintGrid.material.opacity = isDarkMode ? 0.35 : 0.22;
+  }
+
+  if (loadedModels && loadedModels.size > 0) {
+    loadedModels.forEach((record) => {
+      (record.blueprintMaterials || []).forEach((mat, idx) => {
+        if (!mat || !mat.color) return;
+        mat.color.setHex(lineColor);
+        mat.opacity = idx === 0 ? (isDarkMode ? 0.92 : 0.82) : (isDarkMode ? 0.44 : 0.32);
+      });
+    });
+  }
+}
 
 function applyStudioTheme(dark, animate = true) {
   isDarkMode = Boolean(dark);
@@ -717,13 +749,6 @@ const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
 let loader = null;
-let currentModel = null;
-let currentModelId = null;
-let currentModelIndex = 0;
-let modelData = null;
-let hasFramedOnce = false;
-let activeTransitionTween = null;
-const loadedModels = new Map();
 
 let interactiveMeshes = [];
 const meshMeta = new WeakMap();
@@ -1970,10 +1995,6 @@ function setRecordExploded(record, exploded, animate = true) {
 // Architectural Blueprint & Dimensions Engine
 // ---------------------------------------------------------------------------
 
-let isBlueprintMode = false;
-let blueprintGrid = null;
-const _blueprintWorldVec = new THREE.Vector3();
-
 function buildBlueprint3DLines(root, size, modelId) {
   const linesGroup = new THREE.Group();
   linesGroup.name = `BlueprintLines_${modelId}`;
@@ -2174,23 +2195,6 @@ function initBlueprintGrid() {
   blueprintGrid.renderOrder = 3;
   blueprintGrid.visible = false;
   scene.add(blueprintGrid);
-}
-
-function updateBlueprintThemeColors() {
-  const lineColor = isDarkMode ? 0x06b6d4 : 0x0284c7;
-  const centerColor = isDarkMode ? 0x38bdf8 : 0x0369a1;
-
-  if (blueprintGrid) {
-    blueprintGrid.material.color.setHex(centerColor);
-    blueprintGrid.material.opacity = isDarkMode ? 0.35 : 0.22;
-  }
-
-  loadedModels.forEach((record) => {
-    (record.blueprintMaterials || []).forEach((mat, idx) => {
-      mat.color.setHex(lineColor);
-      mat.opacity = idx === 0 ? (isDarkMode ? 0.92 : 0.82) : (isDarkMode ? 0.44 : 0.32);
-    });
-  });
 }
 
 function updateBlueprintStamp(record) {
