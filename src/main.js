@@ -634,18 +634,18 @@ function applyInfoPaneData(index) {
             <div class="info-download-info">
               <div class="info-download-title-row">
                 <span class="info-download-title">${dl.title}</span>
-                <span class="info-download-tag">${dl.badge} · ${dl.size}</span>
+                <span class="info-download-tag">${dl.badge}</span>
               </div>
               <p class="info-download-desc">${dl.description}</p>
             </div>
-            <a class="info-download-btn" href="${cleanBase}${dl.url}" download aria-label="Download ${dl.title}">
+            <button class="info-download-btn disabled" type="button" aria-label="Download files coming soon" style="opacity: 0.65; cursor: default;" onclick="event.preventDefault();">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
               </svg>
-              <span>${dl.format || 'ZIP'}</span>
-            </a>
+              <span>${dl.format || 'STL'}</span>
+            </button>
           </div>`,
         )
         .join('');
