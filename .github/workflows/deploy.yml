@@ -3,6 +3,9 @@ name: Deploy OpenMacropad to Cloudflare Pages
 on:
   push:
     branches: [ main ]
+    paths:
+      - 'website/**'
+      - '.github/workflows/deploy.yml'
   workflow_dispatch:
 
 jobs:

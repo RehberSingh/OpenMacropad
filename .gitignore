@@ -7,13 +7,35 @@
 ehthumbs.db
 Thumbs.db
 
-# Node.js & Build Outputs
+# Node.js & Web Build Outputs
 node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 website/dist/
 dist/
+
+# Firmware & Embedded Build Artifacts (RP2040 / STM32 / C / C++)
+build/
+cmake-build-*/
+.pio/
+bin/
+obj/
+*.o
+*.obj
+*.d
+*.map
+*.lst
+*.elf
+*.hex
+*.axf
+*.srec
+*.emSession
+*.emProject.bak
+compile_commands.json
+.clangd/
+.cproject
+.project
 
 # Private / Developer Tooling & Pipeline
 website/pipeline/
@@ -41,11 +63,14 @@ _autosave-*
 *.swo
 *~
 
-# Python bytecode & cache
+# Python bytecode & virtual environments
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
+.venv/
+venv/
+env/
 
 # Environment & local config
 .env

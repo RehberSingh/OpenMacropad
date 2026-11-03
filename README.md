@@ -11,5 +11,6 @@ A modular, magnetic-docking macropad system featuring interchangeable decks (cli
 ## Repository Layout
 
 - **[`website/`](./website/)**: Interactive Three.js/WebGL 3D visualizer and customizer application.
+- **[`firmware/`](./firmware/)**: Embedded firmware source code for the microcontrollers and inter-module bus.
 - **[`models/`](./models/)**: Enclosure designs, 3D printable STLs, and CAD solid models organized per module (`module-01` to `module-04`).
 - **[`pcb/`](./pcb/)**: Single hardware PCB design files organized per module (`module-01` to `module-04` and `main-controller`).
