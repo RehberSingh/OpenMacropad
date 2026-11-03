@@ -1,8 +1,12 @@
 # Modular Macropad System
 
-Rehber Singh Basra and Manuel Angelo Bracero
+**Rehber Singh Basra & Manuel Angelo Bracero**
 
 A modular, magnetic-docking macropad system featuring interchangeable decks (clicky keys, rotary encoders, analog potentiometers, and studio slide faders) with an interactive 3D WebGL preview and customizer.
+
+🌐 **Live 3D Customizer & Interactive Viewer**: **[https://openmacropad.pages.dev](https://openmacropad.pages.dev)**
+
+---
 
 ## Repository Layout
 
