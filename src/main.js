@@ -29,6 +29,20 @@ const moduleDotBtns = Array.from(document.querySelectorAll('.module-dot'));
 const cameraPresetBtns = Array.from(document.querySelectorAll('.preset-btn'));
 const themeToggleBtn = document.getElementById('theme-toggle');
 const highlightToggleBtn = document.getElementById('highlight-toggle');
+const colorToggleBtn = document.getElementById('color-toggle');
+const colorPanelEl = document.getElementById('color-panel');
+const colorCloseBtn = document.getElementById('color-close-btn');
+const colorPartBtns = Array.from(document.querySelectorAll('.color-part-btn'));
+const colorLinkBtn = document.getElementById('color-link-btn');
+const colorActivePreviewEl = document.getElementById('color-active-preview');
+const colorActiveNameEl = document.getElementById('color-active-name');
+const colorActiveHexEl = document.getElementById('color-active-hex');
+const colorActiveTargetEl = document.getElementById('color-active-target');
+const dotFaceplateEl = document.getElementById('dot-faceplate');
+const dotBaseCaseEl = document.getElementById('dot-baseCase');
+const colorSwapBtn = document.getElementById('color-swap-btn');
+const colorResetBtn = document.getElementById('color-reset-btn');
+const colorSwatchesGrid = document.getElementById('color-swatches-grid');
 const infoToggleBtn = document.getElementById('info-toggle');
 const explodeScrubberEl = document.getElementById('explode-scrubber');
 const explodeFillEl = document.getElementById('explode-fill');
@@ -925,6 +939,229 @@ function centerModel(root) {
 }
 
 // ---------------------------------------------------------------------------
+// Bambu Lab PLA Matte Filament Colors
+// ---------------------------------------------------------------------------
+
+export const BAMBU_PLA_MATTE_COLORS = [
+  { name: 'Ivory White', hex: '#FFFFFF', dark: false },
+  { name: 'Bone White', hex: '#CBC6B8', dark: false },
+  { name: 'Desert Tan', hex: '#E8DBB7', dark: false },
+  { name: 'Latte Brown', hex: '#D3B7A7', dark: false },
+  { name: 'Caramel', hex: '#AE835B', dark: true },
+  { name: 'Terracotta', hex: '#B15533', dark: true },
+  { name: 'Dark Brown', hex: '#7D6556', dark: true },
+  { name: 'Dark Chocolate', hex: '#4D3324', dark: true },
+  { name: 'Lilac Purple', hex: '#AE96D4', dark: true },
+  { name: 'Sakura Pink', hex: '#E8AFCF', dark: false },
+  { name: 'Mandarin Orange', hex: '#F99963', dark: false },
+  { name: 'Lemon Yellow', hex: '#F7D959', dark: false },
+  { name: 'Plum', hex: '#950051', dark: true },
+  { name: 'Scarlet Red', hex: '#DE4343', dark: true },
+  { name: 'Dark Red', hex: '#BB3D43', dark: true },
+  { name: 'Dark Green', hex: '#68724D', dark: true },
+  { name: 'Grass Green', hex: '#61C680', dark: false },
+  { name: 'Apple Green', hex: '#C2E189', dark: false },
+  { name: 'Ice Blue', hex: '#A3D8E1', dark: false },
+  { name: 'Sky Blue', hex: '#56B7E6', dark: false },
+  { name: 'Marine Blue', hex: '#0078BF', dark: true },
+  { name: 'Dark Blue', hex: '#042F56', dark: true },
+  { name: 'Ash Gray', hex: '#9B9EA0', dark: false },
+  { name: 'Nardo Gray', hex: '#757575', dark: true },
+  { name: 'Charcoal', hex: '#000000', dark: true },
+];
+
+const FILAMENT_STORAGE_KEY = 'macropad_custom_filament_v1';
+function loadSavedFilamentColors() {
+  try {
+    const raw = localStorage.getItem(FILAMENT_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed.faceplate && parsed.baseCase) return parsed;
+    }
+  } catch (_) {}
+  return {
+    faceplate: 'Ivory White',
+    baseCase: 'Ivory White',
+  };
+}
+
+let customFilamentColors = loadSavedFilamentColors();
+let activeColorPart = 'faceplate';
+let isColorLinked = false;
+let isColorPanelOpen = false;
+
+function getColorByName(name) {
+  return (
+    BAMBU_PLA_MATTE_COLORS.find((c) => c.name === name) ||
+    BAMBU_PLA_MATTE_COLORS[0]
+  );
+}
+
+function updateColorCustomizerUI() {
+  const currentFaceplateColor = getColorByName(customFilamentColors.faceplate);
+  const currentBaseCaseColor = getColorByName(customFilamentColors.baseCase);
+  const activeColor =
+    activeColorPart === 'faceplate'
+      ? currentFaceplateColor
+      : currentBaseCaseColor;
+
+  if (dotFaceplateEl) dotFaceplateEl.style.backgroundColor = currentFaceplateColor.hex;
+  if (dotBaseCaseEl) dotBaseCaseEl.style.backgroundColor = currentBaseCaseColor.hex;
+
+  colorPartBtns.forEach((btn) => {
+    const isActive = btn.dataset.part === activeColorPart;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+  });
+
+  if (colorLinkBtn) {
+    colorLinkBtn.classList.toggle('active', isColorLinked);
+    colorLinkBtn.setAttribute('aria-pressed', isColorLinked ? 'true' : 'false');
+  }
+
+  if (colorActivePreviewEl) colorActivePreviewEl.style.backgroundColor = activeColor.hex;
+  if (colorActiveNameEl) colorActiveNameEl.textContent = activeColor.name;
+  if (colorActiveHexEl) colorActiveHexEl.textContent = activeColor.hex;
+  if (colorActiveTargetEl) {
+    colorActiveTargetEl.textContent = isColorLinked
+      ? 'Linked (Both)'
+      : activeColorPart === 'faceplate'
+        ? 'Faceplate'
+        : 'Base Case';
+  }
+
+  const swatches = colorSwatchesGrid?.querySelectorAll('.color-swatch-item');
+  if (swatches) {
+    swatches.forEach((swatch) => {
+      const isSelected = swatch.dataset.colorName === activeColor.name;
+      swatch.classList.toggle('active', isSelected);
+      swatch.setAttribute('aria-checked', isSelected ? 'true' : 'false');
+    });
+  }
+}
+
+function setColorPanelOpen(open) {
+  isColorPanelOpen = open;
+  if (colorPanelEl) {
+    colorPanelEl.classList.toggle('open', open);
+    colorPanelEl.setAttribute('aria-hidden', open ? 'false' : 'true');
+  }
+  if (colorToggleBtn) {
+    colorToggleBtn.classList.toggle('active', open);
+    colorToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  if (open && infoPaneOpen) {
+    setInfoPaneOpen(false);
+  }
+}
+
+function applyFilamentColor(partKey, colorName, animate = true) {
+  const colorObj = getColorByName(colorName);
+  customFilamentColors[partKey] = colorObj.name;
+
+  try {
+    localStorage.setItem(
+      FILAMENT_STORAGE_KEY,
+      JSON.stringify(customFilamentColors),
+    );
+  } catch (_) {}
+
+  const targetColor = new THREE.Color(colorObj.hex);
+  const creaseColor = targetColor.clone().multiplyScalar(0.72);
+
+  loadedModels.forEach((record) => {
+    const entries = record.layerEntries?.[partKey];
+    if (entries) {
+      entries.forEach(({ mesh, materials }) => {
+        materials.forEach((mat) => {
+          if (!mat || !mat.isMeshStandardMaterial) return;
+          if (animate) {
+            gsap.to(mat.color, {
+              r: targetColor.r,
+              g: targetColor.g,
+              b: targetColor.b,
+              duration: 0.35,
+              ease: 'power2.out',
+            });
+          } else {
+            mat.color.copy(targetColor);
+          }
+        });
+
+        if (mesh.__edgeMaterial) {
+          if (animate) {
+            gsap.to(mesh.__edgeMaterial.color, {
+              r: creaseColor.r,
+              g: creaseColor.g,
+              b: creaseColor.b,
+              duration: 0.35,
+              ease: 'power2.out',
+            });
+          } else {
+            mesh.__edgeMaterial.color.copy(creaseColor);
+          }
+        }
+      });
+    }
+
+    if (partKey === 'faceplate' && record.indicatorMaterials) {
+      record.indicatorMaterials.forEach((mat) => {
+        if (animate) {
+          gsap.to(mat.color, {
+            r: targetColor.r,
+            g: targetColor.g,
+            b: targetColor.b,
+            duration: 0.35,
+            ease: 'power2.out',
+          });
+        } else {
+          mat.color.copy(targetColor);
+        }
+      });
+    }
+  });
+
+  updateColorCustomizerUI();
+}
+
+function initColorSwatches() {
+  if (!colorSwatchesGrid) return;
+  colorSwatchesGrid.innerHTML = '';
+
+  BAMBU_PLA_MATTE_COLORS.forEach((color) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'color-swatch-item';
+    btn.dataset.colorName = color.name;
+    btn.dataset.hex = color.hex;
+    btn.dataset.tooltip = `${color.name} (${color.hex})`;
+    btn.setAttribute('aria-label', `${color.name}: ${color.hex}`);
+    btn.style.backgroundColor = color.hex;
+
+    btn.innerHTML = `
+      <svg class="swatch-check" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="${
+        color.dark ? '#ffffff' : '#18181b'
+      }" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="20 6 9 17 4 12" />
+      </svg>
+    `;
+
+    btn.addEventListener('click', () => {
+      triggerHaptic(5);
+      playUiClickSound('toggle', true);
+      if (isColorLinked) {
+        applyFilamentColor('faceplate', color.name, true);
+        applyFilamentColor('baseCase', color.name, true);
+      } else {
+        applyFilamentColor(activeColorPart, color.name, true);
+      }
+    });
+
+    colorSwatchesGrid.appendChild(btn);
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Model lifecycle
 // ---------------------------------------------------------------------------
 
@@ -1042,8 +1279,9 @@ function buildInteractiveParts(root, data, faceplateMaterial = null) {
   // Add a short radial index line on the top face of each encoder/pot knob
   // extending from near the outer edge toward (but not reaching) the center,
   // using the exact same matte ivory material as the faceplate.
+  let indicatorMaterial = null;
   if (indicatorNodes.length) {
-    const indicatorMaterial = faceplateMaterial
+    indicatorMaterial = faceplateMaterial
       ? faceplateMaterial.clone()
       : new THREE.MeshStandardMaterial({
           color: new THREE.Color(0.84, 0.81, 0.75),
@@ -1113,6 +1351,7 @@ function buildInteractiveParts(root, data, faceplateMaterial = null) {
   return {
     interactiveMeshes: modelInteractiveMeshes,
     interactiveNodes: modelInteractiveNodes,
+    indicatorMaterials: indicatorMaterial ? [indicatorMaterial] : [],
   };
 }
 
@@ -1199,19 +1438,20 @@ function prepareModelRecord(modelId, index, holder, root, data) {
     });
   });
 
-  // Add subtle architectural seam/crease definition to the matte ivory case
+  // Add subtle architectural seam/crease definition to the matte case
   if (caseMeshes.length) {
-    const caseEdgeMaterial = new THREE.LineBasicMaterial({
-      color: 0x827b6e,
-      transparent: true,
-      opacity: 0.42,
-      depthWrite: false,
-    });
     caseMeshes.forEach((mesh) => {
+      const edgeMat = new THREE.LineBasicMaterial({
+        color: 0x827b6e,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+      });
       const edgesGeo = new THREE.EdgesGeometry(mesh.geometry, 26);
-      const lines = new THREE.LineSegments(edgesGeo, caseEdgeMaterial);
+      const lines = new THREE.LineSegments(edgesGeo, edgeMat);
       lines.raycast = () => {};
       mesh.add(lines);
+      mesh.__edgeMaterial = edgeMat;
     });
   }
 
@@ -1334,6 +1574,7 @@ function prepareModelRecord(modelId, index, holder, root, data) {
     explodeGroups,
     layerEntries: recordLayerEntries,
     stemEntries,
+    indicatorMaterials: interactive.indicatorMaterials || [],
     isExploded: false,
     explodeProgress: 0,
   };
@@ -1444,6 +1685,9 @@ async function preloadAllModels() {
     record.holder.position.set(0, 0, 0);
     record.holder.rotation.set(0, 0, 0);
   });
+
+  applyFilamentColor('faceplate', customFilamentColors.faceplate, false);
+  applyFilamentColor('baseCase', customFilamentColors.baseCase, false);
 
   activateModelRecord(initialRecord);
   if (initialExploded && initialRecord.explodeGroups) {
@@ -4334,6 +4578,74 @@ cameraPresetBtns.forEach((btn) => {
   });
 });
 
+if (colorToggleBtn) {
+  colorToggleBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerHaptic(5);
+    playUiClickSound('toggle', !isColorPanelOpen);
+    setColorPanelOpen(!isColorPanelOpen);
+  });
+}
+
+if (colorCloseBtn) {
+  colorCloseBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerHaptic(5);
+    playUiClickSound('drawer', false);
+    setColorPanelOpen(false);
+  });
+}
+
+colorPartBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    triggerHaptic(4);
+    playUiClickSound('toggle', true);
+    activeColorPart = btn.dataset.part;
+    updateColorCustomizerUI();
+  });
+});
+
+if (colorLinkBtn) {
+  colorLinkBtn.addEventListener('click', () => {
+    triggerHaptic(6);
+    playUiClickSound('toggle', true);
+    isColorLinked = !isColorLinked;
+    if (isColorLinked) {
+      applyFilamentColor('baseCase', customFilamentColors.faceplate, true);
+    }
+    updateColorCustomizerUI();
+  });
+}
+
+if (colorSwapBtn) {
+  colorSwapBtn.addEventListener('click', () => {
+    triggerHaptic(5);
+    playUiClickSound('toggle', true);
+    const temp = customFilamentColors.faceplate;
+    applyFilamentColor('faceplate', customFilamentColors.baseCase, true);
+    applyFilamentColor('baseCase', temp, true);
+  });
+}
+
+if (colorResetBtn) {
+  colorResetBtn.addEventListener('click', () => {
+    triggerHaptic(5);
+    playUiClickSound('toggle', true);
+    applyFilamentColor('faceplate', 'Ivory White', true);
+    applyFilamentColor('baseCase', 'Ivory White', true);
+  });
+}
+
+document.addEventListener('click', (e) => {
+  if (
+    isColorPanelOpen &&
+    !e.target.closest('#color-panel') &&
+    !e.target.closest('#color-toggle')
+  ) {
+    setColorPanelOpen(false);
+  }
+});
+
 controls.addEventListener('start', () => {
   if (currentCameraPreset !== 'custom') {
     updateCameraPresetUI('custom');
@@ -4356,14 +4668,25 @@ window.addEventListener('keydown', (event) => {
     triggerHaptic(6);
     playUiClickSound('toggle', !highlightsEnabled);
     setHighlightsEnabled(!highlightsEnabled);
+  } else if (event.key === 'c' || event.key === 'C') {
+    triggerHaptic(5);
+    playUiClickSound('toggle', !isColorPanelOpen);
+    setColorPanelOpen(!isColorPanelOpen);
   } else if (event.key === 'i' || event.key === 'I') {
     triggerHaptic(6);
     playUiClickSound('drawer', !infoPaneOpen);
     setInfoPaneOpen(!infoPaneOpen);
-  } else if (event.key === 'Escape' && infoPaneOpen) {
-    triggerHaptic(5);
-    playUiClickSound('drawer', false);
-    setInfoPaneOpen(false);
+  } else if (event.key === 'Escape') {
+    if (isColorPanelOpen) {
+      triggerHaptic(5);
+      setColorPanelOpen(false);
+      return;
+    }
+    if (infoPaneOpen) {
+      triggerHaptic(5);
+      playUiClickSound('drawer', false);
+      setInfoPaneOpen(false);
+    }
   } else if (event.key === 'v' || event.key === 'V') {
     const views = ['hero', 'top', 'side'];
     const curIdx = views.indexOf(currentCameraPreset);
@@ -4479,6 +4802,9 @@ async function init() {
 
   loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
+
+  initColorSwatches();
+  updateColorCustomizerUI();
 
   try {
     await preloadAllModels();
