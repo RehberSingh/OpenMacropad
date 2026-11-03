@@ -790,6 +790,102 @@
       background: rgba(255, 255, 255, 0.08);
     }
 
+    /* Module Selector Bar (Different Colors for Different Modules) */
+    .color-module-selector {
+      display: flex;
+      align-items: stretch;
+      gap: 5px;
+      padding: 3px;
+      background: rgba(0, 0, 0, 0.035);
+      border: 1px solid var(--panel-border);
+      border-radius: 11px;
+      margin-bottom: 9px;
+    }
+
+    [data-theme="dark"] .color-module-selector {
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .color-module-tabs {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      flex: 1;
+    }
+
+    .color-module-tab {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      opacity: 0.62;
+      font-size: 10.5px;
+      font-weight: 580;
+      padding: 5px 0;
+      border-radius: 8px;
+      cursor: pointer;
+      flex: 1;
+      text-align: center;
+      transition:
+        background-color 140ms ease,
+        color 140ms ease,
+        opacity 140ms ease,
+        border-color 140ms ease,
+        box-shadow 140ms ease;
+    }
+
+    .color-module-tab:hover {
+      opacity: 0.9;
+    }
+
+    .color-module-tab.active {
+      background: var(--panel);
+      color: var(--text);
+      opacity: 1;
+      font-weight: 650;
+      box-shadow:
+        0 2px 6px rgba(0, 0, 0, 0.06),
+        0 1px 2px rgba(0, 0, 0, 0.04);
+      border-color: var(--panel-border);
+    }
+
+    .color-sync-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      opacity: 0.45;
+      width: 27px;
+      height: 27px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      transition:
+        opacity 140ms ease,
+        background-color 140ms ease,
+        color 140ms ease,
+        border-color 140ms ease;
+    }
+
+    .color-sync-btn:hover {
+      opacity: 0.85;
+      background: rgba(24, 24, 27, 0.06);
+    }
+
+    [data-theme="dark"] .color-sync-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .color-sync-btn.active {
+      opacity: 1;
+      background: var(--text);
+      color: var(--bg-center);
+    }
+
     /* Target Part Selector (Faceplate / Base Case / Knobs / Faders / Link) */
     .color-part-selector {
       display: flex;
@@ -855,6 +951,13 @@
         0 2px 8px rgba(0, 0, 0, 0.06),
         0 1px 2px rgba(0, 0, 0, 0.04);
       border-color: var(--panel-border);
+    }
+
+    .color-part-btn:disabled,
+    .color-part-btn.disabled {
+      opacity: 0.28 !important;
+      cursor: not-allowed;
+      pointer-events: none;
     }
 
     .part-swatch-dot {
@@ -1899,7 +2002,7 @@
       }
     }
   </style>
-  <script type="module" crossorigin src="/assets/index-Ce4FB3hL.js"></script>
+  <script type="module" crossorigin src="/assets/index-D3d9PcxP.js"></script>
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -1963,6 +2066,22 @@
         </button>
       </div>
 
+      <div class="color-module-selector" role="tablist" aria-label="Select module to customize">
+        <div class="color-module-tabs">
+          <button type="button" class="color-module-tab active" data-module="0" role="tab" aria-selected="true" title="Customize Module 1 (16-Key Matrix)">Mod 1</button>
+          <button type="button" class="color-module-tab" data-module="1" role="tab" aria-selected="false" title="Customize Module 2 (12-Key + 4 Encoders)">Mod 2</button>
+          <button type="button" class="color-module-tab" data-module="2" role="tab" aria-selected="false" title="Customize Module 3 (12-Key + 4 Pots)">Mod 3</button>
+          <button type="button" class="color-module-tab" data-module="3" role="tab" aria-selected="false" title="Customize Module 4 (Studio Mixer)">Mod 4</button>
+        </div>
+        <button type="button" class="color-sync-btn" id="color-sync-btn" title="Sync colors across all modules" aria-pressed="false" aria-label="Sync all modules">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="2" width="13" height="13" rx="2" ry="2" />
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" opacity="0.4" />
+            <path d="M9 22h11a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-1" />
+          </svg>
+        </button>
+      </div>
+
       <div class="color-part-selector" role="tablist" aria-label="Select component to customize">
         <div class="color-part-grid">
           <button type="button" class="color-part-btn active" data-part="faceplate" role="tab" aria-selected="true" id="tab-faceplate">
@@ -2020,7 +2139,7 @@
       <div class="color-swatches-grid" id="color-swatches-grid" role="radiogroup" aria-label="Bambu PLA Matte Filament Swatches"></div>
 
       <div class="color-panel-footer">
-        <button type="button" class="color-action-btn" id="color-swap-btn" title="Swap Faceplate and Base Case colors">
+        <button type="button" class="color-action-btn" id="color-swap-btn" title="Swap component colors">
           <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="7 10 12 15 17 10" />
             <line x1="12" y1="15" x2="12" y2="3" />
@@ -2029,12 +2148,19 @@
           </svg>
           <span>Swap</span>
         </button>
-        <button type="button" class="color-action-btn" id="color-reset-btn" title="Reset all components to factory defaults">
+        <button type="button" class="color-action-btn" id="color-apply-all-btn" title="Apply this module's colors to all other modules">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="8" y="8" width="12" height="12" rx="2" />
+            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+          </svg>
+          <span>Apply to All</span>
+        </button>
+        <button type="button" class="color-action-btn" id="color-reset-btn" title="Reset to factory defaults">
           <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
             <path d="M3 3v5h5" />
           </svg>
-          <span>Reset Default</span>
+          <span>Reset</span>
         </button>
       </div>
     </div>

@@ -43,7 +43,10 @@ const dotBaseCaseEl = document.getElementById('dot-baseCase');
 const dotKnobsEl = document.getElementById('dot-knobs');
 const dotFadersEl = document.getElementById('dot-faders');
 const colorSwapBtn = document.getElementById('color-swap-btn');
+const colorApplyAllBtn = document.getElementById('color-apply-all-btn');
 const colorResetBtn = document.getElementById('color-reset-btn');
+const colorModuleTabs = Array.from(document.querySelectorAll('.color-module-tab'));
+const colorSyncBtn = document.getElementById('color-sync-btn');
 const colorDefaultChipBtn = document.getElementById('color-default-chip');
 const chipSwatchEl = document.getElementById('chip-swatch');
 const chipTitleEl = document.getElementById('chip-title');
@@ -987,31 +990,61 @@ export const RESIN_BLACK_COLOR = {
   isResin: true,
 };
 
-const FILAMENT_STORAGE_KEY = 'macropad_custom_filament_v3';
+export const DEFAULT_FILAMENT_COLORS = {
+  faceplate: 'Ivory White',
+  baseCase: 'Ivory White',
+  knobs: 'Resin Black',
+  faders: 'Resin Black',
+};
+
+const FILAMENT_STORAGE_KEY = 'macropad_custom_filament_v4';
 function loadSavedFilamentColors() {
+  const createFreshMap = () => ({
+    0: { ...DEFAULT_FILAMENT_COLORS },
+    1: { ...DEFAULT_FILAMENT_COLORS },
+    2: { ...DEFAULT_FILAMENT_COLORS },
+    3: { ...DEFAULT_FILAMENT_COLORS },
+  });
+
   try {
     const raw = localStorage.getItem(FILAMENT_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      return {
-        faceplate: parsed.faceplate || 'Ivory White',
-        baseCase: parsed.baseCase || 'Ivory White',
-        knobs: parsed.knobs || 'Resin Black',
-        faders: parsed.faders || 'Resin Black',
-      };
+      if (parsed && typeof parsed === 'object') {
+        const map = createFreshMap();
+        if (parsed[0] || parsed['0']) {
+          for (let i = 0; i < 4; i++) {
+            if (parsed[i]) {
+              map[i] = {
+                faceplate: parsed[i].faceplate || 'Ivory White',
+                baseCase: parsed[i].baseCase || 'Ivory White',
+                knobs: parsed[i].knobs || 'Resin Black',
+                faders: parsed[i].faders || 'Resin Black',
+              };
+            }
+          }
+          return map;
+        } else if (parsed.faceplate) {
+          for (let i = 0; i < 4; i++) {
+            map[i] = {
+              faceplate: parsed.faceplate || 'Ivory White',
+              baseCase: parsed.baseCase || 'Ivory White',
+              knobs: parsed.knobs || 'Resin Black',
+              faders: parsed.faders || 'Resin Black',
+            };
+          }
+          return map;
+        }
+      }
     }
   } catch (_) {}
-  return {
-    faceplate: 'Ivory White',
-    baseCase: 'Ivory White',
-    knobs: 'Resin Black',
-    faders: 'Resin Black',
-  };
+  return createFreshMap();
 }
 
 let customFilamentColors = loadSavedFilamentColors();
 let activeColorPart = 'faceplate';
 let isColorLinked = false;
+let isSyncAllModules = false;
 let isColorPanelOpen = false;
 
 function getColorByName(name) {
@@ -1024,11 +1057,168 @@ function getColorByName(name) {
   );
 }
 
+function applyRecordFilamentColor(record, partKey, colorObj, animate = true) {
+  if (!record) return;
+  const isResin = colorObj.name === 'Resin Black';
+  const targetColor = isResin
+    ? new THREE.Color().setRGB(0.024, 0.024, 0.027)
+    : new THREE.Color(colorObj.hex);
+  const creaseColor = targetColor.clone().multiplyScalar(0.72);
+  const targetRoughness = isResin ? 0.88 : 0.95;
+
+  if (partKey === 'faceplate' || partKey === 'baseCase') {
+    const entries = record.layerEntries?.[partKey];
+    if (entries) {
+      entries.forEach(({ mesh, materials }) => {
+        materials.forEach((mat) => {
+          if (!mat || !mat.isMeshStandardMaterial) return;
+          mat.roughness = targetRoughness;
+          if (animate) {
+            gsap.to(mat.color, {
+              r: targetColor.r,
+              g: targetColor.g,
+              b: targetColor.b,
+              duration: 0.35,
+              ease: 'power2.out',
+            });
+          } else {
+            mat.color.copy(targetColor);
+          }
+        });
+
+        if (mesh.__edgeMaterial) {
+          if (animate) {
+            gsap.to(mesh.__edgeMaterial.color, {
+              r: creaseColor.r,
+              g: creaseColor.g,
+              b: creaseColor.b,
+              duration: 0.35,
+              ease: 'power2.out',
+            });
+          } else {
+            mesh.__edgeMaterial.color.copy(creaseColor);
+          }
+        }
+      });
+    }
+  } else if (partKey === 'knobs') {
+    const knobEntries = record.knobMaterials || [];
+    knobEntries.forEach((mat) => {
+      if (!mat || !mat.isMeshStandardMaterial) return;
+      mat.roughness = targetRoughness;
+      mat.envMapIntensity = isResin ? 0.22 : 0.2;
+      if (animate) {
+        gsap.to(mat.color, {
+          r: targetColor.r,
+          g: targetColor.g,
+          b: targetColor.b,
+          duration: 0.35,
+          ease: 'power2.out',
+        });
+      } else {
+        mat.color.copy(targetColor);
+      }
+    });
+
+    if (record.indicatorMaterials) {
+      let tickColor;
+      if (isResin) {
+        tickColor = new THREE.Color(0.84, 0.81, 0.75);
+      } else {
+        const isKnobDark =
+          targetColor.r * 0.299 + targetColor.g * 0.587 + targetColor.b * 0.114 <
+          0.45;
+        tickColor = new THREE.Color(isKnobDark ? '#FFFFFF' : '#18181B');
+      }
+      record.indicatorMaterials.forEach((mat) => {
+        if (animate) {
+          gsap.to(mat.color, {
+            r: tickColor.r,
+            g: tickColor.g,
+            b: tickColor.b,
+            duration: 0.35,
+            ease: 'power2.out',
+          });
+        } else {
+          mat.color.copy(tickColor);
+        }
+      });
+    }
+  } else if (partKey === 'faders') {
+    const faderEntries = record.faderMaterials || [];
+    faderEntries.forEach((mat) => {
+      if (!mat || !mat.isMeshStandardMaterial) return;
+      mat.roughness = targetRoughness;
+      mat.envMapIntensity = isResin ? 0.22 : 0.2;
+      if (animate) {
+        gsap.to(mat.color, {
+          r: targetColor.r,
+          g: targetColor.g,
+          b: targetColor.b,
+          duration: 0.35,
+          ease: 'power2.out',
+        });
+      } else {
+        mat.color.copy(targetColor);
+      }
+    });
+  }
+}
+
 function updateColorCustomizerUI() {
-  const currentFaceplateColor = getColorByName(customFilamentColors.faceplate);
-  const currentBaseCaseColor = getColorByName(customFilamentColors.baseCase);
-  const currentKnobsColor = getColorByName(customFilamentColors.knobs);
-  const currentFadersColor = getColorByName(customFilamentColors.faders);
+  const currentModuleDef = MODELS[currentModelIndex] || MODELS[0];
+  const activeModuleColors = customFilamentColors[currentModelIndex] || DEFAULT_FILAMENT_COLORS;
+
+  const currentFaceplateColor = getColorByName(activeModuleColors.faceplate);
+  const currentBaseCaseColor = getColorByName(activeModuleColors.baseCase);
+  const currentKnobsColor = getColorByName(activeModuleColors.knobs);
+  const currentFadersColor = getColorByName(activeModuleColors.faders);
+
+  // Update Module Selector Tabs
+  colorModuleTabs.forEach((tab) => {
+    const tabIdx = parseInt(tab.dataset.module, 10);
+    const isActive = tabIdx === currentModelIndex;
+    tab.classList.toggle('active', isActive);
+    tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
+  });
+
+  if (colorSyncBtn) {
+    colorSyncBtn.classList.toggle('active', isSyncAllModules);
+    colorSyncBtn.setAttribute('aria-pressed', isSyncAllModules ? 'true' : 'false');
+    colorSyncBtn.title = isSyncAllModules
+      ? 'Sync Active: Changes apply to all modules (click to unlink)'
+      : 'Sync Colors: Click to link changes across all modules';
+  }
+
+  // Determine part capabilities for current module
+  // Module 1 (index 0): 16 keys (no knobs, no faders)
+  // Module 2 (index 1): 12 keys + 4 encoders (knobs, no faders)
+  // Module 3 (index 2): 12 keys + 4 pots (knobs, no faders)
+  // Module 4 (index 3): 4 encoders + 3 faders (knobs, faders)
+  const hasKnobs = currentModelIndex >= 1;
+  const hasFaders = currentModelIndex === 3;
+  const knobsEnabled = isSyncAllModules || hasKnobs;
+  const fadersEnabled = isSyncAllModules || hasFaders;
+
+  const btnKnobs = document.getElementById('tab-knobs');
+  const btnFaders = document.getElementById('tab-faders');
+
+  if (btnKnobs) {
+    btnKnobs.disabled = !knobsEnabled;
+    btnKnobs.classList.toggle('disabled', !knobsEnabled);
+    btnKnobs.title = knobsEnabled ? 'Knobs' : `No knobs on ${currentModuleDef.name}`;
+  }
+  if (btnFaders) {
+    btnFaders.disabled = !fadersEnabled;
+    btnFaders.classList.toggle('disabled', !fadersEnabled);
+    btnFaders.title = fadersEnabled ? 'Faders' : `No faders on ${currentModuleDef.name}`;
+  }
+
+  if (activeColorPart === 'knobs' && !knobsEnabled) {
+    activeColorPart = 'faceplate';
+  } else if (activeColorPart === 'faders' && !fadersEnabled) {
+    activeColorPart = 'faceplate';
+  }
 
   const activeColorMap = {
     faceplate: currentFaceplateColor,
@@ -1064,9 +1254,9 @@ function updateColorCustomizerUI() {
       knobs: 'Knobs',
       faders: 'Faders',
     };
-    colorActiveTargetEl.textContent = isColorLinked
-      ? 'Linked (All Parts)'
-      : targetLabelMap[activeColorPart] || 'Faceplate';
+    const partLabel = isColorLinked ? 'Linked Parts' : (targetLabelMap[activeColorPart] || 'Faceplate');
+    const moduleLabel = isSyncAllModules ? 'All Modules' : currentModuleDef.name;
+    colorActiveTargetEl.textContent = `${moduleLabel} · ${partLabel}`;
   }
 
   // Update default finish chip dynamically for active component
@@ -1082,7 +1272,7 @@ function updateColorCustomizerUI() {
     if (chipTitleEl) chipTitleEl.textContent = defaultName;
     if (chipBadgeEl) chipBadgeEl.textContent = defaultBadge;
 
-    const isCurrentDefault = customFilamentColors[activeColorPart] === defaultName;
+    const isCurrentDefault = activeModuleColors[activeColorPart] === defaultName;
     colorDefaultChipBtn.classList.toggle('active', isCurrentDefault);
     colorDefaultChipBtn.setAttribute('aria-checked', isCurrentDefault ? 'true' : 'false');
     colorDefaultChipBtn.title = `Set ${
@@ -1123,7 +1313,27 @@ function setColorPanelOpen(open) {
 
 function applyFilamentColor(partKey, colorName, animate = true) {
   const colorObj = getColorByName(colorName);
-  customFilamentColors[partKey] = colorObj.name;
+
+  if (isSyncAllModules) {
+    for (let i = 0; i < MODELS.length; i++) {
+      if (customFilamentColors[i]) {
+        customFilamentColors[i][partKey] = colorObj.name;
+      }
+      const record = loadedModels.get(MODELS[i].id);
+      if (record) {
+        applyRecordFilamentColor(record, partKey, colorObj, animate);
+      }
+    }
+  } else {
+    const activeModuleColors = customFilamentColors[currentModelIndex];
+    if (activeModuleColors) {
+      activeModuleColors[partKey] = colorObj.name;
+    }
+    const record = loadedModels.get(MODELS[currentModelIndex].id);
+    if (record) {
+      applyRecordFilamentColor(record, partKey, colorObj, animate);
+    }
+  }
 
   try {
     localStorage.setItem(
@@ -1131,113 +1341,6 @@ function applyFilamentColor(partKey, colorName, animate = true) {
       JSON.stringify(customFilamentColors),
     );
   } catch (_) {}
-
-  const isResin = colorObj.name === 'Resin Black';
-  const targetColor = isResin
-    ? new THREE.Color().setRGB(0.024, 0.024, 0.027)
-    : new THREE.Color(colorObj.hex);
-  const creaseColor = targetColor.clone().multiplyScalar(0.72);
-  const targetRoughness = isResin ? 0.88 : 0.95;
-
-  loadedModels.forEach((record) => {
-    if (partKey === 'faceplate' || partKey === 'baseCase') {
-      const entries = record.layerEntries?.[partKey];
-      if (entries) {
-        entries.forEach(({ mesh, materials }) => {
-          materials.forEach((mat) => {
-            if (!mat || !mat.isMeshStandardMaterial) return;
-            mat.roughness = targetRoughness;
-            if (animate) {
-              gsap.to(mat.color, {
-                r: targetColor.r,
-                g: targetColor.g,
-                b: targetColor.b,
-                duration: 0.35,
-                ease: 'power2.out',
-              });
-            } else {
-              mat.color.copy(targetColor);
-            }
-          });
-
-          if (mesh.__edgeMaterial) {
-            if (animate) {
-              gsap.to(mesh.__edgeMaterial.color, {
-                r: creaseColor.r,
-                g: creaseColor.g,
-                b: creaseColor.b,
-                duration: 0.35,
-                ease: 'power2.out',
-              });
-            } else {
-              mesh.__edgeMaterial.color.copy(creaseColor);
-            }
-          }
-        });
-      }
-    } else if (partKey === 'knobs') {
-      const knobEntries = record.knobMaterials || [];
-      knobEntries.forEach((mat) => {
-        if (!mat || !mat.isMeshStandardMaterial) return;
-        mat.roughness = targetRoughness;
-        mat.envMapIntensity = isResin ? 0.22 : 0.2;
-        if (animate) {
-          gsap.to(mat.color, {
-            r: targetColor.r,
-            g: targetColor.g,
-            b: targetColor.b,
-            duration: 0.35,
-            ease: 'power2.out',
-          });
-        } else {
-          mat.color.copy(targetColor);
-        }
-      });
-
-      if (record.indicatorMaterials) {
-        let tickColor;
-        if (isResin) {
-          tickColor = new THREE.Color(0.84, 0.81, 0.75);
-        } else {
-          const isKnobDark =
-            targetColor.r * 0.299 + targetColor.g * 0.587 + targetColor.b * 0.114 <
-            0.45;
-          tickColor = new THREE.Color(isKnobDark ? '#FFFFFF' : '#18181B');
-        }
-        record.indicatorMaterials.forEach((mat) => {
-          if (animate) {
-            gsap.to(mat.color, {
-              r: tickColor.r,
-              g: tickColor.g,
-              b: tickColor.b,
-              duration: 0.35,
-              ease: 'power2.out',
-            });
-          } else {
-            mat.color.copy(tickColor);
-          }
-        });
-      }
-    } else if (partKey === 'faders') {
-      const faderEntries = record.faderMaterials || [];
-      faderEntries.forEach((mat) => {
-        if (!mat || !mat.isMeshStandardMaterial) return;
-        mat.roughness = targetRoughness;
-        mat.envMapIntensity = isResin ? 0.22 : 0.2;
-        if (animate) {
-          gsap.to(mat.color, {
-            r: targetColor.r,
-            g: targetColor.g,
-            b: targetColor.b,
-            duration: 0.35,
-            ease: 'power2.out',
-          });
-        } else {
-          mat.color.copy(targetColor);
-        }
-      });
-    }
-  });
 
   updateColorCustomizerUI();
 }
@@ -1827,10 +1930,16 @@ async function preloadAllModels() {
     record.holder.rotation.set(0, 0, 0);
   });
 
-  applyFilamentColor('faceplate', customFilamentColors.faceplate, false);
-  applyFilamentColor('baseCase', customFilamentColors.baseCase, false);
-  applyFilamentColor('knobs', customFilamentColors.knobs, false);
-  applyFilamentColor('faders', customFilamentColors.faders, false);
+  MODELS.forEach((model, idx) => {
+    const record = loadedModels.get(model.id);
+    if (record) {
+      const colors = customFilamentColors[idx] || DEFAULT_FILAMENT_COLORS;
+      applyRecordFilamentColor(record, 'faceplate', getColorByName(colors.faceplate), false);
+      applyRecordFilamentColor(record, 'baseCase', getColorByName(colors.baseCase), false);
+      applyRecordFilamentColor(record, 'knobs', getColorByName(colors.knobs), false);
+      applyRecordFilamentColor(record, 'faders', getColorByName(colors.faders), false);
+    }
+  });
 
   activateModelRecord(initialRecord);
   if (initialExploded && initialRecord.explodeGroups) {
@@ -2349,6 +2458,7 @@ function activateModelRecord(record, direction = 0, duration = 0) {
   setupDebugHelpers(record.maxDim);
   syncUrlHash();
   updateInfoPaneContent(record.index, direction, duration);
+  updateColorCustomizerUI();
 }
 
 function computeArcMetrics(maxDim) {
@@ -4739,6 +4849,50 @@ if (colorCloseBtn) {
   });
 }
 
+colorModuleTabs.forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const targetIdx = parseInt(tab.dataset.module, 10);
+    if (isNaN(targetIdx)) return;
+    triggerHaptic(5);
+    playUiClickSound('toggle', true);
+    if (targetIdx !== currentModelIndex) {
+      const dir = targetIdx > currentModelIndex ? 1 : -1;
+      loadModel(MODELS[targetIdx].id, dir).catch((err) => showError(err));
+    }
+    updateColorCustomizerUI();
+  });
+});
+
+if (colorSyncBtn) {
+  colorSyncBtn.addEventListener('click', () => {
+    triggerHaptic(6);
+    playUiClickSound('toggle', !isSyncAllModules);
+    isSyncAllModules = !isSyncAllModules;
+    if (isSyncAllModules) {
+      const activeColors = customFilamentColors[currentModelIndex];
+      for (let i = 0; i < MODELS.length; i++) {
+        if (i !== currentModelIndex && activeColors) {
+          customFilamentColors[i] = { ...activeColors };
+          const record = loadedModels.get(MODELS[i].id);
+          if (record) {
+            applyRecordFilamentColor(record, 'faceplate', getColorByName(activeColors.faceplate), true);
+            applyRecordFilamentColor(record, 'baseCase', getColorByName(activeColors.baseCase), true);
+            applyRecordFilamentColor(record, 'knobs', getColorByName(activeColors.knobs), true);
+            applyRecordFilamentColor(record, 'faders', getColorByName(activeColors.faders), true);
+          }
+        }
+      }
+      try {
+        localStorage.setItem(
+          FILAMENT_STORAGE_KEY,
+          JSON.stringify(customFilamentColors),
+        );
+      } catch (_) {}
+    }
+    updateColorCustomizerUI();
+  });
+}
+
 colorPartBtns.forEach((btn) => {
   btn.addEventListener('click', () => {
     triggerHaptic(4);
@@ -4754,7 +4908,8 @@ if (colorLinkBtn) {
     playUiClickSound('toggle', true);
     isColorLinked = !isColorLinked;
     if (isColorLinked) {
-      const matchColor = customFilamentColors[activeColorPart] || customFilamentColors.faceplate;
+      const activeModuleColors = customFilamentColors[currentModelIndex] || DEFAULT_FILAMENT_COLORS;
+      const matchColor = activeModuleColors[activeColorPart] || activeModuleColors.faceplate;
       applyFilamentColor('faceplate', matchColor, true);
       applyFilamentColor('baseCase', matchColor, true);
       applyFilamentColor('knobs', matchColor, true);
@@ -4786,15 +4941,46 @@ if (colorSwapBtn) {
   colorSwapBtn.addEventListener('click', () => {
     triggerHaptic(5);
     playUiClickSound('toggle', true);
+    const activeModuleColors = customFilamentColors[currentModelIndex] || DEFAULT_FILAMENT_COLORS;
     if (activeColorPart === 'knobs' || activeColorPart === 'faders') {
-      const temp = customFilamentColors.knobs;
-      applyFilamentColor('knobs', customFilamentColors.faders, true);
+      const temp = activeModuleColors.knobs;
+      applyFilamentColor('knobs', activeModuleColors.faders, true);
       applyFilamentColor('faders', temp, true);
     } else {
-      const temp = customFilamentColors.faceplate;
-      applyFilamentColor('faceplate', customFilamentColors.baseCase, true);
+      const temp = activeModuleColors.faceplate;
+      applyFilamentColor('faceplate', activeModuleColors.baseCase, true);
       applyFilamentColor('baseCase', temp, true);
     }
+  });
+}
+
+if (colorApplyAllBtn) {
+  colorApplyAllBtn.addEventListener('click', () => {
+    triggerHaptic(6);
+    playUiClickSound('toggle', true);
+    const sourceColors = customFilamentColors[currentModelIndex];
+    if (!sourceColors) return;
+
+    for (let i = 0; i < MODELS.length; i++) {
+      if (i === currentModelIndex) continue;
+      customFilamentColors[i] = { ...sourceColors };
+      const record = loadedModels.get(MODELS[i].id);
+      if (record) {
+        applyRecordFilamentColor(record, 'faceplate', getColorByName(sourceColors.faceplate), true);
+        applyRecordFilamentColor(record, 'baseCase', getColorByName(sourceColors.baseCase), true);
+        applyRecordFilamentColor(record, 'knobs', getColorByName(sourceColors.knobs), true);
+        applyRecordFilamentColor(record, 'faders', getColorByName(sourceColors.faders), true);
+      }
+    }
+
+    try {
+      localStorage.setItem(
+        FILAMENT_STORAGE_KEY,
+        JSON.stringify(customFilamentColors),
+      );
+    } catch (_) {}
+
+    updateColorCustomizerUI();
   });
 }
 
@@ -4802,10 +4988,30 @@ if (colorResetBtn) {
   colorResetBtn.addEventListener('click', () => {
     triggerHaptic(5);
     playUiClickSound('toggle', true);
-    applyFilamentColor('faceplate', 'Ivory White', true);
-    applyFilamentColor('baseCase', 'Ivory White', true);
-    applyFilamentColor('knobs', 'Resin Black', true);
-    applyFilamentColor('faders', 'Resin Black', true);
+    if (isSyncAllModules) {
+      for (let i = 0; i < MODELS.length; i++) {
+        customFilamentColors[i] = { ...DEFAULT_FILAMENT_COLORS };
+        const record = loadedModels.get(MODELS[i].id);
+        if (record) {
+          applyRecordFilamentColor(record, 'faceplate', getColorByName(DEFAULT_FILAMENT_COLORS.faceplate), true);
+          applyRecordFilamentColor(record, 'baseCase', getColorByName(DEFAULT_FILAMENT_COLORS.baseCase), true);
+          applyRecordFilamentColor(record, 'knobs', getColorByName(DEFAULT_FILAMENT_COLORS.knobs), true);
+          applyRecordFilamentColor(record, 'faders', getColorByName(DEFAULT_FILAMENT_COLORS.faders), true);
+        }
+      }
+      try {
+        localStorage.setItem(
+          FILAMENT_STORAGE_KEY,
+          JSON.stringify(customFilamentColors),
+        );
+      } catch (_) {}
+      updateColorCustomizerUI();
+    } else {
+      applyFilamentColor('faceplate', 'Ivory White', true);
+      applyFilamentColor('baseCase', 'Ivory White', true);
+      applyFilamentColor('knobs', 'Resin Black', true);
+      applyFilamentColor('faders', 'Resin Black', true);
+    }
   });
 }
 
