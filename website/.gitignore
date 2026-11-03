@@ -1,0 +1,31 @@
+# Ignore any markdown files at root (but not in Markdown Files/)
+/*.md
+
+# OS files
+.DS_Store
+
+# Node modules (for later phases)
+node_modules/
+
+# Build output (for later phases) - keep dist for deployment
+# dist/
+
+# Pipeline outputs (keep generated outputs in git per plan)
+# pipeline/parts/
+# reports/
+# public/models/
+
+# IDE
+.vscode/
+.idea/
+# Source models are never committed (large, user-owned).
+# Anchor to the repo root: an unanchored Models/ also matches public/models
+# and dist/models on case-insensitive filesystems (macOS default).
+/Models/
+/misc/
+
+# Python bytecode
+__pycache__/
+*.pyc
+.vercel
+.env*

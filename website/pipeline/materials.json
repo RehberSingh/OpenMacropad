@@ -1,0 +1,133 @@
+{
+  "material_map": {
+    "PCB": {
+      "match": ["Opaque(80,124,105)"],
+      "pbr": { "baseColor": [0.2, 0.4, 0.25], "metalness": 0.0, "roughness": 0.3, "name": "PCB Soldermask Green" }
+    },
+    "PCB_Gold": {
+      "match": ["Opaque(247,224,153)"],
+      "pbr": { "baseColor": [0.9, 0.75, 0.2], "metalness": 1.0, "roughness": 0.2, "name": "Gold ENIG" }
+    },
+    "RJ45_Dark": {
+      "match": ["Opaque(57,57,57)"],
+      "pbr": { "baseColor": [0.15, 0.15, 0.15], "metalness": 0.0, "roughness": 0.4, "name": "RJ45 Dark Plastic" }
+    },
+    "RJ45_White": {
+      "match": ["Opaque(255,255,255)"],
+      "pbr": { "baseColor": [0.95, 0.95, 0.95], "metalness": 0.0, "roughness": 0.5, "name": "White Plastic" }
+    },
+    "RJ45_Blue": {
+      "match": ["Opaque(202,209,238)"],
+      "pbr": { "baseColor": [0.5, 0.6, 0.8], "metalness": 0.0, "roughness": 0.4, "name": "Light Blue Plastic" }
+    },
+
+    "Bambu_Matte_Ivory": {
+      "match": ["Plastic - Matte (White)"],
+      "pbr": {
+        "baseColor": [0.88, 0.85, 0.78],
+        "metalness": 0.0,
+        "roughness": 0.94,
+        "specular": 0.12,
+        "matte_texture": true,
+        "name": "Bambu Matte Ivory White (PLA)"
+      }
+    },
+    "Resin_Black": {
+      "match": [
+        "Plastic - Matte (Black)",
+        "Kunststoff - matt (Schwarz)",
+        "Kunststoff - matt (Weiß)",
+        "ABS (White)",
+        "Opaque(25,25,25)",
+        "Opaque(0,0,255)"
+      ],
+      "pbr": {
+        "baseColor": [0.022, 0.022, 0.025],
+        "metalness": 0.0,
+        "roughness": 0.86,
+        "specular": 0.18,
+        "name": "Resin Printer Black"
+      }
+    },
+
+    "Switch_UpperHousing": {
+      "match": [],
+      "pbr": {
+        "baseColor": [0.9, 0.94, 0.98],
+        "alpha": 0.36,
+        "metalness": 0.0,
+        "roughness": 0.12,
+        "name": "Switch Upper Housing Translucent"
+      }
+    },
+    "Switch_LowerHousing": {
+      "match": [],
+      "pbr": {
+        "baseColor": [0.05, 0.05, 0.06],
+        "metalness": 0.0,
+        "roughness": 0.48,
+        "name": "Switch Lower Housing Black"
+      }
+    },
+    "Stem_Blue": {
+      "match": [],
+      "pbr": {
+        "baseColor": [0.01, 0.46, 0.92],
+        "metalness": 0.0,
+        "roughness": 0.25,
+        "name": "MX Stem Blue"
+      }
+    },
+    "Stem_Purple": {
+      "match": [],
+      "pbr": {
+        "baseColor": [0.48, 0.12, 0.78],
+        "metalness": 0.0,
+        "roughness": 0.25,
+        "name": "MX Stem Purple"
+      }
+    },
+
+    "Switch_Pins": {
+      "match": ["Opaque(219,188,126)"],
+      "pbr": { "baseColor": [0.85, 0.65, 0.2], "metalness": 1.0, "roughness": 0.3, "name": "Gold/Copper Pins" }
+    },
+    "Switch_Steel": {
+      "match": ["Steel - Satin", "Silver - Satin"],
+      "pbr": { "baseColor": [0.7, 0.7, 0.72], "metalness": 1.0, "roughness": 0.4, "name": "Steel Satin" }
+    },
+    "Switch_Spring": {
+      "match": ["Opaque(210,209,199)"],
+      "pbr": { "baseColor": [0.8, 0.8, 0.78], "metalness": 0.9, "roughness": 0.3, "name": "Spring Steel" }
+    },
+    "Switch_SpringHolder": {
+      "match": ["Opaque(136,60,0)"],
+      "pbr": { "baseColor": [0.75, 0.35, 0.15], "metalness": 0.7, "roughness": 0.35, "name": "Copper Alloy" }
+    },
+    "Silver_Polished": {
+      "match": ["Silver - Polished"],
+      "pbr": { "baseColor": [0.85, 0.85, 0.88], "metalness": 1.0, "roughness": 0.1, "name": "Polished Silver" }
+    }
+  },
+
+  "interactive_material": "Resin_Black",
+
+  "node_overrides": [
+    {
+      "match": "^UpperHalf(\\.\\d+)?$",
+      "material": "Switch_UpperHousing"
+    },
+    {
+      "match": "^LowerHalf(\\.\\d+)?$",
+      "material": "Switch_LowerHousing"
+    },
+    {
+      "match": "^SpringHolder(\\.\\d+)?$",
+      "material": "Switch_SpringHolder"
+    }
+  ],
+
+  "default": {
+    "pbr": { "baseColor": [0.5, 0.5, 0.5], "metalness": 0.0, "roughness": 0.5 }
+  }
+}

@@ -1,0 +1,769 @@
+{
+  "model": "Macropad 1 Assembly",
+  "source": "Models/Macropad 1 Assembly.fbx",
+  "sourceUnits": "cm",
+  "sceneUnits": "m",
+  "upAxis": "+Y",
+  "importScale": 1.0,
+  "interactive_parts": [
+    {
+      "name": "Key_01",
+      "original_name": "Body1.003",
+      "path": "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:1/Switch v14/MX_Stem_MX_Size_Normal v3:1/MX_Stem_MX_Size_Normal v3/Body1.003",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.01390727050602436,
+        -0.026235174387693405,
+        0.012975730001926422
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
+      "pivot_gltf": [
+        0.01390727050602436,
+        0.026235174387693405,
+        -0.012975730933248997
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.004912588745355606,
+          0.011499998159706593,
+          -0.0039817336946725845
+        ],
+        "max": [
+          0.022901950404047966,
+          0.026235172525048256,
+          -0.02196972817182541
+        ],
+        "size": [
+          0.01798936165869236,
+          0.014735174365341663,
+          0.017987994477152824
+        ]
+      }
+    },
+    {
+      "name": "Key_02",
+      "original_name": "Body1.004",
+      "path": "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:2/Switch v14.001/MX_Stem_MX_Size_Normal v3:1.001/MX_Stem_MX_Size_Normal v3.001/Body1.004",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.03295727074146271,
+        -0.026235174387693405,
+        0.012975730001926422
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
+      "pivot_gltf": [
+        0.03295726701617241,
+        0.026235174387693405,
+        -0.012975730933248997
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.023962587118148804,
+          0.011499998159706593,
+          -0.0039817336946725845
+        ],
+        "max": [
+          0.041951946914196014,
+          0.026235172525048256,
+          -0.02196972817182541
+        ],
+        "size": [
+          0.01798935979604721,
+          0.014735174365341663,
+          0.017987994477152824
+        ]
+      }
+    },
+    {
+      "name": "Key_03",
+      "original_name": "Body1.005",
+      "path": "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:3/Switch v14.002/MX_Stem_MX_Size_Normal v3:1.002/MX_Stem_MX_Size_Normal v3.002/Body1.005",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.05200726538896561,
+        -0.026235174387693405,
+        0.012975730001926422
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
+      "pivot_gltf": [
+        0.05200726166367531,
+        0.026235174387693405,
+        -0.012975730933248997
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.043012585490942,
+          0.011499998159706593,
+          -0.0039817336946725845
+        ],
+        "max": [
+          0.06100194901227951,
+          0.026235172525048256,
+          -0.02196972817182541
+        ],
+        "size": [
+          0.01798936352133751,
+          0.014735174365341663,
+          0.017987994477152824
+        ]
+      }
+    },
+    {
+      "name": "Key_04",
+      "original_name": "Body1.006",
+      "path": "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:4/Switch v14.003/MX_Stem_MX_Size_Normal v3:1.003/MX_Stem_MX_Size_Normal v3.003/Body1.006",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.0710572749376297,
+        -0.026235174387693405,
+        0.012975730001926422
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
+      "pivot_gltf": [
+        0.0710572749376297,
+        0.026235174387693405,
+        -0.012975730933248997
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.062062595039606094,
+          0.011499998159706593,
+          -0.0039817336946725845
+        ],
+        "max": [
+          0.0800519585609436,
+          0.026235172525048256,
+          -0.02196972817182541
+        ],
+        "size": [
+          0.01798936352133751,
+          0.014735174365341663,
+          0.017987994477152824
+        ]
+      }
+    },
+    {
+      "name": "Key_05",
+      "original_name": "Body1.007",
+      "path": "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:5/Switch v14.004/MX_Stem_MX_Size_Normal v3:1.004/MX_Stem_MX_Size_Normal v3.004/Body1.007",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.013912269845604897,
+        -0.026235174387693405,
+        0.031995732337236404
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
+      "pivot_gltf": [
+        0.013912269845604897,
+        0.026235172525048256,
+        -0.0319957360625267
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.004917588084936142,
+          0.011499996297061443,
+          -0.023001734167337418
+        ],
+        "max": [
+          0.022906949743628502,
+          0.026235170662403107,
+          -0.04098972678184509
+        ],
+        "size": [
+          0.01798936165869236,
+          0.014735174365341663,
+          0.017987992614507675
+        ]
+      }
+    },
+    {
+      "name": "Key_06",
+      "original_name": "Body1.008",
+      "path": "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:6/Switch v14.005/MX_Stem_MX_Size_Normal v3:1.005/MX_Stem_MX_Size_Normal v3.005/Body1.008",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.03296227008104324,
+        -0.026235174387693405,
+        0.031995732337236404
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
+      "pivot_gltf": [
+        0.032962266355752945,
+        0.026235172525048256,
+        -0.0319957360625267
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.02396758645772934,
+          0.011499996297061443,
+          -0.023001734167337418
+        ],
+        "max": [
+          0.04195694625377655,
+          0.026235170662403107,
+          -0.04098972678184509
+        ],
+        "size": [
+          0.01798935979604721,
+          0.014735174365341663,
+          0.017987992614507675
+        ]
+      }
+    },
+    {
+      "name": "Key_07",
+      "original_name": "Body1.009",
+      "path": "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:7/Switch v14.006/MX_Stem_MX_Size_Normal v3:1.006/MX_Stem_MX_Size_Normal v3.006/Body1.009",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.05201227217912674,
+        -0.026235174387693405,
+        0.031995732337236404
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
+      "pivot_gltf": [
+        0.05201226845383644,
+        0.026235172525048256,
+        -0.0319957360625267
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.043017588555812836,
+          0.011499996297061443,
+          -0.023001734167337418
+        ],
+        "max": [
+          0.061006948351860046,
+          0.026235170662403107,
+          -0.04098972678184509
+        ],
+        "size": [
+          0.01798935979604721,
+          0.014735174365341663,
+          0.017987992614507675
+        ]
+      }
+    },
+    {
+      "name": "Key_08",
+      "original_name": "Body1.010",
+      "path": "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:8/Switch v14.007/MX_Stem_MX_Size_Normal v3:1.007/MX_Stem_MX_Size_Normal v3.007/Body1.010",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.07106227427721024,
+        -0.026235174387693405,
+        0.031995732337236404
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 11842,
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)",
+      "pivot_gltf": [
+        0.07106227427721024,
+        0.026235172525048256,
+        -0.0319957360625267
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.06206759437918663,
+          0.011499996297061443,
+          -0.023001734167337418
+        ],
+        "max": [
+          0.08005695790052414,
+          0.026235170662403107,
+          -0.04098972678184509
+        ],
+        "size": [
+          0.01798936352133751,
+          0.014735174365341663,
+          0.017987992614507675
+        ]
+      }
+    },
+    {
+      "name": "Key_09",
+      "original_name": "Body1.011",
+      "path": "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:9/Switch v14.008/MX_Stem_MX_Size_Normal v3:1.008/MX_Stem_MX_Size_Normal v3.008/Body1.011",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.013912269845604897,
+        -0.026235174387693405,
+        0.0510457307100296
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
+      "pivot_gltf": [
+        0.013912269845604897,
+        0.026235172525048256,
+        -0.0510457307100296
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.004917588084936142,
+          0.011499996297061443,
+          -0.042051732540130615
+        ],
+        "max": [
+          0.022906949743628502,
+          0.026235170662403107,
+          -0.06003972887992859
+        ],
+        "size": [
+          0.01798936165869236,
+          0.014735174365341663,
+          0.017987996339797974
+        ]
+      }
+    },
+    {
+      "name": "Key_10",
+      "original_name": "Body1.012",
+      "path": "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:10/Switch v14.009/MX_Stem_MX_Size_Normal v3:1.009/MX_Stem_MX_Size_Normal v3.009/Body1.012",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.03296227008104324,
+        -0.026235174387693405,
+        0.0510457307100296
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
+      "pivot_gltf": [
+        0.032962266355752945,
+        0.026235172525048256,
+        -0.0510457307100296
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.02396758645772934,
+          0.011499996297061443,
+          -0.042051732540130615
+        ],
+        "max": [
+          0.04195694625377655,
+          0.026235170662403107,
+          -0.06003972887992859
+        ],
+        "size": [
+          0.01798935979604721,
+          0.014735174365341663,
+          0.017987996339797974
+        ]
+      }
+    },
+    {
+      "name": "Key_11",
+      "original_name": "Body1.013",
+      "path": "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:11/Switch v14.010/MX_Stem_MX_Size_Normal v3:1.010/MX_Stem_MX_Size_Normal v3.010/Body1.013",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.05201227217912674,
+        -0.026235174387693405,
+        0.0510457307100296
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
+      "pivot_gltf": [
+        0.05201226845383644,
+        0.026235172525048256,
+        -0.0510457307100296
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.043017588555812836,
+          0.011499996297061443,
+          -0.042051732540130615
+        ],
+        "max": [
+          0.061006948351860046,
+          0.026235170662403107,
+          -0.06003972887992859
+        ],
+        "size": [
+          0.01798935979604721,
+          0.014735174365341663,
+          0.017987996339797974
+        ]
+      }
+    },
+    {
+      "name": "Key_12",
+      "original_name": "Body1.014",
+      "path": "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:12/Switch v14.011/MX_Stem_MX_Size_Normal v3:1.011/MX_Stem_MX_Size_Normal v3.011/Body1.014",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.07106227427721024,
+        -0.026235174387693405,
+        0.0510457307100296
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
+      "pivot_gltf": [
+        0.07106227427721024,
+        0.026235172525048256,
+        -0.0510457307100296
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.06206759437918663,
+          0.011499996297061443,
+          -0.042051732540130615
+        ],
+        "max": [
+          0.08005695790052414,
+          0.026235170662403107,
+          -0.06003972887992859
+        ],
+        "size": [
+          0.01798936352133751,
+          0.014735174365341663,
+          0.017987996339797974
+        ]
+      }
+    },
+    {
+      "name": "Key_13",
+      "original_name": "Body1.015",
+      "path": "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:13/Switch v14.012/MX_Stem_MX_Size_Normal v3:1.012/MX_Stem_MX_Size_Normal v3.012/Body1.015",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.013912269845604897,
+        -0.026235174387693405,
+        0.06990073621273041
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
+      "pivot_gltf": [
+        0.013912269845604897,
+        0.026235170662403107,
+        -0.06990073621273041
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.004917588084936142,
+          0.011499994434416294,
+          -0.06090674549341202
+        ],
+        "max": [
+          0.022906949743628502,
+          0.026235168799757957,
+          -0.0788947343826294
+        ],
+        "size": [
+          0.01798936165869236,
+          0.014735174365341663,
+          0.017987988889217377
+        ]
+      }
+    },
+    {
+      "name": "Key_14",
+      "original_name": "Body1.016",
+      "path": "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:14/Switch v14.013/MX_Stem_MX_Size_Normal v3:1.013/MX_Stem_MX_Size_Normal v3.013/Body1.016",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.03296227008104324,
+        -0.026235174387693405,
+        0.06990073621273041
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
+      "pivot_gltf": [
+        0.032962266355752945,
+        0.026235170662403107,
+        -0.06990073621273041
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.02396758645772934,
+          0.011499994434416294,
+          -0.06090674549341202
+        ],
+        "max": [
+          0.04195694625377655,
+          0.026235168799757957,
+          -0.0788947343826294
+        ],
+        "size": [
+          0.01798935979604721,
+          0.014735174365341663,
+          0.017987988889217377
+        ]
+      }
+    },
+    {
+      "name": "Key_15",
+      "original_name": "Body1.017",
+      "path": "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:15/Switch v14.014/MX_Stem_MX_Size_Normal v3:1.014/MX_Stem_MX_Size_Normal v3.014/Body1.017",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.05201227217912674,
+        -0.026235174387693405,
+        0.06990073621273041
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
+      "pivot_gltf": [
+        0.05201226845383644,
+        0.026235170662403107,
+        -0.06990073621273041
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.043017588555812836,
+          0.011499994434416294,
+          -0.06090674549341202
+        ],
+        "max": [
+          0.061006948351860046,
+          0.026235168799757957,
+          -0.0788947343826294
+        ],
+        "size": [
+          0.01798935979604721,
+          0.014735174365341663,
+          0.017987988889217377
+        ]
+      }
+    },
+    {
+      "name": "Key_16",
+      "original_name": "Body1.018",
+      "path": "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:16/Switch v14.015/MX_Stem_MX_Size_Normal v3:1.015/MX_Stem_MX_Size_Normal v3.015/Body1.018",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "pivot_blender_z_up": [
+        0.07106227427721024,
+        -0.026235174387693405,
+        0.06990073621273041
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "triangles": 11842,
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)",
+      "pivot_gltf": [
+        0.07106227427721024,
+        0.026235170662403107,
+        -0.06990073621273041
+      ],
+      "bbox_gltf": {
+        "min": [
+          0.06206759437918663,
+          0.011499994434416294,
+          -0.06090674549341202
+        ],
+        "max": [
+          0.08005695790052414,
+          0.026235168799757957,
+          -0.0788947343826294
+        ],
+        "size": [
+          0.01798936352133751,
+          0.014735174365341663,
+          0.017987988889217377
+        ]
+      }
+    }
+  ],
+  "static_parts": [
+    {
+      "name": "Layer_PCB",
+      "triangles": 29034,
+      "materials": [
+        "PCB Soldermask Green",
+        "Gold ENIG"
+      ]
+    },
+    {
+      "name": "Layer_BaseCase",
+      "triangles": 4144,
+      "materials": [
+        "Bambu Matte Ivory White (PLA)"
+      ]
+    },
+    {
+      "name": "Layer_Faceplate",
+      "triangles": 2200,
+      "materials": [
+        "Bambu Matte Ivory White (PLA)"
+      ]
+    },
+    {
+      "name": "Layer_Switches_1",
+      "triangles": 104608,
+      "materials": [
+        "Switch Lower Housing Black"
+      ]
+    },
+    {
+      "name": "Layer_Switches_2",
+      "triangles": 98592,
+      "materials": [
+        "Switch Upper Housing Translucent"
+      ]
+    }
+  ],
+  "bbox_blender_z_up": {
+    "min": [
+      -0.003599999938160181,
+      -0.0036000022664666176,
+      -2.1139417993865095e-10
+    ],
+    "max": [
+      0.08860000222921371,
+      0.10360001027584076,
+      0.026235172525048256
+    ],
+    "size": [
+      0.0922000021673739,
+      0.10720001254230738,
+      0.026235172736442436
+    ]
+  }
+}
