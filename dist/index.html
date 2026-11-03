@@ -1327,9 +1327,9 @@
         bottom 160ms ease;
     }
 
-    #left-nav {
+    #left-nav,
+    #right-nav {
       position: absolute;
-      left: 24px;
       top: 50%;
       transform: translateY(-50%);
       display: flex;
@@ -1339,7 +1339,17 @@
       z-index: 15;
       transition:
         left 420ms cubic-bezier(0.22, 1, 0.36, 1),
-        opacity 200ms ease;
+        right 420ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 220ms ease,
+        visibility 220ms ease;
+    }
+
+    #left-nav {
+      left: 24px;
+    }
+
+    #right-nav {
+      right: 24px;
     }
 
     .color-nav-controls {
@@ -1359,6 +1369,9 @@
       #left-nav {
         left: 14px;
       }
+      #right-nav {
+        right: 14px;
+      }
       .color-nav-controls {
         gap: 8px;
       }
@@ -1366,6 +1379,22 @@
         opacity: 0;
         pointer-events: none;
       }
+    }
+
+    /* Exploded mode hides navigation arrows on both sides */
+    .exploded-mode #left-nav,
+    .exploded-mode #right-nav,
+    #left-nav.hidden-exploded,
+    #right-nav.hidden-exploded {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+    .info-pane-open #right-nav {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
     }
 
     .info-pane-open #explode-toggle {
@@ -2043,7 +2072,7 @@
       }
     }
   </style>
-  <script type="module" crossorigin src="/assets/index-IrxdbdHq.js"></script>
+  <script type="module" crossorigin src="/assets/index-ykXQussA.js"></script>
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -2265,11 +2294,11 @@
 
       <div class="info-pane-footer">
         <span class="info-footer-badge">QMK · VIAL Ready</span>
-        <span class="info-footer-hint">Press <kbd>←</kbd> <kbd>→</kbd> modules · <kbd>↑</kbd> <kbd>↓</kbd> base colors</span>
+        <span class="info-footer-hint">Press <kbd>←</kbd> <kbd>→</kbd> modules · <kbd>↑</kbd> <kbd>↓</kbd> base · <kbd>⇧↑</kbd> <kbd>⇧↓</kbd> faceplate</span>
       </div>
     </aside>
 
-    <nav id="left-nav" class="left-nav" aria-label="Base color navigation">
+    <nav id="left-nav" class="left-nav" aria-label="Base case color navigation">
       <div class="color-nav-controls">
         <button id="prev-color" class="nav-arrow" type="button" aria-label="Previous base color (Up)" title="Previous color (Up)">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -2277,6 +2306,21 @@
           </svg>
         </button>
         <button id="next-color" class="nav-arrow" type="button" aria-label="Next base color (Down)" title="Next color (Down)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
+      </div>
+    </nav>
+
+    <nav id="right-nav" class="right-nav" aria-label="Faceplate color navigation">
+      <div class="color-nav-controls">
+        <button id="prev-faceplate-color" class="nav-arrow" type="button" aria-label="Previous faceplate color (Up)" title="Previous faceplate color (Up)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 15l-6-6-6 6" />
+          </svg>
+        </button>
+        <button id="next-faceplate-color" class="nav-arrow" type="button" aria-label="Next faceplate color (Down)" title="Next faceplate color (Down)">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 9l6 6 6-6" />
           </svg>
