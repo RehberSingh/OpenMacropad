@@ -1,0 +1,369 @@
+{
+  "version": "1.0.0",
+  "name": "OpenMacropad",
+  "description": "Open-Source Modular 3D Interactive Macropads",
+  "homepage": "https://rehbersingh.github.io/OpenMacropad/",
+  "repository": "https://github.com/RehberSingh/OpenMacropad",
+  "modules": [
+    {
+      "id": "Macropad 1 Assembly",
+      "slug": "module-1",
+      "moduleNum": 1,
+      "name": "Macropad 1",
+      "detail": "16 keys",
+      "tag": "MODULE 01 \u00b7 16-KEY MATRIX",
+      "title": "Macropad 1",
+      "subtitle": "High-density 4\u00d74 mechanical grid for macro power users, shortcuts & streaming.",
+      "badge": "Linear \u00b7 Hot-Swap",
+      "assets": {
+        "glb": "models/Macropad 1 Assembly.glb",
+        "parts": "models/Macropad 1 Assembly.json"
+      },
+      "stats": [
+        {
+          "label": "Controls",
+          "value": "16 Keys"
+        },
+        {
+          "label": "Switches",
+          "value": "Outemu Red"
+        },
+        {
+          "label": "Travel",
+          "value": "3.5 mm"
+        },
+        {
+          "label": "Footprint",
+          "value": "92.2 \u00d7 107.2 mm"
+        }
+      ],
+      "sections": [
+        {
+          "heading": "Switch Architecture",
+          "description": "Equipped with 16 Outemu Red linear switches (45gf actuation force) featuring a silky smooth downstroke and low acoustic footprint. Integrated Kailh hot-swap sockets allow full key switch swapping without desoldering."
+        },
+        {
+          "heading": "Industrial Design",
+          "description": "Enclosed in a Bambu Matte Ivory White PLA chassis with a textured 0.16mm layer surface. Acoustic cavity ribbing minimizes case ping and resonant hollow frequencies."
+        },
+        {
+          "heading": "Controller & Interconnect",
+          "description": "Powered by a dual-core RP2040 microcontroller running QMK/VIAL firmware. Features 4 customizable memory layers, USB-C connectivity, and side docking bus pins."
+        }
+      ],
+      "highlights": [
+        "16 fully programmable MX mechanical keys",
+        "Outemu Red linear switches (smooth 45g actuation)",
+        "Kailh hot-swappable MX switch sockets",
+        "Bambu Matte Ivory PLA acoustic-damped case",
+        "QMK & VIAL real-time GUI macro remapping"
+      ],
+      "tags": [
+        "Blender",
+        "Photoshop",
+        "Unreal Engine",
+        "Dev Shortcuts",
+        "Streaming Deck"
+      ],
+      "downloads": [
+        {
+          "id": "full-bundle",
+          "title": "Complete Hardware Package",
+          "badge": "Full Archive",
+          "format": "ZIP",
+          "size": "856 KB",
+          "url": "downloads/module-01-full-hardware.zip",
+          "description": "Full production bundle: KiCad schematics, PCB Gerbers, drill files, and 3D print STLs."
+        },
+        {
+          "id": "pcb-gerbers",
+          "title": "PCB Gerbers & Schematics",
+          "badge": "PCB",
+          "format": "ZIP",
+          "size": "776 KB",
+          "url": "downloads/module-01-pcb-gerbers.zip",
+          "description": "Manufacturing Gerbers, drill files, and production layers ready for JLCPCB / PCBWay."
+        },
+        {
+          "id": "3d-print-stls",
+          "title": "3D Print Files (STLs)",
+          "badge": "3D Print",
+          "format": "ZIP",
+          "size": "79 KB",
+          "url": "downloads/module-01-3d-print-stls.zip",
+          "description": "Enclosure case, 16-key faceplate, and structural CAD STL models."
+        }
+      ]
+    },
+    {
+      "id": "Macropad 2 Assembly",
+      "slug": "module-2",
+      "moduleNum": 2,
+      "name": "Macropad 2",
+      "detail": "12 keys \u00b7 4 encoders",
+      "tag": "MODULE 02 \u00b7 HYBRID NAVIGATION",
+      "title": "Macropad 2",
+      "subtitle": "Precision hybrid deck pairing 12 clicky keys with quad rotary encoders.",
+      "badge": "Clicky \u00b7 4 Encoders",
+      "assets": {
+        "glb": "models/Macropad 2 Assembly.glb",
+        "parts": "models/Macropad 2 Assembly.json"
+      },
+      "stats": [
+        {
+          "label": "Controls",
+          "value": "12 Keys + 4 Enc"
+        },
+        {
+          "label": "Switches",
+          "value": "Outemu Blue"
+        },
+        {
+          "label": "Encoders",
+          "value": "24-Detent + Click"
+        },
+        {
+          "label": "Footprint",
+          "value": "92.2 \u00d7 107.2 mm"
+        }
+      ],
+      "sections": [
+        {
+          "heading": "Tactile Click Switches",
+          "description": "Custom fitted with 12 Outemu Blue clicky switches (50gf actuation force) engineered with audible tactile feedback jackets for positive confirmation during precision CAD work and shortcut execution."
+        },
+        {
+          "heading": "Quad Stepped Encoders",
+          "description": "Four 24-detent digital rotary encoders topped with knurled aluminum knobs and laser-etched index indicators. Each encoder features an integrated pushbutton switch for secondary modes."
+        },
+        {
+          "heading": "Docking & Hardware Bus",
+          "description": "Standardized 92.2 \u00d7 107.2 mm footprint with magnetic edge interlock. Gold-plated ENIG PCB pads ensure reliable power and signal distribution across modular assemblies."
+        }
+      ],
+      "highlights": [
+        "12 Outemu Blue clicky switches with audible jacket click",
+        "4 precision rotary encoders with knurled aluminum knobs",
+        "Pushbutton encoder switches for dual-mode navigation",
+        "Dedicated timeline scrub, zoom, and volume rotation",
+        "Full QMK/VIAL encoder layer mapping"
+      ],
+      "tags": [
+        "CAD / Fusion 360",
+        "DaVinci Resolve",
+        "Timeline Scrub",
+        "Audio Zoom",
+        "Figma"
+      ],
+      "downloads": [
+        {
+          "id": "full-bundle",
+          "title": "Complete Hardware Package",
+          "badge": "Full Archive",
+          "format": "ZIP",
+          "size": "826 KB",
+          "url": "downloads/module-02-full-hardware.zip",
+          "description": "Full production bundle: KiCad schematics, PCB project, and 3D print STLs."
+        },
+        {
+          "id": "pcb-gerbers",
+          "title": "PCB KiCad Source & Schematics",
+          "badge": "PCB",
+          "format": "ZIP",
+          "size": "28 KB",
+          "url": "downloads/module-02-pcb-gerbers.zip",
+          "description": "KiCad PCB layout, schematics, and symbol libraries for Module 2."
+        },
+        {
+          "id": "3d-print-stls",
+          "title": "3D Print Files (STLs) & Knobs",
+          "badge": "3D Print",
+          "format": "ZIP",
+          "size": "798 KB",
+          "url": "downloads/module-02-3d-print-stls.zip",
+          "description": "Base enclosure case, encoder faceplate, and 3D printable encoder knobs."
+        }
+      ]
+    },
+    {
+      "id": "Macropad 3 Assembly",
+      "slug": "module-3",
+      "moduleNum": 3,
+      "name": "Macropad 3",
+      "detail": "12 keys \u00b7 4 pots",
+      "tag": "MODULE 03 \u00b7 ANALOG PARAMETER",
+      "title": "Macropad 3",
+      "subtitle": "Tactile keypad featuring quad continuous 300\u00b0 analog potentiometers.",
+      "badge": "Tactile \u00b7 4 Pots",
+      "assets": {
+        "glb": "models/Macropad 3 Assembly.glb",
+        "parts": "models/Macropad 3 Assembly.json"
+      },
+      "stats": [
+        {
+          "label": "Controls",
+          "value": "12 Keys + 4 Pots"
+        },
+        {
+          "label": "Switches",
+          "value": "Outemu Purple"
+        },
+        {
+          "label": "Pot Angle",
+          "value": "300\u00b0 Sweep"
+        },
+        {
+          "label": "Footprint",
+          "value": "92.2 \u00d7 107.2 mm"
+        }
+      ],
+      "sections": [
+        {
+          "heading": "Quiet Tactile Switches",
+          "description": "Configured with 12 Outemu Purple tactile switches (45gf actuation). Delivers a distinct, responsive bump without the loud acoustic click of blue switches, ideal for focused studio environments."
+        },
+        {
+          "heading": "Smooth Analog Potentiometers",
+          "description": "Four 300\u00b0 continuous analog sweep potentiometers with low-friction rotational dampening. Ideal for synth filter sweeps, color balance grading, and continuous parameter tuning."
+        },
+        {
+          "heading": "Analog Filtering Subsystem",
+          "description": "Hardware RC filtering and 12-bit ADC oversampling on the RP2040 core guarantee noise-free, jitter-free analog control value transmission over USB-MIDI and HID."
+        }
+      ],
+      "highlights": [
+        "12 Outemu Purple switches with soft tactile bump",
+        "4 smooth 300\u00b0 continuous analog potentiometers",
+        "Rotary position indicator mark with live drag feedback",
+        "12-bit high-resolution analog ADC oversampling",
+        "USB-MIDI CC & HID gamepad analog axis output"
+      ],
+      "tags": [
+        "Ableton Live",
+        "Color Grading",
+        "Analog Synth CC",
+        "Lightroom Sliders",
+        "MIDI"
+      ],
+      "downloads": [
+        {
+          "id": "full-bundle",
+          "title": "Complete Hardware Package",
+          "badge": "Full Archive",
+          "format": "ZIP",
+          "size": "652 KB",
+          "url": "downloads/module-03-full-hardware.zip",
+          "description": "Full production bundle: analog PCB schematics, enclosure STLs, and potentiometer caps."
+        },
+        {
+          "id": "pcb-gerbers",
+          "title": "PCB KiCad Schematics",
+          "badge": "PCB",
+          "format": "ZIP",
+          "size": "28 KB",
+          "url": "downloads/module-03-pcb-gerbers.zip",
+          "description": "Analog potentiometer circuit design, RC filtering, and ADC routing."
+        },
+        {
+          "id": "3d-print-stls",
+          "title": "3D Print Files & Potentiometer Caps",
+          "badge": "3D Print",
+          "format": "ZIP",
+          "size": "623 KB",
+          "url": "downloads/module-03-3d-print-stls.zip",
+          "description": "Case enclosure, pot faceplate, and 300\u00b0 indicator knob models."
+        }
+      ]
+    },
+    {
+      "id": "Macropad 5 Assembly",
+      "slug": "module-5",
+      "moduleNum": 4,
+      "name": "Macropad 5",
+      "detail": "4 encoders \u00b7 3 faders",
+      "tag": "MODULE 04 \u00b7 STUDIO MIXER",
+      "title": "Macropad 5",
+      "subtitle": "Broadcast audio mixing console with quad encoders & triple slide faders.",
+      "badge": "3 Faders \u00b7 4 Encoders",
+      "assets": {
+        "glb": "models/Macropad 5 Assembly.glb",
+        "parts": "models/Macropad 5 Assembly.json"
+      },
+      "stats": [
+        {
+          "label": "Controls",
+          "value": "3 Faders + 4 Enc"
+        },
+        {
+          "label": "Fader Stroke",
+          "value": "40 mm"
+        },
+        {
+          "label": "Encoders",
+          "value": "4 Detented"
+        },
+        {
+          "label": "Footprint",
+          "value": "92.2 \u00d7 107.2 mm"
+        }
+      ],
+      "sections": [
+        {
+          "heading": "Triple 40mm Slide Faders",
+          "description": "Three high-durability 40mm linear slide potentiometers with custom aluminum fader caps and center-guided travel slots, tuned for broadcast volume automation and crossfades."
+        },
+        {
+          "heading": "Quad Rotary Gallery",
+          "description": "Four top-mounted stepped rotary encoders provide immediate fingertip access to panning, EQ frequency bands, gain trims, or multi-track send levels."
+        },
+        {
+          "heading": "Studio Ergonomics",
+          "description": "Dual-tier ergonomic profile with 26\u00b0 inclined faceplate and non-slip silicone base pads to withstand continuous slider manipulation during live broadcast sessions."
+        }
+      ],
+      "highlights": [
+        "3 precision 40mm linear slide potentiometers",
+        "4 stepped rotary encoders with pushbutton click",
+        "Dual-tier studio console faceplate angle",
+        "Mackie Control & MIDI CC volume channel mapping",
+        "OBS Studio / Premiere Pro / DaVinci mixer integration"
+      ],
+      "tags": [
+        "OBS Studio",
+        "Broadcast Audio",
+        "Premiere Pro",
+        "Mixer Faders",
+        "DAW Volume"
+      ],
+      "downloads": [
+        {
+          "id": "full-bundle",
+          "title": "Complete Hardware Package",
+          "badge": "Full Archive",
+          "format": "ZIP",
+          "size": "1.4 MB",
+          "url": "downloads/module-04-full-hardware.zip",
+          "description": "Full production bundle: fader schematics, STEP models, and 3D printable enclosures."
+        },
+        {
+          "id": "pcb-gerbers",
+          "title": "PCB KiCad Schematics",
+          "badge": "PCB",
+          "format": "ZIP",
+          "size": "28 KB",
+          "url": "downloads/module-04-pcb-gerbers.zip",
+          "description": "Linear fader breakout board, ADC routing, and bus interconnect."
+        },
+        {
+          "id": "3d-print-stls",
+          "title": "3D Print Files & Linear Fader STEP",
+          "badge": "3D Print",
+          "format": "ZIP",
+          "size": "1.4 MB",
+          "url": "downloads/module-04-3d-print-stls.zip",
+          "description": "Dual-tier console case, fader slot faceplate, and fader cap models."
+        }
+      ]
+    }
+  ]
+}

@@ -7,7 +7,7 @@ import { gsap } from 'gsap';
 
 const DEG2RAD = Math.PI / 180;
 
-const MODELS = [
+let MODELS = [
   { id: 'Macropad 1 Assembly', name: 'Macropad 1', detail: '16 keys', slug: 'module-1' },
   { id: 'Macropad 2 Assembly', name: 'Macropad 2', detail: '12 keys · 4 encoders', slug: 'module-2' },
   { id: 'Macropad 3 Assembly', name: 'Macropad 3', detail: '12 keys · 4 pots', slug: 'module-3' },
@@ -31,7 +31,7 @@ const prevFaceplateBtn = document.getElementById('prev-faceplate-color');
 const nextFaceplateBtn = document.getElementById('next-faceplate-color');
 const leftNavEl = document.getElementById('left-nav');
 const rightNavEl = document.getElementById('right-nav');
-const moduleDotBtns = Array.from(document.querySelectorAll('.module-dot'));
+let moduleDotBtns = [];
 const cameraPresetBtns = Array.from(document.querySelectorAll('.preset-btn'));
 const themeToggleBtn = document.getElementById('theme-toggle');
 const highlightToggleBtn = document.getElementById('highlight-toggle');
@@ -51,7 +51,7 @@ const dotFadersEl = document.getElementById('dot-faders');
 const colorSwapBtn = document.getElementById('color-swap-btn');
 const colorApplyAllBtn = document.getElementById('color-apply-all-btn');
 const colorResetBtn = document.getElementById('color-reset-btn');
-const colorModuleTabs = Array.from(document.querySelectorAll('.color-module-tab'));
+let colorModuleTabs = [];
 const colorSyncBtn = document.getElementById('color-sync-btn');
 const colorDefaultChipBtn = document.getElementById('color-default-chip');
 const chipSwatchEl = document.getElementById('chip-swatch');
@@ -74,7 +74,7 @@ const infoStatsGrid = document.getElementById('info-stats-grid');
 const infoSectionsList = document.getElementById('info-sections-list');
 const infoHighlightsList = document.getElementById('info-highlights-list');
 const infoTagsContainer = document.getElementById('info-tags-container');
-const infoTabBtns = Array.from(document.querySelectorAll('.info-tab-btn'));
+let infoTabBtns = [];
 const layerCalloutsEl = document.getElementById('layer-callouts');
 const loadingEl = document.getElementById('loading');
 const loadingBar = document.getElementById('loading-bar');
@@ -386,7 +386,7 @@ updateHighlightToggleUI();
 // Module Specifications & Info Pane
 // ---------------------------------------------------------------------------
 
-const MODULE_INFO_DATA = [
+let MODULE_INFO_DATA = [
   {
     id: 'Macropad 1 Assembly',
     index: 0,
@@ -622,8 +622,40 @@ function applyInfoPaneData(index) {
       .join('');
   }
 
+  const downloadsGrid = document.getElementById('info-downloads-grid');
+  if (downloadsGrid) {
+    if (info.downloads && info.downloads.length > 0) {
+      const baseUrl = import.meta.env.BASE_URL || './';
+      const cleanBase = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
+      downloadsGrid.innerHTML = info.downloads
+        .map(
+          (dl, i) => `
+          <div class="info-download-card ${i === 0 ? 'featured' : ''}">
+            <div class="info-download-info">
+              <div class="info-download-title-row">
+                <span class="info-download-title">${dl.title}</span>
+                <span class="info-download-tag">${dl.badge} · ${dl.size}</span>
+              </div>
+              <p class="info-download-desc">${dl.description}</p>
+            </div>
+            <a class="info-download-btn" href="${cleanBase}${dl.url}" download aria-label="Download ${dl.title}">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>${dl.format || 'ZIP'}</span>
+            </a>
+          </div>`,
+        )
+        .join('');
+    } else {
+      downloadsGrid.innerHTML = '<p class="info-download-desc" style="padding: 8px 0;">Hardware files coming soon for this module.</p>';
+    }
+  }
+
   if (infoTagsContainer) {
-    infoTagsContainer.innerHTML = info.tags
+    infoTagsContainer.innerHTML = (info.tags || [])
       .map((t) => `<span class="info-tag-chip">${t}</span>`)
       .join('');
   }
@@ -1917,6 +1949,103 @@ function syncUrlHash() {
   }
 }
 
+
+async function loadManifest() {
+  const baseUrl = import.meta.env.BASE_URL || './';
+  const cleanBase = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
+  try {
+    const res = await fetch(`${cleanBase}manifest.json`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (data && Array.isArray(data.modules) && data.modules.length > 0) {
+      MODELS = data.modules.map((m) => ({
+        id: m.id,
+        name: m.name,
+        detail: m.detail || '',
+        slug: m.slug,
+        assets: m.assets,
+      }));
+      MODULE_INFO_DATA = data.modules.map((m, idx) => ({
+        ...m,
+        index: idx,
+      }));
+      console.log(`[OpenMacropad] Loaded ${MODELS.length} module(s) dynamically from manifest.json`);
+    }
+  } catch (err) {
+    console.warn('[OpenMacropad] Could not load manifest.json, continuing with fallback:', err);
+  }
+}
+
+function renderModuleDots() {
+  const container = document.getElementById('module-dots');
+  if (!container) return;
+  container.innerHTML = MODELS.map((m, idx) => `
+    <button class="module-dot ${idx === currentModelIndex ? 'active' : ''}" type="button" data-index="${idx}" aria-label="${m.name}" aria-selected="${idx === currentModelIndex ? 'true' : 'false'}"></button>
+  `).join('');
+  moduleDotBtns = Array.from(container.querySelectorAll('.module-dot'));
+  moduleDotBtns.forEach((btn, idx) => {
+    btn.addEventListener('click', () => {
+      const model = MODELS[idx];
+      if (!model || idx === currentModelIndex) return;
+      const dir = idx > currentModelIndex ? 1 : -1;
+      loadModel(model.id, dir).catch((error) => showError(error));
+    });
+  });
+}
+
+function renderInfoTabBtns() {
+  const container = document.querySelector('.info-pane-tabs');
+  if (!container) return;
+  container.innerHTML = MODULE_INFO_DATA.map((info, idx) => `
+    <button class="info-tab-btn ${idx === currentModelIndex ? 'active' : ''}" type="button" data-index="${idx}" role="tab" aria-selected="${idx === currentModelIndex ? 'true' : 'false'}">${info.name || 'Module ' + (idx + 1)}</button>
+  `).join('');
+  infoTabBtns = Array.from(container.querySelectorAll('.info-tab-btn'));
+  infoTabBtns.forEach((btn, idx) => {
+    btn.addEventListener('click', () => {
+      triggerHaptic(5);
+      const model = MODELS[idx];
+      if (!model || idx === currentModelIndex) return;
+      const dir = idx > currentModelIndex ? 1 : -1;
+      loadModel(model.id, dir).catch((error) => showError(error));
+    });
+  });
+}
+
+function renderColorModuleTabs() {
+  const container = document.querySelector('.color-module-tabs');
+  if (!container) return;
+  container.innerHTML = MODELS.map((m, idx) => `
+    <button type="button" class="color-module-tab ${idx === currentModelIndex ? 'active' : ''}" data-module="${idx}" role="tab" aria-selected="${idx === currentModelIndex ? 'true' : 'false'}" title="Customize ${m.name}">Mod ${idx + 1}</button>
+  `).join('');
+  colorModuleTabs = Array.from(container.querySelectorAll('.color-module-tab'));
+  colorModuleTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const targetIdx = parseInt(tab.dataset.module, 10);
+      if (isNaN(targetIdx)) return;
+      triggerHaptic(5);
+      playUiClickSound('toggle', true);
+      if (targetIdx !== currentModelIndex) {
+        const dir = targetIdx > currentModelIndex ? 1 : -1;
+        loadModel(MODELS[targetIdx].id, dir).catch((err) => showError(err));
+      }
+    });
+  });
+}
+
+function renderModelSelector() {
+  if (!modelSelector) return;
+  modelSelector.innerHTML = '';
+  MODELS.forEach((model) => {
+    const option = document.createElement('option');
+    option.value = model.id;
+    option.textContent = `${model.name} — ${model.detail}`;
+    modelSelector.appendChild(option);
+  });
+  if (MODELS[currentModelIndex]) {
+    modelSelector.value = MODELS[currentModelIndex].id;
+  }
+}
+
 async function preloadAllModels() {
   setLoadingProgress(0.04);
   setLoading(true);
@@ -1933,14 +2062,16 @@ async function preloadAllModels() {
   const entries = await Promise.all(
     MODELS.map(async (entry, index) => {
       const encoded = encodeURIComponent(entry.id);
+      const glbPath = entry.assets?.glb || `models/${encoded}.glb`;
+      const partsPath = entry.assets?.parts || `models/${encoded}.json`;
       const [gltf, data] = await Promise.all([
-        loader.loadAsync(`${cleanBase}models/${encoded}.glb`, (event) => {
+        loader.loadAsync(`${cleanBase}${glbPath}`, (event) => {
           if (event.total > 0) {
             modelProgress[index] = Math.min(0.95, event.loaded / event.total);
             updateCombinedProgress();
           }
         }),
-        fetch(`${cleanBase}models/${encoded}.json`).then((response) => {
+        fetch(`${cleanBase}${partsPath}`).then((response) => {
           if (!response.ok) {
             throw new Error(`Parts data missing for ${entry.id} (${response.status})`);
           }
@@ -5263,19 +5394,13 @@ window.addEventListener('hashchange', () => {
   }
 });
 
-MODELS.forEach((model) => {
-  const option = document.createElement('option');
-  option.value = model.id;
-  option.textContent = `${model.name} — ${model.detail}`;
-  modelSelector.appendChild(option);
-});
-modelSelector.value = MODELS[0].id;
-
-modelSelector.addEventListener('change', () => {
-  const idx = MODELS.findIndex((entry) => entry.id === modelSelector.value);
-  const dir = idx >= currentModelIndex ? 1 : -1;
-  loadModel(modelSelector.value, dir).catch((error) => showError(error));
-});
+if (modelSelector) {
+  modelSelector.addEventListener('change', () => {
+    const idx = MODELS.findIndex((entry) => entry.id === modelSelector.value);
+    const dir = idx >= currentModelIndex ? 1 : -1;
+    loadModel(modelSelector.value, dir).catch((error) => showError(error));
+  });
+}
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -5329,6 +5454,12 @@ async function init() {
 
   loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
+
+  await loadManifest();
+  renderModuleDots();
+  renderColorModuleTabs();
+  renderInfoTabBtns();
+  renderModelSelector();
 
   initColorSwatches();
   updateColorCustomizerUI();
