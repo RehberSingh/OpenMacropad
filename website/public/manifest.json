@@ -2,8 +2,8 @@
   "version": "1.0.0",
   "name": "OpenMacropad",
   "description": "Open-Source Modular 3D Interactive Macropads",
-  "homepage": "https://rehbersingh.github.io/OpenMacropad/",
-  "repository": "https://github.com/RehberSingh/OpenMacropad",
+  "homepage": "https://cmpe2965-technical-project-a01-a02-1261.github.io/Modular_Macropad_System/",
+  "repository": "https://github.com/CMPE2965-Technical-Project-A01-A02-1261/Modular_Macropad_System",
   "modules": [
     {
       "id": "Macropad 1 Assembly",
