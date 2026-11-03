@@ -790,10 +790,10 @@
       background: rgba(255, 255, 255, 0.08);
     }
 
-    /* Target Part Selector (Faceplate / Base Case / Link) */
+    /* Target Part Selector (Faceplate / Base Case / Knobs / Faders / Link) */
     .color-part-selector {
       display: flex;
-      align-items: center;
+      align-items: stretch;
       gap: 5px;
       padding: 4px;
       background: rgba(0, 0, 0, 0.035);
@@ -806,28 +806,40 @@
       background: rgba(255, 255, 255, 0.04);
     }
 
+    .color-part-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+      flex: 1;
+    }
+
     .color-part-btn {
       appearance: none;
       border: 1px solid transparent;
       background: transparent;
       color: var(--text);
       opacity: 0.65;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 580;
-      padding: 6px 10px;
-      border-radius: 9px;
+      padding: 5px 8px;
+      border-radius: 8px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      flex: 1;
-      justify-content: center;
+      gap: 6px;
+      justify-content: flex-start;
       transition:
         background-color 140ms ease,
         color 140ms ease,
         opacity 140ms ease,
         border-color 140ms ease,
         box-shadow 140ms ease;
+    }
+
+    .color-part-btn .part-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .color-part-btn:hover {
@@ -1834,15 +1846,25 @@
       </div>
 
       <div class="color-part-selector" role="tablist" aria-label="Select component to customize">
-        <button type="button" class="color-part-btn active" data-part="faceplate" role="tab" aria-selected="true" id="tab-faceplate">
-          <span class="part-swatch-dot" id="dot-faceplate" style="background-color: #FFFFFF;"></span>
-          <span class="part-name">Faceplate</span>
-        </button>
-        <button type="button" class="color-part-btn" data-part="baseCase" role="tab" aria-selected="false" id="tab-baseCase">
-          <span class="part-swatch-dot" id="dot-baseCase" style="background-color: #FFFFFF;"></span>
-          <span class="part-name">Base Case</span>
-        </button>
-        <button type="button" class="color-link-btn" id="color-link-btn" title="Match Faceplate and Base Case colors" aria-pressed="false" aria-label="Link component colors">
+        <div class="color-part-grid">
+          <button type="button" class="color-part-btn active" data-part="faceplate" role="tab" aria-selected="true" id="tab-faceplate">
+            <span class="part-swatch-dot" id="dot-faceplate" style="background-color: #FFFFFF;"></span>
+            <span class="part-name">Faceplate</span>
+          </button>
+          <button type="button" class="color-part-btn" data-part="baseCase" role="tab" aria-selected="false" id="tab-baseCase">
+            <span class="part-swatch-dot" id="dot-baseCase" style="background-color: #FFFFFF;"></span>
+            <span class="part-name">Base Case</span>
+          </button>
+          <button type="button" class="color-part-btn" data-part="knobs" role="tab" aria-selected="false" id="tab-knobs">
+            <span class="part-swatch-dot" id="dot-knobs" style="background-color: #000000;"></span>
+            <span class="part-name">Knobs</span>
+          </button>
+          <button type="button" class="color-part-btn" data-part="faders" role="tab" aria-selected="false" id="tab-faders">
+            <span class="part-swatch-dot" id="dot-faders" style="background-color: #000000;"></span>
+            <span class="part-name">Faders</span>
+          </button>
+        </div>
+        <button type="button" class="color-link-btn" id="color-link-btn" title="Match all component colors together" aria-pressed="false" aria-label="Link all component colors">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
             <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
