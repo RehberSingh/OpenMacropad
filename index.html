@@ -964,6 +964,123 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
+    /* Factory Default Quick Finish Chip */
+    .color-default-section {
+      margin-bottom: 9px;
+    }
+
+    .color-default-chip {
+      appearance: none;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 10px;
+      background: rgba(0, 0, 0, 0.025);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      cursor: pointer;
+      color: var(--text);
+      text-align: left;
+      transition:
+        background-color 140ms ease,
+        border-color 140ms ease,
+        box-shadow 140ms ease,
+        transform 140ms ease;
+    }
+
+    [data-theme="dark"] .color-default-chip {
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .color-default-chip:hover {
+      background: rgba(0, 0, 0, 0.045);
+      border-color: var(--panel-hover);
+    }
+
+    [data-theme="dark"] .color-default-chip:hover {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .color-default-chip:active {
+      transform: scale(0.985);
+    }
+
+    .color-default-chip.active {
+      border-color: var(--text);
+      background: rgba(0, 0, 0, 0.05);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+    }
+
+    [data-theme="dark"] .color-default-chip.active {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: #f4f4f5;
+    }
+
+    .chip-swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      border: 1px solid rgba(0, 0, 0, 0.16);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      flex-shrink: 0;
+      transition: background-color 220ms ease;
+    }
+
+    [data-theme="dark"] .chip-swatch {
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .chip-text {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .chip-title {
+      font-size: 11.5px;
+      font-weight: 650;
+      line-height: 1.2;
+      color: var(--text);
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+
+    .chip-badge {
+      font-size: 9px;
+      font-weight: 550;
+      line-height: 1.2;
+      color: var(--text);
+      opacity: 0.52;
+      letter-spacing: 0.02em;
+    }
+
+    .chip-check {
+      opacity: 0;
+      color: var(--text);
+      flex-shrink: 0;
+      margin-left: auto;
+      transition: opacity 140ms ease;
+    }
+
+    .color-default-chip.active .chip-check {
+      opacity: 1;
+    }
+
+    .color-grid-label {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text);
+      opacity: 0.45;
+      padding: 0 2px;
+      margin-bottom: 7px;
+    }
+
     /* 5x5 Swatches Grid */
     .color-swatches-grid {
       display: grid;
@@ -1856,11 +1973,11 @@
             <span class="part-name">Base Case</span>
           </button>
           <button type="button" class="color-part-btn" data-part="knobs" role="tab" aria-selected="false" id="tab-knobs">
-            <span class="part-swatch-dot" id="dot-knobs" style="background-color: #000000;"></span>
+            <span class="part-swatch-dot" id="dot-knobs" style="background-color: #2B2B2E;"></span>
             <span class="part-name">Knobs</span>
           </button>
           <button type="button" class="color-part-btn" data-part="faders" role="tab" aria-selected="false" id="tab-faders">
-            <span class="part-swatch-dot" id="dot-faders" style="background-color: #000000;"></span>
+            <span class="part-swatch-dot" id="dot-faders" style="background-color: #2B2B2E;"></span>
             <span class="part-name">Faders</span>
           </button>
         </div>
@@ -1884,6 +2001,21 @@
         </div>
       </div>
 
+      <div class="color-default-section" id="color-default-section">
+        <button type="button" class="color-default-chip active" id="color-default-chip" title="Factory default finish">
+          <span class="chip-swatch" id="chip-swatch" style="background-color: #FFFFFF;"></span>
+          <div class="chip-text">
+            <span class="chip-title" id="chip-title">Ivory White</span>
+            <span class="chip-badge" id="chip-badge">Factory Default</span>
+          </div>
+          <svg class="chip-check" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="color-grid-label" id="color-grid-label">Bambu PLA Matte (25 Colors)</div>
+
       <div class="color-swatches-grid" id="color-swatches-grid" role="radiogroup" aria-label="Bambu PLA Matte Filament Swatches"></div>
 
       <div class="color-panel-footer">
@@ -1896,7 +2028,7 @@
           </svg>
           <span>Swap</span>
         </button>
-        <button type="button" class="color-action-btn" id="color-reset-btn" title="Reset both parts to default Ivory White">
+        <button type="button" class="color-action-btn" id="color-reset-btn" title="Reset all components to factory defaults">
           <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
             <path d="M3 3v5h5" />
