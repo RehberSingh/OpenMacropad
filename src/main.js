@@ -1927,17 +1927,20 @@ async function preloadAllModels() {
     setLoadingProgress(0.04 + (sum / MODELS.length) * 0.9);
   };
 
+  const baseUrl = import.meta.env.BASE_URL || './';
+  const cleanBase = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
+
   const entries = await Promise.all(
     MODELS.map(async (entry, index) => {
       const encoded = encodeURIComponent(entry.id);
       const [gltf, data] = await Promise.all([
-        loader.loadAsync(`/models/${encoded}.glb`, (event) => {
+        loader.loadAsync(`${cleanBase}models/${encoded}.glb`, (event) => {
           if (event.total > 0) {
             modelProgress[index] = Math.min(0.95, event.loaded / event.total);
             updateCombinedProgress();
           }
         }),
-        fetch(`/models/${encoded}.json`).then((response) => {
+        fetch(`${cleanBase}models/${encoded}.json`).then((response) => {
           if (!response.ok) {
             throw new Error(`Parts data missing for ${entry.id} (${response.status})`);
           }

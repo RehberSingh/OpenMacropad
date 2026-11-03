@@ -1,4 +1,4 @@
-# Macropad 3D Interactive Viewer
+# OpenMacropad — Interactive 3D Hardware Viewer
 
 A static website showcasing Fusion 360 macropad assemblies as interactive 3D models using three.js.
 
@@ -89,7 +89,6 @@ Deploy the `dist/` folder to any static hosting:
 - GitHub Pages
 - Netlify
 - Cloudflare Pages
-- Vercel
 - Any web server
 
 ## Requirements
