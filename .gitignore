@@ -15,6 +15,13 @@ yarn-error.log*
 website/dist/
 dist/
 
+# Private / Developer Tooling & Pipeline
+website/pipeline/
+pipeline/
+reports/
+Models/
+misc/
+
 # KiCad EDA temporary & backup files
 *-backups/
 *.kicad_prl

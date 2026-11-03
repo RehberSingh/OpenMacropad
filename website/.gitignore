@@ -4,12 +4,13 @@ node_modules/
 # Production build outputs
 dist/
 
-# Development pipeline & intermediate reports
+# Development pipeline & intermediate reports (private offline tools)
+pipeline/
 reports/
 __pycache__/
 *.pyc
 
-# Source CAD models (never committed here)
+# Source CAD models (never committed)
 /Models/
 /misc/
 
