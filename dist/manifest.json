@@ -67,31 +67,13 @@
       ],
       "downloads": [
         {
-          "id": "full-bundle",
-          "title": "Complete Hardware Package",
-          "badge": "Full Archive",
-          "format": "ZIP",
-          "size": "856 KB",
-          "url": "downloads/module-01-full-hardware.zip",
-          "description": "Full production bundle: KiCad schematics, PCB Gerbers, drill files, and 3D print STLs."
-        },
-        {
-          "id": "pcb-gerbers",
-          "title": "PCB Gerbers & Schematics",
-          "badge": "PCB",
-          "format": "ZIP",
-          "size": "776 KB",
-          "url": "downloads/module-01-pcb-gerbers.zip",
-          "description": "Manufacturing Gerbers, drill files, and production layers ready for JLCPCB / PCBWay."
-        },
-        {
           "id": "3d-print-stls",
-          "title": "3D Print Files (STLs)",
+          "title": "3D Print Files & Enclosure STLs",
           "badge": "3D Print",
           "format": "ZIP",
           "size": "79 KB",
           "url": "downloads/module-01-3d-print-stls.zip",
-          "description": "Enclosure case, 16-key faceplate, and structural CAD STL models."
+          "description": "Enclosure case, 16-key matrix faceplate, and structural CAD STL models."
         }
       ]
     },
@@ -157,31 +139,13 @@
       ],
       "downloads": [
         {
-          "id": "full-bundle",
-          "title": "Complete Hardware Package",
-          "badge": "Full Archive",
-          "format": "ZIP",
-          "size": "826 KB",
-          "url": "downloads/module-02-full-hardware.zip",
-          "description": "Full production bundle: KiCad schematics, PCB project, and 3D print STLs."
-        },
-        {
-          "id": "pcb-gerbers",
-          "title": "PCB KiCad Source & Schematics",
-          "badge": "PCB",
-          "format": "ZIP",
-          "size": "28 KB",
-          "url": "downloads/module-02-pcb-gerbers.zip",
-          "description": "KiCad PCB layout, schematics, and symbol libraries for Module 2."
-        },
-        {
           "id": "3d-print-stls",
-          "title": "3D Print Files (STLs) & Knobs",
+          "title": "3D Print Files & Encoder Knobs",
           "badge": "3D Print",
           "format": "ZIP",
           "size": "798 KB",
           "url": "downloads/module-02-3d-print-stls.zip",
-          "description": "Base enclosure case, encoder faceplate, and 3D printable encoder knobs."
+          "description": "Base enclosure case, hybrid encoder faceplate, and 3D printable encoder knobs."
         }
       ]
     },
@@ -247,31 +211,13 @@
       ],
       "downloads": [
         {
-          "id": "full-bundle",
-          "title": "Complete Hardware Package",
-          "badge": "Full Archive",
-          "format": "ZIP",
-          "size": "652 KB",
-          "url": "downloads/module-03-full-hardware.zip",
-          "description": "Full production bundle: analog PCB schematics, enclosure STLs, and potentiometer caps."
-        },
-        {
-          "id": "pcb-gerbers",
-          "title": "PCB KiCad Schematics",
-          "badge": "PCB",
-          "format": "ZIP",
-          "size": "28 KB",
-          "url": "downloads/module-03-pcb-gerbers.zip",
-          "description": "Analog potentiometer circuit design, RC filtering, and ADC routing."
-        },
-        {
           "id": "3d-print-stls",
-          "title": "3D Print Files & Potentiometer Caps",
+          "title": "3D Print Files & Potentiometer Knobs",
           "badge": "3D Print",
           "format": "ZIP",
           "size": "623 KB",
           "url": "downloads/module-03-3d-print-stls.zip",
-          "description": "Case enclosure, pot faceplate, and 300\u00b0 indicator knob models."
+          "description": "Base enclosure, analog pot faceplate, and 300\u00b0 indicator knob models."
         }
       ]
     },
@@ -337,31 +283,13 @@
       ],
       "downloads": [
         {
-          "id": "full-bundle",
-          "title": "Complete Hardware Package",
-          "badge": "Full Archive",
-          "format": "ZIP",
-          "size": "1.4 MB",
-          "url": "downloads/module-04-full-hardware.zip",
-          "description": "Full production bundle: fader schematics, STEP models, and 3D printable enclosures."
-        },
-        {
-          "id": "pcb-gerbers",
-          "title": "PCB KiCad Schematics",
-          "badge": "PCB",
-          "format": "ZIP",
-          "size": "28 KB",
-          "url": "downloads/module-04-pcb-gerbers.zip",
-          "description": "Linear fader breakout board, ADC routing, and bus interconnect."
-        },
-        {
           "id": "3d-print-stls",
           "title": "3D Print Files & Linear Fader STEP",
           "badge": "3D Print",
           "format": "ZIP",
           "size": "1.4 MB",
           "url": "downloads/module-04-3d-print-stls.zip",
-          "description": "Dual-tier console case, fader slot faceplate, and fader cap models."
+          "description": "Dual-tier console enclosure, fader slot faceplate, and linear fader STEP model."
         }
       ]
     }
