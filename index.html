@@ -1327,6 +1327,47 @@
         bottom 160ms ease;
     }
 
+    #left-nav {
+      position: absolute;
+      left: 24px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: auto;
+      z-index: 15;
+      transition:
+        left 420ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 200ms ease;
+    }
+
+    .color-nav-controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    @media (min-width: 861px) {
+      .color-panel-open #left-nav {
+        left: calc(326px + 24px + 16px);
+      }
+    }
+
+    @media (max-width: 860px) {
+      #left-nav {
+        left: 14px;
+      }
+      .color-nav-controls {
+        gap: 8px;
+      }
+      .color-panel-open #left-nav {
+        opacity: 0;
+        pointer-events: none;
+      }
+    }
+
     .info-pane-open #explode-toggle {
       display: none !important;
     }
@@ -2223,9 +2264,24 @@
 
       <div class="info-pane-footer">
         <span class="info-footer-badge">QMK · VIAL Ready</span>
-        <span class="info-footer-hint">Press <kbd>←</kbd> <kbd>→</kbd> to cycle</span>
+        <span class="info-footer-hint">Press <kbd>←</kbd> <kbd>→</kbd> modules · <kbd>↑</kbd> <kbd>↓</kbd> base colors</span>
       </div>
     </aside>
+
+    <nav id="left-nav" class="left-nav" aria-label="Base color navigation">
+      <div class="color-nav-controls">
+        <button id="prev-color" class="nav-arrow" type="button" aria-label="Previous base color (Up)" title="Previous color (Up)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 15l-6-6-6 6" />
+          </svg>
+        </button>
+        <button id="next-color" class="nav-arrow" type="button" aria-label="Next base color (Down)" title="Next color (Down)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
+      </div>
+    </nav>
 
     <nav id="bottom-nav" aria-label="Module navigation">
       <div id="module-dots" class="module-dots" role="tablist" aria-label="Select module">

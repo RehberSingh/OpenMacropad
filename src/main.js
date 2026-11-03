@@ -25,6 +25,8 @@ const modelSelector = document.getElementById('model-selector');
 const prevModelBtn = document.getElementById('prev-model');
 const explodeToggleBtn = document.getElementById('explode-toggle');
 const nextModelBtn = document.getElementById('next-model');
+const prevColorBtn = document.getElementById('prev-color');
+const nextColorBtn = document.getElementById('next-color');
 const moduleDotBtns = Array.from(document.querySelectorAll('.module-dot'));
 const cameraPresetBtns = Array.from(document.querySelectorAll('.preset-btn'));
 const themeToggleBtn = document.getElementById('theme-toggle');
@@ -234,6 +236,7 @@ let currentModelIndex = 0;
 let modelData = null;
 let hasFramedOnce = false;
 let activeTransitionTween = null;
+let activeColorGhostHolder = null;
 const loadedModels = new Map();
 
 let isDarkMode = false;
@@ -1294,10 +1297,31 @@ function updateColorCustomizerUI() {
       swatch.setAttribute('aria-checked', isSelected ? 'true' : 'false');
     });
   }
+
+  updateColorNavTooltips();
+}
+
+function updateColorNavTooltips() {
+  const currentColors = customFilamentColors[currentModelIndex] || DEFAULT_FILAMENT_COLORS;
+  let idx = BAMBU_PLA_MATTE_COLORS.findIndex((c) => c.name === currentColors.baseCase);
+  if (idx === -1) idx = 0;
+  const nextColor = BAMBU_PLA_MATTE_COLORS[(idx + 1) % BAMBU_PLA_MATTE_COLORS.length];
+  const prevColor =
+    BAMBU_PLA_MATTE_COLORS[(idx - 1 + BAMBU_PLA_MATTE_COLORS.length) % BAMBU_PLA_MATTE_COLORS.length];
+
+  if (prevColorBtn) {
+    prevColorBtn.title = `Previous base color: ${prevColor.name} (↑)`;
+    prevColorBtn.setAttribute('aria-label', `Previous base color: ${prevColor.name}`);
+  }
+  if (nextColorBtn) {
+    nextColorBtn.title = `Next base color: ${nextColor.name} (↓)`;
+    nextColorBtn.setAttribute('aria-label', `Next base color: ${nextColor.name}`);
+  }
 }
 
 function setColorPanelOpen(open) {
   isColorPanelOpen = open;
+  document.body.classList.toggle('color-panel-open', open);
   if (colorPanelEl) {
     colorPanelEl.classList.toggle('open', open);
     colorPanelEl.setAttribute('aria-hidden', open ? 'false' : 'true');
@@ -2498,6 +2522,148 @@ function applyArcTransform(holder, u, metrics) {
   holder.rotation.set(0, u * 0.52, -u * 0.2);
 }
 
+function disposeGhostHolder(holder) {
+  if (!holder) return;
+  holder.traverse((obj) => {
+    if (!obj.isMesh) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    mats.forEach((m) => {
+      if (m && typeof m.dispose === 'function') {
+        m.dispose();
+      }
+    });
+  });
+}
+
+function computeVerticalMetrics(maxDim) {
+  const camDist = Math.max(camera.position.distanceTo(controls.target), maxDim * 2);
+  const halfH = camDist * Math.tan((camera.fov * DEG2RAD) / 2);
+
+  const upVec = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+  if (upVec.lengthSq() < 1e-6) upVec.set(0, 1, 0);
+  else upVec.normalize();
+
+  const forwardVec = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  forwardVec.y = 0;
+  if (forwardVec.lengthSq() < 1e-6) forwardVec.set(0, 0, -1);
+  else forwardVec.normalize();
+
+  return {
+    upVec,
+    forwardVec,
+    spanY: halfH * 2.35 + maxDim * 1.6,
+    arcZ: maxDim * 0.95,
+  };
+}
+
+function applyVerticalTransform(targetHolder, u, metrics) {
+  const curve = u * u;
+  const offsetUp = u * metrics.spanY;
+  const offsetDepth = -curve * metrics.arcZ;
+
+  targetHolder.position.set(0, 0, 0);
+  targetHolder.position.addScaledVector(metrics.upVec, offsetUp);
+  targetHolder.position.addScaledVector(metrics.forwardVec, offsetDepth);
+  targetHolder.rotation.set(-u * 0.28, 0, 0);
+}
+
+function stepColor(direction = 1) {
+  const currentRecord = loadedModels.get(MODELS[currentModelIndex].id);
+  if (!currentRecord) return;
+
+  const currentColors = customFilamentColors[currentModelIndex] || DEFAULT_FILAMENT_COLORS;
+  let currentIndex = BAMBU_PLA_MATTE_COLORS.findIndex((c) => c.name === currentColors.baseCase);
+  if (currentIndex === -1) currentIndex = 0;
+
+  const targetIndex =
+    direction > 0
+      ? (currentIndex + 1) % BAMBU_PLA_MATTE_COLORS.length
+      : (currentIndex - 1 + BAMBU_PLA_MATTE_COLORS.length) % BAMBU_PLA_MATTE_COLORS.length;
+
+  const nextColor = BAMBU_PLA_MATTE_COLORS[targetIndex];
+
+  // Collapse exploded view if open
+  if (currentRecord.isExploded || (currentRecord.explodeProgress || 0) > 0.005) {
+    snapRecordToAssembled(currentRecord);
+  }
+
+  triggerHaptic(6);
+  playModuleTransitionSound(direction, 0.68);
+
+  if (activeTransitionTween) {
+    activeTransitionTween.kill();
+    activeTransitionTween = null;
+  }
+  if (activeColorGhostHolder) {
+    scene.remove(activeColorGhostHolder);
+    disposeGhostHolder(activeColorGhostHolder);
+    activeColorGhostHolder = null;
+  }
+  if (activeColorGhostHolder) {
+    scene.remove(activeColorGhostHolder);
+    disposeGhostHolder(activeColorGhostHolder);
+    activeColorGhostHolder = null;
+  }
+
+  const holder = currentRecord.holder;
+  holder.position.set(0, 0, 0);
+  holder.rotation.set(0, 0, 0);
+
+  // Clone current holder as outgoing ghost with cloned materials to preserve old colorway
+  const ghostHolder = holder.clone(true);
+  ghostHolder.traverse((obj) => {
+    if (obj.isMesh && obj.material) {
+      obj.material = Array.isArray(obj.material)
+        ? obj.material.map((m) => m.clone())
+        : obj.material.clone();
+    }
+  });
+  ghostHolder.position.set(0, 0, 0);
+  ghostHolder.rotation.set(0, 0, 0);
+  scene.add(ghostHolder);
+  activeColorGhostHolder = ghostHolder;
+
+  // Apply new color to baseCase of the active model immediately
+  applyFilamentColor('baseCase', nextColor.name, false);
+
+  const metrics = computeVerticalMetrics(currentRecord.maxDim);
+  const transitionState = { progress: 0 };
+  const transitionDuration = 0.68;
+
+  // When direction > 0 (Down arrow):
+  // Outgoing model goes UP (u: 0 -> +1)
+  // Incoming model comes in from DOWN (u: -1 -> 0)
+  // When direction < 0 (Up arrow):
+  // Outgoing model goes DOWN (u: 0 -> -1)
+  // Incoming model comes in from UP (u: +1 -> 0)
+  const dirSign = direction > 0 ? 1 : -1;
+
+  applyVerticalTransform(holder, -dirSign, metrics);
+
+  activeTransitionTween = gsap.to(transitionState, {
+    progress: 1,
+    duration: transitionDuration,
+    ease: 'power2.inOut',
+    onUpdate: () => {
+      const p = transitionState.progress;
+      const uOut = dirSign * p;
+      const uIn = -dirSign * (1 - p);
+      applyVerticalTransform(ghostHolder, uOut, metrics);
+      applyVerticalTransform(holder, uIn, metrics);
+    },
+    onComplete: () => {
+      scene.remove(ghostHolder);
+      disposeGhostHolder(ghostHolder);
+      activeColorGhostHolder = null;
+
+      holder.position.set(0, 0, 0);
+      holder.rotation.set(0, 0, 0);
+      holder.updateMatrixWorld(true);
+      activeTransitionTween = null;
+    },
+  });
+}
+
 function snapRecordToAssembled(record) {
   if (!record?.explodeGroups) return;
   record.isExploded = false;
@@ -2528,6 +2694,11 @@ async function loadModel(modelId, direction = 0) {
   if (activeTransitionTween) {
     activeTransitionTween.kill();
     activeTransitionTween = null;
+  }
+  if (activeColorGhostHolder) {
+    scene.remove(activeColorGhostHolder);
+    disposeGhostHolder(activeColorGhostHolder);
+    activeColorGhostHolder = null;
   }
 
   cancelAllGestures();
@@ -4653,6 +4824,12 @@ if (explodeToggleBtn) {
 if (nextModelBtn) {
   nextModelBtn.addEventListener('click', () => stepModel(1));
 }
+if (prevColorBtn) {
+  prevColorBtn.addEventListener('click', () => stepColor(-1));
+}
+if (nextColorBtn) {
+  nextColorBtn.addEventListener('click', () => stepColor(1));
+}
 moduleDotBtns.forEach((btn, idx) => {
   btn.addEventListener('click', () => {
     const model = MODELS[idx];
@@ -5036,6 +5213,12 @@ window.addEventListener('keydown', (event) => {
     stepModel(1);
   } else if (event.key === 'ArrowLeft') {
     stepModel(-1);
+  } else if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    stepColor(1);
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    stepColor(-1);
   } else if (event.key === 'r' || event.key === 'R') {
     playUiClickSound('toggle', true);
     resetCameraView(true);
