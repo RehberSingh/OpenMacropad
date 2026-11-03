@@ -1908,26 +1908,23 @@ function prepareModelRecord(modelId, index, holder, root, data) {
 function parseUrlState() {
   const hash = (window.location.hash || '').toLowerCase().replace(/^#\/?/, '');
   let modelIndex = 0;
-  let isExploded = false;
+  const isExploded = hash.includes('explode');
+  const cleanHash = hash.replace(/-?exploded?/, '').trim();
 
-  if (hash.includes('explode')) {
-    isExploded = true;
-  }
-
-  if (hash.includes('module-2') || hash.includes('macropad-2') || hash.startsWith('2')) {
-    modelIndex = 1;
-  } else if (hash.includes('module-3') || hash.includes('macropad-3') || hash.startsWith('3')) {
-    modelIndex = 2;
-  } else if (
-    hash.includes('module-5') ||
-    hash.includes('macropad-5') ||
-    hash.includes('module-4') ||
-    hash.startsWith('4') ||
-    hash.startsWith('5')
-  ) {
-    modelIndex = 3;
-  } else if (hash.includes('module-1') || hash.includes('macropad-1') || hash.startsWith('1')) {
-    modelIndex = 0;
+  if (cleanHash && MODELS && MODELS.length > 0) {
+    const matchedIdx = MODELS.findIndex((m, idx) => {
+      const slug = (m.slug || `module-${idx + 1}`).toLowerCase();
+      const id = (m.id || '').toLowerCase();
+      const name = (m.name || '').toLowerCase();
+      if (cleanHash === slug || cleanHash.includes(slug)) return true;
+      if (cleanHash === `module-${idx + 1}` || cleanHash === `macropad-${idx + 1}` || cleanHash === `${idx + 1}`) return true;
+      if (id && cleanHash.includes(id)) return true;
+      if (name && cleanHash.includes(name)) return true;
+      return false;
+    });
+    if (matchedIdx !== -1) {
+      modelIndex = matchedIdx;
+    }
   }
 
   return { modelIndex, isExploded };
@@ -1969,6 +1966,11 @@ async function loadManifest() {
         ...m,
         index: idx,
       }));
+      for (let i = 0; i < MODELS.length; i++) {
+        if (!customFilamentColors[i]) {
+          customFilamentColors[i] = { ...DEFAULT_FILAMENT_COLORS };
+        }
+      }
       console.log(`[OpenMacropad] Loaded ${MODELS.length} module(s) dynamically from manifest.json`);
     }
   } catch (err) {
