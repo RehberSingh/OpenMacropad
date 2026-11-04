@@ -1128,8 +1128,8 @@ const ARC_TOP_RESERVE = 72;
 const ARC_BOTTOM_RESERVE = 100;
 // Keep the arc from curling past this angle so the ends never hook back.
 const ARC_MAX_ANGLE = 80 * DEG2RAD;
-const ARC_OPEN_DURATION = 0.56;
-const ARC_CLOSE_DURATION = 0.3;
+const ARC_OPEN_DURATION = 0.34;
+const ARC_CLOSE_DURATION = 0.22;
 
 const colorArcs = colorArcEls.map((el) => {
   const part = el.dataset.part;
@@ -1255,15 +1255,28 @@ function computeArcLayout(arc) {
 function renderArc(arc) {
   const layout = arc.layout;
   if (!layout) return;
-  const p = arc.motion.progress;
+  const P = arc.motion.progress;
   const { size, buttonRadius } = layout;
+  const aboveCount = Math.floor(arc.swatches.length / 2);
+  const maxStep = Math.max(aboveCount, arc.swatches.length - aboveCount) - 1;
+  const staggerWindow = arc.isOpen ? 0.22 : 0.16;
+  const itemSpan = 1 - staggerWindow;
+
   arc.swatches.forEach((item, i) => {
+    const step = i < aboveCount ? aboveCount - 1 - i : i - aboveCount;
+    const normDist = maxStep > 0 ? step / maxStep : 0;
+    const start = normDist * staggerWindow;
+    const p = THREE.MathUtils.clamp((P - start) / itemSpan, 0, 1);
+
     const travel = layout.offsets[i] * p;
     const pos = layout.pointAt(travel);
-    const emerged = Math.min(1, Math.max(0, (Math.abs(travel) - buttonRadius + size * 0.3) / (size * 0.9)));
+    const emerged = Math.min(
+      1,
+      Math.max(0, (Math.abs(travel) - buttonRadius + size * 0.3) / (size * 0.9)),
+    );
     const scale = 0.55 + 0.45 * emerged;
     item.style.transform = `translate3d(${pos.x.toFixed(2)}px, ${pos.y.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
-    item.style.opacity = emerged.toFixed(3);
+    item.style.opacity = (emerged * p).toFixed(3);
   });
 }
 
@@ -1288,9 +1301,7 @@ function animateArc(arc, open) {
   arc.tween = gsap.to(arc.motion, {
     progress: open ? 1 : 0,
     duration: reduceMotion ? 0 : open ? ARC_OPEN_DURATION : ARC_CLOSE_DURATION,
-    // A touch of overshoot on the way out so the fan settles into place;
-    // accelerate on the way back so it snaps shut under the button.
-    ease: open ? 'back.out(1.1)' : 'power2.in',
+    ease: open ? 'power3.out' : 'power2.inOut',
     onUpdate: () => renderArc(arc),
     onComplete: () => {
       arc.tween = null;
@@ -1299,13 +1310,13 @@ function animateArc(arc, open) {
     },
   });
 
-  // Squeeze the trigger as it hands off to (or takes back) the swatches.
+  // Tactile mechanical recoil on the trigger button
   const triggerSwatch = arc.trigger?.querySelector('.color-trigger-swatch');
   if (triggerSwatch && !reduceMotion) {
     gsap.fromTo(
       triggerSwatch,
-      { scale: 0.86 },
-      { scale: 1, duration: 0.42, ease: 'back.out(3)', clearProps: 'transform', overwrite: true },
+      { scale: 0.88 },
+      { scale: 1, duration: 0.3, ease: 'back.out(1.2)', clearProps: 'transform', overwrite: true },
     );
   }
 }
@@ -1456,8 +1467,11 @@ colorArcs.forEach((arc) => {
       clearTimeout(arc.revertTimer);
       arc.isPreviewing = false;
       applyFilamentColor(arc.part, btn.dataset.color, true);
-      // Picking a color is the end of the interaction, so fold the arc away.
-      setColorArcOpen(arc, false);
+      btn.classList.add('selected-pulse');
+      setTimeout(() => {
+        btn.classList.remove('selected-pulse');
+        setColorArcOpen(arc, false);
+      }, 70);
     });
   });
 
