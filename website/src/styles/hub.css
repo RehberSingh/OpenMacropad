@@ -409,17 +409,25 @@
 
 .hub-mode #left-nav,
 .hub-mode #right-nav,
+.hub-exiting #left-nav,
+.hub-exiting #right-nav,
 .hub-mode #bottom-nav,
+.hub-exiting #bottom-nav,
 .hub-mode #explode-scrubber,
+.hub-exiting #explode-scrubber,
 .hub-mode .color-arc,
-.hub-mode #color-dropdown {
+.hub-exiting .color-arc,
+.hub-mode #color-dropdown,
+.hub-exiting #color-dropdown {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
 }
 
 .hub-mode #color-toggle,
-.hub-mode #info-toggle {
+.hub-mode #info-toggle,
+.hub-exiting #color-toggle,
+.hub-exiting #info-toggle {
   display: none;
 }
 

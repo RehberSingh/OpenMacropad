@@ -199,6 +199,7 @@ function exitHubView(current) {
   }
   state.hubTimeline = gsap.timeline({
     onComplete: () => {
+      document.body.classList.remove('hub-exiting');
       state.hubTimeline = null;
       records.forEach((record) => {
         if (record.hubShadow) record.hubShadow.visible = false;
@@ -245,7 +246,7 @@ function exitHubView(current) {
 
   // Then lift the focused module off the table and back into its floating pose
   const liftAt = leavers.length ? (leavers.length - 1) * 0.1 + 0.3 : 0;
-  const liftDuration = 0.8;
+  const liftDuration = restoring ? (SNAP_DISSOLVE_S + 1.7) / 1.6 : 0.8;
   const base = current.baseRootPosition;
   if (restoring) {
     state.hubTimeline.call(() => {
@@ -294,6 +295,7 @@ export function setHubConnected(connected) {
     state.hubTimeline.kill();
     state.hubTimeline = null;
   }
+  document.body.classList.remove('hub-exiting');
   stowDetachedHubRecords();
   if (!next && !state.hubLayout) return;
 
@@ -308,6 +310,7 @@ export function setHubConnected(connected) {
   if (state.hubConnected) {
     enterHubView(current);
   } else {
+    document.body.classList.add('hub-exiting');
     exitHubView(current);
   }
 }
