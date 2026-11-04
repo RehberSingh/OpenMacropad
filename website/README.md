@@ -17,11 +17,13 @@ A static website showcasing the OpenMacropad assemblies as interactive 3D models
   - Potentiometers: 300° limited analog sweep
   - Faders: 40mm smooth vertical slider tracking
   - Explode View: Vertical scrubber breaking apart the faceplate, switches, PCB, and base chassis
+- **Raspberry Pi Hub Overview**:
+  - Simulated connect/disconnect button (or `P`) that lays every connected module out side by side in 3D, still fully interactive
 - **Real-Time Filament Color Customizer**:
   - Customize case and faceplate with Bambu Lab PLA Matte finishes
 - **Controls**:
   - OrbitControls for pan, zoom, and rotate (desktop and mobile touch)
-  - Keyboard shortcuts (`[ / ]` to scrub explode, `R` to reset camera, `E` to toggle explode)
+  - Keyboard shortcuts (`[ / ]` to scrub explode, `R` to reset camera, `E` to toggle explode, `P` to simulate Pi connect/disconnect)
 
 ## Quick Start
 

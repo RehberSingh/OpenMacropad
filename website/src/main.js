@@ -53,6 +53,10 @@ const infoHighlightsList = document.getElementById('info-highlights-list');
 const infoTagsContainer = document.getElementById('info-tags-container');
 let infoTabBtns = [];
 const layerCalloutsEl = document.getElementById('layer-callouts');
+const hubToggleBtn = document.getElementById('hub-toggle');
+const hubToggleStatusEl = document.getElementById('hub-toggle-status');
+const hubToggleActionEl = document.getElementById('hub-toggle-action');
+const hubLabelsEl = document.getElementById('hub-labels');
 const loadingEl = document.getElementById('loading');
 const loadingBar = document.getElementById('loading-bar');
 const loadingText = document.getElementById('loading-text');
@@ -823,9 +827,8 @@ function screenDirection(node, localAxis) {
 // Lighting / framing
 // ---------------------------------------------------------------------------
 
-function positionLightsAndShadows(size, maxDim) {
+function positionLightsAndShadows(size, maxDim, floorY = -maxDim * 0.58) {
   const shadowExtent = maxDim * 1.35;
-  const floorY = -maxDim * 0.58;
 
   keyLight.position.set(-maxDim * 1.35, maxDim * 2.5, maxDim * 1.9);
   keyLight.target.position.set(0, 0, 0);
@@ -897,11 +900,9 @@ function setCameraPreset(view = 'hero', animate = true) {
   updateCameraPresetUI(view);
   const record = loadedModels.get(currentModelId);
   if (!record) return;
-  const { target, position } = computeCameraPresetState(
-    view,
-    record.size,
-    Boolean(record.isExploded),
-  );
+  const { target, position } = hubConnected
+    ? computeHubCameraState(view)
+    : computeCameraPresetState(view, record.size, Boolean(record.isExploded));
   gsap.killTweensOf(camera.position);
   gsap.killTweensOf(controls.target);
   if (animate) {
@@ -964,6 +965,34 @@ function centerModel(root) {
   root.updateMatrixWorld(true);
 
   return new THREE.Box3().setFromObject(root);
+}
+
+function measureFlatFootprint(root, explodeGroups) {
+  // Lay the model flat (untilted) to find where its case sits on a tabletop
+  const tiltedPosition = root.position.clone();
+  const tiltedRotation = root.rotation.clone();
+  root.position.set(0, 0, 0);
+  root.rotation.set(0, 0, 0);
+  root.updateMatrixWorld(true);
+
+  const full = new THREE.Box3().setFromObject(root);
+  const footprint = new THREE.Box3();
+  [explodeGroups?.baseCase, explodeGroups?.faceplate].forEach((group) => {
+    if (group) footprint.union(new THREE.Box3().setFromObject(group, true));
+  });
+  const box = footprint.isEmpty() ? full : footprint;
+
+  root.position.copy(tiltedPosition);
+  root.rotation.copy(tiltedRotation);
+  root.updateMatrixWorld(true);
+
+  const center = box.getCenter(new THREE.Vector3());
+  return {
+    // Root offset that centres the case on its holder with the bottom at y = 0
+    rootPosition: new THREE.Vector3(-center.x, -box.min.y, -center.z),
+    size: box.getSize(new THREE.Vector3()),
+    height: full.max.y - box.min.y,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -2049,6 +2078,7 @@ function prepareModelRecord(modelId, index, holder, root, data) {
     index,
     holder,
     root,
+    baseRootPosition: root.position.clone(),
     baseRootY: root.position.y,
     baseRootRotX: root.rotation.x,
     baseRootRotZ: root.rotation.z,
@@ -2060,6 +2090,7 @@ function prepareModelRecord(modelId, index, holder, root, data) {
     knobMaterials: interactive.knobMaterials || [],
     faderMaterials: interactive.faderMaterials || [],
     explodeGroups,
+    flat: measureFlatFootprint(root, explodeGroups),
     layerEntries: recordLayerEntries,
     stemEntries,
     indicatorMaterials: interactive.indicatorMaterials || [],
@@ -2858,6 +2889,7 @@ function disposeGhostHolder(holder) {
 }
 
 function stepBaseColor(direction = 1) {
+  if (hubConnected) return;
   const currentRecord = loadedModels.get(MODELS[currentModelIndex].id);
   if (!currentRecord) return;
 
@@ -2878,6 +2910,7 @@ function stepBaseColor(direction = 1) {
 }
 
 function stepFaceplateColor(direction = 1) {
+  if (hubConnected) return;
   const currentRecord = loadedModels.get(MODELS[currentModelIndex].id);
   if (!currentRecord) return;
 
@@ -2918,6 +2951,7 @@ function snapRecordToAssembled(record) {
 }
 
 async function loadModel(modelId, direction = 0) {
+  if (hubConnected) return;
   const nextRecord = loadedModels.get(modelId);
   if (!nextRecord) {
     throw new Error(`Unknown or unloaded model: ${modelId}`);
@@ -3082,6 +3116,527 @@ async function loadModel(modelId, direction = 0) {
     incomingHolder.position.set(0, 0, 0);
     incomingHolder.rotation.set(0, 0, 0);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Raspberry Pi hub overview (connected modules snapped together on a tabletop)
+// ---------------------------------------------------------------------------
+
+// Hairline seam between magnetically joined cases so the joints still read
+const HUB_SEAM_M = 0.0004;
+const HUB_SLIDE_M = 0.06;
+const HUB_JOIN_DURATION = 0.5;
+const HUB_JOIN_STAGGER = 0.2;
+
+let hubConnected = false;
+let hubLayout = null;
+let hubTimeline = null;
+let hubSavedMaxDistance = null;
+const hubLabelEls = new Map();
+const hubLabelAnchor = new THREE.Vector3();
+const singleShadowFade = { value: 1 };
+
+// Soft rounded-rect shadow for a case resting flat on the table. The rect is
+// drawn off-canvas so only its blurred shadow lands in the texture.
+const RESTING_SHADOW_INSET = 40;
+function createRestingShadowTexture() {
+  const size = 256;
+  const inset = RESTING_SHADOW_INSET;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.shadowColor = 'rgba(24, 24, 27, 0.55)';
+  ctx.shadowBlur = 22;
+  ctx.shadowOffsetX = size * 2;
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  if (ctx.roundRect) {
+    ctx.roundRect(inset - size * 2, inset, size - inset * 2, size - inset * 2, 20);
+  } else {
+    ctx.rect(inset - size * 2, inset, size - inset * 2, size - inset * 2);
+  }
+  ctx.fill();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function createTableFadeTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const gradient = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+  gradient.addColorStop(0, '#ffffff');
+  gradient.addColorStop(0.5, '#e0e0e0');
+  gradient.addColorStop(1, '#000000');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(canvas);
+}
+
+const restingShadowTexture = createRestingShadowTexture();
+const restingShadowScale = 1 / (1 - (2 * RESTING_SHADOW_INSET) / 256);
+
+// Faint tabletop surface under the joined modules
+const hubTable = new THREE.Mesh(
+  new THREE.PlaneGeometry(1, 1),
+  new THREE.MeshBasicMaterial({
+    color: 0xdcd8ce,
+    alphaMap: createTableFadeTexture(),
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  }),
+);
+hubTable.rotation.x = -Math.PI / 2;
+hubTable.position.y = -0.0001;
+hubTable.renderOrder = 0;
+hubTable.visible = false;
+scene.add(hubTable);
+
+function hubRecords() {
+  return MODELS.map((model) => loadedModels.get(model.id)).filter(Boolean);
+}
+
+function computeHubLayout() {
+  const records = hubRecords();
+  const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+  // One row on landscape screens; two rows (back and front) on portrait phones
+  const cols =
+    aspect < 1 && records.length > 2 ? Math.ceil(records.length / 2) : records.length;
+  const rows = Math.ceil(records.length / cols);
+  const cellW = Math.max(...records.map((record) => record.flat.size.x));
+  const cellD = Math.max(...records.map((record) => record.flat.size.z));
+  const height = Math.max(...records.map((record) => record.flat.height));
+
+  const slots = new Map();
+  records.forEach((record, i) => {
+    const row = Math.floor(i / cols);
+    const col = i % cols;
+    const rowCount = Math.min(cols, records.length - row * cols);
+    slots.set(record.id, {
+      position: new THREE.Vector3(
+        (col - (rowCount - 1) / 2) * (cellW + HUB_SEAM_M),
+        0,
+        (row - (rows - 1) / 2) * (cellD + HUB_SEAM_M),
+      ),
+      // Back-row labels go behind the module so they never sit on the front row
+      labelBehind: rows > 1 && row < rows - 1,
+    });
+  });
+
+  const size = new THREE.Vector3(
+    cols * cellW + (cols - 1) * HUB_SEAM_M,
+    height,
+    rows * cellD + (rows - 1) * HUB_SEAM_M,
+  );
+
+  return {
+    cols,
+    cellW,
+    cellD,
+    slots,
+    size,
+    maxDim: Math.max(size.x, size.y, size.z),
+  };
+}
+
+function computeHubCameraState(view = 'hero') {
+  const { size } = hubLayout;
+  const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+  const halfV = (camera.fov * DEG2RAD) / 2;
+  const halfH = Math.atan(Math.tan(halfV) * aspect);
+
+  let direction;
+  if (view === 'top') {
+    direction = new THREE.Vector3(0.0, 1.0, 0.16);
+  } else if (view === 'side') {
+    direction = new THREE.Vector3(1.0, 0.42, 0.3);
+  } else {
+    // Looking down onto the desk at roughly 48 degrees
+    direction = new THREE.Vector3(-0.16, 0.9, 0.78);
+  }
+  direction.normalize();
+
+  // Screen extents of the assembly as seen from this direction
+  const width = view === 'side' ? size.z : size.x;
+  const run = view === 'side' ? size.x : size.z;
+  const elevationCos = Math.sqrt(1 - direction.y * direction.y);
+  const height = run * direction.y + size.y * elevationCos;
+  const fitDistance = Math.max(
+    (height * 0.5) / Math.tan(halfV),
+    (width * 0.5) / Math.tan(halfH),
+  );
+  const distance = fitDistance * 1.3 + size.y;
+  const target = new THREE.Vector3(0, size.y * 0.4, 0);
+
+  const position = target.clone().addScaledVector(direction, distance);
+  return { distance, target, position };
+}
+
+function tweenCameraTo({ position, target }, duration) {
+  gsap.killTweensOf(camera.position);
+  gsap.killTweensOf(controls.target);
+  gsap.to(camera.position, {
+    x: position.x,
+    y: position.y,
+    z: position.z,
+    duration,
+    ease: 'power3.inOut',
+    onUpdate: () => controls.update(),
+  });
+  gsap.to(controls.target, {
+    x: target.x,
+    y: target.y,
+    z: target.z,
+    duration,
+    ease: 'power3.inOut',
+  });
+}
+
+function ensureHubShadow(record) {
+  if (record.hubShadow) return record.hubShadow;
+  const shadow = new THREE.Mesh(
+    contactShadow.geometry,
+    new THREE.MeshBasicMaterial({
+      map: restingShadowTexture,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0,
+    }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.renderOrder = 1;
+  shadow.visible = false;
+  scene.add(shadow);
+  record.hubShadow = shadow;
+  record.hubShadowFade = { value: 0 };
+  return shadow;
+}
+
+function placeHubShadow(record, slot) {
+  const shadow = ensureHubShadow(record);
+  shadow.visible = true;
+  shadow.scale.set(
+    record.flat.size.x * restingShadowScale,
+    record.flat.size.z * restingShadowScale,
+    1,
+  );
+  shadow.position.set(slot.position.x, 0.0002, slot.position.z);
+}
+
+function layHubTable() {
+  const { size } = hubLayout;
+  hubTable.scale.set(size.x * 1.6 + 0.12, size.z * 1.6 + 0.12, 1);
+  hubTable.material.color.setHex(isDarkMode ? 0x2a2a31 : 0xdcd8ce);
+  hubTable.visible = true;
+}
+
+function renderHubLabels() {
+  if (!hubLabelsEl) return;
+  hubLabelsEl.innerHTML = '';
+  hubLabelEls.clear();
+  MODELS.forEach((model) => {
+    const el = document.createElement('div');
+    el.className = 'hub-label';
+    el.innerHTML =
+      `<span class="hub-label-name"><span class="hub-label-dot"></span>${model.name}</span>` +
+      `<span class="hub-label-detail">${model.detail}</span>`;
+    hubLabelsEl.appendChild(el);
+    hubLabelEls.set(model.id, el);
+  });
+}
+
+function updateHubLabelPositions() {
+  if ((!hubConnected && !hubTimeline) || !hubLayout) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  hubLabelEls.forEach((el, id) => {
+    const record = loadedModels.get(id);
+    const slot = hubLayout.slots.get(id);
+    if (!record?.holder.visible || !slot) return;
+    // Anchor on the table just off the front edge (or behind the back edge)
+    const behind = slot.labelBehind;
+    hubLabelAnchor.set(
+      0,
+      behind ? record.flat.height : 0,
+      (behind ? -0.5 : 0.5) * record.flat.size.z,
+    );
+    record.holder.localToWorld(hubLabelAnchor);
+    hubLabelAnchor.project(camera);
+    const x = rect.left + (hubLabelAnchor.x * 0.5 + 0.5) * rect.width;
+    const y = rect.top + (-hubLabelAnchor.y * 0.5 + 0.5) * rect.height;
+    const shift = behind ? 'calc(-100% - 10px)' : '10px';
+    el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, ${shift})`;
+  });
+}
+
+function updateHubToggleUI() {
+  if (!hubToggleBtn) return;
+  const count = hubRecords().length || MODELS.length;
+  hubToggleBtn.classList.toggle('connected', hubConnected);
+  hubToggleBtn.setAttribute('aria-pressed', hubConnected ? 'true' : 'false');
+  hubToggleBtn.setAttribute(
+    'aria-label',
+    hubConnected ? 'Simulate Raspberry Pi disconnect' : 'Simulate Raspberry Pi connect',
+  );
+  if (hubToggleStatusEl) {
+    hubToggleStatusEl.textContent = hubConnected
+      ? `Connected · ${count} module${count === 1 ? '' : 's'}`
+      : 'Disconnected';
+  }
+  if (hubToggleActionEl) {
+    hubToggleActionEl.textContent = hubConnected ? 'Disconnect' : 'Connect';
+  }
+}
+
+function killHubTweens(record) {
+  gsap.killTweensOf(record.holder.position);
+  gsap.killTweensOf(record.holder.scale);
+  gsap.killTweensOf(record.root.position);
+  gsap.killTweensOf(record.root.rotation);
+}
+
+// Direction a module slides along the table to reach its slot, pointing away
+// from the module it snaps onto
+function hubJoinDirection(slot, anchorSlot) {
+  const dx = slot.position.x - anchorSlot.position.x;
+  const dz = slot.position.z - anchorSlot.position.z;
+  if (Math.abs(dx) >= Math.abs(dz) && Math.abs(dx) > 1e-6) {
+    return new THREE.Vector3(Math.sign(dx), 0, 0);
+  }
+  return new THREE.Vector3(0, 0, Math.sign(dz) || 1);
+}
+
+function enterHubView(current) {
+  if (current.isExploded || (current.explodeProgress || 0) > 0.005) {
+    if (layerCalloutsEl) layerCalloutsEl.classList.remove('visible');
+    highlightExplodedLayer(null);
+    setRecordExploded(current, false, true);
+  }
+  preExplodeCameraState = null;
+  if (infoPaneOpen) setInfoPaneOpen(false);
+  closeAllColorArcs();
+  setColorDropdownOpen(false);
+
+  hubLayout = computeHubLayout();
+  const records = hubRecords();
+  interactiveMeshes = records.flatMap((record) => record.interactiveMeshes);
+  positionLightsAndShadows(hubLayout.size, hubLayout.maxDim, 0);
+  contactShadow.visible = false;
+  layHubTable();
+
+  const cameraState = computeHubCameraState('hero');
+  if (hubSavedMaxDistance === null) hubSavedMaxDistance = controls.maxDistance;
+  controls.maxDistance = Math.max(hubSavedMaxDistance, cameraState.distance * 2.5);
+  updateCameraPresetUI('hero');
+  tweenCameraTo(cameraState, 0.9);
+
+  playUiClickSound('drawer', true);
+  hubTimeline = gsap.timeline({
+    onComplete: () => {
+      hubTimeline = null;
+    },
+  });
+  hubTimeline.to(hubTable.material, { opacity: isDarkMode ? 0.62 : 0.55, duration: 0.6 }, 0);
+
+  const anchorSlot = hubLayout.slots.get(current.id);
+  // The focused module settles flat onto the table in its slot
+  const settleDuration = 0.8;
+  records.forEach((record) => {
+    killHubTweens(record);
+    record.holder.rotation.set(0, 0, 0);
+    placeHubShadow(record, hubLayout.slots.get(record.id));
+  });
+  const { x: ax, y: ay, z: az } = anchorSlot.position;
+  const rest = current.flat.rootPosition;
+  current.holder.visible = true;
+  hubTimeline.to(current.holder.position, { x: ax, y: ay, z: az, duration: settleDuration, ease: 'power3.inOut' }, 0);
+  hubTimeline.to(current.holder.scale, { x: 1, y: 1, z: 1, duration: 0.4 }, 0);
+  hubTimeline.to(current.root.rotation, { x: 0, z: 0, duration: settleDuration, ease: 'power3.inOut' }, 0);
+  hubTimeline.to(current.root.position, { x: rest.x, y: rest.y, z: rest.z, duration: settleDuration, ease: 'power3.inOut' }, 0);
+  hubTimeline.to(current.hubShadowFade, { value: 1, duration: 0.35, ease: 'power2.out' }, settleDuration - 0.3);
+  hubTimeline.call(() => {
+    playUiClickSound('toggle', false);
+    triggerHaptic(5);
+  }, null, settleDuration - 0.04);
+  hubLabelEls.get(current.id)?.style.setProperty('--delay', `${Math.round(settleDuration * 1000)}ms`);
+
+  // The rest slide in along the table one by one, nearest first, and snap on
+  const joiners = records
+    .filter((record) => record !== current)
+    .sort((a, b) => {
+      const pa = hubLayout.slots.get(a.id).position;
+      const pb = hubLayout.slots.get(b.id).position;
+      return pa.distanceTo(anchorSlot.position) - pb.distanceTo(anchorSlot.position);
+    });
+
+  joiners.forEach((record, i) => {
+    const { holder, root } = record;
+    const slot = hubLayout.slots.get(record.id);
+    const dir = hubJoinDirection(slot, anchorSlot);
+    const { x, z } = slot.position;
+    const flatRest = record.flat.rootPosition;
+
+    snapRecordToAssembled(record);
+    root.rotation.set(0, 0, 0);
+    root.position.copy(flatRest);
+    holder.visible = true;
+    holder.position.copy(slot.position).addScaledVector(dir, HUB_SLIDE_M);
+    holder.scale.setScalar(0.001);
+    record.hubShadowFade.value = 0;
+
+    const at = settleDuration - 0.2 + i * HUB_JOIN_STAGGER;
+    const contact = at + HUB_JOIN_DURATION;
+    hubTimeline.to(holder.scale, { x: 1, y: 1, z: 1, duration: 0.2, ease: 'power2.out' }, at);
+    hubTimeline.to(record.hubShadowFade, { value: 1, duration: 0.25 }, at + 0.05);
+    // Accelerate into the neighbour like it is being pulled by the magnets...
+    hubTimeline.to(holder.position, { x, z, duration: HUB_JOIN_DURATION, ease: 'power3.in' }, at);
+    // ...then a tiny recoil off the contact face
+    hubTimeline.to(holder.position, {
+      x: x + dir.x * 0.0012,
+      z: z + dir.z * 0.0012,
+      duration: 0.05,
+      ease: 'power1.out',
+    }, contact);
+    hubTimeline.to(holder.position, { x, z, duration: 0.12, ease: 'power2.in' }, contact + 0.05);
+    hubTimeline.call(() => {
+      playUiClickSound('toggle', true);
+      triggerHaptic(6);
+    }, null, contact - 0.02);
+    hubLabelEls.get(record.id)?.style.setProperty('--delay', `${Math.round(contact * 1000)}ms`);
+  });
+}
+
+function exitHubView(current) {
+  const records = hubRecords();
+  interactiveMeshes = current.interactiveMeshes;
+  playUiClickSound('drawer', false);
+
+  const anchorSlot = hubLayout.slots.get(current.id);
+  hubTimeline = gsap.timeline({
+    onComplete: () => {
+      hubTimeline = null;
+      records.forEach((record) => {
+        if (record.hubShadow) record.hubShadow.visible = false;
+        if (record === current) return;
+        record.holder.visible = false;
+        record.holder.position.set(0, 0, 0);
+        record.holder.scale.set(1, 1, 1);
+        record.root.position.copy(record.baseRootPosition);
+        record.root.rotation.set(record.baseRootRotX, 0, record.baseRootRotZ);
+      });
+      hubTable.visible = false;
+      if (hubSavedMaxDistance !== null) controls.maxDistance = hubSavedMaxDistance;
+      hubSavedMaxDistance = null;
+      hubLayout = null;
+    },
+  });
+
+  // Pull the others off the magnets, furthest first
+  const leavers = records
+    .filter((record) => record !== current && record.holder.visible)
+    .sort((a, b) => {
+      const pa = hubLayout.slots.get(a.id).position;
+      const pb = hubLayout.slots.get(b.id).position;
+      return pb.distanceTo(anchorSlot.position) - pa.distanceTo(anchorSlot.position);
+    });
+
+  leavers.forEach((record, i) => {
+    const { holder } = record;
+    const slot = hubLayout.slots.get(record.id);
+    const dir = hubJoinDirection(slot, anchorSlot);
+    const at = i * 0.1;
+    killHubTweens(record);
+    hubTimeline.to(holder.position, {
+      x: holder.position.x + dir.x * HUB_SLIDE_M,
+      z: holder.position.z + dir.z * HUB_SLIDE_M,
+      duration: 0.4,
+      ease: 'power2.out',
+    }, at);
+    hubTimeline.to(holder.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.2, ease: 'power2.in' }, at + 0.2);
+    if (record.hubShadowFade) {
+      hubTimeline.to(record.hubShadowFade, { value: 0, duration: 0.25 }, at + 0.15);
+    }
+  });
+
+  // Then lift the focused module off the table and back into its floating pose
+  const liftAt = leavers.length ? (leavers.length - 1) * 0.1 + 0.3 : 0;
+  const liftDuration = 0.8;
+  const base = current.baseRootPosition;
+  killHubTweens(current);
+  hubTimeline.to(current.holder.position, { x: 0, y: 0, z: 0, duration: liftDuration, ease: 'power3.inOut' }, liftAt);
+  hubTimeline.to(current.holder.scale, { x: 1, y: 1, z: 1, duration: 0.3 }, liftAt);
+  hubTimeline.to(current.root.rotation, { x: current.baseRootRotX, z: current.baseRootRotZ, duration: liftDuration, ease: 'power3.inOut' }, liftAt);
+  hubTimeline.to(current.root.position, { x: base.x, y: base.y, z: base.z, duration: liftDuration, ease: 'power3.inOut' }, liftAt);
+  if (current.hubShadowFade) {
+    hubTimeline.to(current.hubShadowFade, { value: 0, duration: 0.25 }, liftAt);
+  }
+  hubTimeline.to(hubTable.material, { opacity: 0, duration: 0.5 }, liftAt);
+  hubTimeline.call(() => {
+    positionLightsAndShadows(current.size, current.maxDim);
+    singleShadowFade.value = 0;
+    contactShadow.visible = true;
+  }, null, liftAt + 0.2);
+  hubTimeline.to(singleShadowFade, { value: 1, duration: liftDuration - 0.2 }, liftAt + 0.2);
+
+  updateCameraPresetUI('hero');
+  hubTimeline.call(() => {
+    tweenCameraTo(computeCameraPresetState('hero', current.size, false), 0.96);
+  }, null, Math.max(0, liftAt - 0.15));
+  updateExplodeButtonUI(current);
+  updateColorPickerUI();
+}
+
+function setHubConnected(connected) {
+  const next = Boolean(connected);
+  if (next === hubConnected) return;
+  const current = loadedModels.get(currentModelId);
+  if (!current) return;
+
+  if (activeTransitionTween) {
+    // Finish any module carousel slide so every holder is at rest
+    activeTransitionTween.progress(1);
+    activeTransitionTween?.kill();
+    activeTransitionTween = null;
+  }
+  if (hubTimeline) {
+    hubTimeline.kill();
+    hubTimeline = null;
+  }
+  if (!next && !hubLayout) return;
+
+  cancelAllGestures();
+  setHovered(null);
+  hideTooltip();
+
+  hubConnected = next;
+  document.body.classList.toggle('hub-mode', hubConnected);
+  updateHubToggleUI();
+
+  if (hubConnected) {
+    enterHubView(current);
+  } else {
+    exitHubView(current);
+  }
+}
+
+function relayoutHub() {
+  if (!hubConnected || hubTimeline || !hubLayout) return;
+  const next = computeHubLayout();
+  if (next.cols === hubLayout.cols) return;
+
+  // Orientation flipped between a row and a grid: snap modules into the new slots
+  hubLayout = next;
+  hubRecords().forEach((record) => {
+    const slot = hubLayout.slots.get(record.id);
+    record.holder.position.copy(slot.position);
+    placeHubShadow(record, slot);
+  });
+  layHubTable();
+  positionLightsAndShadows(hubLayout.size, hubLayout.maxDim, 0);
+  setCameraPreset(currentCameraPreset === 'custom' ? 'hero' : currentCameraPreset, false);
 }
 
 // ---------------------------------------------------------------------------
@@ -5035,6 +5590,7 @@ debugToggle.addEventListener('click', () => {
 // ---------------------------------------------------------------------------
 
 function stepModel(direction) {
+  if (hubConnected) return;
   const nextIndex = (currentModelIndex + direction + MODELS.length) % MODELS.length;
   loadModel(MODELS[nextIndex].id, direction).catch((error) => showError(error));
 }
@@ -5045,7 +5601,7 @@ if (prevModelBtn) {
 if (explodeToggleBtn) {
   explodeToggleBtn.addEventListener('click', () => {
     const record = loadedModels.get(currentModelId);
-    if (!record?.explodeGroups) return;
+    if (hubConnected || !record?.explodeGroups) return;
     triggerHaptic(6);
     const isCurrentlyExploded = Boolean(record.isExploded);
     setRecordExploded(record, !isCurrentlyExploded, true);
@@ -5053,6 +5609,12 @@ if (explodeToggleBtn) {
 }
 if (nextModelBtn) {
   nextModelBtn.addEventListener('click', () => stepModel(1));
+}
+if (hubToggleBtn) {
+  hubToggleBtn.addEventListener('click', () => {
+    triggerHaptic(6);
+    setHubConnected(!hubConnected);
+  });
 }
 moduleDotBtns.forEach((btn, idx) => {
   btn.addEventListener('click', () => {
@@ -5268,7 +5830,10 @@ window.addEventListener('keydown', (event) => {
     triggerHaptic(6);
     playUiClickSound('toggle', !highlightsEnabled);
     setHighlightsEnabled(!highlightsEnabled);
-  } else if (event.key === 'i' || event.key === 'I') {
+  } else if (event.key === 'p' || event.key === 'P') {
+    triggerHaptic(6);
+    setHubConnected(!hubConnected);
+  } else if ((event.key === 'i' || event.key === 'I') && !hubConnected) {
     triggerHaptic(6);
     playUiClickSound('drawer', !infoPaneOpen);
     setInfoPaneOpen(!infoPaneOpen);
@@ -5292,14 +5857,14 @@ window.addEventListener('keydown', (event) => {
     const nextView = views[(curIdx + 1) % views.length];
     playUiClickSound('toggle', true);
     setCameraPreset(nextView, true);
-  } else if (event.key === 'e' || event.key === 'E') {
+  } else if ((event.key === 'e' || event.key === 'E') && !hubConnected) {
     const record = loadedModels.get(currentModelId);
     if (record?.explodeGroups) {
       triggerHaptic(6);
       const isCurrentlyExploded = Boolean(record.isExploded);
       setRecordExploded(record, !isCurrentlyExploded, true);
     }
-  } else if ((event.key === '[' || event.key === ']') && (loadedModels.get(currentModelId)?.explodeProgress || 0) > 0.005) {
+  } else if ((event.key === '[' || event.key === ']') && !hubConnected && (loadedModels.get(currentModelId)?.explodeProgress || 0) > 0.005) {
     const record = loadedModels.get(currentModelId);
     if (record?.explodeGroups) {
       const step = event.key === ']' ? 0.05 : -0.05;
@@ -5310,6 +5875,7 @@ window.addEventListener('keydown', (event) => {
 });
 
 window.addEventListener('hashchange', () => {
+  if (hubConnected) return;
   const { modelIndex, isExploded } = parseUrlState();
   const targetModel = MODELS[modelIndex];
   if (!targetModel) return;
@@ -5351,6 +5917,7 @@ window.addEventListener('resize', () => {
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
+  relayoutHub();
 });
 
 let hoverFactor = 1;
@@ -5358,7 +5925,19 @@ let hoverFactor = 1;
 function animate(timeMs) {
   const t = (timeMs || performance.now()) * 0.001;
   const record = loadedModels.get(currentModelId);
-  if (record) {
+  if (hubConnected || hubTimeline) {
+    // Modules rest on the table; floating eases back in after disconnecting
+    hoverFactor = 0;
+    loadedModels.forEach((entry) => {
+      if (!entry.hubShadow?.visible) return;
+      entry.hubShadow.position.x = entry.holder.position.x;
+      entry.hubShadow.position.z = entry.holder.position.z;
+      entry.hubShadow.material.opacity = entry.hubShadowFade.value;
+    });
+    if (contactShadow.visible) {
+      contactShadow.material.opacity = 0.94 * singleShadowFade.value;
+    }
+  } else if (record) {
     // Pause floating motion while dragging a control so pointer tracking stays exact
     const targetHover = gestures.size ? 0 : 1;
     hoverFactor += (targetHover - hoverFactor) * 0.08;
@@ -5367,13 +5946,14 @@ function animate(timeMs) {
     record.root.position.y = record.baseRootY + wave * 0.0016 * hoverFactor;
     record.root.rotation.z = record.baseRootRotZ + sway * 0.0045 * hoverFactor;
     if (contactShadow.material) {
-      contactShadow.material.opacity = 0.94 - wave * 0.06 * hoverFactor;
+      contactShadow.material.opacity = (0.94 - wave * 0.06 * hoverFactor) * singleShadowFade.value;
     }
   }
 
   controls.update();
   renderer.render(scene, camera);
   updateLayerCalloutsPositions();
+  updateHubLabelPositions();
 }
 
 renderer.setAnimationLoop(animate);
@@ -5400,6 +5980,8 @@ async function init() {
   renderModuleDots();
   renderInfoTabBtns();
   renderModelSelector();
+  renderHubLabels();
+  updateHubToggleUI();
   updateColorPickerUI();
 
   try {
