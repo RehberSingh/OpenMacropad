@@ -57,6 +57,7 @@ const hubToggleBtn = document.getElementById('hub-toggle');
 const hubToggleStatusEl = document.getElementById('hub-toggle-status');
 const hubToggleActionEl = document.getElementById('hub-toggle-action');
 const hubLabelsEl = document.getElementById('hub-labels');
+const hubTrayEl = document.getElementById('hub-tray');
 const loadingEl = document.getElementById('loading');
 const loadingBar = document.getElementById('loading-bar');
 const loadingText = document.getElementById('loading-text');
@@ -3162,6 +3163,10 @@ let hubLayout = null;
 let hubTimeline = null;
 let hubSavedMaxDistance = null;
 const hubLabelEls = new Map();
+const hubChipEls = new Map();
+// Modules the hub reports as plugged in. On real hardware the Raspberry Pi sends
+// these attach / detach events over USB CDC; for now the tray simulates them.
+const hubAttachedIds = new Set();
 const hubLabelAnchor = new THREE.Vector3();
 const singleShadowFade = { value: 1 };
 
@@ -3226,7 +3231,9 @@ hubTable.visible = false;
 scene.add(hubTable);
 
 function hubRecords() {
-  return MODELS.map((model) => loadedModels.get(model.id)).filter(Boolean);
+  return MODELS.map((model) => loadedModels.get(model.id)).filter(
+    (record) => record && hubAttachedIds.has(record.id),
+  );
 }
 
 function computeHubLayout() {
@@ -3362,9 +3369,14 @@ function placeHubShadow(record, slot) {
   shadow.position.set(slot.position.x, 0.0002, slot.position.z);
 }
 
+function hubTableScale(layout) {
+  return { x: layout.size.x * 1.6 + 0.12, y: layout.size.z * 1.6 + 0.12 };
+}
+
 function layHubTable() {
-  const { size } = hubLayout;
-  hubTable.scale.set(size.x * 1.6 + 0.12, size.z * 1.6 + 0.12, 1);
+  const { x, y } = hubTableScale(hubLayout);
+  gsap.killTweensOf(hubTable.scale);
+  hubTable.scale.set(x, y, 1);
   hubTable.material.color.setHex(isDarkMode ? 0x2a2a31 : 0xdcd8ce);
   hubTable.visible = true;
 }
@@ -3406,6 +3418,50 @@ function updateHubLabelPositions() {
   });
 }
 
+const HUB_CHIP_ICON =
+  '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5v7M1.5 5h7" /></svg>';
+
+function renderHubTray() {
+  if (!hubTrayEl) return;
+  hubTrayEl.innerHTML = '<span class="hub-tray-label">USB</span>';
+  hubChipEls.clear();
+  MODELS.forEach((model) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'hub-chip';
+    btn.innerHTML =
+      '<span class="hub-chip-dot" aria-hidden="true"></span>' +
+      `<span class="hub-chip-name">${model.name}</span>` +
+      `<span class="hub-chip-icon">${HUB_CHIP_ICON}</span>`;
+    btn.addEventListener('click', () => {
+      triggerHaptic(5);
+      setHubModuleAttached(model.id, !hubAttachedIds.has(model.id));
+    });
+    hubTrayEl.appendChild(btn);
+    hubChipEls.set(model.id, btn);
+  });
+  syncHubAttachUI();
+}
+
+function syncHubAttachUI() {
+  const lastOne = hubAttachedIds.size <= 1;
+  hubChipEls.forEach((btn, id) => {
+    const attached = hubAttachedIds.has(id);
+    const name = MODELS.find((model) => model.id === id)?.name || id;
+    btn.classList.toggle('attached', attached);
+    btn.setAttribute('aria-pressed', attached ? 'true' : 'false');
+    // The hub always keeps one module so there is something to show and lift back
+    btn.disabled = !loadedModels.has(id) || (attached && lastOne);
+    btn.title = btn.disabled && attached
+      ? `${name} is the last module connected`
+      : `${attached ? 'Unplug' : 'Plug in'} ${name}`;
+  });
+  hubLabelEls.forEach((el, id) => {
+    el.classList.toggle('detached', !hubAttachedIds.has(id));
+  });
+  updateHubToggleUI();
+}
+
 function updateHubToggleUI() {
   if (!hubToggleBtn) return;
   const count = hubRecords().length || MODELS.length;
@@ -3443,6 +3499,175 @@ function hubJoinDirection(slot, anchorSlot) {
   return new THREE.Vector3(0, 0, Math.sign(dz) || 1);
 }
 
+// Direction a module is plugged in from or pulled out toward: out the open end
+// of its row, or straight out of the row (away from any other row) when it
+// sits between two neighbours
+function hubPlugDirection(id, layout) {
+  const slot = layout.slots.get(id);
+  let left = false;
+  let right = false;
+  layout.slots.forEach((other, otherId) => {
+    if (otherId === id || Math.abs(other.position.z - slot.position.z) > 1e-6) return;
+    if (other.position.x < slot.position.x) left = true;
+    else right = true;
+  });
+  if (left !== right) return new THREE.Vector3(left ? 1 : -1, 0, 0);
+  return new THREE.Vector3(0, 0, slot.labelBehind ? -1 : 1);
+}
+
+// Return unplugged modules to their floating pose, hidden, so a later plug-in
+// or disconnect starts from a clean state even if their animation was cut short
+function stowDetachedHubRecords() {
+  loadedModels.forEach((record) => {
+    if (hubAttachedIds.has(record.id) || record.id === currentModelId) return;
+    killHubTweens(record);
+    record.holder.visible = false;
+    record.holder.position.set(0, 0, 0);
+    record.holder.scale.set(1, 1, 1);
+    record.root.position.copy(record.baseRootPosition);
+    record.root.rotation.set(record.baseRootRotX, 0, record.baseRootRotZ);
+    if (record.hubShadow) {
+      gsap.killTweensOf(record.hubShadowFade);
+      record.hubShadowFade.value = 0;
+      record.hubShadow.visible = false;
+    }
+  });
+}
+
+// Simulated USB attach / detach while the hub is connected: the joined modules
+// slide to their new slots and the plugged module snaps on or pulls away
+function setHubModuleAttached(id, attached) {
+  const record = loadedModels.get(id);
+  if (!hubConnected || !hubLayout || !record) return;
+  if (attached === hubAttachedIds.has(id)) return;
+  if (!attached && hubAttachedIds.size <= 1) return;
+
+  if (hubTimeline) {
+    hubTimeline.kill();
+    hubTimeline = null;
+  }
+  cancelAllGestures();
+  setHovered(null);
+  hideTooltip();
+  stowDetachedHubRecords();
+
+  const previousLayout = hubLayout;
+  if (attached) hubAttachedIds.add(id);
+  else hubAttachedIds.delete(id);
+  hubLayout = computeHubLayout();
+  const records = hubRecords();
+
+  // Unplugging the focused module hands focus to its nearest neighbour, which is
+  // the one that lifts back into the floating view on disconnect
+  if (!attached && id === currentModelId) {
+    const from = previousLayout.slots.get(id).position;
+    const next = records.reduce((best, candidate) => {
+      const d = previousLayout.slots.get(candidate.id).position.distanceTo(from);
+      return !best || d < best.d ? { record: candidate, d } : best;
+    }, null).record;
+    activateModelRecord(next);
+  }
+  interactiveMeshes = records.flatMap((entry) => entry.interactiveMeshes);
+  syncHubAttachUI();
+
+  // Light and shadow the larger of the two assemblies until the move settles
+  const lightLayout =
+    previousLayout.maxDim > hubLayout.maxDim ? previousLayout : hubLayout;
+  positionLightsAndShadows(lightLayout.size, lightLayout.maxDim, 0);
+
+  hubTimeline = gsap.timeline({
+    onComplete: () => {
+      hubTimeline = null;
+      stowDetachedHubRecords();
+      positionLightsAndShadows(hubLayout.size, hubLayout.maxDim, 0);
+    },
+  });
+
+  // Unplugged module pulls away first; plugged one waits for its gap to open
+  const shiftAt = attached ? 0 : 0.2;
+  const shiftDuration = 0.55;
+
+  if (!attached) {
+    const dir = hubPlugDirection(id, previousLayout);
+    const { x, z } = record.holder.position;
+    playUiClickSound('toggle', false);
+    hubTimeline.to(record.holder.position, {
+      x: x + dir.x * HUB_SLIDE_M,
+      z: z + dir.z * HUB_SLIDE_M,
+      duration: 0.4,
+      ease: 'power2.out',
+    }, 0);
+    hubTimeline.to(record.holder.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.2, ease: 'power2.in' }, 0.2);
+    if (record.hubShadowFade) {
+      hubTimeline.to(record.hubShadowFade, { value: 0, duration: 0.25 }, 0.15);
+    }
+  }
+
+  // Everything still plugged in slides to its new slot and settles onto the table
+  records.forEach((entry) => {
+    if (entry === record) return;
+    const slot = hubLayout.slots.get(entry.id);
+    const rest = hubRestPose(entry);
+    killHubTweens(entry);
+    entry.holder.visible = true;
+    placeHubShadow(entry, slot);
+    gsap.killTweensOf(entry.hubShadowFade);
+    entry.hubShadow.position.copy(entry.holder.position).setY(0.0002);
+    const { x, z } = slot.position;
+    hubTimeline.to(entry.holder.position, { x, y: 0, z, duration: shiftDuration, ease: 'power3.inOut' }, shiftAt);
+    hubTimeline.to(entry.holder.scale, { x: 1, y: 1, z: 1, duration: 0.2 }, shiftAt);
+    hubTimeline.to(entry.root.rotation, { x: rest.angle, z: 0, duration: shiftDuration, ease: 'power3.inOut' }, shiftAt);
+    hubTimeline.to(entry.root.position, { x: rest.position.x, y: rest.position.y, z: rest.position.z, duration: shiftDuration, ease: 'power3.inOut' }, shiftAt);
+    hubTimeline.to(entry.hubShadowFade, { value: 1, duration: 0.25 }, shiftAt);
+  });
+
+  if (attached) {
+    const { holder, root } = record;
+    const slot = hubLayout.slots.get(id);
+    const dir = hubPlugDirection(id, hubLayout);
+    const { x, z } = slot.position;
+    const rest = hubRestPose(record);
+    snapRecordToAssembled(record);
+    holder.rotation.set(0, 0, 0);
+    root.rotation.set(rest.angle, 0, 0);
+    root.position.copy(rest.position);
+    holder.visible = true;
+    holder.position.copy(slot.position).addScaledVector(dir, HUB_SLIDE_M);
+    holder.scale.setScalar(0.001);
+    placeHubShadow(record, slot);
+    record.hubShadowFade.value = 0;
+
+    const at = 0.15;
+    const contact = at + HUB_JOIN_DURATION;
+    hubTimeline.to(holder.scale, { x: 1, y: 1, z: 1, duration: 0.2, ease: 'power2.out' }, at);
+    hubTimeline.to(record.hubShadowFade, { value: 1, duration: 0.25 }, at + 0.05);
+    hubTimeline.to(holder.position, { x, z, duration: HUB_JOIN_DURATION, ease: 'power3.in' }, at);
+    hubTimeline.to(holder.position, {
+      x: x + dir.x * 0.0012,
+      z: z + dir.z * 0.0012,
+      duration: 0.05,
+      ease: 'power1.out',
+    }, contact);
+    hubTimeline.to(holder.position, { x, z, duration: 0.12, ease: 'power2.in' }, contact + 0.05);
+    hubTimeline.call(() => {
+      playUiClickSound('toggle', true);
+      triggerHaptic(6);
+    }, null, contact - 0.02);
+    hubLabelEls.get(id)?.style.setProperty('--delay', `${Math.round(contact * 1000)}ms`);
+  }
+
+  const table = hubTableScale(hubLayout);
+  gsap.killTweensOf(hubTable.scale);
+  hubTimeline.to(hubTable.scale, { x: table.x, y: table.y, duration: 0.6, ease: 'power2.inOut' }, shiftAt);
+
+  // Reframe the resized assembly, keeping the chosen view
+  const view = currentCameraPreset === 'custom' ? 'hero' : currentCameraPreset;
+  const cameraState = computeHubCameraState(view);
+  controls.maxDistance = Math.max(hubSavedMaxDistance ?? 0, cameraState.distance * 2.5);
+  updateCameraPresetUI(view);
+  hubTimeline.call(() => tweenCameraTo(cameraState, 0.8), null, shiftAt);
+}
+
 function enterHubView(current) {
   if (current.isExploded || (current.explodeProgress || 0) > 0.005) {
     if (layerCalloutsEl) layerCalloutsEl.classList.remove('visible');
@@ -3454,6 +3679,9 @@ function enterHubView(current) {
   closeAllColorArcs();
   setColorDropdownOpen(false);
 
+  // The module in focus is the one being plugged in, so it is always attached
+  hubAttachedIds.add(current.id);
+  syncHubAttachUI();
   hubLayout = computeHubLayout();
   const records = hubRecords();
   interactiveMeshes = records.flatMap((record) => record.interactiveMeshes);
@@ -3639,6 +3867,7 @@ function setHubConnected(connected) {
     hubTimeline.kill();
     hubTimeline = null;
   }
+  stowDetachedHubRecords();
   if (!next && !hubLayout) return;
 
   cancelAllGestures();
@@ -6014,8 +6243,9 @@ async function init() {
   renderModuleDots();
   renderInfoTabBtns();
   renderModelSelector();
+  MODELS.forEach((model) => hubAttachedIds.add(model.id));
   renderHubLabels();
-  updateHubToggleUI();
+  renderHubTray();
   updateColorPickerUI();
 
   try {

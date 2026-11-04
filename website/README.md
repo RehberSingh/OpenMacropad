@@ -19,6 +19,7 @@ A static website showcasing the OpenMacropad assemblies as interactive 3D models
   - Explode View: Vertical scrubber breaking apart the faceplate, switches, PCB, and base chassis
 - **Raspberry Pi Hub Overview**:
   - Simulated connect/disconnect button (or `P`) that lays every connected module out side by side in 3D, still fully interactive
+  - USB tray to plug in or unplug individual modules while connected (stand-in for the Pi's USB CDC attach/detach reports); the assembly re-joins around the change
 - **Real-Time Filament Color Customizer**:
   - Customize case and faceplate with Bambu Lab PLA Matte finishes
 - **Controls**:
