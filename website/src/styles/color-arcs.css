@@ -1,0 +1,281 @@
+/* Desktop arc colour picker (base case left, faceplate right) */
+
+/* -------------------------------------------------------------------------
+   Arc color picker (base case on the left, faceplate on the right)
+   ------------------------------------------------------------------------- */
+.color-trigger {
+  appearance: none;
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  transition:
+    opacity 200ms ease,
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.color-trigger-swatch {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: var(--swatch, #ffffff);
+  border: 4px solid var(--panel);
+  box-shadow:
+    0 0 0 1px var(--panel-border),
+    0 4px 18px rgba(0, 0, 0, 0.08),
+    0 1px 2px rgba(0, 0, 0, 0.05);
+  transition:
+    background-color 380ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.color-trigger-swatch svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 15px;
+  height: 15px;
+  stroke: var(--bg-center);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  fill: none;
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.5);
+  transition:
+    opacity 200ms ease,
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.color-trigger-swatch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.color-trigger-label {
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.56;
+  transition: opacity 160ms ease;
+}
+
+.color-trigger:hover .color-trigger-swatch,
+.color-trigger:focus-visible .color-trigger-swatch {
+  transform: translateY(-1px) scale(1.05);
+  box-shadow:
+    0 0 0 1px var(--panel-hover),
+    0 6px 22px rgba(0, 0, 0, 0.12),
+    0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.color-trigger:hover .color-trigger-label,
+.color-trigger:focus-visible .color-trigger-label {
+  opacity: 0.9;
+}
+
+.color-trigger:focus-visible {
+  outline: none;
+}
+
+.color-trigger:active .color-trigger-swatch {
+  transform: scale(0.95);
+}
+
+/* While open, the trigger becomes the X at the middle of the arc */
+.color-trigger.open .color-trigger-swatch {
+  background: var(--text);
+}
+
+.color-trigger.open .color-trigger-swatch svg {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+.color-trigger.open:hover .color-trigger-swatch svg,
+.color-trigger.open:focus-visible .color-trigger-swatch svg {
+  transform: rotate(90deg) scale(1);
+}
+
+.color-trigger-label {
+  transition: opacity 160ms ease;
+}
+
+.color-trigger.open .color-trigger-label,
+.color-trigger.closing .color-trigger-label {
+  opacity: 0;
+}
+
+.color-arc {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  /* Below the side navs so the swatches emerge from under the trigger */
+  z-index: 14;
+  visibility: hidden;
+}
+
+.color-arc.open,
+.color-arc.animating {
+  visibility: visible;
+}
+
+/* Positioned every frame from JS so the swatches travel along the arc */
+.arc-item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--arc-size, 30px);
+  height: var(--arc-size, 30px);
+  margin: calc(var(--arc-size, 30px) / -2) 0 0 calc(var(--arc-size, 30px) / -2);
+  appearance: none;
+  border: none;
+  padding: 0;
+  background: none;
+  border-radius: 999px;
+  cursor: pointer;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.color-arc.open .arc-item {
+  pointer-events: auto;
+}
+
+.arc-item:focus-visible {
+  outline: none;
+}
+
+.arc-dot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--swatch);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.1),
+    0 2px 6px rgba(0, 0, 0, 0.16),
+    0 1px 2px rgba(0, 0, 0, 0.1);
+  transition:
+    transform 150ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 150ms ease;
+}
+
+[data-theme="dark"] .arc-dot {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.color-arc.open .arc-item:hover .arc-dot,
+.color-arc.open .arc-item:focus-visible .arc-dot {
+  transform: scale(1.24);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.1),
+    0 6px 16px rgba(0, 0, 0, 0.22);
+}
+
+.arc-item:hover,
+.arc-item:focus-visible {
+  z-index: 2;
+}
+
+.arc-item.selected .arc-dot {
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.1),
+    0 0 0 2px var(--bg-center),
+    0 0 0 3.5px var(--text),
+    0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.color-arc.open .arc-item.selected:hover .arc-dot,
+.color-arc.open .arc-item.selected:focus-visible .arc-dot {
+  transform: scale(1.18);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.1),
+    0 0 0 2px var(--bg-center),
+    0 0 0 3.5px var(--text),
+    0 6px 16px rgba(0, 0, 0, 0.22);
+}
+
+.arc-item.selected-pulse .arc-dot {
+  transform: scale(1.32) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.12),
+    0 0 0 2px var(--bg-center),
+    0 0 0 4px var(--text),
+    0 8px 24px rgba(0, 0, 0, 0.32) !important;
+  transition: transform 70ms ease-out, box-shadow 70ms ease-out !important;
+}
+
+.arc-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: opacity 120ms ease;
+  z-index: 3;
+}
+
+.arc-label.visible {
+  opacity: 1;
+  transition:
+    opacity 120ms ease,
+    transform 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.arc-label small {
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.5;
+  margin-right: 6px;
+}
+
+@media (max-width: 860px) {
+  #left-nav {
+    left: 14px;
+  }
+  #right-nav {
+    right: 14px;
+  }
+  .color-trigger-swatch {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arc-item,
+  .color-arc.open .arc-item,
+  .color-arc-track path {
+    transition-duration: 0ms !important;
+    transition-delay: 0ms !important;
+  }
+}

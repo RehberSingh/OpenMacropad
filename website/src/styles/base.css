@@ -1,0 +1,73 @@
+/* Theme tokens, reset, page/canvas layout, elements kept hidden */
+
+:root {
+  --bg-center: #fbfaf7;
+  --bg-mid: #f1efe9;
+  --bg-edge: #e2dfd7;
+  --panel: rgba(255, 255, 255, 0.78);
+  --panel-border: rgba(24, 24, 27, 0.09);
+  --panel-hover: rgba(24, 24, 27, 0.22);
+  --text: #18181b;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html, body {
+  height: 100%;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+  background:
+    radial-gradient(1100px 800px at 50% 44%, var(--bg-center) 0%, var(--bg-mid) 58%, var(--bg-edge) 100%);
+  color: var(--text);
+  overflow: hidden;
+  touch-action: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+#canvas-container {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 320ms ease;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#canvas-container.ready {
+  opacity: 1;
+}
+
+canvas {
+  display: block;
+  touch-action: none;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#ui-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+#model-selector,
+#loading-text,
+#debug-toggle,
+#debug-panel,
+#tooltip,
+#error-display {
+  display: none !important;
+}

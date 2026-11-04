@@ -1,0 +1,36 @@
+/* Loading screen and progress bar */
+
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(1100px 800px at 50% 44%, var(--bg-center) 0%, var(--bg-mid) 58%, var(--bg-edge) 100%);
+  transition: opacity 280ms ease, visibility 280ms ease;
+  pointer-events: auto;
+}
+
+#loading.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.progress-track {
+  width: 180px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(24, 24, 27, 0.1);
+  overflow: hidden;
+}
+
+#loading-bar {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--text);
+  transition: width 120ms ease-out;
+}

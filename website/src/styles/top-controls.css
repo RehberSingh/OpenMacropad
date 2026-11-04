@@ -1,0 +1,159 @@
+/* Camera presets and the top-left icon buttons */
+
+#camera-presets {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    0 4px 18px rgba(0, 0, 0, 0.04),
+    0 1px 2px rgba(0, 0, 0, 0.03);
+  pointer-events: auto;
+  z-index: 15;
+}
+
+.preset-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: rgba(24, 24, 27, 0.52);
+  font-size: 11px;
+  font-weight: 560;
+  letter-spacing: 0.03em;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.preset-btn:hover {
+  color: var(--text);
+}
+
+.preset-btn.active {
+  background: var(--text);
+  color: var(--bg-center);
+}
+
+.preset-btn.active:hover {
+  background: var(--text);
+  color: var(--bg-center);
+}
+
+#top-left-controls {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+  z-index: 15;
+}
+
+.top-icon-btn {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    0 4px 18px rgba(0, 0, 0, 0.04),
+    0 1px 2px rgba(0, 0, 0, 0.03);
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    transform 160ms ease,
+    color 160ms ease,
+    opacity 160ms ease;
+}
+
+.top-icon-btn:hover {
+  border-color: var(--panel-hover);
+  background: rgba(255, 255, 255, 0.94);
+  transform: translateY(-1px);
+}
+
+[data-theme="dark"] .top-icon-btn:hover {
+  background: rgba(38, 38, 44, 0.94);
+}
+
+.top-icon-btn:active {
+  transform: scale(0.94);
+}
+
+.top-icon-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+}
+
+#theme-toggle .sun-icon {
+  display: none;
+}
+#theme-toggle .moon-icon {
+  display: block;
+}
+
+[data-theme="dark"] #theme-toggle .sun-icon {
+  display: block;
+}
+[data-theme="dark"] #theme-toggle .moon-icon {
+  display: none;
+}
+
+#highlight-toggle .sparkle-icon {
+  display: block;
+}
+#highlight-toggle .sparkle-off-icon {
+  display: none;
+}
+
+#highlight-toggle:not(.active) {
+  opacity: 0.62;
+}
+
+#highlight-toggle:not(.active) .sparkle-icon {
+  display: none;
+}
+#highlight-toggle:not(.active) .sparkle-off-icon {
+  display: block;
+}
+
+#color-toggle.active,
+#info-toggle.active {
+  background: var(--text);
+  color: var(--bg-center);
+  border-color: var(--text);
+}
+
+[data-theme="dark"] #color-toggle.active,
+[data-theme="dark"] #info-toggle.active {
+  background: #ffffff;
+  color: #121215;
+  border-color: #ffffff;
+}

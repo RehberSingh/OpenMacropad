@@ -1,0 +1,30 @@
+/* Visibility rules for exploded mode and the open info pane */
+
+/* Exploded mode hides navigation arrows on both sides */
+.exploded-mode #left-nav,
+.exploded-mode #right-nav,
+#left-nav.hidden-exploded,
+#right-nav.hidden-exploded {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.info-pane-open #right-nav {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.info-pane-open #explode-toggle {
+  display: none !important;
+}
+
+@media (min-width: 861px) {
+  .info-pane-open #camera-presets {
+    right: calc(520px + 24px + 16px);
+  }
+  .info-pane-open #bottom-nav {
+    left: calc((100% - 544px) / 2);
+  }
+}
