@@ -168,20 +168,34 @@ const rimLight = new THREE.DirectionalLight(0xffffff, 0.65);
 rimLight.position.set(0.06, 0.26, -0.24);
 scene.add(rimLight);
 
+// Floor layers (table, shadows) blend like transparent materials but draw in the
+// opaque pass ahead of the models (negative renderOrder), so a module that dips
+// through the floor mid-transition is never washed over by them.
+function drawBeneathModels(material) {
+  material.transparent = false;
+  material.depthWrite = false;
+  material.blending = THREE.CustomBlending;
+  material.blendSrc = THREE.SrcAlphaFactor;
+  material.blendDst = THREE.OneMinusSrcAlphaFactor;
+  material.blendSrcAlpha = THREE.OneFactor;
+  material.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
+  return material;
+}
+
 // Floating studio floor shadow receiver below the hovering macropad.
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(1, 1),
-  new THREE.ShadowMaterial({
-    color: 0x18181b,
-    opacity: 0.1,
-    transparent: true,
-    depthWrite: false,
-  }),
+  drawBeneathModels(
+    new THREE.ShadowMaterial({
+      color: 0x18181b,
+      opacity: 0.1,
+    }),
+  ),
 );
 ground.rotation.x = -Math.PI / 2;
 ground.position.y = -0.06;
 ground.receiveShadow = true;
-ground.renderOrder = 2;
+ground.renderOrder = -1;
 scene.add(ground);
 
 // Soft floating drop shadow underneath the hovering product.
@@ -203,16 +217,16 @@ function createContactTexture() {
 
 const contactShadow = new THREE.Mesh(
   new THREE.PlaneGeometry(1, 1),
-  new THREE.MeshBasicMaterial({
-    map: createContactTexture(),
-    transparent: true,
-    depthWrite: false,
-    opacity: 0.85,
-  }),
+  drawBeneathModels(
+    new THREE.MeshBasicMaterial({
+      map: createContactTexture(),
+      opacity: 0.85,
+    }),
+  ),
 );
 contactShadow.rotation.x = -Math.PI / 2;
 contactShadow.position.y = -0.0598;
-contactShadow.renderOrder = 1;
+contactShadow.renderOrder = -2;
 scene.add(contactShadow);
 
 let currentModel = null;
@@ -3197,17 +3211,17 @@ const restingShadowScale = 1 / (1 - (2 * RESTING_SHADOW_INSET) / 256);
 // Faint tabletop surface under the joined modules
 const hubTable = new THREE.Mesh(
   new THREE.PlaneGeometry(1, 1),
-  new THREE.MeshBasicMaterial({
-    color: 0xdcd8ce,
-    alphaMap: createTableFadeTexture(),
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-  }),
+  drawBeneathModels(
+    new THREE.MeshBasicMaterial({
+      color: 0xdcd8ce,
+      alphaMap: createTableFadeTexture(),
+      opacity: 0,
+    }),
+  ),
 );
 hubTable.rotation.x = -Math.PI / 2;
 hubTable.position.y = -0.0001;
-hubTable.renderOrder = 0;
+hubTable.renderOrder = -3;
 hubTable.visible = false;
 scene.add(hubTable);
 
@@ -3321,15 +3335,15 @@ function ensureHubShadow(record) {
   if (record.hubShadow) return record.hubShadow;
   const shadow = new THREE.Mesh(
     contactShadow.geometry,
-    new THREE.MeshBasicMaterial({
-      map: restingShadowTexture,
-      transparent: true,
-      depthWrite: false,
-      opacity: 0,
-    }),
+    drawBeneathModels(
+      new THREE.MeshBasicMaterial({
+        map: restingShadowTexture,
+        opacity: 0,
+      }),
+    ),
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.renderOrder = 1;
+  shadow.renderOrder = -2;
   shadow.visible = false;
   scene.add(shadow);
   record.hubShadow = shadow;
