@@ -695,623 +695,6 @@
     }
 
     /* -------------------------------------------------------------------------
-       Filament Color Customizer Panel (Bambu Lab PLA Matte)
-       ------------------------------------------------------------------------- */
-    .color-panel {
-      position: absolute;
-      top: 76px;
-      left: 24px;
-      width: 326px;
-      background: var(--panel);
-      border: 1px solid var(--panel-border);
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
-      border-radius: 20px;
-      padding: 16px 16px 14px;
-      box-shadow:
-        0 20px 48px rgba(0, 0, 0, 0.08),
-        0 2px 8px rgba(0, 0, 0, 0.04);
-      pointer-events: auto;
-      z-index: 25;
-      opacity: 0;
-      visibility: hidden;
-      transform: translateY(-8px) scale(0.97);
-      transition:
-        opacity 180ms ease,
-        transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
-        visibility 180ms,
-        background-color 780ms cubic-bezier(0.45, 0, 0.55, 1),
-        border-color 780ms cubic-bezier(0.45, 0, 0.55, 1);
-    }
-
-    .color-panel.open {
-      opacity: 1;
-      visibility: visible;
-      transform: translateY(0) scale(1);
-    }
-
-    .color-panel-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      margin-bottom: 12px;
-      padding: 0 2px;
-    }
-
-    .color-panel-title-wrap {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .color-panel-tag {
-      font-size: 8.5px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: rgba(24, 24, 27, 0.44);
-    }
-
-    [data-theme="dark"] .color-panel-tag {
-      color: rgba(255, 255, 255, 0.44);
-    }
-
-    .color-panel-title {
-      font-size: 15px;
-      font-weight: 650;
-      letter-spacing: -0.015em;
-      color: var(--text);
-      margin: 0;
-    }
-
-    .color-close-btn {
-      appearance: none;
-      border: none;
-      background: transparent;
-      color: var(--text);
-      opacity: 0.46;
-      width: 26px;
-      height: 26px;
-      border-radius: 999px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      padding: 0;
-      transition: opacity 140ms ease, background-color 140ms ease;
-    }
-
-    .color-close-btn:hover {
-      opacity: 1;
-      background: rgba(24, 24, 27, 0.06);
-    }
-
-    [data-theme="dark"] .color-close-btn:hover {
-      background: rgba(255, 255, 255, 0.08);
-    }
-
-    /* Module Selector Bar (Different Colors for Different Modules) */
-    .color-module-selector {
-      display: flex;
-      align-items: stretch;
-      gap: 5px;
-      padding: 3px;
-      background: rgba(0, 0, 0, 0.035);
-      border: 1px solid var(--panel-border);
-      border-radius: 11px;
-      margin-bottom: 9px;
-    }
-
-    [data-theme="dark"] .color-module-selector {
-      background: rgba(255, 255, 255, 0.04);
-    }
-
-    .color-module-tabs {
-      display: flex;
-      align-items: center;
-      gap: 3px;
-      flex: 1;
-    }
-
-    .color-module-tab {
-      appearance: none;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text);
-      opacity: 0.62;
-      font-size: 10.5px;
-      font-weight: 580;
-      padding: 5px 0;
-      border-radius: 8px;
-      cursor: pointer;
-      flex: 1;
-      text-align: center;
-      transition:
-        background-color 140ms ease,
-        color 140ms ease,
-        opacity 140ms ease,
-        border-color 140ms ease,
-        box-shadow 140ms ease;
-    }
-
-    .color-module-tab:hover {
-      opacity: 0.9;
-    }
-
-    .color-module-tab.active {
-      background: var(--panel);
-      color: var(--text);
-      opacity: 1;
-      font-weight: 650;
-      box-shadow:
-        0 2px 6px rgba(0, 0, 0, 0.06),
-        0 1px 2px rgba(0, 0, 0, 0.04);
-      border-color: var(--panel-border);
-    }
-
-    .color-sync-btn {
-      appearance: none;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text);
-      opacity: 0.45;
-      width: 27px;
-      height: 27px;
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      padding: 0;
-      flex-shrink: 0;
-      transition:
-        opacity 140ms ease,
-        background-color 140ms ease,
-        color 140ms ease,
-        border-color 140ms ease;
-    }
-
-    .color-sync-btn:hover {
-      opacity: 0.85;
-      background: rgba(24, 24, 27, 0.06);
-    }
-
-    [data-theme="dark"] .color-sync-btn:hover {
-      background: rgba(255, 255, 255, 0.08);
-    }
-
-    .color-sync-btn.active {
-      opacity: 1;
-      background: var(--text);
-      color: var(--bg-center);
-    }
-
-    /* Target Part Selector (Faceplate / Base Case / Knobs / Faders / Link) */
-    .color-part-selector {
-      display: flex;
-      align-items: stretch;
-      gap: 5px;
-      padding: 4px;
-      background: rgba(0, 0, 0, 0.035);
-      border: 1px solid var(--panel-border);
-      border-radius: 12px;
-      margin-bottom: 12px;
-    }
-
-    [data-theme="dark"] .color-part-selector {
-      background: rgba(255, 255, 255, 0.04);
-    }
-
-    .color-part-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 4px;
-      flex: 1;
-    }
-
-    .color-part-btn {
-      appearance: none;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text);
-      opacity: 0.65;
-      font-size: 11px;
-      font-weight: 580;
-      padding: 5px 8px;
-      border-radius: 8px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      justify-content: flex-start;
-      transition:
-        background-color 140ms ease,
-        color 140ms ease,
-        opacity 140ms ease,
-        border-color 140ms ease,
-        box-shadow 140ms ease;
-    }
-
-    .color-part-btn .part-name {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .color-part-btn:hover {
-      opacity: 0.9;
-    }
-
-    .color-part-btn.active {
-      background: var(--panel);
-      color: var(--text);
-      opacity: 1;
-      font-weight: 650;
-      box-shadow:
-        0 2px 8px rgba(0, 0, 0, 0.06),
-        0 1px 2px rgba(0, 0, 0, 0.04);
-      border-color: var(--panel-border);
-    }
-
-    .color-part-btn:disabled,
-    .color-part-btn.disabled {
-      opacity: 0.28 !important;
-      cursor: not-allowed;
-      pointer-events: none;
-    }
-
-    .part-swatch-dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 999px;
-      border: 1px solid rgba(0, 0, 0, 0.18);
-      flex-shrink: 0;
-      transition: background-color 220ms ease;
-    }
-
-    [data-theme="dark"] .part-swatch-dot {
-      border-color: rgba(255, 255, 255, 0.28);
-    }
-
-    .color-link-btn {
-      appearance: none;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text);
-      opacity: 0.45;
-      width: 29px;
-      height: 29px;
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      padding: 0;
-      flex-shrink: 0;
-      transition:
-        opacity 140ms ease,
-        background-color 140ms ease,
-        color 140ms ease,
-        border-color 140ms ease;
-    }
-
-    .color-link-btn:hover {
-      opacity: 0.85;
-      background: rgba(24, 24, 27, 0.06);
-    }
-
-    [data-theme="dark"] .color-link-btn:hover {
-      background: rgba(255, 255, 255, 0.08);
-    }
-
-    .color-link-btn.active {
-      opacity: 1;
-      background: var(--text);
-      color: var(--bg-center);
-    }
-
-    /* Active Color Banner */
-    .color-active-display {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 10px;
-      border-radius: 11px;
-      background: rgba(0, 0, 0, 0.025);
-      border: 1px solid var(--panel-border);
-      margin-bottom: 12px;
-    }
-
-    [data-theme="dark"] .color-active-display {
-      background: rgba(255, 255, 255, 0.03);
-    }
-
-    .color-active-preview {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      border: 1px solid rgba(0, 0, 0, 0.16);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
-      flex-shrink: 0;
-      transition: background-color 220ms ease;
-    }
-
-    [data-theme="dark"] .color-active-preview {
-      border-color: rgba(255, 255, 255, 0.22);
-    }
-
-    .color-active-details {
-      display: flex;
-      flex-direction: column;
-      gap: 1px;
-      overflow: hidden;
-      flex: 1;
-    }
-
-    .color-active-name {
-      font-size: 12.5px;
-      font-weight: 650;
-      color: var(--text);
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      overflow: hidden;
-    }
-
-    .color-active-meta {
-      font-size: 10px;
-      color: var(--text);
-      opacity: 0.58;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }
-
-    /* Factory Default Quick Finish Chip */
-    .color-default-section {
-      margin-bottom: 9px;
-    }
-
-    .color-default-chip {
-      appearance: none;
-      width: 100%;
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      padding: 6px 10px;
-      background: rgba(0, 0, 0, 0.025);
-      border: 1px solid var(--panel-border);
-      border-radius: 10px;
-      cursor: pointer;
-      color: var(--text);
-      text-align: left;
-      transition:
-        background-color 140ms ease,
-        border-color 140ms ease,
-        box-shadow 140ms ease,
-        transform 140ms ease;
-    }
-
-    [data-theme="dark"] .color-default-chip {
-      background: rgba(255, 255, 255, 0.03);
-    }
-
-    .color-default-chip:hover {
-      background: rgba(0, 0, 0, 0.045);
-      border-color: var(--panel-hover);
-    }
-
-    [data-theme="dark"] .color-default-chip:hover {
-      background: rgba(255, 255, 255, 0.06);
-    }
-
-    .color-default-chip:active {
-      transform: scale(0.985);
-    }
-
-    .color-default-chip.active {
-      border-color: var(--text);
-      background: rgba(0, 0, 0, 0.05);
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
-    }
-
-    [data-theme="dark"] .color-default-chip.active {
-      background: rgba(255, 255, 255, 0.08);
-      border-color: #f4f4f5;
-    }
-
-    .chip-swatch {
-      width: 18px;
-      height: 18px;
-      border-radius: 6px;
-      border: 1px solid rgba(0, 0, 0, 0.16);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-      flex-shrink: 0;
-      transition: background-color 220ms ease;
-    }
-
-    [data-theme="dark"] .chip-swatch {
-      border-color: rgba(255, 255, 255, 0.24);
-    }
-
-    .chip-text {
-      display: flex;
-      flex-direction: column;
-      gap: 1px;
-      flex: 1;
-      overflow: hidden;
-    }
-
-    .chip-title {
-      font-size: 11.5px;
-      font-weight: 650;
-      line-height: 1.2;
-      color: var(--text);
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      overflow: hidden;
-    }
-
-    .chip-badge {
-      font-size: 9px;
-      font-weight: 550;
-      line-height: 1.2;
-      color: var(--text);
-      opacity: 0.52;
-      letter-spacing: 0.02em;
-    }
-
-    .chip-check {
-      opacity: 0;
-      color: var(--text);
-      flex-shrink: 0;
-      margin-left: auto;
-      transition: opacity 140ms ease;
-    }
-
-    .color-default-chip.active .chip-check {
-      opacity: 1;
-    }
-
-    .color-grid-label {
-      font-size: 9px;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--text);
-      opacity: 0.45;
-      padding: 0 2px;
-      margin-bottom: 7px;
-    }
-
-    /* 5x5 Swatches Grid */
-    .color-swatches-grid {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 7px;
-      margin-bottom: 12px;
-    }
-
-    .color-swatch-item {
-      position: relative;
-      aspect-ratio: 1;
-      border-radius: 9px;
-      border: 1px solid rgba(0, 0, 0, 0.14);
-      cursor: pointer;
-      padding: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition:
-        transform 140ms cubic-bezier(0.2, 0.9, 0.3, 1.2),
-        box-shadow 140ms ease,
-        border-color 140ms ease;
-      touch-action: manipulation;
-    }
-
-    [data-theme="dark"] .color-swatch-item {
-      border-color: rgba(255, 255, 255, 0.18);
-    }
-
-    .color-swatch-item:hover {
-      transform: scale(1.14);
-      z-index: 5;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
-    }
-
-    .color-swatch-item:active {
-      transform: scale(0.96);
-    }
-
-    .color-swatch-item.active {
-      box-shadow:
-        0 0 0 2px var(--panel),
-        0 0 0 4px var(--text);
-      z-index: 4;
-      transform: scale(1.05);
-    }
-
-    .color-swatch-item .swatch-check {
-      opacity: 0;
-      transition: opacity 120ms ease;
-    }
-
-    .color-swatch-item.active .swatch-check {
-      opacity: 1;
-    }
-
-    /* Swatch Tooltip */
-    .color-swatch-item::after {
-      content: attr(data-tooltip);
-      position: absolute;
-      bottom: calc(100% + 6px);
-      left: 50%;
-      transform: translateX(-50%) translateY(4px);
-      background: var(--text);
-      color: var(--bg-center);
-      font-size: 9.5px;
-      font-weight: 600;
-      white-space: nowrap;
-      padding: 3px 6px;
-      border-radius: 5px;
-      pointer-events: none;
-      opacity: 0;
-      visibility: hidden;
-      transition: opacity 120ms ease, transform 120ms ease, visibility 120ms;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
-      z-index: 30;
-      font-family: inherit;
-    }
-
-    .color-swatch-item:hover::after {
-      opacity: 1;
-      visibility: visible;
-      transform: translateX(-50%) translateY(0);
-    }
-
-    /* Footer Actions */
-    .color-panel-footer {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding-top: 10px;
-      border-top: 1px solid var(--panel-border);
-    }
-
-    .color-action-btn {
-      appearance: none;
-      border: 1px solid var(--panel-border);
-      background: transparent;
-      color: var(--text);
-      opacity: 0.72;
-      font-size: 10.5px;
-      font-weight: 580;
-      padding: 5px 8px;
-      border-radius: 7px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      flex: 1;
-      justify-content: center;
-      transition:
-        background-color 140ms ease,
-        color 140ms ease,
-        opacity 140ms ease,
-        border-color 140ms ease;
-    }
-
-    .color-action-btn:hover {
-      opacity: 1;
-      background: rgba(24, 24, 27, 0.05);
-      border-color: var(--panel-hover);
-    }
-
-    [data-theme="dark"] .color-action-btn:hover {
-      background: rgba(255, 255, 255, 0.07);
-    }
-
-    /* -------------------------------------------------------------------------
        Info Pane & Transitions
        ------------------------------------------------------------------------- */
     #camera-presets {
@@ -1344,25 +727,256 @@
         visibility 220ms ease;
     }
 
+    /* Sit the color buttons in toward the macropad on wide screens */
     #left-nav {
-      left: 24px;
+      left: max(24px, calc(50% - 460px));
     }
 
     #right-nav {
-      right: 24px;
+      right: max(24px, calc(50% - 460px));
     }
 
-    .color-nav-controls {
+    /* -------------------------------------------------------------------------
+       Arc color picker (base case on the left, faceplate on the right)
+       ------------------------------------------------------------------------- */
+    .color-trigger {
+      appearance: none;
+      border: none;
+      background: none;
+      padding: 0;
+      color: var(--text);
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
+      gap: 7px;
+      cursor: pointer;
+      transition:
+        opacity 200ms ease,
+        transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    @media (min-width: 861px) {
-      .color-panel-open #left-nav {
-        left: calc(326px + 24px + 16px);
-      }
+    .color-trigger-swatch {
+      position: relative;
+      width: 42px;
+      height: 42px;
+      border-radius: 999px;
+      background: var(--swatch, #ffffff);
+      border: 4px solid var(--panel);
+      box-shadow:
+        0 0 0 1px var(--panel-border),
+        0 4px 18px rgba(0, 0, 0, 0.08),
+        0 1px 2px rgba(0, 0, 0, 0.05);
+      transition:
+        background-color 380ms ease,
+        box-shadow 160ms ease,
+        transform 160ms ease;
+    }
+
+    .color-trigger-swatch svg {
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: 15px;
+      height: 15px;
+      stroke: var(--bg-center);
+      stroke-width: 2.4;
+      stroke-linecap: round;
+      fill: none;
+      opacity: 0;
+      transform: rotate(-90deg) scale(0.5);
+      transition:
+        opacity 200ms ease,
+        transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .color-trigger-swatch::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+    }
+
+    .color-trigger-label {
+      font-size: 9.5px;
+      font-weight: 650;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      opacity: 0.56;
+      transition: opacity 160ms ease;
+    }
+
+    .color-trigger:hover .color-trigger-swatch,
+    .color-trigger:focus-visible .color-trigger-swatch {
+      transform: translateY(-1px) scale(1.05);
+      box-shadow:
+        0 0 0 1px var(--panel-hover),
+        0 6px 22px rgba(0, 0, 0, 0.12),
+        0 1px 3px rgba(0, 0, 0, 0.06);
+    }
+
+    .color-trigger:hover .color-trigger-label,
+    .color-trigger:focus-visible .color-trigger-label {
+      opacity: 0.9;
+    }
+
+    .color-trigger:focus-visible {
+      outline: none;
+    }
+
+    .color-trigger:active .color-trigger-swatch {
+      transform: scale(0.95);
+    }
+
+    /* While open, the trigger becomes the X at the middle of the arc */
+    .color-trigger.open .color-trigger-swatch {
+      background: var(--text);
+    }
+
+    .color-trigger.open .color-trigger-swatch svg {
+      opacity: 1;
+      transform: rotate(0deg) scale(1);
+    }
+
+    .color-trigger.open:hover .color-trigger-swatch svg,
+    .color-trigger.open:focus-visible .color-trigger-swatch svg {
+      transform: rotate(90deg) scale(1);
+    }
+
+    .color-trigger-label {
+      transition: opacity 160ms ease;
+    }
+
+    .color-trigger.open .color-trigger-label,
+    .color-trigger.closing .color-trigger-label {
+      opacity: 0;
+    }
+
+    .color-arc {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      /* Below the side navs so the swatches emerge from under the trigger */
+      z-index: 14;
+      visibility: hidden;
+    }
+
+    .color-arc.open,
+    .color-arc.animating {
+      visibility: visible;
+    }
+
+    /* Positioned every frame from JS so the swatches travel along the arc */
+    .arc-item {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: var(--arc-size, 30px);
+      height: var(--arc-size, 30px);
+      margin: calc(var(--arc-size, 30px) / -2) 0 0 calc(var(--arc-size, 30px) / -2);
+      appearance: none;
+      border: none;
+      padding: 0;
+      background: none;
+      border-radius: 999px;
+      cursor: pointer;
+      pointer-events: none;
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+
+    .color-arc.open .arc-item {
+      pointer-events: auto;
+    }
+
+    .arc-item:focus-visible {
+      outline: none;
+    }
+
+    .arc-dot {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--swatch);
+      box-shadow:
+        inset 0 0 0 1px rgba(0, 0, 0, 0.1),
+        0 2px 6px rgba(0, 0, 0, 0.16),
+        0 1px 2px rgba(0, 0, 0, 0.1);
+      transition:
+        transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+        box-shadow 160ms ease;
+    }
+
+    [data-theme="dark"] .arc-dot {
+      box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+        0 2px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    .color-arc.open .arc-item:hover .arc-dot,
+    .color-arc.open .arc-item:focus-visible .arc-dot {
+      transform: scale(1.3);
+      box-shadow:
+        inset 0 0 0 1px rgba(0, 0, 0, 0.1),
+        0 6px 16px rgba(0, 0, 0, 0.22);
+    }
+
+    .arc-item:hover,
+    .arc-item:focus-visible {
+      z-index: 2;
+    }
+
+    .arc-item.selected .arc-dot {
+      box-shadow:
+        inset 0 0 0 1px rgba(0, 0, 0, 0.1),
+        0 0 0 2px var(--bg-center),
+        0 0 0 3.5px var(--text),
+        0 2px 8px rgba(0, 0, 0, 0.18);
+    }
+
+    .color-arc.open .arc-item.selected:hover .arc-dot,
+    .color-arc.open .arc-item.selected:focus-visible .arc-dot {
+      box-shadow:
+        inset 0 0 0 1px rgba(0, 0, 0, 0.1),
+        0 0 0 2px var(--bg-center),
+        0 0 0 3.5px var(--text),
+        0 6px 16px rgba(0, 0, 0, 0.22);
+    }
+
+    .arc-label {
+      position: absolute;
+      left: 0;
+      top: 0;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: -0.005em;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 120ms ease;
+      z-index: 3;
+    }
+
+    .arc-label.visible {
+      opacity: 1;
+    }
+
+    .arc-label small {
+      font-size: 9px;
+      font-weight: 650;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      opacity: 0.5;
+      margin-right: 6px;
     }
 
     @media (max-width: 860px) {
@@ -1372,12 +986,18 @@
       #right-nav {
         right: 14px;
       }
-      .color-nav-controls {
-        gap: 8px;
+      .color-trigger-swatch {
+        width: 38px;
+        height: 38px;
       }
-      .color-panel-open #left-nav {
-        opacity: 0;
-        pointer-events: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .arc-item,
+      .color-arc.open .arc-item,
+      .color-arc-track path {
+        transition-duration: 0ms !important;
+        transition-delay: 0ms !important;
       }
     }
 
@@ -2225,21 +1845,6 @@
       .nav-arrow { width: 38px; height: 38px; }
       .progress-track { width: 140px; }
       .callout-shelf { font-size: 11px; padding-bottom: 4px; }
-      .color-panel {
-        top: auto;
-        bottom: 82px;
-        left: 12px;
-        right: 12px;
-        width: auto;
-        max-width: 340px;
-        margin: 0 auto;
-        padding: 14px 14px 12px;
-        max-height: 72vh;
-        overflow-y: auto;
-      }
-      .color-swatches-grid {
-        gap: 6px;
-      }
     }
   </style>
 </head>
@@ -2272,16 +1877,6 @@
         </svg>
       </button>
 
-      <button id="color-toggle" class="top-icon-btn" type="button" aria-label="Customize filament colors" title="Filament Colors (C)" aria-expanded="false">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" />
-          <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none" />
-          <circle cx="7.5" cy="11.5" r="1.1" fill="currentColor" stroke="none" />
-          <circle cx="9" cy="16.5" r="1.1" fill="currentColor" stroke="none" />
-          <circle cx="16.5" cy="11.5" r="1.1" fill="currentColor" stroke="none" />
-        </svg>
-      </button>
-
       <button id="info-toggle" class="top-icon-btn" type="button" aria-label="Toggle module specifications" title="Module Specifications (i)" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="9" />
@@ -2289,119 +1884,6 @@
           <circle cx="12" cy="8" r="1.1" fill="currentColor" />
         </svg>
       </button>
-    </div>
-
-    <div id="color-panel" class="color-panel" role="region" aria-label="Filament Color Customizer" aria-hidden="true">
-      <div class="color-panel-header">
-        <div class="color-panel-title-wrap">
-          <span class="color-panel-tag">BAMBU LAB PLA MATTE</span>
-          <h3 class="color-panel-title">Custom Colors</h3>
-        </div>
-        <button id="color-close-btn" class="color-close-btn" type="button" aria-label="Close color customizer" title="Close (Esc)">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-            <line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-            <line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-          </svg>
-        </button>
-      </div>
-
-      <div class="color-module-selector" role="tablist" aria-label="Select module to customize">
-        <div class="color-module-tabs">
-          <button type="button" class="color-module-tab active" data-module="0" role="tab" aria-selected="true" title="Customize Module 1 (16-Key Matrix)">Mod 1</button>
-          <button type="button" class="color-module-tab" data-module="1" role="tab" aria-selected="false" title="Customize Module 2 (12-Key + 4 Encoders)">Mod 2</button>
-          <button type="button" class="color-module-tab" data-module="2" role="tab" aria-selected="false" title="Customize Module 3 (12-Key + 4 Pots)">Mod 3</button>
-          <button type="button" class="color-module-tab" data-module="3" role="tab" aria-selected="false" title="Customize Module 4 (Studio Mixer)">Mod 4</button>
-        </div>
-        <button type="button" class="color-sync-btn" id="color-sync-btn" title="Sync colors across all modules" aria-pressed="false" aria-label="Sync all modules">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="2" y="2" width="13" height="13" rx="2" ry="2" />
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" opacity="0.4" />
-            <path d="M9 22h11a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-1" />
-          </svg>
-        </button>
-      </div>
-
-      <div class="color-part-selector" role="tablist" aria-label="Select component to customize">
-        <div class="color-part-grid">
-          <button type="button" class="color-part-btn active" data-part="faceplate" role="tab" aria-selected="true" id="tab-faceplate">
-            <span class="part-swatch-dot" id="dot-faceplate" style="background-color: #FFFFFF;"></span>
-            <span class="part-name">Faceplate</span>
-          </button>
-          <button type="button" class="color-part-btn" data-part="baseCase" role="tab" aria-selected="false" id="tab-baseCase">
-            <span class="part-swatch-dot" id="dot-baseCase" style="background-color: #FFFFFF;"></span>
-            <span class="part-name">Base Case</span>
-          </button>
-          <button type="button" class="color-part-btn" data-part="knobs" role="tab" aria-selected="false" id="tab-knobs">
-            <span class="part-swatch-dot" id="dot-knobs" style="background-color: #2B2B2E;"></span>
-            <span class="part-name">Knobs</span>
-          </button>
-          <button type="button" class="color-part-btn" data-part="faders" role="tab" aria-selected="false" id="tab-faders">
-            <span class="part-swatch-dot" id="dot-faders" style="background-color: #2B2B2E;"></span>
-            <span class="part-name">Faders</span>
-          </button>
-        </div>
-        <button type="button" class="color-link-btn" id="color-link-btn" title="Match all component colors together" aria-pressed="false" aria-label="Link all component colors">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-          </svg>
-        </button>
-      </div>
-
-      <div class="color-active-display">
-        <div class="color-active-preview" id="color-active-preview" style="background-color: #FFFFFF;"></div>
-        <div class="color-active-details">
-          <div class="color-active-name" id="color-active-name">Ivory White</div>
-          <div class="color-active-meta">
-            <span class="color-active-hex" id="color-active-hex">#FFFFFF</span>
-            <span class="color-active-dot">·</span>
-            <span class="color-active-target" id="color-active-target">Faceplate</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="color-default-section" id="color-default-section">
-        <button type="button" class="color-default-chip active" id="color-default-chip" title="Factory default finish">
-          <span class="chip-swatch" id="chip-swatch" style="background-color: #FFFFFF;"></span>
-          <div class="chip-text">
-            <span class="chip-title" id="chip-title">Ivory White</span>
-            <span class="chip-badge" id="chip-badge">Factory Default</span>
-          </div>
-          <svg class="chip-check" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="20 6 9 17 4 12" />
-          </svg>
-        </button>
-      </div>
-
-      <div class="color-grid-label" id="color-grid-label">Bambu PLA Matte (25 Colors)</div>
-
-      <div class="color-swatches-grid" id="color-swatches-grid" role="radiogroup" aria-label="Bambu PLA Matte Filament Swatches"></div>
-
-      <div class="color-panel-footer">
-        <button type="button" class="color-action-btn" id="color-swap-btn" title="Swap component colors">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="7 10 12 15 17 10" />
-            <line x1="12" y1="15" x2="12" y2="3" />
-            <polyline points="17 14 12 9 7 14" />
-            <line x1="12" y1="9" x2="12" y2="21" />
-          </svg>
-          <span>Swap</span>
-        </button>
-        <button type="button" class="color-action-btn" id="color-apply-all-btn" title="Apply this module's colors to all other modules">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="8" y="8" width="12" height="12" rx="2" />
-            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-          </svg>
-          <span>Apply to All</span>
-        </button>
-        <button type="button" class="color-action-btn" id="color-reset-btn" title="Reset to factory defaults">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-            <path d="M3 3v5h5" />
-          </svg>
-          <span>Reset</span>
-        </button>
-      </div>
     </div>
 
     <div id="camera-presets" class="camera-presets" role="group" aria-label="Camera views">
@@ -2475,35 +1957,22 @@
       </div>
     </aside>
 
-    <nav id="left-nav" class="left-nav" aria-label="Base case color navigation">
-      <div class="color-nav-controls">
-        <button id="prev-color" class="nav-arrow" type="button" aria-label="Previous base color (Up)" title="Previous color (Up)">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M18 15l-6-6-6 6" />
-          </svg>
-        </button>
-        <button id="next-color" class="nav-arrow" type="button" aria-label="Next base color (Down)" title="Next color (Down)">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 9l6 6 6-6" />
-          </svg>
-        </button>
-      </div>
+    <nav id="left-nav" class="left-nav" aria-label="Base case color">
+      <button id="base-color-trigger" class="color-trigger" type="button" data-part="baseCase" aria-label="Choose base case color" aria-expanded="false" aria-controls="base-color-arc">
+        <span class="color-trigger-swatch" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></span>
+        <span class="color-trigger-label">Base</span>
+      </button>
     </nav>
 
-    <nav id="right-nav" class="right-nav" aria-label="Faceplate color navigation">
-      <div class="color-nav-controls">
-        <button id="prev-faceplate-color" class="nav-arrow" type="button" aria-label="Previous faceplate color (Up)" title="Previous faceplate color (Up)">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M18 15l-6-6-6 6" />
-          </svg>
-        </button>
-        <button id="next-faceplate-color" class="nav-arrow" type="button" aria-label="Next faceplate color (Down)" title="Next faceplate color (Down)">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 9l6 6 6-6" />
-          </svg>
-        </button>
-      </div>
+    <nav id="right-nav" class="right-nav" aria-label="Faceplate color">
+      <button id="faceplate-color-trigger" class="color-trigger" type="button" data-part="faceplate" aria-label="Choose faceplate color" aria-expanded="false" aria-controls="faceplate-color-arc">
+        <span class="color-trigger-swatch" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></span>
+        <span class="color-trigger-label">Faceplate</span>
+      </button>
     </nav>
+
+    <div id="base-color-arc" class="color-arc" data-part="baseCase" data-side="left" role="group" aria-label="Base case colors" aria-hidden="true"></div>
+    <div id="faceplate-color-arc" class="color-arc" data-part="faceplate" data-side="right" role="group" aria-label="Faceplate colors" aria-hidden="true"></div>
 
     <nav id="bottom-nav" aria-label="Module navigation">
       <div id="module-dots" class="module-dots" role="tablist" aria-label="Select module">

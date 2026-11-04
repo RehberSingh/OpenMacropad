@@ -25,39 +25,14 @@ const modelSelector = document.getElementById('model-selector');
 const prevModelBtn = document.getElementById('prev-model');
 const explodeToggleBtn = document.getElementById('explode-toggle');
 const nextModelBtn = document.getElementById('next-model');
-const prevColorBtn = document.getElementById('prev-color');
-const nextColorBtn = document.getElementById('next-color');
-const prevFaceplateBtn = document.getElementById('prev-faceplate-color');
-const nextFaceplateBtn = document.getElementById('next-faceplate-color');
+const colorTriggerBtns = Array.from(document.querySelectorAll('.color-trigger'));
+const colorArcEls = Array.from(document.querySelectorAll('.color-arc'));
 const leftNavEl = document.getElementById('left-nav');
 const rightNavEl = document.getElementById('right-nav');
 let moduleDotBtns = [];
 const cameraPresetBtns = Array.from(document.querySelectorAll('.preset-btn'));
 const themeToggleBtn = document.getElementById('theme-toggle');
 const highlightToggleBtn = document.getElementById('highlight-toggle');
-const colorToggleBtn = document.getElementById('color-toggle');
-const colorPanelEl = document.getElementById('color-panel');
-const colorCloseBtn = document.getElementById('color-close-btn');
-const colorPartBtns = Array.from(document.querySelectorAll('.color-part-btn'));
-const colorLinkBtn = document.getElementById('color-link-btn');
-const colorActivePreviewEl = document.getElementById('color-active-preview');
-const colorActiveNameEl = document.getElementById('color-active-name');
-const colorActiveHexEl = document.getElementById('color-active-hex');
-const colorActiveTargetEl = document.getElementById('color-active-target');
-const dotFaceplateEl = document.getElementById('dot-faceplate');
-const dotBaseCaseEl = document.getElementById('dot-baseCase');
-const dotKnobsEl = document.getElementById('dot-knobs');
-const dotFadersEl = document.getElementById('dot-faders');
-const colorSwapBtn = document.getElementById('color-swap-btn');
-const colorApplyAllBtn = document.getElementById('color-apply-all-btn');
-const colorResetBtn = document.getElementById('color-reset-btn');
-let colorModuleTabs = [];
-const colorSyncBtn = document.getElementById('color-sync-btn');
-const colorDefaultChipBtn = document.getElementById('color-default-chip');
-const chipSwatchEl = document.getElementById('chip-swatch');
-const chipTitleEl = document.getElementById('chip-title');
-const chipBadgeEl = document.getElementById('chip-badge');
-const colorSwatchesGrid = document.getElementById('color-swatches-grid');
 const infoToggleBtn = document.getElementById('info-toggle');
 const explodeScrubberEl = document.getElementById('explode-scrubber');
 const explodeFillEl = document.getElementById('explode-fill');
@@ -728,6 +703,7 @@ function updateInfoPaneContent(index, direction = 0, duration = 0) {
 function setInfoPaneOpen(open) {
   infoPaneOpen = Boolean(open);
   document.body.classList.toggle('info-pane-open', infoPaneOpen);
+  if (infoPaneOpen) setColorArcOpen(colorArcs.find((arc) => arc.part === 'faceplate'), false);
   if (infoPaneEl) {
     infoPaneEl.classList.toggle('open', infoPaneOpen);
     infoPaneEl.setAttribute('aria-hidden', infoPaneOpen ? 'false' : 'true');
@@ -1017,22 +993,9 @@ export const BAMBU_PLA_MATTE_COLORS = [
   { name: 'Charcoal', hex: '#000000', dark: true },
 ];
 
-export const RESIN_BLACK_COLOR = {
-  name: 'Resin Black',
-  hex: '#2B2B2E',
-  rgb: [0.024, 0.024, 0.027],
-  roughness: 0.88,
-  metalness: 0.0,
-  envMapIntensity: 0.22,
-  dark: true,
-  isResin: true,
-};
-
 export const DEFAULT_FILAMENT_COLORS = {
   faceplate: 'Ivory White',
   baseCase: 'Ivory White',
-  knobs: 'Resin Black',
-  faders: 'Resin Black',
 };
 
 const FILAMENT_STORAGE_KEY = 'macropad_custom_filament_v4';
@@ -1056,8 +1019,6 @@ function loadSavedFilamentColors() {
               map[i] = {
                 faceplate: parsed[i].faceplate || 'Ivory White',
                 baseCase: parsed[i].baseCase || 'Ivory White',
-                knobs: parsed[i].knobs || 'Resin Black',
-                faders: parsed[i].faders || 'Resin Black',
               };
             }
           }
@@ -1067,8 +1028,6 @@ function loadSavedFilamentColors() {
             map[i] = {
               faceplate: parsed.faceplate || 'Ivory White',
               baseCase: parsed.baseCase || 'Ivory White',
-              knobs: parsed.knobs || 'Resin Black',
-              faders: parsed.faders || 'Resin Black',
             };
           }
           return map;
@@ -1080,15 +1039,8 @@ function loadSavedFilamentColors() {
 }
 
 let customFilamentColors = loadSavedFilamentColors();
-let activeColorPart = 'faceplate';
-let isColorLinked = false;
-let isSyncAllModules = false;
-let isColorPanelOpen = false;
 
 function getColorByName(name) {
-  if (name === 'Resin Black') {
-    return RESIN_BLACK_COLOR;
-  }
   return (
     BAMBU_PLA_MATTE_COLORS.find((c) => c.name === name) ||
     BAMBU_PLA_MATTE_COLORS[0]
@@ -1097,12 +1049,9 @@ function getColorByName(name) {
 
 function applyRecordFilamentColor(record, partKey, colorObj, animate = true) {
   if (!record) return;
-  const isResin = colorObj.name === 'Resin Black';
-  const targetColor = isResin
-    ? new THREE.Color().setRGB(0.024, 0.024, 0.027)
-    : new THREE.Color(colorObj.hex);
+  const targetColor = new THREE.Color(colorObj.hex);
   const creaseColor = targetColor.clone().multiplyScalar(0.72);
-  const targetRoughness = isResin ? 0.88 : 0.95;
+  const targetRoughness = 0.95;
 
   if (partKey === 'faceplate' || partKey === 'baseCase') {
     const entries = record.layerEntries?.[partKey];
@@ -1143,277 +1092,383 @@ function applyRecordFilamentColor(record, partKey, colorObj, animate = true) {
         }
       });
     }
-  } else if (partKey === 'knobs') {
-    const knobEntries = record.knobMaterials || [];
-    knobEntries.forEach((mat) => {
-      if (!mat || !mat.isMeshStandardMaterial) return;
-      mat.roughness = targetRoughness;
-      mat.envMapIntensity = isResin ? 0.22 : 0.2;
-      if (animate) {
-        gsap.to(mat.color, {
-          r: targetColor.r,
-          g: targetColor.g,
-          b: targetColor.b,
-          duration: 0.35,
-          ease: 'power2.out',
-        });
-      } else {
-        mat.color.copy(targetColor);
-      }
-    });
-
-    if (record.indicatorMaterials) {
-      let tickColor;
-      if (isResin) {
-        tickColor = new THREE.Color(0.84, 0.81, 0.75);
-      } else {
-        const isKnobDark =
-          targetColor.r * 0.299 + targetColor.g * 0.587 + targetColor.b * 0.114 <
-          0.45;
-        tickColor = new THREE.Color(isKnobDark ? '#FFFFFF' : '#18181B');
-      }
-      record.indicatorMaterials.forEach((mat) => {
-        if (animate) {
-          gsap.to(mat.color, {
-            r: tickColor.r,
-            g: tickColor.g,
-            b: tickColor.b,
-            duration: 0.35,
-            ease: 'power2.out',
-          });
-        } else {
-          mat.color.copy(tickColor);
-        }
-      });
-    }
-  } else if (partKey === 'faders') {
-    const faderEntries = record.faderMaterials || [];
-    faderEntries.forEach((mat) => {
-      if (!mat || !mat.isMeshStandardMaterial) return;
-      mat.roughness = targetRoughness;
-      mat.envMapIntensity = isResin ? 0.22 : 0.2;
-      if (animate) {
-        gsap.to(mat.color, {
-          r: targetColor.r,
-          g: targetColor.g,
-          b: targetColor.b,
-          duration: 0.35,
-          ease: 'power2.out',
-        });
-      } else {
-        mat.color.copy(targetColor);
-      }
-    });
   }
 }
 
-function updateColorCustomizerUI() {
-  const currentModuleDef = MODELS[currentModelIndex] || MODELS[0];
-  const activeModuleColors = customFilamentColors[currentModelIndex] || DEFAULT_FILAMENT_COLORS;
+// ---------------------------------------------------------------------------
+// Arc color picker
+// ---------------------------------------------------------------------------
+// Each side has a trigger button (base case on the left, faceplate on the
+// right). Clicking it fans a flat, screen-space arc of swatches up and down
+// out from under the button, which turns into the X that folds them back in.
+// The swatches travel along the arc itself rather than cutting straight
+// across. Hovering a swatch previews it on the model and clicking commits it.
 
-  const currentFaceplateColor = getColorByName(activeModuleColors.faceplate);
-  const currentBaseCaseColor = getColorByName(activeModuleColors.baseCase);
-  const currentKnobsColor = getColorByName(activeModuleColors.knobs);
-  const currentFadersColor = getColorByName(activeModuleColors.faders);
+const ARC_PART_LABELS = { baseCase: 'Base', faceplate: 'Faceplate' };
+const ARC_PREFERRED_RADIUS = 440;
+const ARC_MAX_PITCH = 38;
+const ARC_MIN_PITCH = 24;
+const ARC_SWATCH_GAP = 8;
+const ARC_MIN_SWATCH_SIZE = 20;
+const ARC_SCREEN_PAD = 16;
+// Clearance for the top controls and the bottom module navigation.
+const ARC_TOP_RESERVE = 72;
+const ARC_BOTTOM_RESERVE = 100;
+// Below this width only one arc opens at a time and it may span the screen.
+const ARC_EXCLUSIVE_MAX_WIDTH = 700;
+// Keep the arc from curling past this angle so the ends never hook back.
+const ARC_MAX_ANGLE = 80 * DEG2RAD;
+const ARC_OPEN_DURATION = 0.56;
+const ARC_CLOSE_DURATION = 0.3;
 
-  // Update Module Selector Tabs
-  colorModuleTabs.forEach((tab) => {
-    const tabIdx = parseInt(tab.dataset.module, 10);
-    const isActive = tabIdx === currentModelIndex;
-    tab.classList.toggle('active', isActive);
-    tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
+const colorArcs = colorArcEls.map((el) => {
+  const part = el.dataset.part;
+  const side = el.dataset.side === 'right' ? 'right' : 'left';
+  const trigger = colorTriggerBtns.find((btn) => btn.dataset.part === part) || null;
+
+  const swatches = BAMBU_PLA_MATTE_COLORS.map((color) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'arc-item arc-swatch';
+    btn.dataset.color = color.name;
+    btn.style.setProperty('--swatch', color.hex);
+    btn.setAttribute('aria-label', `${ARC_PART_LABELS[part]}: ${color.name}`);
+    const dot = document.createElement('span');
+    dot.className = 'arc-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    btn.appendChild(dot);
+    el.appendChild(btn);
+    return btn;
   });
 
-  if (colorSyncBtn) {
-    colorSyncBtn.classList.toggle('active', isSyncAllModules);
-    colorSyncBtn.setAttribute('aria-pressed', isSyncAllModules ? 'true' : 'false');
-    colorSyncBtn.title = isSyncAllModules
-      ? 'Sync Active: Changes apply to all modules (click to unlink)'
-      : 'Sync Colors: Click to link changes across all modules';
-  }
+  const label = document.createElement('div');
+  label.className = 'arc-label';
+  label.setAttribute('aria-hidden', 'true');
+  el.appendChild(label);
 
-  // Determine part capabilities for current module
-  // Module 1 (index 0): 16 keys (no knobs, no faders)
-  // Module 2 (index 1): 12 keys + 4 encoders (knobs, no faders)
-  // Module 3 (index 2): 12 keys + 4 pots (knobs, no faders)
-  // Module 4 (index 3): 4 encoders + 3 faders (knobs, faders)
-  const hasKnobs = currentModelIndex >= 1;
-  const hasFaders = currentModelIndex === 3;
-  const knobsEnabled = isSyncAllModules || hasKnobs;
-  const fadersEnabled = isSyncAllModules || hasFaders;
-
-  const btnKnobs = document.getElementById('tab-knobs');
-  const btnFaders = document.getElementById('tab-faders');
-
-  if (btnKnobs) {
-    btnKnobs.disabled = !knobsEnabled;
-    btnKnobs.classList.toggle('disabled', !knobsEnabled);
-    btnKnobs.title = knobsEnabled ? 'Knobs' : `No knobs on ${currentModuleDef.name}`;
-  }
-  if (btnFaders) {
-    btnFaders.disabled = !fadersEnabled;
-    btnFaders.classList.toggle('disabled', !fadersEnabled);
-    btnFaders.title = fadersEnabled ? 'Faders' : `No faders on ${currentModuleDef.name}`;
-  }
-
-  if (activeColorPart === 'knobs' && !knobsEnabled) {
-    activeColorPart = 'faceplate';
-  } else if (activeColorPart === 'faders' && !fadersEnabled) {
-    activeColorPart = 'faceplate';
-  }
-
-  const activeColorMap = {
-    faceplate: currentFaceplateColor,
-    baseCase: currentBaseCaseColor,
-    knobs: currentKnobsColor,
-    faders: currentFadersColor,
+  return {
+    el,
+    part,
+    side,
+    trigger,
+    swatches,
+    label,
+    isOpen: false,
+    isPreviewing: false,
+    revertTimer: null,
+    layout: null,
+    // 0 = folded under the button, 1 = fully fanned out along the arc.
+    motion: { progress: 0 },
+    tween: null,
   };
-  const activeColor = activeColorMap[activeColorPart] || currentFaceplateColor;
+});
 
-  if (dotFaceplateEl) dotFaceplateEl.style.backgroundColor = currentFaceplateColor.hex;
-  if (dotBaseCaseEl) dotBaseCaseEl.style.backgroundColor = currentBaseCaseColor.hex;
-  if (dotKnobsEl) dotKnobsEl.style.backgroundColor = currentKnobsColor.hex;
-  if (dotFadersEl) dotFadersEl.style.backgroundColor = currentFadersColor.hex;
+function getCommittedColorName(part) {
+  const colors = customFilamentColors[currentModelIndex] || DEFAULT_FILAMENT_COLORS;
+  return colors[part];
+}
 
-  colorPartBtns.forEach((btn) => {
-    const isActive = btn.dataset.part === activeColorPart;
-    btn.classList.toggle('active', isActive);
-    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+function computeArcLayout(arc) {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const swatchEl = arc.trigger?.querySelector('.color-trigger-swatch');
+  const rect = swatchEl?.getBoundingClientRect();
+  const bx = rect ? rect.left + rect.width / 2 : arc.side === 'left' ? 48 : w - 48;
+  const by = rect ? rect.top + rect.height / 2 : h / 2;
+  const buttonRadius = rect ? rect.width / 2 : 21;
+  const dir = arc.side === 'left' ? 1 : -1;
+
+  // The arc is a circle segment whose midpoint is the button; it bows away
+  // from the screen center, so its ends curve inward by `bulge`.
+  const halfCount = Math.ceil(arc.swatches.length / 2);
+  const availHalfHeight = Math.max(80, Math.min(by - ARC_TOP_RESERVE, h - ARC_BOTTOM_RESERVE - by));
+  const farEdge = arc.side === 'left' ? w - ARC_SCREEN_PAD : ARC_SCREEN_PAD;
+  const maxBulge = Math.max(
+    40,
+    w < ARC_EXCLUSIVE_MAX_WIDTH ? dir * (farEdge - bx) - ARC_MAX_PITCH / 2 : dir * (w / 2 - bx) - 12,
+  );
+
+  let chosen = null;
+  for (let pitch = ARC_MAX_PITCH; pitch >= ARC_MIN_PITCH && !chosen; pitch--) {
+    const size = Math.max(ARC_MIN_SWATCH_SIZE, pitch - ARC_SWATCH_GAP);
+    const firstOffset = buttonRadius + ARC_SWATCH_GAP + size / 2;
+    const reach = firstOffset + (halfCount - 1) * pitch;
+    let best = null;
+    for (let radius = 220; radius <= 4000; radius += 10) {
+      const angle = reach / radius;
+      if (angle > ARC_MAX_ANGLE) continue;
+      const height = radius * Math.sin(angle);
+      const bulge = radius * (1 - Math.cos(angle));
+      if (height > availHalfHeight || bulge > maxBulge) continue;
+      if (!best || Math.abs(radius - ARC_PREFERRED_RADIUS) < Math.abs(best - ARC_PREFERRED_RADIUS)) {
+        best = radius;
+      }
+    }
+    if (best) chosen = { pitch, size, firstOffset, radius: best };
+  }
+  if (!chosen) {
+    const size = ARC_MIN_SWATCH_SIZE;
+    chosen = {
+      pitch: ARC_MIN_PITCH,
+      size,
+      firstOffset: buttonRadius + ARC_SWATCH_GAP + size / 2,
+      radius: ARC_PREFERRED_RADIUS,
+    };
+  }
+
+  const { pitch, size, firstOffset, radius } = chosen;
+  const pointAt = (s) => {
+    const angle = s / radius;
+    return {
+      x: bx + dir * radius * (1 - Math.cos(angle)),
+      y: by + radius * Math.sin(angle),
+    };
+  };
+
+  // Colors run top to bottom: the first half above the button, the rest below.
+  const aboveCount = Math.floor(arc.swatches.length / 2);
+  const offsets = arc.swatches.map((_, i) =>
+    i < aboveCount
+      ? -(firstOffset + (aboveCount - 1 - i) * pitch)
+      : firstOffset + (i - aboveCount) * pitch,
+  );
+  return {
+    offsets,
+    positions: offsets.map(pointAt),
+    pointAt,
+    size,
+    buttonRadius,
+    center: { x: bx + dir * radius, y: by },
+  };
+}
+
+// Places every swatch for the current fan-out progress. Each one slides along
+// the circle to its slot (travel distance proportional to its offset), so the
+// whole palette unrolls from the button as one piece; swatches fade and grow
+// in as they clear the button's edge.
+function renderArc(arc) {
+  const layout = arc.layout;
+  if (!layout) return;
+  const p = arc.motion.progress;
+  const { size, buttonRadius } = layout;
+  arc.swatches.forEach((item, i) => {
+    const travel = layout.offsets[i] * p;
+    const pos = layout.pointAt(travel);
+    const emerged = Math.min(1, Math.max(0, (Math.abs(travel) - buttonRadius + size * 0.3) / (size * 0.9)));
+    const scale = 0.55 + 0.45 * emerged;
+    item.style.transform = `translate3d(${pos.x.toFixed(2)}px, ${pos.y.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
+    item.style.opacity = emerged.toFixed(3);
+  });
+}
+
+function applyArcLayout(arc, layout) {
+  arc.layout = layout;
+  arc.el.style.setProperty('--arc-size', `${layout.size}px`);
+  renderArc(arc);
+}
+
+function relayoutOpenArcs() {
+  colorArcs.forEach((arc) => {
+    if (arc.isOpen || arc.tween) applyArcLayout(arc, computeArcLayout(arc));
+  });
+}
+
+function animateArc(arc, open) {
+  arc.tween?.kill();
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  arc.el.classList.add('animating');
+  // Keep the trigger's caption hidden until the swatches are tucked away.
+  arc.trigger?.classList.toggle('closing', !open);
+  arc.tween = gsap.to(arc.motion, {
+    progress: open ? 1 : 0,
+    duration: reduceMotion ? 0 : open ? ARC_OPEN_DURATION : ARC_CLOSE_DURATION,
+    // A touch of overshoot on the way out so the fan settles into place;
+    // accelerate on the way back so it snaps shut under the button.
+    ease: open ? 'back.out(1.1)' : 'power2.in',
+    onUpdate: () => renderArc(arc),
+    onComplete: () => {
+      arc.tween = null;
+      arc.el.classList.remove('animating');
+      arc.trigger?.classList.remove('closing');
+    },
   });
 
-  if (colorLinkBtn) {
-    colorLinkBtn.classList.toggle('active', isColorLinked);
-    colorLinkBtn.setAttribute('aria-pressed', isColorLinked ? 'true' : 'false');
+  // Squeeze the trigger as it hands off to (or takes back) the swatches.
+  const triggerSwatch = arc.trigger?.querySelector('.color-trigger-swatch');
+  if (triggerSwatch && !reduceMotion) {
+    gsap.fromTo(
+      triggerSwatch,
+      { scale: 0.86 },
+      { scale: 1, duration: 0.42, ease: 'back.out(3)', clearProps: 'transform', overwrite: true },
+    );
   }
+}
 
-  if (colorActivePreviewEl) colorActivePreviewEl.style.backgroundColor = activeColor.hex;
-  if (colorActiveNameEl) colorActiveNameEl.textContent = activeColor.name;
-  if (colorActiveHexEl) colorActiveHexEl.textContent = activeColor.hex;
-  if (colorActiveTargetEl) {
-    const targetLabelMap = {
-      faceplate: 'Faceplate',
-      baseCase: 'Base Case',
-      knobs: 'Knobs',
-      faders: 'Faders',
-    };
-    const partLabel = isColorLinked ? 'Linked Parts' : (targetLabelMap[activeColorPart] || 'Faceplate');
-    const moduleLabel = isSyncAllModules ? 'All Modules' : currentModuleDef.name;
-    colorActiveTargetEl.textContent = `${moduleLabel} · ${partLabel}`;
-  }
-
-  // Update default finish chip dynamically for active component
-  if (colorDefaultChipBtn) {
-    const isKnobOrFader = activeColorPart === 'knobs' || activeColorPart === 'faders';
-    const defaultName = isKnobOrFader ? 'Resin Black' : 'Ivory White';
-    const defaultHex = isKnobOrFader ? '#2B2B2E' : '#FFFFFF';
-    const defaultBadge = isKnobOrFader
-      ? 'Original Default (Keycap Match)'
-      : 'Factory Default';
-
-    if (chipSwatchEl) chipSwatchEl.style.backgroundColor = defaultHex;
-    if (chipTitleEl) chipTitleEl.textContent = defaultName;
-    if (chipBadgeEl) chipBadgeEl.textContent = defaultBadge;
-
-    const isCurrentDefault = activeModuleColors[activeColorPart] === defaultName;
-    colorDefaultChipBtn.classList.toggle('active', isCurrentDefault);
-    colorDefaultChipBtn.setAttribute('aria-checked', isCurrentDefault ? 'true' : 'false');
-    colorDefaultChipBtn.title = `Set ${
-      activeColorPart === 'faceplate'
-        ? 'Faceplate'
-        : activeColorPart === 'baseCase'
-          ? 'Base Case'
-          : activeColorPart === 'knobs'
-            ? 'Knobs'
-            : 'Faders'
-    } to default ${defaultName}`;
-  }
-
-  const swatches = colorSwatchesGrid?.querySelectorAll('.color-swatch-item');
-  if (swatches) {
-    swatches.forEach((swatch) => {
-      const isSelected = swatch.dataset.colorName === activeColor.name;
-      swatch.classList.toggle('active', isSelected);
-      swatch.setAttribute('aria-checked', isSelected ? 'true' : 'false');
+function updateColorPickerUI() {
+  colorArcs.forEach((arc) => {
+    const committed = getColorByName(getCommittedColorName(arc.part));
+    if (arc.trigger) {
+      arc.trigger
+        .querySelector('.color-trigger-swatch')
+        ?.style.setProperty('--swatch', committed.hex);
+      const partName = ARC_PART_LABELS[arc.part].toLowerCase();
+      const text = arc.isOpen
+        ? `Close ${partName} colors`
+        : `Choose ${partName} color (current: ${committed.name})`;
+      arc.trigger.title = arc.isOpen ? 'Close (Esc)' : `${ARC_PART_LABELS[arc.part]} color: ${committed.name}`;
+      arc.trigger.setAttribute('aria-label', text);
+    }
+    arc.swatches.forEach((btn) => {
+      const isSelected = btn.dataset.color === committed.name;
+      btn.classList.toggle('selected', isSelected);
+      btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
     });
-  }
-
-  updateColorNavTooltips();
+  });
 }
 
-function updateColorNavTooltips() {
-  const currentColors = customFilamentColors[currentModelIndex] || DEFAULT_FILAMENT_COLORS;
+function showArcLabel(arc, btn) {
+  if (!arc.layout) return;
+  const pos = arc.layout.positions[arc.swatches.indexOf(btn)];
+  if (!pos) return;
+  arc.label.innerHTML = '';
+  const tag = document.createElement('small');
+  tag.textContent = ARC_PART_LABELS[arc.part];
+  arc.label.append(tag, document.createTextNode(btn.dataset.color));
 
-  // Base Case (Left arrows)
-  let baseIdx = BAMBU_PLA_MATTE_COLORS.findIndex((c) => c.name === currentColors.baseCase);
-  if (baseIdx === -1) baseIdx = 0;
-  const nextBaseColor = BAMBU_PLA_MATTE_COLORS[(baseIdx + 1) % BAMBU_PLA_MATTE_COLORS.length];
-  const prevBaseColor =
-    BAMBU_PLA_MATTE_COLORS[(baseIdx - 1 + BAMBU_PLA_MATTE_COLORS.length) % BAMBU_PLA_MATTE_COLORS.length];
-
-  if (prevColorBtn) {
-    prevColorBtn.title = `Previous base case color: ${prevBaseColor.name} (↑)`;
-    prevColorBtn.setAttribute('aria-label', `Previous base case color: ${prevBaseColor.name}`);
-  }
-  if (nextColorBtn) {
-    nextColorBtn.title = `Next base case color: ${nextBaseColor.name} (↓)`;
-    nextColorBtn.setAttribute('aria-label', `Next base case color: ${nextBaseColor.name}`);
-  }
-
-  // Faceplate (Right arrows)
-  let fpIdx = BAMBU_PLA_MATTE_COLORS.findIndex((c) => c.name === currentColors.faceplate);
-  if (fpIdx === -1) fpIdx = 0;
-  const nextFpColor = BAMBU_PLA_MATTE_COLORS[(fpIdx + 1) % BAMBU_PLA_MATTE_COLORS.length];
-  const prevFpColor =
-    BAMBU_PLA_MATTE_COLORS[(fpIdx - 1 + BAMBU_PLA_MATTE_COLORS.length) % BAMBU_PLA_MATTE_COLORS.length];
-
-  if (prevFaceplateBtn) {
-    prevFaceplateBtn.title = `Previous faceplate color: ${prevFpColor.name} (Shift+↑)`;
-    prevFaceplateBtn.setAttribute('aria-label', `Previous faceplate color: ${prevFpColor.name}`);
-  }
-  if (nextFaceplateBtn) {
-    nextFaceplateBtn.title = `Next faceplate color: ${nextFpColor.name} (Shift+↓)`;
-    nextFaceplateBtn.setAttribute('aria-label', `Next faceplate color: ${nextFpColor.name}`);
-  }
+  // Push the label outward from the arc's circle center so it never sits on
+  // the neighbouring swatches, then keep it on screen.
+  const labelW = arc.label.offsetWidth;
+  const labelH = arc.label.offsetHeight;
+  const dx = pos.x - arc.layout.center.x;
+  const dy = pos.y - arc.layout.center.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = dx / len;
+  const ny = dy / len;
+  const reach = arc.layout.size * 0.64 + 10 + Math.abs(nx) * (labelW / 2) + Math.abs(ny) * (labelH / 2);
+  const x = Math.min(window.innerWidth - labelW - 8, Math.max(8, pos.x + nx * reach - labelW / 2));
+  const y = Math.min(window.innerHeight - labelH - 8, Math.max(8, pos.y + ny * reach - labelH / 2));
+  arc.label.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+  arc.label.classList.add('visible');
 }
 
-function setColorPanelOpen(open) {
-  isColorPanelOpen = open;
-  document.body.classList.toggle('color-panel-open', open);
-  if (colorPanelEl) {
-    colorPanelEl.classList.toggle('open', open);
-    colorPanelEl.setAttribute('aria-hidden', open ? 'false' : 'true');
-  }
-  if (colorToggleBtn) {
-    colorToggleBtn.classList.toggle('active', open);
-    colorToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-  }
-  if (open && infoPaneOpen) {
-    setInfoPaneOpen(false);
-  }
+function previewArcColor(arc, colorName) {
+  clearTimeout(arc.revertTimer);
+  const record = loadedModels.get(currentModelId);
+  if (!record) return;
+  arc.isPreviewing = true;
+  applyRecordFilamentColor(record, arc.part, getColorByName(colorName), true);
 }
+
+function revertArcPreview(arc, animate = true) {
+  clearTimeout(arc.revertTimer);
+  arc.label.classList.remove('visible');
+  if (!arc.isPreviewing) return;
+  arc.isPreviewing = false;
+  const record = loadedModels.get(currentModelId);
+  if (!record) return;
+  applyRecordFilamentColor(record, arc.part, getColorByName(getCommittedColorName(arc.part)), animate);
+}
+
+function setColorArcOpen(arc, open) {
+  if (!arc || arc.isOpen === open) return;
+  arc.isOpen = open;
+
+  if (open) {
+    if (window.innerWidth < ARC_EXCLUSIVE_MAX_WIDTH) {
+      colorArcs.forEach((other) => other !== arc && setColorArcOpen(other, false));
+    }
+    applyArcLayout(arc, computeArcLayout(arc));
+  } else {
+    revertArcPreview(arc);
+    if (arc.el.contains(document.activeElement)) {
+      arc.trigger?.focus({ preventScroll: true });
+    }
+  }
+
+  arc.el.classList.toggle('open', open);
+  arc.el.setAttribute('aria-hidden', open ? 'false' : 'true');
+  animateArc(arc, open);
+  if (arc.trigger) {
+    arc.trigger.classList.toggle('open', open);
+    arc.trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  updateColorPickerUI();
+}
+
+function closeAllColorArcs() {
+  colorArcs.forEach((arc) => setColorArcOpen(arc, false));
+}
+
+colorArcs.forEach((arc) => {
+  arc.trigger?.addEventListener('click', (event) => {
+    const open = !arc.isOpen;
+    triggerHaptic(5);
+    playUiClickSound('drawer', open);
+    setColorArcOpen(arc, open);
+    // Keyboard activation (detail 0) moves focus into the arc.
+    if (open && event.detail === 0) {
+      arc.swatches.find((btn) => btn.classList.contains('selected'))?.focus({ preventScroll: true });
+    }
+  });
+
+  arc.swatches.forEach((btn) => {
+    const enter = () => {
+      if (!arc.isOpen) return;
+      previewArcColor(arc, btn.dataset.color);
+      showArcLabel(arc, btn);
+    };
+    const leave = () => {
+      clearTimeout(arc.revertTimer);
+      // Short grace period so sliding between neighbouring swatches does not
+      // flash the committed color in between.
+      arc.revertTimer = setTimeout(() => revertArcPreview(arc), 140);
+    };
+    btn.addEventListener('pointerenter', enter);
+    btn.addEventListener('pointerleave', leave);
+    btn.addEventListener('focus', () => {
+      if (btn.matches(':focus-visible')) enter();
+    });
+    btn.addEventListener('blur', leave);
+    btn.addEventListener('click', () => {
+      triggerHaptic(5);
+      playUiClickSound('toggle', true);
+      clearTimeout(arc.revertTimer);
+      arc.isPreviewing = false;
+      applyFilamentColor(arc.part, btn.dataset.color, true);
+      showArcLabel(arc, btn);
+    });
+  });
+
+  // Arrow keys walk along the arc while it has focus.
+  arc.el.addEventListener('keydown', (event) => {
+    const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    const index = arc.swatches.indexOf(document.activeElement);
+    if (index === -1) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const last = arc.swatches.length - 1;
+    let next = index;
+    if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = last;
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') next = Math.min(last, index + 1);
+    else next = Math.max(0, index - 1);
+    arc.swatches[next].focus({ preventScroll: true });
+  });
+});
+
+window.addEventListener('resize', relayoutOpenArcs);
 
 function applyFilamentColor(partKey, colorName, animate = true) {
   const colorObj = getColorByName(colorName);
 
-  if (isSyncAllModules) {
-    for (let i = 0; i < MODELS.length; i++) {
-      if (customFilamentColors[i]) {
-        customFilamentColors[i][partKey] = colorObj.name;
-      }
-      const record = loadedModels.get(MODELS[i].id);
-      if (record) {
-        applyRecordFilamentColor(record, partKey, colorObj, animate);
-      }
-    }
-  } else {
-    const activeModuleColors = customFilamentColors[currentModelIndex];
-    if (activeModuleColors) {
-      activeModuleColors[partKey] = colorObj.name;
-    }
-    const record = loadedModels.get(MODELS[currentModelIndex].id);
-    if (record) {
-      applyRecordFilamentColor(record, partKey, colorObj, animate);
-    }
+  const activeModuleColors = customFilamentColors[currentModelIndex];
+  if (activeModuleColors) {
+    activeModuleColors[partKey] = colorObj.name;
+  }
+  const record = loadedModels.get(MODELS[currentModelIndex].id);
+  if (record) {
+    applyRecordFilamentColor(record, partKey, colorObj, animate);
   }
 
   try {
@@ -1423,46 +1478,7 @@ function applyFilamentColor(partKey, colorName, animate = true) {
     );
   } catch (_) {}
 
-  updateColorCustomizerUI();
-}
-
-function initColorSwatches() {
-  if (!colorSwatchesGrid) return;
-  colorSwatchesGrid.innerHTML = '';
-
-  BAMBU_PLA_MATTE_COLORS.forEach((color) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'color-swatch-item';
-    btn.dataset.colorName = color.name;
-    btn.dataset.hex = color.hex;
-    btn.dataset.tooltip = `${color.name} (${color.hex})`;
-    btn.setAttribute('aria-label', `${color.name}: ${color.hex}`);
-    btn.style.backgroundColor = color.hex;
-
-    btn.innerHTML = `
-      <svg class="swatch-check" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="${
-        color.dark ? '#ffffff' : '#18181b'
-      }" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="20 6 9 17 4 12" />
-      </svg>
-    `;
-
-    btn.addEventListener('click', () => {
-      triggerHaptic(5);
-      playUiClickSound('toggle', true);
-      if (isColorLinked) {
-        applyFilamentColor('faceplate', color.name, true);
-        applyFilamentColor('baseCase', color.name, true);
-        applyFilamentColor('knobs', color.name, true);
-        applyFilamentColor('faders', color.name, true);
-      } else {
-        applyFilamentColor(activeColorPart, color.name, true);
-      }
-    });
-
-    colorSwatchesGrid.appendChild(btn);
-  });
+  updateColorPickerUI();
 }
 
 // ---------------------------------------------------------------------------
@@ -2013,26 +2029,6 @@ function renderInfoTabBtns() {
   });
 }
 
-function renderColorModuleTabs() {
-  const container = document.querySelector('.color-module-tabs');
-  if (!container) return;
-  container.innerHTML = MODELS.map((m, idx) => `
-    <button type="button" class="color-module-tab ${idx === currentModelIndex ? 'active' : ''}" data-module="${idx}" role="tab" aria-selected="${idx === currentModelIndex ? 'true' : 'false'}" title="Customize ${m.name}">Mod ${idx + 1}</button>
-  `).join('');
-  colorModuleTabs = Array.from(container.querySelectorAll('.color-module-tab'));
-  colorModuleTabs.forEach((tab) => {
-    tab.addEventListener('click', () => {
-      const targetIdx = parseInt(tab.dataset.module, 10);
-      if (isNaN(targetIdx)) return;
-      triggerHaptic(5);
-      playUiClickSound('toggle', true);
-      if (targetIdx !== currentModelIndex) {
-        const dir = targetIdx > currentModelIndex ? 1 : -1;
-        loadModel(MODELS[targetIdx].id, dir).catch((err) => showError(err));
-      }
-    });
-  });
-}
 
 function renderModelSelector() {
   if (!modelSelector) return;
@@ -2121,8 +2117,6 @@ async function preloadAllModels() {
       const colors = customFilamentColors[idx] || DEFAULT_FILAMENT_COLORS;
       applyRecordFilamentColor(record, 'faceplate', getColorByName(colors.faceplate), false);
       applyRecordFilamentColor(record, 'baseCase', getColorByName(colors.baseCase), false);
-      applyRecordFilamentColor(record, 'knobs', getColorByName(colors.knobs), false);
-      applyRecordFilamentColor(record, 'faders', getColorByName(colors.faders), false);
     }
   });
 
@@ -2402,6 +2396,7 @@ function updateSideNavVisibility() {
   const record = loadedModels.get(currentModelId);
   const isExploded = Boolean(record?.isExploded || (record?.explodeProgress || 0) > 0.05);
   document.body.classList.toggle('exploded-mode', isExploded);
+  if (isExploded) closeAllColorArcs();
   if (leftNavEl) {
     leftNavEl.classList.toggle('hidden-exploded', isExploded);
     leftNavEl.setAttribute('aria-hidden', isExploded ? 'true' : 'false');
@@ -2658,7 +2653,8 @@ function activateModelRecord(record, direction = 0, duration = 0) {
   setupDebugHelpers(record.maxDim);
   syncUrlHash();
   updateInfoPaneContent(record.index, direction, duration);
-  updateColorCustomizerUI();
+  colorArcs.forEach((arc) => revertArcPreview(arc, false));
+  updateColorPickerUI();
 }
 
 function computeArcMetrics(maxDim) {
@@ -4908,18 +4904,6 @@ if (explodeToggleBtn) {
 if (nextModelBtn) {
   nextModelBtn.addEventListener('click', () => stepModel(1));
 }
-if (prevColorBtn) {
-  prevColorBtn.addEventListener('click', () => stepBaseColor(-1));
-}
-if (nextColorBtn) {
-  nextColorBtn.addEventListener('click', () => stepBaseColor(1));
-}
-if (prevFaceplateBtn) {
-  prevFaceplateBtn.addEventListener('click', () => stepFaceplateColor(-1));
-}
-if (nextFaceplateBtn) {
-  nextFaceplateBtn.addEventListener('click', () => stepFaceplateColor(1));
-}
 moduleDotBtns.forEach((btn, idx) => {
   btn.addEventListener('click', () => {
     const model = MODELS[idx];
@@ -5098,200 +5082,6 @@ cameraPresetBtns.forEach((btn) => {
   });
 });
 
-if (colorToggleBtn) {
-  colorToggleBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    triggerHaptic(5);
-    playUiClickSound('toggle', !isColorPanelOpen);
-    setColorPanelOpen(!isColorPanelOpen);
-  });
-}
-
-if (colorCloseBtn) {
-  colorCloseBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    triggerHaptic(5);
-    playUiClickSound('drawer', false);
-    setColorPanelOpen(false);
-  });
-}
-
-colorModuleTabs.forEach((tab) => {
-  tab.addEventListener('click', () => {
-    const targetIdx = parseInt(tab.dataset.module, 10);
-    if (isNaN(targetIdx)) return;
-    triggerHaptic(5);
-    playUiClickSound('toggle', true);
-    if (targetIdx !== currentModelIndex) {
-      const dir = targetIdx > currentModelIndex ? 1 : -1;
-      loadModel(MODELS[targetIdx].id, dir).catch((err) => showError(err));
-    }
-    updateColorCustomizerUI();
-  });
-});
-
-if (colorSyncBtn) {
-  colorSyncBtn.addEventListener('click', () => {
-    triggerHaptic(6);
-    playUiClickSound('toggle', !isSyncAllModules);
-    isSyncAllModules = !isSyncAllModules;
-    if (isSyncAllModules) {
-      const activeColors = customFilamentColors[currentModelIndex];
-      for (let i = 0; i < MODELS.length; i++) {
-        if (i !== currentModelIndex && activeColors) {
-          customFilamentColors[i] = { ...activeColors };
-          const record = loadedModels.get(MODELS[i].id);
-          if (record) {
-            applyRecordFilamentColor(record, 'faceplate', getColorByName(activeColors.faceplate), true);
-            applyRecordFilamentColor(record, 'baseCase', getColorByName(activeColors.baseCase), true);
-            applyRecordFilamentColor(record, 'knobs', getColorByName(activeColors.knobs), true);
-            applyRecordFilamentColor(record, 'faders', getColorByName(activeColors.faders), true);
-          }
-        }
-      }
-      try {
-        localStorage.setItem(
-          FILAMENT_STORAGE_KEY,
-          JSON.stringify(customFilamentColors),
-        );
-      } catch (_) {}
-    }
-    updateColorCustomizerUI();
-  });
-}
-
-colorPartBtns.forEach((btn) => {
-  btn.addEventListener('click', () => {
-    triggerHaptic(4);
-    playUiClickSound('toggle', true);
-    activeColorPart = btn.dataset.part;
-    updateColorCustomizerUI();
-  });
-});
-
-if (colorLinkBtn) {
-  colorLinkBtn.addEventListener('click', () => {
-    triggerHaptic(6);
-    playUiClickSound('toggle', true);
-    isColorLinked = !isColorLinked;
-    if (isColorLinked) {
-      const activeModuleColors = customFilamentColors[currentModelIndex] || DEFAULT_FILAMENT_COLORS;
-      const matchColor = activeModuleColors[activeColorPart] || activeModuleColors.faceplate;
-      applyFilamentColor('faceplate', matchColor, true);
-      applyFilamentColor('baseCase', matchColor, true);
-      applyFilamentColor('knobs', matchColor, true);
-      applyFilamentColor('faders', matchColor, true);
-    }
-    updateColorCustomizerUI();
-  });
-}
-
-if (colorDefaultChipBtn) {
-  colorDefaultChipBtn.addEventListener('click', () => {
-    triggerHaptic(5);
-    playUiClickSound('toggle', true);
-    const isKnobOrFader = activeColorPart === 'knobs' || activeColorPart === 'faders';
-    const targetDefault = isKnobOrFader ? 'Resin Black' : 'Ivory White';
-
-    if (isColorLinked) {
-      applyFilamentColor('faceplate', targetDefault, true);
-      applyFilamentColor('baseCase', targetDefault, true);
-      applyFilamentColor('knobs', targetDefault, true);
-      applyFilamentColor('faders', targetDefault, true);
-    } else {
-      applyFilamentColor(activeColorPart, targetDefault, true);
-    }
-  });
-}
-
-if (colorSwapBtn) {
-  colorSwapBtn.addEventListener('click', () => {
-    triggerHaptic(5);
-    playUiClickSound('toggle', true);
-    const activeModuleColors = customFilamentColors[currentModelIndex] || DEFAULT_FILAMENT_COLORS;
-    if (activeColorPart === 'knobs' || activeColorPart === 'faders') {
-      const temp = activeModuleColors.knobs;
-      applyFilamentColor('knobs', activeModuleColors.faders, true);
-      applyFilamentColor('faders', temp, true);
-    } else {
-      const temp = activeModuleColors.faceplate;
-      applyFilamentColor('faceplate', activeModuleColors.baseCase, true);
-      applyFilamentColor('baseCase', temp, true);
-    }
-  });
-}
-
-if (colorApplyAllBtn) {
-  colorApplyAllBtn.addEventListener('click', () => {
-    triggerHaptic(6);
-    playUiClickSound('toggle', true);
-    const sourceColors = customFilamentColors[currentModelIndex];
-    if (!sourceColors) return;
-
-    for (let i = 0; i < MODELS.length; i++) {
-      if (i === currentModelIndex) continue;
-      customFilamentColors[i] = { ...sourceColors };
-      const record = loadedModels.get(MODELS[i].id);
-      if (record) {
-        applyRecordFilamentColor(record, 'faceplate', getColorByName(sourceColors.faceplate), true);
-        applyRecordFilamentColor(record, 'baseCase', getColorByName(sourceColors.baseCase), true);
-        applyRecordFilamentColor(record, 'knobs', getColorByName(sourceColors.knobs), true);
-        applyRecordFilamentColor(record, 'faders', getColorByName(sourceColors.faders), true);
-      }
-    }
-
-    try {
-      localStorage.setItem(
-        FILAMENT_STORAGE_KEY,
-        JSON.stringify(customFilamentColors),
-      );
-    } catch (_) {}
-
-    updateColorCustomizerUI();
-  });
-}
-
-if (colorResetBtn) {
-  colorResetBtn.addEventListener('click', () => {
-    triggerHaptic(5);
-    playUiClickSound('toggle', true);
-    if (isSyncAllModules) {
-      for (let i = 0; i < MODELS.length; i++) {
-        customFilamentColors[i] = { ...DEFAULT_FILAMENT_COLORS };
-        const record = loadedModels.get(MODELS[i].id);
-        if (record) {
-          applyRecordFilamentColor(record, 'faceplate', getColorByName(DEFAULT_FILAMENT_COLORS.faceplate), true);
-          applyRecordFilamentColor(record, 'baseCase', getColorByName(DEFAULT_FILAMENT_COLORS.baseCase), true);
-          applyRecordFilamentColor(record, 'knobs', getColorByName(DEFAULT_FILAMENT_COLORS.knobs), true);
-          applyRecordFilamentColor(record, 'faders', getColorByName(DEFAULT_FILAMENT_COLORS.faders), true);
-        }
-      }
-      try {
-        localStorage.setItem(
-          FILAMENT_STORAGE_KEY,
-          JSON.stringify(customFilamentColors),
-        );
-      } catch (_) {}
-      updateColorCustomizerUI();
-    } else {
-      applyFilamentColor('faceplate', 'Ivory White', true);
-      applyFilamentColor('baseCase', 'Ivory White', true);
-      applyFilamentColor('knobs', 'Resin Black', true);
-      applyFilamentColor('faders', 'Resin Black', true);
-    }
-  });
-}
-
-document.addEventListener('click', (e) => {
-  if (
-    isColorPanelOpen &&
-    !e.target.closest('#color-panel') &&
-    !e.target.closest('#color-toggle')
-  ) {
-    setColorPanelOpen(false);
-  }
-});
-
 controls.addEventListener('start', () => {
   if (currentCameraPreset !== 'custom') {
     updateCameraPresetUI('custom');
@@ -5328,21 +5118,16 @@ window.addEventListener('keydown', (event) => {
     triggerHaptic(6);
     playUiClickSound('toggle', !highlightsEnabled);
     setHighlightsEnabled(!highlightsEnabled);
-  } else if (event.key === 'c' || event.key === 'C') {
-    triggerHaptic(5);
-    playUiClickSound('toggle', !isColorPanelOpen);
-    setColorPanelOpen(!isColorPanelOpen);
   } else if (event.key === 'i' || event.key === 'I') {
     triggerHaptic(6);
     playUiClickSound('drawer', !infoPaneOpen);
     setInfoPaneOpen(!infoPaneOpen);
   } else if (event.key === 'Escape') {
-    if (isColorPanelOpen) {
+    if (colorArcs.some((arc) => arc.isOpen)) {
       triggerHaptic(5);
-      setColorPanelOpen(false);
-      return;
-    }
-    if (infoPaneOpen) {
+      playUiClickSound('drawer', false);
+      closeAllColorArcs();
+    } else if (infoPaneOpen) {
       triggerHaptic(5);
       playUiClickSound('drawer', false);
       setInfoPaneOpen(false);
@@ -5459,12 +5244,9 @@ async function init() {
 
   await loadManifest();
   renderModuleDots();
-  renderColorModuleTabs();
   renderInfoTabBtns();
   renderModelSelector();
-
-  initColorSwatches();
-  updateColorCustomizerUI();
+  updateColorPickerUI();
 
   try {
     await preloadAllModels();
