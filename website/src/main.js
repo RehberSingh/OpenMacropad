@@ -27,6 +27,8 @@ const explodeToggleBtn = document.getElementById('explode-toggle');
 const nextModelBtn = document.getElementById('next-model');
 const colorTriggerBtns = Array.from(document.querySelectorAll('.color-trigger'));
 const colorArcEls = Array.from(document.querySelectorAll('.color-arc'));
+const colorToggleBtn = document.getElementById('color-toggle');
+const colorDropdownEl = document.getElementById('color-dropdown');
 const leftNavEl = document.getElementById('left-nav');
 const rightNavEl = document.getElementById('right-nav');
 let moduleDotBtns = [];
@@ -703,7 +705,10 @@ function updateInfoPaneContent(index, direction = 0, duration = 0) {
 function setInfoPaneOpen(open) {
   infoPaneOpen = Boolean(open);
   document.body.classList.toggle('info-pane-open', infoPaneOpen);
-  if (infoPaneOpen) setColorArcOpen(colorArcs.find((arc) => arc.part === 'faceplate'), false);
+  if (infoPaneOpen) {
+    setColorArcOpen(colorArcs.find((arc) => arc.part === 'faceplate'), false);
+    setColorDropdownOpen(false);
+  }
   if (infoPaneEl) {
     infoPaneEl.classList.toggle('open', infoPaneOpen);
     infoPaneEl.setAttribute('aria-hidden', infoPaneOpen ? 'false' : 'true');
@@ -1114,8 +1119,6 @@ const ARC_SCREEN_PAD = 16;
 // Clearance for the top controls and the bottom module navigation.
 const ARC_TOP_RESERVE = 72;
 const ARC_BOTTOM_RESERVE = 100;
-// Below this width only one arc opens at a time and it may span the screen.
-const ARC_EXCLUSIVE_MAX_WIDTH = 700;
 // Keep the arc from curling past this angle so the ends never hook back.
 const ARC_MAX_ANGLE = 80 * DEG2RAD;
 const ARC_OPEN_DURATION = 0.56;
@@ -1182,11 +1185,7 @@ function computeArcLayout(arc) {
   // from the screen center, so its ends curve inward by `bulge`.
   const halfCount = Math.ceil(arc.swatches.length / 2);
   const availHalfHeight = Math.max(80, Math.min(by - ARC_TOP_RESERVE, h - ARC_BOTTOM_RESERVE - by));
-  const farEdge = arc.side === 'left' ? w - ARC_SCREEN_PAD : ARC_SCREEN_PAD;
-  const maxBulge = Math.max(
-    40,
-    w < ARC_EXCLUSIVE_MAX_WIDTH ? dir * (farEdge - bx) - ARC_MAX_PITCH / 2 : dir * (w / 2 - bx) - 12,
-  );
+  const maxBulge = Math.max(40, dir * (w / 2 - bx) - 12);
 
   let chosen = null;
   for (let pitch = ARC_MAX_PITCH; pitch >= ARC_MIN_PITCH && !chosen; pitch--) {
@@ -1324,6 +1323,17 @@ function updateColorPickerUI() {
       btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
     });
   });
+
+  colorFields.forEach((field) => {
+    const committed = getColorByName(getCommittedColorName(field.part));
+    field.dot?.style.setProperty('--swatch', committed.hex);
+    if (field.name) field.name.textContent = committed.name;
+    field.swatches.forEach((btn) => {
+      const isSelected = btn.dataset.color === committed.name;
+      btn.classList.toggle('selected', isSelected);
+      btn.setAttribute('aria-checked', isSelected ? 'true' : 'false');
+    });
+  });
 }
 
 function showArcLabel(arc, btn) {
@@ -1374,9 +1384,6 @@ function setColorArcOpen(arc, open) {
   arc.isOpen = open;
 
   if (open) {
-    if (window.innerWidth < ARC_EXCLUSIVE_MAX_WIDTH) {
-      colorArcs.forEach((other) => other !== arc && setColorArcOpen(other, false));
-    }
     applyArcLayout(arc, computeArcLayout(arc));
   } else {
     revertArcPreview(arc);
@@ -1435,7 +1442,8 @@ colorArcs.forEach((arc) => {
       clearTimeout(arc.revertTimer);
       arc.isPreviewing = false;
       applyFilamentColor(arc.part, btn.dataset.color, true);
-      showArcLabel(arc, btn);
+      // Picking a color is the end of the interaction, so fold the arc away.
+      setColorArcOpen(arc, false);
     });
   });
 
@@ -1458,6 +1466,117 @@ colorArcs.forEach((arc) => {
 });
 
 window.addEventListener('resize', relayoutOpenArcs);
+
+// ---------------------------------------------------------------------------
+// Phone color dropdown
+// ---------------------------------------------------------------------------
+// On narrow screens the arcs would sit on top of the model, so a palette
+// button in the toolbar opens a dropdown with one field per part instead.
+// Each field expands to its swatch grid; picking a swatch applies it and
+// folds the field back up.
+
+const COLOR_DROPDOWN_QUERY = window.matchMedia('(max-width: 699px)');
+let colorDropdownOpen = false;
+
+const colorFields = Array.from(colorDropdownEl?.querySelectorAll('.color-field') || []).map((el) => {
+  const part = el.dataset.part;
+  const toggle = el.querySelector('.color-field-toggle');
+  const grid = el.querySelector('.color-field-grid');
+  const swatches = BAMBU_PLA_MATTE_COLORS.map((color) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'color-field-swatch';
+    btn.dataset.color = color.name;
+    btn.style.setProperty('--swatch', color.hex);
+    btn.setAttribute('role', 'radio');
+    btn.setAttribute('aria-label', color.name);
+    btn.title = color.name;
+    btn.tabIndex = -1;
+    grid?.appendChild(btn);
+    return btn;
+  });
+  return {
+    el,
+    part,
+    toggle,
+    swatches,
+    dot: el.querySelector('.color-field-dot'),
+    name: el.querySelector('.color-field-name'),
+  };
+});
+
+function setColorFieldOpen(field, open) {
+  field.el.classList.toggle('open', open);
+  field.toggle?.setAttribute('aria-expanded', open ? 'true' : 'false');
+  // Collapsed grids stay out of the tab order.
+  field.swatches.forEach((btn) => {
+    btn.tabIndex = open ? 0 : -1;
+  });
+}
+
+function setColorDropdownOpen(open) {
+  if (!colorDropdownEl || colorDropdownOpen === open) return;
+  colorDropdownOpen = open;
+  colorDropdownEl.classList.toggle('open', open);
+  colorDropdownEl.setAttribute('aria-hidden', open ? 'false' : 'true');
+  if (colorToggleBtn) {
+    colorToggleBtn.classList.toggle('active', open);
+    colorToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  if (open) {
+    updateColorPickerUI();
+  } else {
+    colorFields.forEach((field) => setColorFieldOpen(field, false));
+    if (colorDropdownEl.contains(document.activeElement)) {
+      colorToggleBtn?.focus({ preventScroll: true });
+    }
+  }
+}
+
+colorToggleBtn?.addEventListener('click', () => {
+  triggerHaptic(5);
+  playUiClickSound('drawer', !colorDropdownOpen);
+  setColorDropdownOpen(!colorDropdownOpen);
+});
+
+colorFields.forEach((field) => {
+  field.toggle?.addEventListener('click', () => {
+    const open = !field.el.classList.contains('open');
+    triggerHaptic(4);
+    playUiClickSound('toggle', open);
+    colorFields.forEach((other) => setColorFieldOpen(other, other === field && open));
+  });
+
+  field.swatches.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      triggerHaptic(5);
+      playUiClickSound('toggle', true);
+      applyFilamentColor(field.part, btn.dataset.color, true);
+      setColorFieldOpen(field, false);
+      field.toggle?.focus({ preventScroll: true });
+    });
+  });
+});
+
+// Tapping anywhere outside the dropdown (including the model) dismisses it.
+// Registered on window in the capture phase ahead of the model's pointer
+// handler, which stops propagation when a tap lands on a control.
+window.addEventListener(
+  'pointerdown',
+  (event) => {
+    if (!colorDropdownOpen) return;
+    if (colorDropdownEl.contains(event.target) || colorToggleBtn?.contains(event.target)) return;
+    setColorDropdownOpen(false);
+  },
+  true,
+);
+
+// Switching between the phone and desktop layouts closes whichever picker
+// was open, since the other one replaces it.
+COLOR_DROPDOWN_QUERY.addEventListener('change', () => {
+  closeAllColorArcs();
+  setColorDropdownOpen(false);
+});
 
 function applyFilamentColor(partKey, colorName, animate = true) {
   const colorObj = getColorByName(colorName);
@@ -2396,7 +2515,10 @@ function updateSideNavVisibility() {
   const record = loadedModels.get(currentModelId);
   const isExploded = Boolean(record?.isExploded || (record?.explodeProgress || 0) > 0.05);
   document.body.classList.toggle('exploded-mode', isExploded);
-  if (isExploded) closeAllColorArcs();
+  if (isExploded) {
+    closeAllColorArcs();
+    setColorDropdownOpen(false);
+  }
   if (leftNavEl) {
     leftNavEl.classList.toggle('hidden-exploded', isExploded);
     leftNavEl.setAttribute('aria-hidden', isExploded ? 'true' : 'false');
@@ -5123,7 +5245,11 @@ window.addEventListener('keydown', (event) => {
     playUiClickSound('drawer', !infoPaneOpen);
     setInfoPaneOpen(!infoPaneOpen);
   } else if (event.key === 'Escape') {
-    if (colorArcs.some((arc) => arc.isOpen)) {
+    if (colorDropdownOpen) {
+      triggerHaptic(5);
+      playUiClickSound('drawer', false);
+      setColorDropdownOpen(false);
+    } else if (colorArcs.some((arc) => arc.isOpen)) {
       triggerHaptic(5);
       playUiClickSound('drawer', false);
       closeAllColorArcs();

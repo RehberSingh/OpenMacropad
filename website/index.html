@@ -556,12 +556,14 @@
       display: block;
     }
 
+    #color-toggle.active,
     #info-toggle.active {
       background: var(--text);
       color: var(--bg-center);
       border-color: var(--text);
     }
 
+    [data-theme="dark"] #color-toggle.active,
     [data-theme="dark"] #info-toggle.active {
       background: #ffffff;
       color: #121215;
@@ -998,6 +1000,190 @@
       .color-arc-track path {
         transition-duration: 0ms !important;
         transition-delay: 0ms !important;
+      }
+    }
+
+    /* -------------------------------------------------------------------------
+       Phone color dropdown: the arcs need room the model leaves no space for on
+       narrow screens, so phones get two compact fields under the toolbar.
+       Keep the breakpoint in sync with COLOR_DROPDOWN_QUERY in main.js.
+       ------------------------------------------------------------------------- */
+    #color-toggle,
+    .color-dropdown {
+      display: none;
+    }
+
+    .color-dropdown {
+      position: absolute;
+      top: 62px;
+      left: 16px;
+      right: 16px;
+      max-width: 380px;
+      padding: 6px;
+      border-radius: 18px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow:
+        0 20px 48px rgba(0, 0, 0, 0.1),
+        0 2px 8px rgba(0, 0, 0, 0.04);
+      pointer-events: none;
+      z-index: 25;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-6px) scale(0.98);
+      transform-origin: top left;
+      transition:
+        opacity 160ms ease,
+        transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+        visibility 0s linear 200ms;
+    }
+
+    .color-dropdown.open {
+      pointer-events: auto;
+      opacity: 1;
+      visibility: visible;
+      transform: none;
+      transition-delay: 0s;
+    }
+
+    .color-field + .color-field {
+      border-top: 1px solid var(--panel-border);
+    }
+
+    .color-field-toggle {
+      appearance: none;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 10px;
+      border: none;
+      border-radius: 12px;
+      background: none;
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .color-field-label {
+      flex: 1;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .color-field-value {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+
+    .color-field-name {
+      opacity: 0.66;
+    }
+
+    .color-field-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: var(--swatch, #ffffff);
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+      transition: background-color 240ms ease;
+    }
+
+    .color-field-chevron {
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0.45;
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .color-field.open .color-field-chevron {
+      transform: rotate(180deg);
+    }
+
+    .color-field-panel {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .color-field.open .color-field-panel {
+      grid-template-rows: 1fr;
+    }
+
+    .color-field-grid {
+      min-height: 0;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(30px, 1fr));
+      gap: 8px;
+      padding: 0 10px;
+      justify-items: center;
+      transition: padding 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Room for the selected swatch's ring, which the overflow would clip */
+    .color-field.open .color-field-grid {
+      padding: 6px 10px 12px;
+    }
+
+    .color-field-swatch {
+      appearance: none;
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border: none;
+      border-radius: 999px;
+      background: var(--swatch);
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+      cursor: pointer;
+      transition: transform 140ms ease, box-shadow 140ms ease;
+    }
+
+    .color-field-swatch:active {
+      transform: scale(0.9);
+    }
+
+    .color-field-swatch.selected {
+      box-shadow:
+        inset 0 0 0 1px rgba(0, 0, 0, 0.1),
+        0 0 0 2px var(--bg-center),
+        0 0 0 3.5px var(--text);
+    }
+
+    [data-theme="dark"] .color-field-dot,
+    [data-theme="dark"] .color-field-swatch {
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    }
+
+    [data-theme="dark"] .color-field-swatch.selected {
+      box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+        0 0 0 2px var(--bg-center),
+        0 0 0 3.5px var(--text);
+    }
+
+    @media (max-width: 699px) {
+      #color-toggle {
+        display: inline-flex;
+      }
+      .color-dropdown {
+        display: block;
+      }
+      #left-nav,
+      #right-nav,
+      .color-arc {
+        display: none !important;
       }
     }
 
@@ -1877,6 +2063,16 @@
         </svg>
       </button>
 
+      <button id="color-toggle" class="top-icon-btn" type="button" aria-label="Choose colors" title="Colors" aria-expanded="false" aria-controls="color-dropdown">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" />
+          <circle cx="12" cy="7" r="1.1" fill="currentColor" stroke="none" />
+          <circle cx="7.5" cy="11.5" r="1.1" fill="currentColor" stroke="none" />
+          <circle cx="9" cy="16.5" r="1.1" fill="currentColor" stroke="none" />
+          <circle cx="16.5" cy="11.5" r="1.1" fill="currentColor" stroke="none" />
+        </svg>
+      </button>
+
       <button id="info-toggle" class="top-icon-btn" type="button" aria-label="Toggle module specifications" title="Module Specifications (i)" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="9" />
@@ -1970,6 +2166,35 @@
         <span class="color-trigger-label">Faceplate</span>
       </button>
     </nav>
+
+    <div id="color-dropdown" class="color-dropdown" role="dialog" aria-label="Colors" aria-hidden="true">
+      <div class="color-field" data-part="baseCase">
+        <button class="color-field-toggle" type="button" aria-expanded="false" aria-controls="color-field-baseCase">
+          <span class="color-field-label">Base</span>
+          <span class="color-field-value">
+            <span class="color-field-dot" aria-hidden="true"></span>
+            <span class="color-field-name"></span>
+          </span>
+          <svg class="color-field-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
+        <div class="color-field-panel" id="color-field-baseCase">
+          <div class="color-field-grid" role="radiogroup" aria-label="Base colors"></div>
+        </div>
+      </div>
+      <div class="color-field" data-part="faceplate">
+        <button class="color-field-toggle" type="button" aria-expanded="false" aria-controls="color-field-faceplate">
+          <span class="color-field-label">Faceplate</span>
+          <span class="color-field-value">
+            <span class="color-field-dot" aria-hidden="true"></span>
+            <span class="color-field-name"></span>
+          </span>
+          <svg class="color-field-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
+        <div class="color-field-panel" id="color-field-faceplate">
+          <div class="color-field-grid" role="radiogroup" aria-label="Faceplate colors"></div>
+        </div>
+      </div>
+    </div>
 
     <div id="base-color-arc" class="color-arc" data-part="baseCase" data-side="left" role="group" aria-label="Base case colors" aria-hidden="true"></div>
     <div id="faceplate-color-arc" class="color-arc" data-part="faceplate" data-side="right" role="group" aria-label="Faceplate colors" aria-hidden="true"></div>
