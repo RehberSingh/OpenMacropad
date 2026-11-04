@@ -3506,10 +3506,8 @@ function hubJoinDirection(slot, anchorSlot) {
   return new THREE.Vector3(0, 0, Math.sign(dz) || 1);
 }
 
-// Direction a module is plugged in from or pulled out toward: out the open end
-// of its row, or straight out of the row (away from any other row) when it
-// sits between two neighbours
-function hubPlugDirection(id, layout) {
+// Whether a slot has modules to its left and right in the same row
+function hubRowNeighbours(id, layout) {
   const slot = layout.slots.get(id);
   let left = false;
   let right = false;
@@ -3518,8 +3516,16 @@ function hubPlugDirection(id, layout) {
     if (other.position.x < slot.position.x) left = true;
     else right = true;
   });
+  return { left, right };
+}
+
+// Direction a module is plugged in from or pulled out toward: out the open end
+// of its row, or straight out of the row (away from any other row) when it
+// sits between two neighbours
+function hubPlugDirection(id, layout) {
+  const { left, right } = hubRowNeighbours(id, layout);
   if (left !== right) return new THREE.Vector3(left ? 1 : -1, 0, 0);
-  return new THREE.Vector3(0, 0, slot.labelBehind ? -1 : 1);
+  return new THREE.Vector3(0, 0, layout.slots.get(id).labelBehind ? -1 : 1);
 }
 
 // Return unplugged modules to their floating pose, hidden, so a later plug-in
@@ -3954,6 +3960,11 @@ function setHubModuleAttached(id, attached) {
     ? 0
     : snapHubModule(record, hubPlugDirection(id, previousLayout));
   const shiftDuration = 0.55;
+  // Unplugging from mid-row leaves a gap whose two sides pull together and
+  // snap on magnetically; otherwise the row just recentres
+  const { left, right } = attached ? {} : hubRowNeighbours(id, previousLayout);
+  const closesGap = left && right;
+  const shiftEase = closesGap ? 'power3.in' : 'power3.inOut';
 
   // Everything still plugged in slides to its new slot and settles onto the table
   records.forEach((entry) => {
@@ -3966,12 +3977,19 @@ function setHubModuleAttached(id, attached) {
     gsap.killTweensOf(entry.hubShadowFade);
     entry.hubShadow.position.copy(entry.holder.position).setY(0.0002);
     const { x, z } = slot.position;
-    hubTimeline.to(entry.holder.position, { x, y: 0, z, duration: shiftDuration, ease: 'power3.inOut' }, shiftAt);
+    hubTimeline.to(entry.holder.position, { x, y: 0, z, duration: shiftDuration, ease: shiftEase }, shiftAt);
     hubTimeline.to(entry.holder.scale, { x: 1, y: 1, z: 1, duration: 0.2 }, shiftAt);
     hubTimeline.to(entry.root.rotation, { x: rest.angle, z: 0, duration: shiftDuration, ease: 'power3.inOut' }, shiftAt);
     hubTimeline.to(entry.root.position, { x: rest.position.x, y: rest.position.y, z: rest.position.z, duration: shiftDuration, ease: 'power3.inOut' }, shiftAt);
     hubTimeline.to(entry.hubShadowFade, { value: 1, duration: 0.25 }, shiftAt);
   });
+
+  if (closesGap) {
+    hubTimeline.call(() => {
+      playUiClickSound('toggle', true);
+      triggerHaptic(6);
+    }, null, shiftAt + shiftDuration - 0.02);
+  }
 
   if (attached) {
     const { holder, root } = record;
