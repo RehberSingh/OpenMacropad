@@ -3637,7 +3637,9 @@ function setHubModuleAttached(id, attached) {
     placeHubShadow(record, slot);
     record.hubShadowFade.value = 0;
 
-    const at = 0.15;
+    // Hold off until its slot has opened, or it cuts through the neighbours that
+    // are still sliding aside (a mid-row module overlaps them front to back)
+    const at = shiftAt + shiftDuration - 0.05;
     const contact = at + HUB_JOIN_DURATION;
     hubTimeline.to(holder.scale, { x: 1, y: 1, z: 1, duration: 0.2, ease: 'power2.out' }, at);
     hubTimeline.to(record.hubShadowFade, { value: 1, duration: 0.25 }, at + 0.05);
