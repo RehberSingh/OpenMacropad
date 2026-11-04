@@ -1052,7 +1052,14 @@ function getColorByName(name) {
   );
 }
 
-function applyRecordFilamentColor(record, partKey, colorObj, animate = true) {
+function applyRecordFilamentColor(
+  record,
+  partKey,
+  colorObj,
+  animate = true,
+  duration = 0.32,
+  ease = 'power2.out',
+) {
   if (!record) return;
   const targetColor = new THREE.Color(colorObj.hex);
   const creaseColor = targetColor.clone().multiplyScalar(0.72);
@@ -1070,8 +1077,8 @@ function applyRecordFilamentColor(record, partKey, colorObj, animate = true) {
               r: targetColor.r,
               g: targetColor.g,
               b: targetColor.b,
-              duration: 0.38,
-              ease: 'power2.out',
+              duration,
+              ease,
               overwrite: 'auto',
             });
           } else {
@@ -1086,8 +1093,8 @@ function applyRecordFilamentColor(record, partKey, colorObj, animate = true) {
               r: creaseColor.r,
               g: creaseColor.g,
               b: creaseColor.b,
-              duration: 0.38,
-              ease: 'power2.out',
+              duration,
+              ease,
               overwrite: 'auto',
             });
           } else {
@@ -1366,7 +1373,7 @@ function previewArcColor(arc, colorName) {
   const record = loadedModels.get(currentModelId);
   if (!record) return;
   arc.isPreviewing = true;
-  applyRecordFilamentColor(record, arc.part, getColorByName(colorName), true);
+  applyRecordFilamentColor(record, arc.part, getColorByName(colorName), true, 0.09, 'power1.out');
 }
 
 function revertArcPreview(arc, animate = true) {
@@ -1376,7 +1383,14 @@ function revertArcPreview(arc, animate = true) {
   arc.isPreviewing = false;
   const record = loadedModels.get(currentModelId);
   if (!record) return;
-  applyRecordFilamentColor(record, arc.part, getColorByName(getCommittedColorName(arc.part)), animate);
+  applyRecordFilamentColor(
+    record,
+    arc.part,
+    getColorByName(getCommittedColorName(arc.part)),
+    animate,
+    0.16,
+    'power2.out',
+  );
 }
 
 function setColorArcOpen(arc, open) {
