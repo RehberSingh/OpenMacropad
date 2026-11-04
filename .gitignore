@@ -42,7 +42,7 @@ firmware/plans/
 website/pipeline/
 pipeline/
 reports/
-Models/
+/Models/
 misc/
 
 # KiCad EDA temporary & backup files

@@ -1,0 +1,26 @@
+// Shared mutable state written from more than one module.
+
+export const state = {
+  // models/carousel.js
+  hasFramedOnce: false,
+  // models/carousel.js
+  activeTransitionTween: null,
+  // models/preload.js
+  loader: null,
+  // models/carousel.js
+  interactiveMeshes: [],
+  // ui/hover.js
+  hoveredMesh: null,
+  // models/manifest.js
+  isApplyingUrlHash: false,
+  // models/explode.js
+  preExplodeCameraState: null,
+  // models/callouts.js
+  currentHighlightedLayerKey: null,
+  // hub/layout.js
+  hubConnected: false,
+  // hub/layout.js
+  hubLayout: null,
+  // hub/layout.js
+  hubTimeline: null,
+};
