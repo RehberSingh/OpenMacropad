@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 
@@ -2111,6 +2112,7 @@ function prepareModelRecord(modelId, index, holder, root, data) {
     indicatorMaterials: interactive.indicatorMaterials || [],
     isExploded: false,
     explodeProgress: 0,
+    dissolve: installDissolve(root),
   };
 }
 
@@ -2971,6 +2973,11 @@ async function loadModel(modelId, direction = 0) {
   if (!nextRecord) {
     throw new Error(`Unknown or unloaded model: ${modelId}`);
   }
+  if (nextRecord.snap) {
+    // Still crumbling from a hub unplug: rebuild it before showing it again
+    cancelHubSnap(nextRecord);
+    stowHubRecord(nextRecord);
+  }
   if (nextRecord.id === currentModelId && !activeTransitionTween) {
     return;
   }
@@ -3519,19 +3526,375 @@ function hubPlugDirection(id, layout) {
 // or disconnect starts from a clean state even if their animation was cut short
 function stowDetachedHubRecords() {
   loadedModels.forEach((record) => {
-    if (hubAttachedIds.has(record.id) || record.id === currentModelId) return;
-    killHubTweens(record);
-    record.holder.visible = false;
-    record.holder.position.set(0, 0, 0);
-    record.holder.scale.set(1, 1, 1);
-    record.root.position.copy(record.baseRootPosition);
-    record.root.rotation.set(record.baseRootRotX, 0, record.baseRootRotZ);
-    if (record.hubShadow) {
-      gsap.killTweensOf(record.hubShadowFade);
-      record.hubShadowFade.value = 0;
-      record.hubShadow.visible = false;
+    // A module still crumbling away stows itself once its dust has settled
+    if (hubAttachedIds.has(record.id) || record.id === currentModelId || record.snap) return;
+    stowHubRecord(record);
+  });
+}
+
+function stowHubRecord(record) {
+  killHubTweens(record);
+  record.holder.visible = false;
+  record.holder.position.set(0, 0, 0);
+  record.holder.scale.set(1, 1, 1);
+  record.root.position.copy(record.baseRootPosition);
+  record.root.rotation.set(record.baseRootRotX, 0, record.baseRootRotZ);
+  if (record.hubShadow) {
+    gsap.killTweensOf(record.hubShadowFade);
+    record.hubShadowFade.value = 0;
+    record.hubShadow.visible = false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Disintegration ("snap") for modules unplugged from the hub
+// ---------------------------------------------------------------------------
+
+const SNAP_DISSOLVE_S = 1.4;
+const SNAP_DUST_LIFE_S = 1.7;
+const SNAP_DUST_COUNT = 9000;
+const SNAP_ASH = new THREE.Color(0.16, 0.15, 0.14);
+
+const DISSOLVE_FRAGMENT_PARS = /* glsl */ `
+uniform float uDissolve;
+uniform vec3 uDissolveOrigin;
+uniform vec3 uDissolveDir;
+uniform float uDissolveSpan;
+varying vec3 vDissolveWorld;
+
+float dissolveHash( vec3 p ) {
+  p = fract( p * 0.3183099 + 0.1 );
+  p *= 17.0;
+  return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) );
+}
+
+float dissolveValueNoise( vec3 x ) {
+  vec3 i = floor( x );
+  vec3 f = fract( x );
+  f = f * f * ( 3.0 - 2.0 * f );
+  return mix(
+    mix(
+      mix( dissolveHash( i ), dissolveHash( i + vec3( 1.0, 0.0, 0.0 ) ), f.x ),
+      mix( dissolveHash( i + vec3( 0.0, 1.0, 0.0 ) ), dissolveHash( i + vec3( 1.0, 1.0, 0.0 ) ), f.x ),
+      f.y
+    ),
+    mix(
+      mix( dissolveHash( i + vec3( 0.0, 0.0, 1.0 ) ), dissolveHash( i + vec3( 1.0, 0.0, 1.0 ) ), f.x ),
+      mix( dissolveHash( i + vec3( 0.0, 1.0, 1.0 ) ), dissolveHash( i + vec3( 1.0, 1.0, 1.0 ) ), f.x ),
+      f.y
+    ),
+    f.z
+  );
+}
+`;
+
+// Discards the surface behind a ragged front sweeping across the module (grains
+// of a few millimetres), and chars the fragments just ahead of it
+const DISSOLVE_FRAGMENT_MAIN = /* glsl */ `
+float dissolveEdge = 0.0;
+if ( uDissolve > 0.0 ) {
+  float dissolveFront = clamp( dot( vDissolveWorld - uDissolveOrigin, uDissolveDir ) / uDissolveSpan, 0.0, 1.0 );
+  float dissolveGrain = dissolveValueNoise( vDissolveWorld * 420.0 ) * 0.65 + dissolveValueNoise( vDissolveWorld * 1130.0 ) * 0.35;
+  float dissolveLevel = dissolveFront * 0.72 + dissolveGrain * 0.28;
+  if ( dissolveLevel < uDissolve ) discard;
+  dissolveEdge = 1.0 - smoothstep( 0.0, 0.04, dissolveLevel - uDissolve );
+}
+`;
+
+const dissolvePatched = new WeakSet();
+
+// Patch every material (and a shadow depth material) on a module so it can be
+// dissolved by driving its shared uniforms. Done once at load so the snap itself
+// never waits on a shader compile.
+function installDissolve(root) {
+  const uniforms = {
+    uDissolve: { value: 0 },
+    uDissolveOrigin: { value: new THREE.Vector3() },
+    uDissolveDir: { value: new THREE.Vector3(1, 0, 0) },
+    uDissolveSpan: { value: 1 },
+  };
+  const ash = `vec3( ${SNAP_ASH.r}, ${SNAP_ASH.g}, ${SNAP_ASH.b} )`;
+  const patch = (material) => {
+    if (!material || dissolvePatched.has(material)) return;
+    dissolvePatched.add(material);
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vDissolveWorld;')
+        .replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\nvDissolveWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;',
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\n${DISSOLVE_FRAGMENT_PARS}`)
+        .replace(
+          '#include <clipping_planes_fragment>',
+          `#include <clipping_planes_fragment>\n${DISSOLVE_FRAGMENT_MAIN}`,
+        )
+        .replace(
+          '#include <dithering_fragment>',
+          `#include <dithering_fragment>\ngl_FragColor.rgb = mix( gl_FragColor.rgb, ${ash}, dissolveEdge );`,
+        );
+    };
+    material.needsUpdate = true;
+  };
+
+  root.traverse((object) => {
+    if (!object.material) return;
+    (Array.isArray(object.material) ? object.material : [object.material]).forEach(patch);
+  });
+
+  const depthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  patch(depthMaterial);
+  return { uniforms, depthMaterial };
+}
+
+function isVisibleWithin(object, root) {
+  for (let node = object; node && node !== root; node = node.parent) {
+    if (!node.visible) return false;
+  }
+  return true;
+}
+
+// Dust grains spread over the module's surfaces by area, cached in root space.
+// Colours are read when snapping so they follow the filament customiser.
+function sampleRecordDust(record) {
+  if (record.dustSamples) return record.dustSamples;
+  const { root } = record;
+  root.updateMatrixWorld(true);
+  const toRoot = root.matrixWorld.clone().invert();
+
+  const sources = [];
+  root.traverse((object) => {
+    if (!object.isMesh || !object.geometry?.attributes.position) return;
+    if (!isVisibleWithin(object, root)) return;
+    const material = Array.isArray(object.material) ? object.material[0] : object.material;
+    if (!material || material.visible === false || material.opacity < 0.05) return;
+    const sampler = new MeshSurfaceSampler(object).build();
+    const { distribution } = sampler;
+    if (!distribution?.length) return;
+    const scale = object.matrixWorld.getMaxScaleOnAxis();
+    const area = distribution[distribution.length - 1] * scale * scale;
+    if (area > 0) sources.push({ object, material, sampler, area });
+  });
+  const totalArea = sources.reduce((sum, source) => sum + source.area, 0);
+
+  const positions = [];
+  const normals = [];
+  const sourceIndex = [];
+  const point = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  const toRootFromMesh = new THREE.Matrix4();
+  sources.forEach((source, index) => {
+    const count = Math.round((SNAP_DUST_COUNT * source.area) / totalArea);
+    toRootFromMesh.multiplyMatrices(toRoot, source.object.matrixWorld);
+    for (let i = 0; i < count; i++) {
+      source.sampler.sample(point, normal);
+      point.applyMatrix4(toRootFromMesh);
+      normal.transformDirection(toRootFromMesh);
+      positions.push(point.x, point.y, point.z);
+      normals.push(normal.x, normal.y, normal.z);
+      sourceIndex.push(index);
     }
   });
+
+  record.dustSamples = {
+    count: sourceIndex.length,
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    sourceIndex: new Uint16Array(sourceIndex),
+    materials: sources.map((source) => source.material),
+  };
+  return record.dustSamples;
+}
+
+// Sample hub modules ahead of time so the first snap does not stall
+function prewarmHubDust(records) {
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
+  records.forEach((record, i) => {
+    idle(() => setTimeout(() => sampleRecordDust(record), i * 60));
+  });
+}
+
+const DUST_VERTEX = /* glsl */ `
+uniform float uTime;
+uniform float uDuration;
+uniform vec3 uWind;
+uniform float uSize;
+uniform float uPixelScale;
+uniform vec3 uAsh;
+attribute vec3 aNormal;
+attribute vec3 aColor;
+attribute float aRelease;
+attribute vec4 aSeed;
+varying vec3 vColor;
+varying float vAlpha;
+
+void main() {
+  // Each grain lets go as the dissolve front passes it, then rides the wind
+  float age = uTime - aRelease * uDuration;
+  float life = ${SNAP_DUST_LIFE_S.toFixed(2)} * ( 0.55 + aSeed.w * 0.45 );
+  float t = clamp( age / life, 0.0, 1.0 );
+  float a = max( age, 0.0 );
+  vec3 jitter = aSeed.xyz * 2.0 - 1.0;
+
+  vec3 p = position;
+  p += aNormal * 0.004 * ( 1.0 - exp( -a * 6.0 ) );
+  p += ( uWind * ( 0.35 + aSeed.x * 0.65 ) + jitter * 0.012 ) * a;
+  p += uWind * ( 0.8 + aSeed.y ) * a * a * 0.9;
+  p += vec3(
+    sin( a * 4.1 + aSeed.z * 6.2832 ),
+    sin( a * 3.3 + aSeed.x * 6.2832 ) * 0.6,
+    cos( a * 3.7 + aSeed.y * 6.2832 )
+  ) * 0.006 * a;
+
+  vec4 mvPosition = modelViewMatrix * vec4( p, 1.0 );
+  gl_Position = projectionMatrix * mvPosition;
+
+  float alive = step( 0.0, age ) * ( 1.0 - step( 1.0, t ) );
+  gl_PointSize = alive * uSize * ( 1.0 - t * 0.55 ) * uPixelScale / -mvPosition.z;
+  vColor = mix( aColor, uAsh, smoothstep( 0.0, 0.5, t ) );
+  vAlpha = alive * ( 1.0 - smoothstep( 0.35, 1.0, t ) );
+}
+`;
+
+const DUST_FRAGMENT = /* glsl */ `
+varying vec3 vColor;
+varying float vAlpha;
+
+void main() {
+  vec2 c = gl_PointCoord - 0.5;
+  float d = dot( c, c );
+  if ( vAlpha <= 0.0 || d > 0.25 ) discard;
+  gl_FragColor = vec4( vColor, vAlpha * smoothstep( 0.25, 0.1, d ) );
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+function createDustCloud(record, origin, sweep, span, wind) {
+  const samples = sampleRecordDust(record);
+  const { count } = samples;
+  const matrix = record.root.matrixWorld;
+  const positions = new Float32Array(count * 3);
+  const normals = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const release = new Float32Array(count);
+  const seeds = new Float32Array(count * 4);
+  const point = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  const color = new THREE.Color();
+
+  for (let i = 0; i < count; i++) {
+    point.fromArray(samples.positions, i * 3).applyMatrix4(matrix);
+    normal.fromArray(samples.normals, i * 3).transformDirection(matrix);
+    point.toArray(positions, i * 3);
+    normal.toArray(normals, i * 3);
+    const material = samples.materials[samples.sourceIndex[i]];
+    color.copy(material.color || SNAP_ASH).multiplyScalar(0.9).toArray(colors, i * 3);
+    // Same front as the dissolve shader, with random grain in place of its noise
+    const front = THREE.MathUtils.clamp(point.sub(origin).dot(sweep) / span, 0, 1);
+    release[i] = front * 0.72 + Math.random() * 0.28;
+    seeds[i * 4] = Math.random();
+    seeds[i * 4 + 1] = Math.random();
+    seeds[i * 4 + 2] = Math.random();
+    seeds[i * 4 + 3] = Math.random();
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('aNormal', new THREE.BufferAttribute(normals, 3));
+  geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+  geometry.setAttribute('aRelease', new THREE.BufferAttribute(release, 1));
+  geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4));
+
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uDuration: { value: SNAP_DISSOLVE_S },
+      uWind: { value: wind },
+      uSize: { value: 0.001 },
+      uPixelScale: {
+        value: renderer.domElement.height / (2 * Math.tan((camera.fov * DEG2RAD) / 2)),
+      },
+      uAsh: { value: SNAP_ASH },
+    },
+    vertexShader: DUST_VERTEX,
+    fragmentShader: DUST_FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+  });
+
+  const points = new THREE.Points(geometry, material);
+  points.frustumCulled = false;
+  points.renderOrder = 5;
+  points.raycast = () => {};
+  scene.add(points);
+  return points;
+}
+
+function setRecordShadowDissolve(record, enabled) {
+  const { depthMaterial } = record.dissolve;
+  record.root.traverse((object) => {
+    if (!object.isMesh || !object.castShadow) return;
+    if (enabled) object.customDepthMaterial = depthMaterial;
+    else if (object.customDepthMaterial === depthMaterial) delete object.customDepthMaterial;
+  });
+}
+
+function cancelHubSnap(record) {
+  const { snap } = record;
+  if (!snap) return;
+  record.snap = null;
+  snap.timeline.kill();
+  scene.remove(snap.points);
+  snap.points.geometry.dispose();
+  snap.points.material.dispose();
+  record.dissolve.uniforms.uDissolve.value = 0;
+  setRecordShadowDissolve(record, false);
+}
+
+// Thanos snap: the module crumbles away from its outer edge while its dust is
+// carried off outward and upward. Returns how long until the module is gone.
+function snapHubModule(record, outward) {
+  cancelHubSnap(record);
+  killHubTweens(record);
+  const { uniforms } = record.dissolve;
+
+  record.root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(record.root);
+  const center = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3());
+  // The front starts on the outer side so the dust blows clear of what remains
+  const sweep = outward.clone().negate();
+  const span = Math.max(Math.abs(size.dot(sweep)), 1e-4);
+  const origin = center.clone().addScaledVector(sweep, -span / 2);
+  uniforms.uDissolveOrigin.value.copy(origin);
+  uniforms.uDissolveDir.value.copy(sweep);
+  uniforms.uDissolveSpan.value = span;
+  uniforms.uDissolve.value = 0;
+  setRecordShadowDissolve(record, true);
+
+  const wind = outward.clone().multiplyScalar(0.045).add(new THREE.Vector3(0, 0.032, 0));
+  const points = createDustCloud(record, origin, sweep, span, wind);
+  const time = points.material.uniforms.uTime;
+
+  const timeline = gsap.timeline({
+    onComplete: () => {
+      cancelHubSnap(record);
+      if (!hubAttachedIds.has(record.id) && record.id !== currentModelId) stowHubRecord(record);
+    },
+  });
+  timeline.to(uniforms.uDissolve, { value: 1.01, duration: SNAP_DISSOLVE_S, ease: 'none' }, 0);
+  timeline.to(time, { value: SNAP_DISSOLVE_S + SNAP_DUST_LIFE_S, duration: SNAP_DISSOLVE_S + SNAP_DUST_LIFE_S, ease: 'none' }, 0);
+  if (record.hubShadowFade) {
+    gsap.killTweensOf(record.hubShadowFade);
+    timeline.to(record.hubShadowFade, { value: 0, duration: SNAP_DISSOLVE_S, ease: 'power1.in' }, 0);
+  }
+  record.snap = { timeline, points };
+
+  playDustSound(SNAP_DISSOLVE_S, outward.x * 0.35);
+  return SNAP_DISSOLVE_S;
 }
 
 // Simulated USB attach / detach while the hub is connected: the joined modules
@@ -3549,6 +3912,8 @@ function setHubModuleAttached(id, attached) {
   cancelAllGestures();
   setHovered(null);
   hideTooltip();
+  // Plugging a module back in mid-snap pulls it back together
+  if (attached) cancelHubSnap(record);
   stowDetachedHubRecords();
 
   const previousLayout = hubLayout;
@@ -3583,25 +3948,12 @@ function setHubModuleAttached(id, attached) {
     },
   });
 
-  // Unplugged module pulls away first; plugged one waits for its gap to open
-  const shiftAt = attached ? 0 : 0.2;
+  // An unplugged module crumbles to dust before the rest close the gap; a
+  // plugged one waits for its gap to open
+  const shiftAt = attached
+    ? 0
+    : snapHubModule(record, hubPlugDirection(id, previousLayout));
   const shiftDuration = 0.55;
-
-  if (!attached) {
-    const dir = hubPlugDirection(id, previousLayout);
-    const { x, z } = record.holder.position;
-    playUiClickSound('toggle', false);
-    hubTimeline.to(record.holder.position, {
-      x: x + dir.x * HUB_SLIDE_M,
-      z: z + dir.z * HUB_SLIDE_M,
-      duration: 0.4,
-      ease: 'power2.out',
-    }, 0);
-    hubTimeline.to(record.holder.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.2, ease: 'power2.in' }, 0.2);
-    if (record.hubShadowFade) {
-      hubTimeline.to(record.hubShadowFade, { value: 0, duration: 0.25 }, 0.15);
-    }
-  }
 
   // Everything still plugged in slides to its new slot and settles onto the table
   records.forEach((entry) => {
@@ -3687,6 +4039,7 @@ function enterHubView(current) {
   hubLayout = computeHubLayout();
   const records = hubRecords();
   interactiveMeshes = records.flatMap((record) => record.interactiveMeshes);
+  prewarmHubDust(records);
   positionLightsAndShadows(hubLayout.size, hubLayout.maxDim, 0);
   contactShadow.visible = false;
   layHubTable();
@@ -5325,6 +5678,46 @@ function playModuleTransitionSound(direction = 1, duration = 0.78) {
     q: 2.4,
     peakGain: 0.065,
   });
+}
+
+// Sandy crumble for a module turning to dust: a hiss that swells and drifts up
+// in pitch, with scattered grain ticks thinning out as it blows away
+function playDustSound(duration = 1.4, pan = 0) {
+  const ctx = ensureAudioContext();
+  if (!ctx || !pinkNoiseBuffer) return;
+
+  const now = ctx.currentTime + 0.002;
+  const dest = createVoiceTarget(ctx, pan);
+  const tail = duration + 0.5;
+
+  const src = ctx.createBufferSource();
+  src.buffer = pinkNoiseBuffer;
+  src.loop = true;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.Q.value = 0.9;
+  filter.frequency.setValueAtTime(900, now);
+  filter.frequency.exponentialRampToValueAtTime(4200, now + tail);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.00001, now);
+  gain.gain.linearRampToValueAtTime(0.05, now + duration * 0.3);
+  gain.gain.exponentialRampToValueAtTime(0.00001, now + tail);
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(dest);
+  src.start(now, Math.random() * 0.2);
+  src.stop(now + tail + 0.01);
+
+  for (let i = 0; i < 46; i++) {
+    triggerNoiseBurst(ctx, dest, {
+      color: 'white',
+      startTime: now + Math.pow(Math.random(), 1.4) * duration,
+      duration: 0.004 + Math.random() * 0.006,
+      freq: 2400 + Math.random() * 3600,
+      q: 4,
+      peakGain: 0.015 + Math.random() * 0.025,
+    });
+  }
 }
 
 function playUiClickSound(variant = 'toggle', active = true) {
