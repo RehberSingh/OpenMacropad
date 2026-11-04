@@ -3127,6 +3127,21 @@ const HUB_SEAM_M = 0.0004;
 const HUB_SLIDE_M = 0.06;
 const HUB_JOIN_DURATION = 0.5;
 const HUB_JOIN_STAGGER = 0.2;
+// Back edge of each module rests this far off the table, like keyboard feet
+const HUB_TILT_RISE_M = 0.02;
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+
+// Resting pose for a module on the table: tilted about its front bottom edge so
+// the back edge is raised by HUB_TILT_RISE_M
+function hubRestPose(record) {
+  if (record.hubRestPose) return record.hubRestPose;
+  const { size, rootPosition } = record.flat;
+  const angle = Math.asin(Math.min(HUB_TILT_RISE_M / size.z, 1));
+  const pivot = new THREE.Vector3(0, 0, size.z * 0.5);
+  const position = rootPosition.clone().sub(pivot).applyAxisAngle(X_AXIS, angle).add(pivot);
+  record.hubRestPose = { angle, position };
+  return record.hubRestPose;
+}
 
 let hubConnected = false;
 let hubLayout = null;
@@ -3210,6 +3225,12 @@ function computeHubLayout() {
   const cellW = Math.max(...records.map((record) => record.flat.size.x));
   const cellD = Math.max(...records.map((record) => record.flat.size.z));
   const height = Math.max(...records.map((record) => record.flat.height));
+  const tilt = Math.asin(Math.min(HUB_TILT_RISE_M / cellD, 1));
+  // Depth along the table and top height once tilted about the front edge
+  const run = cellD * Math.cos(tilt) + height * Math.sin(tilt);
+  const rise = cellD * Math.sin(tilt) + height * Math.cos(tilt);
+  // Tilting pulls the back edge forward; shift slots so the assembly stays centred
+  const zShift = cellD * 0.5 + (height * Math.sin(tilt) - cellD * Math.cos(tilt)) * 0.5;
 
   const slots = new Map();
   records.forEach((record, i) => {
@@ -3220,7 +3241,7 @@ function computeHubLayout() {
       position: new THREE.Vector3(
         (col - (rowCount - 1) / 2) * (cellW + HUB_SEAM_M),
         0,
-        (row - (rows - 1) / 2) * (cellD + HUB_SEAM_M),
+        (row - (rows - 1) / 2) * (run + HUB_SEAM_M) - zShift,
       ),
       // Back-row labels go behind the module so they never sit on the front row
       labelBehind: rows > 1 && row < rows - 1,
@@ -3229,8 +3250,8 @@ function computeHubLayout() {
 
   const size = new THREE.Vector3(
     cols * cellW + (cols - 1) * HUB_SEAM_M,
-    height,
-    rows * cellD + (rows - 1) * HUB_SEAM_M,
+    rise,
+    rows * run + (rows - 1) * HUB_SEAM_M,
   );
 
   return {
@@ -3255,8 +3276,8 @@ function computeHubCameraState(view = 'hero') {
   } else if (view === 'side') {
     direction = new THREE.Vector3(1.0, 0.42, 0.3);
   } else {
-    // Looking down onto the desk at roughly 48 degrees
-    direction = new THREE.Vector3(-0.16, 0.9, 0.78);
+    // Head-on, looking down onto the desk at roughly 48 degrees
+    direction = new THREE.Vector3(0, 0.9, 0.78);
   }
   direction.normalize();
 
@@ -3270,7 +3291,7 @@ function computeHubCameraState(view = 'hero') {
     (width * 0.5) / Math.tan(halfH),
   );
   const distance = fitDistance * 1.3 + size.y;
-  const target = new THREE.Vector3(0, size.y * 0.4, 0);
+  const target = new THREE.Vector3(0, size.y * 0.5, 0);
 
   const position = target.clone().addScaledVector(direction, distance);
   return { distance, target, position };
@@ -3356,14 +3377,13 @@ function updateHubLabelPositions() {
     const record = loadedModels.get(id);
     const slot = hubLayout.slots.get(id);
     if (!record?.holder.visible || !slot) return;
-    // Anchor on the table just off the front edge (or behind the back edge)
+    // Anchor on the front bottom edge (or the top of the back edge), expressed in
+    // model space so it follows the module's tilt
     const behind = slot.labelBehind;
-    hubLabelAnchor.set(
-      0,
-      behind ? record.flat.height : 0,
-      (behind ? -0.5 : 0.5) * record.flat.size.z,
-    );
-    record.holder.localToWorld(hubLabelAnchor);
+    hubLabelAnchor
+      .set(0, behind ? record.flat.height : 0, (behind ? -0.5 : 0.5) * record.flat.size.z)
+      .sub(record.flat.rootPosition);
+    record.root.localToWorld(hubLabelAnchor);
     hubLabelAnchor.project(camera);
     const x = rect.left + (hubLabelAnchor.x * 0.5 + 0.5) * rect.width;
     const y = rect.top + (-hubLabelAnchor.y * 0.5 + 0.5) * rect.height;
@@ -3450,12 +3470,12 @@ function enterHubView(current) {
     placeHubShadow(record, hubLayout.slots.get(record.id));
   });
   const { x: ax, y: ay, z: az } = anchorSlot.position;
-  const rest = current.flat.rootPosition;
+  const rest = hubRestPose(current);
   current.holder.visible = true;
   hubTimeline.to(current.holder.position, { x: ax, y: ay, z: az, duration: settleDuration, ease: 'power3.inOut' }, 0);
   hubTimeline.to(current.holder.scale, { x: 1, y: 1, z: 1, duration: 0.4 }, 0);
-  hubTimeline.to(current.root.rotation, { x: 0, z: 0, duration: settleDuration, ease: 'power3.inOut' }, 0);
-  hubTimeline.to(current.root.position, { x: rest.x, y: rest.y, z: rest.z, duration: settleDuration, ease: 'power3.inOut' }, 0);
+  hubTimeline.to(current.root.rotation, { x: rest.angle, z: 0, duration: settleDuration, ease: 'power3.inOut' }, 0);
+  hubTimeline.to(current.root.position, { x: rest.position.x, y: rest.position.y, z: rest.position.z, duration: settleDuration, ease: 'power3.inOut' }, 0);
   hubTimeline.to(current.hubShadowFade, { value: 1, duration: 0.35, ease: 'power2.out' }, settleDuration - 0.3);
   hubTimeline.call(() => {
     playUiClickSound('toggle', false);
@@ -3477,11 +3497,11 @@ function enterHubView(current) {
     const slot = hubLayout.slots.get(record.id);
     const dir = hubJoinDirection(slot, anchorSlot);
     const { x, z } = slot.position;
-    const flatRest = record.flat.rootPosition;
+    const rest = hubRestPose(record);
 
     snapRecordToAssembled(record);
-    root.rotation.set(0, 0, 0);
-    root.position.copy(flatRest);
+    root.rotation.set(rest.angle, 0, 0);
+    root.position.copy(rest.position);
     holder.visible = true;
     holder.position.copy(slot.position).addScaledVector(dir, HUB_SLIDE_M);
     holder.scale.setScalar(0.001);
