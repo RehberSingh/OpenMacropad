@@ -38,6 +38,7 @@ compile_commands.json
 .project
 
 # Private / Developer Tooling & Pipeline
+firmware/plans/
 website/pipeline/
 pipeline/
 reports/
@@ -83,3 +84,9 @@ env/
 .idea/
 *.sublime-project
 *.sublime-workspace
+
+# Agent skills & tooling
+.agents/
+.gemini/
+skills/
+skills-lock.json
