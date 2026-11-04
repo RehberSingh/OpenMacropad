@@ -1,0 +1,24 @@
+# First-party firmware style (ADR 0007 §5).
+# Base: LLVM, with 4-space indent, 100 columns and Allman braces for functions.
+# Vendored code under third_party/ has its own .clang-format with DisableFormat.
+BasedOnStyle: LLVM
+Language: Cpp
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 100
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: true
+  AfterStruct: false
+  AfterEnum: false
+  AfterUnion: false
+  AfterControlStatement: Never
+  BeforeElse: false
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AlignConsecutiveMacros: Consecutive
+PointerAlignment: Right
+SortIncludes: Never
+IndentCaseLabels: true

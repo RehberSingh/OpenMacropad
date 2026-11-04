@@ -79,8 +79,12 @@ env/
 .env.*.local
 .vercel
 
-# IDEs
-.vscode/
+# IDEs (shared VS Code configs are committed, ADR 0007)
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
 .idea/
 *.sublime-project
 *.sublime-workspace
