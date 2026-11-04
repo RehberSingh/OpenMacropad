@@ -347,8 +347,9 @@ function setHighlightsEnabled(enabled) {
         setNodeHighlight(meta.node, 0);
       }
     }
-    partStates.forEach((_, node) => {
-      setNodeHighlight(node, 0);
+    // partStates is a WeakMap (not iterable), so walk each module's nodes instead
+    loadedModels.forEach((record) => {
+      record.interactiveNodes.forEach((node) => setNodeHighlight(node, 0));
     });
     if (currentHighlightedLayerKey) {
       const record = loadedModels.get(currentModelId);
