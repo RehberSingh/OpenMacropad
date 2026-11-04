@@ -1,0 +1,53 @@
+cmake_minimum_required(VERSION 3.25)
+
+# ---- Firmware version (firmware/VERSION, shared by every firmware project) ----
+file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/../VERSION" FW_VERSION LIMIT_COUNT 1)
+if(NOT FW_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$")
+    message(FATAL_ERROR "firmware/VERSION must be MAJOR.MINOR.PATCH, got '${FW_VERSION}'")
+endif()
+set(FW_VERSION_MAJOR ${CMAKE_MATCH_1})
+set(FW_VERSION_MINOR ${CMAKE_MATCH_2})
+set(FW_VERSION_PATCH ${CMAKE_MATCH_3})
+
+project(macropad_tests VERSION ${FW_VERSION} LANGUAGES C)
+
+# Shared and test code is strict, portable C11 (plan §5.2).
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
+enable_testing()
+
+# ---- Unity (vendored, default warnings) ----
+add_library(unity STATIC third_party/unity/src/unity.c)
+target_include_directories(unity SYSTEM PUBLIC third_party/unity/src)
+
+# ---- Warning flags for first-party code ----
+add_library(first_party_warnings INTERFACE)
+if(MSVC)
+    target_compile_options(first_party_warnings INTERFACE /W4 /WX)
+else()
+    target_compile_options(first_party_warnings INTERFACE -Wall -Wextra -Wpedantic -Werror)
+endif()
+
+# Code under test, added phase by phase. Phase 2 adds the shared protocol library
+# (../shared) and the stm32/pico core sources here, then lists them per test.
+set(FIRMWARE_DIR "${CMAKE_CURRENT_LIST_DIR}/..")
+
+# macropad_add_test(<name> [SOURCES <file>...] [LIBRARIES <target>...])
+# Builds <name>.c plus SOURCES into one executable and registers it with CTest.
+function(macropad_add_test name)
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "SOURCES;LIBRARIES")
+    add_executable(${name} ${name}.c ${arg_SOURCES})
+    target_link_libraries(${name} PRIVATE unity first_party_warnings ${arg_LIBRARIES})
+    target_include_directories(${name} PRIVATE fakes)
+    add_test(NAME ${name} COMMAND ${name})
+endfunction()
+
+# ---- Tests ----
+macropad_add_test(test_version)
+target_compile_definitions(test_version PRIVATE
+    FW_VERSION_STR="${FW_VERSION}"
+    FW_VERSION_MAJOR=${FW_VERSION_MAJOR}
+    FW_VERSION_MINOR=${FW_VERSION_MINOR}
+    FW_VERSION_PATCH=${FW_VERSION_PATCH})
