@@ -25,6 +25,7 @@ add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../shared" shared)
 # ---- Hub firmware ----
 set(HUB_SOURCES
     app/main.c
+    core/midi_xlate.c
     core/poll_sched.c
     drivers/bus_uart.c
     drivers/cdc_log.c
