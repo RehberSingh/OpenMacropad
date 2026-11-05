@@ -80,6 +80,7 @@ macropad_add_test(test_dip LIBRARIES stm32_core)
 macropad_add_test(test_slave_link LIBRARIES stm32_core)
 macropad_add_test(test_poll_sched LIBRARIES pico_core)
 macropad_add_test(test_midi_xlate LIBRARIES pico_core)
+macropad_add_test(test_end_to_end LIBRARIES stm32_core pico_core)
 add_test(NAME preset_lists_agree
          COMMAND "${CMAKE_COMMAND}" "-DSTM32_DIR=${FIRMWARE_DIR}/stm32"
                  -P "${FIRMWARE_DIR}/stm32/cmake/preset_list.cmake")
