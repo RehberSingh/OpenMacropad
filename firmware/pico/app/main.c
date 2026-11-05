@@ -20,6 +20,11 @@
 static PollSched sched;
 static BusMonitor monitor;
 
+#if defined(HUB_BENCH_SILENT) || defined(HUB_BENCH_TESTBYTE)
+#define HUB_BENCH_BUS 1 /* a bench build replaces normal polling */
+#endif
+
+#ifndef HUB_BENCH_BUS
 /* Moves bytes and timestamps between the bus driver and the scheduler. */
 static void bus_task(void)
 {
@@ -51,6 +56,22 @@ static void bus_log_task(void)
         CdcLog_Line(line);
     }
 }
+#endif
+
+#if defined(HUB_BENCH_TESTBYTE)
+/* Bench build: 0x00 (longest driven 0) then 0x55 (alternating bits) every
+ * HUB_BENCH_TESTBYTE_US, for the scope measurement of task 3.1. */
+static void bench_testbyte_task(void)
+{
+    static uint32_t last_us;
+    const uint32_t now_us = time_us_32();
+    if ((uint32_t)(now_us - last_us) >= HUB_BENCH_TESTBYTE_US) {
+        last_us = now_us;
+        const uint8_t pattern[] = {0x00u, 0x55u};
+        BusUart_Send(pattern, sizeof(pattern));
+    }
+}
+#endif
 
 int main(void)
 {
@@ -78,8 +99,14 @@ int main(void)
     for (;;) {
         tud_task();
         UsbMidi_DrainOut();
+#if defined(HUB_BENCH_SILENT)
+        /* Bench build: the hub never transmits (idle A-B measurement). */
+#elif defined(HUB_BENCH_TESTBYTE)
+        bench_testbyte_task();
+#else
         bus_task();
         bus_log_task();
+#endif
 
         const uint32_t now_ms = to_ms_since_boot(get_absolute_time());
 
@@ -90,9 +117,16 @@ int main(void)
 
         if ((uint32_t)(now_ms - last_status_ms) >= HUB_STATUS_LINE_MS) {
             last_status_ms += HUB_STATUS_LINE_MS;
-            char line[48];
-            (void)snprintf(line, sizeof(line), "hub v%s up %lus", FW_VERSION_STR,
-                           (unsigned long)(now_ms / 1000u));
+            char line[72];
+#if defined(HUB_BENCH_SILENT)
+            const char *mode = " [BENCH: bus silent]";
+#elif defined(HUB_BENCH_TESTBYTE)
+            const char *mode = " [BENCH: test bytes]";
+#else
+            const char *mode = "";
+#endif
+            (void)snprintf(line, sizeof(line), "hub v%s up %lus%s", FW_VERSION_STR,
+                           (unsigned long)(now_ms / 1000u), mode);
             CdcLog_Line(line);
         }
     }

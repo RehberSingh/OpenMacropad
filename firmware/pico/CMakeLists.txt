@@ -66,6 +66,22 @@ target_link_libraries(hub PRIVATE
 pico_enable_stdio_uart(hub 0)
 pico_enable_stdio_usb(hub 0)
 
+# Bench-only bus modes for the physical-layer measurement (Phase 3 task 3.1):
+#   SILENT    the hub never transmits: measure the idle A-B voltage
+#   TESTBYTE  the hub sends 0x00 then 0x55 every 1 ms: measure the 0 level and
+#             the 0 -> 1 rise time on a scope
+# Never flash these for normal use. Example:
+#   cmake --preset hub-debug -DMACROPAD_HUB_BENCH=SILENT
+set(MACROPAD_HUB_BENCH OFF CACHE STRING "Bench bus mode: OFF, SILENT or TESTBYTE")
+set_property(CACHE MACROPAD_HUB_BENCH PROPERTY STRINGS OFF SILENT TESTBYTE)
+if(MACROPAD_HUB_BENCH STREQUAL "SILENT")
+    target_compile_definitions(hub PRIVATE HUB_BENCH_SILENT)
+elseif(MACROPAD_HUB_BENCH STREQUAL "TESTBYTE")
+    target_compile_definitions(hub PRIVATE HUB_BENCH_TESTBYTE)
+elseif(NOT MACROPAD_HUB_BENCH STREQUAL "OFF")
+    message(FATAL_ERROR "MACROPAD_HUB_BENCH must be OFF, SILENT or TESTBYTE")
+endif()
+
 pico_add_extra_outputs(hub)
 
 # ---- Size report after every build ----

@@ -15,7 +15,8 @@
 #define PRESENCE_MISS_LIMIT     3u    /* consecutive misses before a module is absent */
 #define PROBES_PER_SWEEP        1u    /* absent addresses probed per sweep */
 
-#define HUB_BUS_RX_RING_SIZE 256u /* bytes, power of two: more than two full replies */
+#define HUB_BENCH_TESTBYTE_US 1000u /* us between test patterns in the TESTBYTE bench build */
+#define HUB_BUS_RX_RING_SIZE  256u  /* bytes, power of two: more than two full replies */
 
 /* CDC bus log (plan §10.5). */
 #define HUB_BUS_SUMMARY_US 1000000u /* us between bus summary lines */
