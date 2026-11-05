@@ -8,4 +8,11 @@
 #define HUB_HEARTBEAT_TOGGLE_MS 500u  /* ms between GP25 toggles: 1 Hz blink */
 #define HUB_STATUS_LINE_MS      1000u /* ms between CDC heartbeat lines */
 
+/* Bus polling (plan §8.8, §10.3). Values to confirm on the Phase 7 bench. */
+#define T_FIRST_BYTE_TIMEOUT_US 2000u /* us: request sent -> first reply byte */
+#define T_FRAME_MARGIN_US       1000u /* us: added to (frame length x byte time) */
+#define T_GUARD_US              1000u /* us: bus quiet time after each transaction */
+#define PRESENCE_MISS_LIMIT     3u    /* consecutive misses before a module is absent */
+#define PROBES_PER_SWEEP        1u    /* absent addresses probed per sweep */
+
 #endif /* HUB_CONFIG_H */

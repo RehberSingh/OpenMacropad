@@ -25,6 +25,7 @@ add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../shared" shared)
 # ---- Hub firmware ----
 set(HUB_SOURCES
     app/main.c
+    core/poll_sched.c
     drivers/bus_uart.c
     drivers/cdc_log.c
     drivers/led.c
@@ -35,7 +36,7 @@ set(HUB_SOURCES
 add_executable(hub ${HUB_SOURCES})
 set_target_properties(hub PROPERTIES OUTPUT_NAME "macropad_hub_v${FW_VERSION}")
 
-target_include_directories(hub PRIVATE config drivers)
+target_include_directories(hub PRIVATE config core drivers)
 target_compile_definitions(hub PRIVATE
     FW_VERSION_MAJOR=${FW_VERSION_MAJOR}
     FW_VERSION_MINOR=${FW_VERSION_MINOR}
