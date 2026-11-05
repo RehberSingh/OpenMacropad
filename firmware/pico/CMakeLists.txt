@@ -19,6 +19,9 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 
 pico_sdk_init()
 
+# ---- Wire protocol (firmware/shared) ----
+add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../shared" shared)
+
 # ---- Hub firmware ----
 set(HUB_SOURCES
     app/main.c
@@ -45,6 +48,7 @@ target_compile_definitions(hub PRIVATE
 set_source_files_properties(${HUB_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
 
 target_link_libraries(hub PRIVATE
+    macropad_protocol
     pico_stdlib
     pico_unique_id
     hardware_uart

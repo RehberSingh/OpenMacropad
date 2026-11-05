@@ -57,6 +57,9 @@ target_include_directories(stm32_vendor SYSTEM PUBLIC
     "${CMSIS_DIR}/Core/Include"
 )
 
+# ---- Wire protocol (firmware/shared) ----
+add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../shared" shared)
+
 # ---- First-party firmware ----
 set(FIRMWARE_SOURCES
     app/main.c
@@ -92,7 +95,7 @@ foreach(preset_number IN LISTS PRESETS_TO_BUILD)
     target_include_directories(${fw_target} PRIVATE "${gen_dir}" config drivers)
     target_compile_definitions(${fw_target} PRIVATE FW_VERSION_STR="${FW_VERSION}")
     target_compile_options(${fw_target} PRIVATE -Wall -Wextra -Werror)
-    target_link_libraries(${fw_target} PRIVATE stm32_vendor)
+    target_link_libraries(${fw_target} PRIVATE stm32_vendor macropad_protocol)
     target_link_options(${fw_target} PRIVATE
         "-T${LINKER_SCRIPT}"
         "-Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/${fw_output}.map"

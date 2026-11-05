@@ -30,9 +30,11 @@ else()
     target_compile_options(first_party_warnings INTERFACE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
-# Code under test, added phase by phase. Phase 2 adds the shared protocol library
-# (../shared) and the stm32/pico core sources here, then lists them per test.
+# ---- Code under test, built with the host compiler ----
 set(FIRMWARE_DIR "${CMAKE_CURRENT_LIST_DIR}/..")
+
+# Wire protocol (firmware/shared), the same library the targets compile.
+add_subdirectory("${FIRMWARE_DIR}/shared" shared)
 
 # macropad_add_test(<name> [SOURCES <file>...] [LIBRARIES <target>...])
 # Builds <name>.c plus SOURCES into one executable and registers it with CTest.
@@ -45,6 +47,8 @@ function(macropad_add_test name)
 endfunction()
 
 # ---- Tests ----
+macropad_add_test(test_crc16 LIBRARIES macropad_protocol)
+
 macropad_add_test(test_version)
 target_compile_definitions(test_version PRIVATE
     FW_VERSION_STR="${FW_VERSION}"
