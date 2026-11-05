@@ -15,17 +15,24 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS ON) # gnu11 on target code (plan §5.2)
 
 # ---- Preset selection (plan §7.3) ----
-# Preset numbers 1-5 map to these names, in this order. "all" builds every preset
-# in one tree (used by the all-presets workflow).
-set(MODULE_PRESET_NAMES keys16 keys12_enc4 keys12_pot4 keys8_fader1_enc4 enc4_fader3)
-set(MODULE_PRESET "" CACHE STRING "Module preset: 1-5, or all")
+# Preset numbers 1..N map to the descriptor names in config/presets.c, in order.
+# Configuring fails if CMakePresets.json disagrees with them.
+# "all" builds every preset in one tree (used by the all-presets workflow).
+include(cmake/preset_list.cmake)
+macropad_preset_names(MODULE_PRESET_NAMES "${CMAKE_CURRENT_LIST_DIR}")
+list(LENGTH MODULE_PRESET_NAMES MODULE_PRESET_COUNT)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    config/presets.c CMakePresets.json)
+set(MODULE_PRESET "" CACHE STRING "Module preset: 1-${MODULE_PRESET_COUNT}, or all")
 
 if(MODULE_PRESET STREQUAL "all")
-    set(PRESETS_TO_BUILD 1 2 3 4 5)
-elseif(MODULE_PRESET MATCHES "^[1-5]$")
+    foreach(preset_number RANGE 1 ${MODULE_PRESET_COUNT})
+        list(APPEND PRESETS_TO_BUILD ${preset_number})
+    endforeach()
+elseif(MODULE_PRESET MATCHES "^[1-9][0-9]*$" AND MODULE_PRESET LESS_EQUAL MODULE_PRESET_COUNT)
     set(PRESETS_TO_BUILD ${MODULE_PRESET})
 else()
-    message(FATAL_ERROR "MODULE_PRESET must be 1-5 or all, got '${MODULE_PRESET}'. "
+    message(FATAL_ERROR "MODULE_PRESET must be 1-${MODULE_PRESET_COUNT} or all, got '${MODULE_PRESET}'. "
                         "Use a configure preset, e.g. cmake --preset keys16")
 endif()
 
@@ -64,6 +71,7 @@ add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../shared" shared)
 set(FIRMWARE_SOURCES
     app/main.c
     config/board_pins.c
+    config/presets.c
     drivers/bus_tx.c
     drivers/clock.c
     drivers/error_handler.c

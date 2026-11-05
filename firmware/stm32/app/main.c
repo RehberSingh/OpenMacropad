@@ -8,11 +8,9 @@
 #include "bus_tx.h"
 #include "clock.h"
 #include "error_handler.h"
+#include "active_preset.h" /* fails the build for an unknown MODULE_PRESET */
 #include "led.h"
-#include "module_preset.h"
 #include "reset_cause.h"
-
-_Static_assert(MODULE_PRESET >= 1 && MODULE_PRESET <= 5, "unknown module preset");
 
 /* RESET_CAUSE_* flags of the last reset. Read over SWD; the red LED uses it in Phase 7. */
 volatile uint32_t g_reset_cause;

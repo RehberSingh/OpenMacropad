@@ -22,6 +22,7 @@ enable_testing()
 add_library(unity STATIC third_party/unity/src/unity.c)
 target_include_directories(unity SYSTEM PUBLIC third_party/unity/src)
 
+
 # ---- Warning flags for first-party code ----
 add_library(first_party_warnings INTERFACE)
 if(MSVC)
@@ -35,6 +36,13 @@ set(FIRMWARE_DIR "${CMAKE_CURRENT_LIST_DIR}/..")
 
 # Wire protocol (firmware/shared), the same library the targets compile.
 add_subdirectory("${FIRMWARE_DIR}/shared" shared)
+
+# STM32 board and preset data (portable C, no HAL).
+add_library(stm32_config STATIC
+    "${FIRMWARE_DIR}/stm32/config/board_pins.c"
+    "${FIRMWARE_DIR}/stm32/config/presets.c")
+target_include_directories(stm32_config PUBLIC "${FIRMWARE_DIR}/stm32/config")
+target_link_libraries(stm32_config PUBLIC macropad_protocol PRIVATE first_party_warnings)
 
 # macropad_add_test(<name> [SOURCES <file>...] [LIBRARIES <target>...])
 # Builds <name>.c plus SOURCES into one executable and registers it with CTest.
@@ -51,6 +59,11 @@ macropad_add_test(test_crc16 LIBRARIES macropad_protocol)
 macropad_add_test(test_frame LIBRARIES macropad_protocol)
 macropad_add_test(test_request_parser LIBRARIES macropad_protocol)
 macropad_add_test(test_response_parser LIBRARIES macropad_protocol)
+macropad_add_test(test_board_config LIBRARIES stm32_config)
+macropad_add_test(test_presets LIBRARIES stm32_config)
+add_test(NAME preset_lists_agree
+         COMMAND "${CMAKE_COMMAND}" "-DSTM32_DIR=${FIRMWARE_DIR}/stm32"
+                 -P "${FIRMWARE_DIR}/stm32/cmake/preset_list.cmake")
 
 macropad_add_test(test_version)
 target_compile_definitions(test_version PRIVATE

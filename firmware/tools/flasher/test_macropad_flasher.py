@@ -34,12 +34,19 @@ PROBE_NO_TARGET = """Found 1 stlink programmers
 
 
 class PresetTests(unittest.TestCase):
-    def test_reads_the_five_presets_in_order(self):
+    def test_reads_the_six_presets_in_order(self):
         presets = mf.load_presets(mf.STM32_DIR / "CMakePresets.json")
-        self.assertEqual([p.number for p in presets], [1, 2, 3, 4, 5])
+        self.assertEqual([p.number for p in presets], [1, 2, 3, 4, 5, 6])
         self.assertEqual(
             [p.name for p in presets],
-            ["keys16", "keys12_enc4", "keys12_pot4", "keys8_fader1_enc4", "enc4_fader3"],
+            [
+                "keys16",
+                "keys12_enc4",
+                "keys12_pot4",
+                "keys8_fader1_enc4",
+                "enc4_fader3",
+                "keys8_pot4_enc4",
+            ],
         )
 
     def test_hidden_and_all_presets_are_skipped(self):
