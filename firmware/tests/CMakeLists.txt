@@ -50,6 +50,7 @@ endfunction()
 macropad_add_test(test_crc16 LIBRARIES macropad_protocol)
 macropad_add_test(test_frame LIBRARIES macropad_protocol)
 macropad_add_test(test_request_parser LIBRARIES macropad_protocol)
+macropad_add_test(test_response_parser LIBRARIES macropad_protocol)
 
 macropad_add_test(test_version)
 target_compile_definitions(test_version PRIVATE
