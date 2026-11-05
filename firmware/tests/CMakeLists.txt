@@ -54,6 +54,7 @@ target_link_libraries(stm32_core PUBLIC stm32_config PRIVATE first_party_warning
 
 # Hub pure logic (firmware/pico/core): no Pico SDK, so it builds on the host.
 add_library(pico_core STATIC
+    "${FIRMWARE_DIR}/pico/core/bus_monitor.c"
     "${FIRMWARE_DIR}/pico/core/midi_xlate.c"
     "${FIRMWARE_DIR}/pico/core/poll_sched.c")
 target_include_directories(pico_core PUBLIC "${FIRMWARE_DIR}/pico/core" "${FIRMWARE_DIR}/pico/config")
@@ -81,6 +82,7 @@ macropad_add_test(test_dip LIBRARIES stm32_core)
 macropad_add_test(test_slave_link LIBRARIES stm32_core)
 macropad_add_test(test_poll_sched LIBRARIES pico_core)
 macropad_add_test(test_midi_xlate LIBRARIES pico_core)
+macropad_add_test(test_bus_monitor LIBRARIES pico_core)
 macropad_add_test(test_end_to_end LIBRARIES stm32_core pico_core)
 add_test(NAME preset_lists_agree
          COMMAND "${CMAKE_COMMAND}" "-DSTM32_DIR=${FIRMWARE_DIR}/stm32"
