@@ -3,7 +3,15 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { setupArcPicker, updateColorPickerUI } from './colors/arc-picker.js';
 import { setupDropdown } from './colors/dropdown.js';
-import { camera, contactShadow, controls, renderer, scene } from './core/scene.js';
+import {
+  camera,
+  contactShadow,
+  controls,
+  invalidateShadows,
+  renderer,
+  scene,
+  updateShadowsIfMoved,
+} from './core/scene.js';
 import { setupTheme } from './core/theme.js';
 import { renderHubLabels, renderHubTray, updateHubLabelPositions } from './hub/hud.js';
 import { hubAttachedIds } from './hub/layout.js';
@@ -17,7 +25,7 @@ import { MODELS, loadManifest } from './models/manifest.js';
 import { preloadAllModels } from './models/preload.js';
 import { state } from './state.js';
 import { DEBUG, setupDebug } from './ui/debug.js';
-import { setupHover } from './ui/hover.js';
+import { flushHover, setupHover } from './ui/hover.js';
 import { setupInfoPane } from './ui/info-pane.js';
 import { setupKeyboard } from './ui/keyboard.js';
 import { setLoading, setupLoading, showError } from './ui/loading.js';
@@ -55,7 +63,13 @@ function animate(timeMs) {
   }
 
   updateHubBay(t);
+  flushHover();
   controls.update();
+  updateShadowsIfMoved();
+  // The snap dissolve eats into the shadow casters without moving them
+  loadedModels.forEach((entry) => {
+    if (entry.snap) invalidateShadows();
+  });
   renderer.render(scene, camera);
   updateLayerCalloutsPositions();
   updateHubLabelPositions();

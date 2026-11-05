@@ -146,22 +146,30 @@ export function setHovered(mesh, allowPointerCursor = true) {
   renderer.domElement.style.cursor = '';
 }
 
+// Mesh whose details are currently in the tooltip, so its HTML is only rebuilt
+// when the hovered part changes
+let tooltipMesh = null;
+
 export function hideTooltip() {
   tooltip.classList.remove('visible');
+  tooltipMesh = null;
 }
 
 export function showTooltip(mesh, event) {
   const meta = meshMeta.get(mesh);
   if (!meta) return;
 
-  const definition = meta.definition;
-  const switchInfo = definition.switchLabel
-    ? `<div class="name">${definition.switchLabel}</div>`
-    : `<div class="name">${definition.originalName || ''}</div>`;
-  tooltip.innerHTML =
-    `<div class="type">${definition.switchFeel ? `${definition.type} · ${definition.switchFeel}` : definition.type}</div>` +
-    `<div>${definition.name}</div>` +
-    switchInfo;
+  if (tooltipMesh !== mesh) {
+    tooltipMesh = mesh;
+    const definition = meta.definition;
+    const switchInfo = definition.switchLabel
+      ? `<div class="name">${definition.switchLabel}</div>`
+      : `<div class="name">${definition.originalName || ''}</div>`;
+    tooltip.innerHTML =
+      `<div class="type">${definition.switchFeel ? `${definition.type} · ${definition.switchFeel}` : definition.type}</div>` +
+      `<div>${definition.name}</div>` +
+      switchInfo;
+  }
   tooltip.classList.add('visible');
 
   const margin = 14;
@@ -185,7 +193,19 @@ export function pickAt(clientX, clientY) {
   return { mesh: hits[0].object, meta: meshMeta.get(hits[0].object) };
 }
 
-export function updateHover(event) {
+// Latest mouse position over the canvas, picked once per rendered frame: mice
+// can report far more often than the display refreshes, and every pick
+// raycasts against the interactive meshes' triangles
+let pendingHover = null;
+
+export function queueHover(event) {
+  pendingHover = { clientX: event.clientX, clientY: event.clientY };
+}
+
+export function flushHover() {
+  if (!pendingHover) return;
+  const event = pendingHover;
+  pendingHover = null;
   if (gestures.size) return;
 
   const hit = pickAt(event.clientX, event.clientY);

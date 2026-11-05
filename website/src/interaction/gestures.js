@@ -27,10 +27,10 @@ import { state } from '../state.js';
 import {
   hideTooltip,
   pickAt,
+  queueHover,
   setHovered,
   setNodeHighlight,
   showTooltip,
-  updateHover,
 } from '../ui/hover.js';
 
 export const gestures = new Map();
@@ -389,7 +389,7 @@ function onPointerMove(event) {
   }
 
   if (event.pointerType === 'mouse' && event.target === renderer.domElement) {
-    updateHover(event);
+    queueHover(event);
   }
 }
 

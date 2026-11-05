@@ -19,6 +19,10 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// The shadow pass is the most expensive part of a frame, so it only re-renders
+// when a caster moved (see updateShadowsIfMoved).
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 container.appendChild(renderer.domElement);
 
@@ -134,6 +138,83 @@ scene.add(contactShadow);
 // Lighting / framing
 // ---------------------------------------------------------------------------
 
+const _lightDir = new THREE.Vector3();
+const _lightRight = new THREE.Vector3();
+const _lightUp = new THREE.Vector3();
+const _corner = new THREE.Vector3();
+
+// The floor only shows shadow inside the key light's shadow frustum, so cover
+// exactly that footprint instead of shading a plane many times wider.
+function fitGroundToShadowCamera(floorY) {
+  const { left, right, top, bottom } = keyLight.shadow.camera;
+  _lightDir.subVectors(keyLight.target.position, keyLight.position).normalize();
+  _lightRight.crossVectors(_lightDir, THREE.Object3D.DEFAULT_UP).normalize();
+  _lightUp.crossVectors(_lightRight, _lightDir);
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  [[left, bottom], [left, top], [right, bottom], [right, top]].forEach(([x, y]) => {
+    _corner
+      .copy(keyLight.target.position)
+      .addScaledVector(_lightRight, x)
+      .addScaledVector(_lightUp, y);
+    _corner.addScaledVector(_lightDir, (floorY - _corner.y) / _lightDir.y);
+    minX = Math.min(minX, _corner.x);
+    maxX = Math.max(maxX, _corner.x);
+    minZ = Math.min(minZ, _corner.z);
+    maxZ = Math.max(maxZ, _corner.z);
+  });
+
+  // The plane is rotated flat, so its local Y runs along world -Z
+  ground.scale.set(maxX - minX, maxZ - minZ, 1);
+  ground.position.set((minX + maxX) / 2, floorY, (minZ + maxZ) / 2);
+}
+
+export function invalidateShadows() {
+  renderer.shadowMap.needsUpdate = true;
+}
+
+const casterMatrices = new WeakMap();
+let shadowFrame = 0;
+let lastCasterCount = -1;
+
+// Re-renders the shadow map only when a visible shadow caster moved, appeared or
+// disappeared since the previous frame. Comparing ~100 world matrices is far
+// cheaper than a depth pass over every module's geometry.
+export function updateShadowsIfMoved() {
+  shadowFrame++;
+  scene.updateMatrixWorld();
+  let moved = false;
+  let count = 0;
+  scene.traverseVisible((object) => {
+    if (!object.isMesh || !object.castShadow) return;
+    count++;
+    const elements = object.matrixWorld.elements;
+    const cached = casterMatrices.get(object);
+    if (!cached) {
+      casterMatrices.set(object, { matrix: Float64Array.from(elements), frame: shadowFrame });
+      moved = true;
+      return;
+    }
+    if (cached.frame !== shadowFrame - 1) moved = true;
+    cached.frame = shadowFrame;
+    for (let i = 0; i < 16; i++) {
+      if (cached.matrix[i] !== elements[i]) {
+        cached.matrix.set(elements);
+        moved = true;
+        break;
+      }
+    }
+  });
+  if (count !== lastCasterCount) {
+    lastCasterCount = count;
+    moved = true;
+  }
+  if (moved) renderer.shadowMap.needsUpdate = true;
+}
+
 export function positionLightsAndShadows(size, maxDim, floorY = -maxDim * 0.58) {
   const shadowExtent = maxDim * 1.35;
 
@@ -149,9 +230,11 @@ export function positionLightsAndShadows(size, maxDim, floorY = -maxDim * 0.58) 
 
   fillLight.position.set(maxDim * 1.6, maxDim * 0.9, maxDim * 0.9);
   rimLight.position.set(maxDim * 0.3, maxDim * 2.0, -maxDim * 1.8);
+  keyLight.updateMatrixWorld();
+  keyLight.target.updateMatrixWorld();
+  invalidateShadows();
 
-  ground.scale.set(maxDim * 10, maxDim * 10, 1);
-  ground.position.set(0, floorY, 0);
+  fitGroundToShadowCamera(floorY);
   contactShadow.scale.set(size.x * 1.85, size.z * 1.65, 1);
   contactShadow.position.set(0, floorY + 0.0002, 0);
 }
