@@ -48,6 +48,7 @@ endfunction()
 
 # ---- Tests ----
 macropad_add_test(test_crc16 LIBRARIES macropad_protocol)
+macropad_add_test(test_frame LIBRARIES macropad_protocol)
 
 macropad_add_test(test_version)
 target_compile_definitions(test_version PRIVATE
