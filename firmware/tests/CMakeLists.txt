@@ -44,6 +44,14 @@ add_library(stm32_config STATIC
 target_include_directories(stm32_config PUBLIC "${FIRMWARE_DIR}/stm32/config")
 target_link_libraries(stm32_config PUBLIC macropad_protocol PRIVATE first_party_warnings)
 
+# STM32 pure logic (firmware/stm32/core): no HAL, so it builds on the host.
+add_library(stm32_core STATIC
+    "${FIRMWARE_DIR}/stm32/core/diag.c"
+    "${FIRMWARE_DIR}/stm32/core/dip.c"
+    "${FIRMWARE_DIR}/stm32/core/slave_link.c")
+target_include_directories(stm32_core PUBLIC "${FIRMWARE_DIR}/stm32/core")
+target_link_libraries(stm32_core PUBLIC stm32_config PRIVATE first_party_warnings)
+
 # macropad_add_test(<name> [SOURCES <file>...] [LIBRARIES <target>...])
 # Builds <name>.c plus SOURCES into one executable and registers it with CTest.
 function(macropad_add_test name)
@@ -61,6 +69,8 @@ macropad_add_test(test_request_parser LIBRARIES macropad_protocol)
 macropad_add_test(test_response_parser LIBRARIES macropad_protocol)
 macropad_add_test(test_board_config LIBRARIES stm32_config)
 macropad_add_test(test_presets LIBRARIES stm32_config)
+macropad_add_test(test_dip LIBRARIES stm32_core)
+macropad_add_test(test_slave_link LIBRARIES stm32_core)
 add_test(NAME preset_lists_agree
          COMMAND "${CMAKE_COMMAND}" "-DSTM32_DIR=${FIRMWARE_DIR}/stm32"
                  -P "${FIRMWARE_DIR}/stm32/cmake/preset_list.cmake")

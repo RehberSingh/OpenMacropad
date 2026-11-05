@@ -72,6 +72,9 @@ set(FIRMWARE_SOURCES
     app/main.c
     config/board_pins.c
     config/presets.c
+    core/diag.c
+    core/dip.c
+    core/slave_link.c
     drivers/bus_tx.c
     drivers/clock.c
     drivers/error_handler.c
@@ -100,7 +103,7 @@ foreach(preset_number IN LISTS PRESETS_TO_BUILD)
     set_target_properties(${fw_target} PROPERTIES
         OUTPUT_NAME "${fw_output}"
         LINK_DEPENDS "${LINKER_SCRIPT}")
-    target_include_directories(${fw_target} PRIVATE "${gen_dir}" config drivers)
+    target_include_directories(${fw_target} PRIVATE "${gen_dir}" config core drivers)
     target_compile_definitions(${fw_target} PRIVATE FW_VERSION_STR="${FW_VERSION}")
     target_compile_options(${fw_target} PRIVATE -Wall -Wextra -Werror)
     target_link_libraries(${fw_target} PRIVATE stm32_vendor macropad_protocol)
