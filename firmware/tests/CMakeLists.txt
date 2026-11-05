@@ -22,6 +22,7 @@ enable_testing()
 add_library(unity STATIC third_party/unity/src/unity.c)
 target_include_directories(unity SYSTEM PUBLIC third_party/unity/src)
 
+
 # ---- Warning flags for first-party code ----
 add_library(first_party_warnings INTERFACE)
 if(MSVC)
@@ -30,9 +31,33 @@ else()
     target_compile_options(first_party_warnings INTERFACE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
-# Code under test, added phase by phase. Phase 2 adds the shared protocol library
-# (../shared) and the stm32/pico core sources here, then lists them per test.
+# ---- Code under test, built with the host compiler ----
 set(FIRMWARE_DIR "${CMAKE_CURRENT_LIST_DIR}/..")
+
+# Wire protocol (firmware/shared), the same library the targets compile.
+add_subdirectory("${FIRMWARE_DIR}/shared" shared)
+
+# STM32 board and preset data (portable C, no HAL).
+add_library(stm32_config STATIC
+    "${FIRMWARE_DIR}/stm32/config/board_pins.c"
+    "${FIRMWARE_DIR}/stm32/config/presets.c")
+target_include_directories(stm32_config PUBLIC "${FIRMWARE_DIR}/stm32/config")
+target_link_libraries(stm32_config PUBLIC macropad_protocol PRIVATE first_party_warnings)
+
+# STM32 pure logic (firmware/stm32/core): no HAL, so it builds on the host.
+add_library(stm32_core STATIC
+    "${FIRMWARE_DIR}/stm32/core/diag.c"
+    "${FIRMWARE_DIR}/stm32/core/dip.c"
+    "${FIRMWARE_DIR}/stm32/core/slave_link.c")
+target_include_directories(stm32_core PUBLIC "${FIRMWARE_DIR}/stm32/core")
+target_link_libraries(stm32_core PUBLIC stm32_config PRIVATE first_party_warnings)
+
+# Hub pure logic (firmware/pico/core): no Pico SDK, so it builds on the host.
+add_library(pico_core STATIC
+    "${FIRMWARE_DIR}/pico/core/midi_xlate.c"
+    "${FIRMWARE_DIR}/pico/core/poll_sched.c")
+target_include_directories(pico_core PUBLIC "${FIRMWARE_DIR}/pico/core" "${FIRMWARE_DIR}/pico/config")
+target_link_libraries(pico_core PUBLIC macropad_protocol PRIVATE first_party_warnings)
 
 # macropad_add_test(<name> [SOURCES <file>...] [LIBRARIES <target>...])
 # Builds <name>.c plus SOURCES into one executable and registers it with CTest.
@@ -45,6 +70,21 @@ function(macropad_add_test name)
 endfunction()
 
 # ---- Tests ----
+macropad_add_test(test_crc16 LIBRARIES macropad_protocol)
+macropad_add_test(test_frame LIBRARIES macropad_protocol)
+macropad_add_test(test_request_parser LIBRARIES macropad_protocol)
+macropad_add_test(test_response_parser LIBRARIES macropad_protocol)
+macropad_add_test(test_board_config LIBRARIES stm32_config)
+macropad_add_test(test_presets LIBRARIES stm32_config)
+macropad_add_test(test_dip LIBRARIES stm32_core)
+macropad_add_test(test_slave_link LIBRARIES stm32_core)
+macropad_add_test(test_poll_sched LIBRARIES pico_core)
+macropad_add_test(test_midi_xlate LIBRARIES pico_core)
+macropad_add_test(test_end_to_end LIBRARIES stm32_core pico_core)
+add_test(NAME preset_lists_agree
+         COMMAND "${CMAKE_COMMAND}" "-DSTM32_DIR=${FIRMWARE_DIR}/stm32"
+                 -P "${FIRMWARE_DIR}/stm32/cmake/preset_list.cmake")
+
 macropad_add_test(test_version)
 target_compile_definitions(test_version PRIVATE
     FW_VERSION_STR="${FW_VERSION}"

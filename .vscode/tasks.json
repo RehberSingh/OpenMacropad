@@ -216,7 +216,8 @@
         "keys12_enc4",
         "keys12_pot4",
         "keys8_fader1_enc4",
-        "enc4_fader3"
+        "enc4_fader3",
+        "keys8_pot4_enc4"
       ],
       "default": "keys16"
     },

@@ -53,12 +53,15 @@ class Preset:
 
 
 def load_presets(presets_json: Path) -> list[Preset]:
-    """Module presets from the STM32 CMakePresets.json, the single source of truth."""
+    """Module presets from the STM32 CMakePresets.json, the single source of truth.
+
+    Every visible configure preset with a numeric MODULE_PRESET is a module;
+    hidden presets and the "all" aggregate are skipped."""
     data = json.loads(presets_json.read_text(encoding="utf-8"))
     presets = []
     for entry in data.get("configurePresets", []):
         number = str(entry.get("cacheVariables", {}).get("MODULE_PRESET", ""))
-        if entry.get("hidden") or not re.fullmatch(r"[1-5]", number):
+        if entry.get("hidden") or not re.fullmatch(r"[1-9][0-9]*", number):
             continue
         presets.append(
             Preset(int(number), entry["name"], entry.get("displayName", entry["name"]))

@@ -30,7 +30,7 @@ are not on `PATH`. Settings are saved in `~/.config/macropad-flasher/settings.js
 
 ## Use
 
-1. Pick the **Module** (preset 1–5) and **Release** or **Debug**.
+1. Pick the **Module** (any preset in `stm32/CMakePresets.json`) and **Release** or **Debug**.
 2. **Check** confirms one ST-Link is connected and an STM32G030 answers.
 3. **Build & Flash** runs the same commands as the CLI, then writes the image:
    ```

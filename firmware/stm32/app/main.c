@@ -1,21 +1,22 @@
 /* Module firmware, Phase 1 bring-up: bus TX held HIGH, lamp test, 1 Hz green
- * heartbeat. No bus, inputs or watchdog yet. Identical for every preset. */
+ * heartbeat. No bus, inputs or watchdog yet. Identical for every preset; the
+ * protocol core (Phase 2) is linked but not yet driven. */
 #include <stdint.h>
 
 #include "stm32g0xx_hal.h"
 
 #include "app_config.h"
 #include "bus_tx.h"
+#include "active_preset.h" /* fails the build for an unknown MODULE_PRESET */
 #include "clock.h"
+#include "diag.h"
 #include "error_handler.h"
 #include "led.h"
-#include "module_preset.h"
 #include "reset_cause.h"
 
-_Static_assert(MODULE_PRESET >= 1 && MODULE_PRESET <= 5, "unknown module preset");
-
-/* RESET_CAUSE_* flags of the last reset. Read over SWD; the red LED uses it in Phase 7. */
-volatile uint32_t g_reset_cause;
+/* Diagnostic counters, read over SWD (ADR 0007 §3). The red LED uses
+ * reset_cause in Phase 7. */
+Diag g_diag;
 
 int main(void)
 {
@@ -26,7 +27,7 @@ int main(void)
         Error_Handler();
     }
     Clock_Init();
-    g_reset_cause = ResetCause_ReadAndClear();
+    g_diag.reset_cause = ResetCause_ReadAndClear();
 
     Led_Init();
     Led_SetAll(true);

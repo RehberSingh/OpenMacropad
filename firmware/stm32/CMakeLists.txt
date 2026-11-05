@@ -15,17 +15,24 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS ON) # gnu11 on target code (plan §5.2)
 
 # ---- Preset selection (plan §7.3) ----
-# Preset numbers 1-5 map to these names, in this order. "all" builds every preset
-# in one tree (used by the all-presets workflow).
-set(MODULE_PRESET_NAMES keys16 keys12_enc4 keys12_pot4 keys8_fader1_enc4 enc4_fader3)
-set(MODULE_PRESET "" CACHE STRING "Module preset: 1-5, or all")
+# Preset numbers 1..N map to the descriptor names in config/presets.c, in order.
+# Configuring fails if CMakePresets.json disagrees with them.
+# "all" builds every preset in one tree (used by the all-presets workflow).
+include(cmake/preset_list.cmake)
+macropad_preset_names(MODULE_PRESET_NAMES "${CMAKE_CURRENT_LIST_DIR}")
+list(LENGTH MODULE_PRESET_NAMES MODULE_PRESET_COUNT)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    config/presets.c CMakePresets.json)
+set(MODULE_PRESET "" CACHE STRING "Module preset: 1-${MODULE_PRESET_COUNT}, or all")
 
 if(MODULE_PRESET STREQUAL "all")
-    set(PRESETS_TO_BUILD 1 2 3 4 5)
-elseif(MODULE_PRESET MATCHES "^[1-5]$")
+    foreach(preset_number RANGE 1 ${MODULE_PRESET_COUNT})
+        list(APPEND PRESETS_TO_BUILD ${preset_number})
+    endforeach()
+elseif(MODULE_PRESET MATCHES "^[1-9][0-9]*$" AND MODULE_PRESET LESS_EQUAL MODULE_PRESET_COUNT)
     set(PRESETS_TO_BUILD ${MODULE_PRESET})
 else()
-    message(FATAL_ERROR "MODULE_PRESET must be 1-5 or all, got '${MODULE_PRESET}'. "
+    message(FATAL_ERROR "MODULE_PRESET must be 1-${MODULE_PRESET_COUNT} or all, got '${MODULE_PRESET}'. "
                         "Use a configure preset, e.g. cmake --preset keys16")
 endif()
 
@@ -57,10 +64,17 @@ target_include_directories(stm32_vendor SYSTEM PUBLIC
     "${CMSIS_DIR}/Core/Include"
 )
 
+# ---- Wire protocol (firmware/shared) ----
+add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../shared" shared)
+
 # ---- First-party firmware ----
 set(FIRMWARE_SOURCES
     app/main.c
     config/board_pins.c
+    config/presets.c
+    core/diag.c
+    core/dip.c
+    core/slave_link.c
     drivers/bus_tx.c
     drivers/clock.c
     drivers/error_handler.c
@@ -89,10 +103,10 @@ foreach(preset_number IN LISTS PRESETS_TO_BUILD)
     set_target_properties(${fw_target} PROPERTIES
         OUTPUT_NAME "${fw_output}"
         LINK_DEPENDS "${LINKER_SCRIPT}")
-    target_include_directories(${fw_target} PRIVATE "${gen_dir}" config drivers)
+    target_include_directories(${fw_target} PRIVATE "${gen_dir}" config core drivers)
     target_compile_definitions(${fw_target} PRIVATE FW_VERSION_STR="${FW_VERSION}")
     target_compile_options(${fw_target} PRIVATE -Wall -Wextra -Werror)
-    target_link_libraries(${fw_target} PRIVATE stm32_vendor)
+    target_link_libraries(${fw_target} PRIVATE stm32_vendor macropad_protocol)
     target_link_options(${fw_target} PRIVATE
         "-T${LINKER_SCRIPT}"
         "-Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/${fw_output}.map"

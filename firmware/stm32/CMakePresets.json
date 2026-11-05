@@ -59,6 +59,14 @@
       }
     },
     {
+      "name": "keys8_pot4_enc4",
+      "displayName": "Preset 6: KEYS8_POT4_ENC4",
+      "inherits": "base",
+      "cacheVariables": {
+        "MODULE_PRESET": "6"
+      }
+    },
+    {
       "name": "all-presets",
       "displayName": "All five presets",
       "inherits": "base",
@@ -116,6 +124,16 @@
     {
       "name": "enc4_fader3-release",
       "configurePreset": "enc4_fader3",
+      "configuration": "Release"
+    },
+    {
+      "name": "keys8_pot4_enc4-debug",
+      "configurePreset": "keys8_pot4_enc4",
+      "configuration": "Debug"
+    },
+    {
+      "name": "keys8_pot4_enc4-release",
+      "configurePreset": "keys8_pot4_enc4",
       "configuration": "Release"
     },
     {
