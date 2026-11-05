@@ -8,6 +8,7 @@ static void drop_oldest(ReqParser *parser)
 {
     for (uint8_t i = 1; i < parser->len; i++) {
         parser->buf[i - 1u] = parser->buf[i];
+        parser->after_idle[i - 1u] = parser->after_idle[i];
     }
     parser->len--;
     parser->stats->slide_drops++;
@@ -23,6 +24,10 @@ static bool crc_ok(const uint8_t buf[PROTO_REQUEST_LEN])
 static void scan(ReqParser *parser, uint32_t now_us)
 {
     for (;;) {
+        if (parser->len >= 1u && parser->timing.idle_before_us != 0u && !parser->after_idle[0]) {
+            drop_oldest(parser); /* a request never starts mid-stream */
+            continue;
+        }
         if (parser->len >= 1u &&
             (parser->buf[0] < PROTO_ADDR_MIN || parser->buf[0] > PROTO_ADDR_MAX)) {
             drop_oldest(parser);
@@ -73,14 +78,18 @@ void ReqParser_Feed(ReqParser *parser, uint8_t byte, uint32_t now_us)
         }
     }
 
-    if (parser->len > 0u && parser->have_last &&
-        (uint32_t)(now_us - parser->last_us) >= parser->timing.resync_idle_us) {
+    /* After a reset or a discard the bus is treated as idle. */
+    const uint32_t gap_us = (uint32_t)(now_us - parser->last_us);
+    const bool after_idle = !parser->have_last || gap_us >= parser->timing.idle_before_us;
+
+    if (parser->len > 0u && parser->have_last && gap_us >= parser->timing.resync_idle_us) {
         parser->len = 0;
         parser->stats->resyncs++;
     }
     parser->have_last = true;
     parser->last_us = now_us;
 
+    parser->after_idle[parser->len] = after_idle;
     parser->buf[parser->len++] = byte;
     scan(parser, now_us);
 }

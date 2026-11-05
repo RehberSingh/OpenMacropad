@@ -5,6 +5,9 @@
  *   - CRC
  *   - slide-by-one: on a mismatch, drop the oldest byte and keep scanning
  *   - idle resync: a gap >= resync_idle_us discards a partial buffer
+ *   - quiet-before-request: a request's first byte must follow an idle gap of
+ *     at least idle_before_us (0 disables). Bytes inside a frame are back to
+ *     back, so a match found inside or at the tail of another frame is refused.
  *   - quiet-after-request: no byte may arrive within quiet_us of the request's
  *     last byte. Evaluated by ReqParser_Poll, so the parser never blocks.
  * Address and command filtering are the caller's job (SlaveLink). Echo
@@ -21,6 +24,7 @@
 typedef struct {
     uint32_t resync_idle_us; /* T_RESYNC_IDLE */
     uint32_t quiet_us;       /* quiet window after a request's last byte */
+    uint32_t idle_before_us; /* idle gap required before a request's first byte; 0 = off */
 } ReqParserTiming;
 
 /* Counters only go up and wrap. Logic never reads them (ADR 0007 §3). */
@@ -42,6 +46,7 @@ typedef struct {
     ReqParserStats *stats;
     ReqParserStats own_stats;
     uint8_t buf[PROTO_REQUEST_LEN];
+    bool after_idle[PROTO_REQUEST_LEN]; /* buf[i] followed an idle gap */
     uint8_t len;
     bool have_last;
     uint32_t last_us;

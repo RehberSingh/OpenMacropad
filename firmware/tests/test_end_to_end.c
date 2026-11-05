@@ -24,6 +24,9 @@
 #include "test_rng.h"
 #include "unity.h"
 
+/* The hub's guard gap must leave room for the slave's quiet-before rule. */
+_Static_assert(T_IDLE_BEFORE_REQUEST_US < T_GUARD_US, "quiet-before must be shorter than T_GUARD");
+
 #define MODULES        PRESET_COUNT
 #define HUB_SENDER     0u
 #define STEP_US        10u /* simulation resolution */
@@ -284,7 +287,7 @@ static void step(void)
 
 void setUp(void)
 {
-    const ReqParserTiming timing = {T_RESYNC_IDLE_US, T_QUIET_US};
+    const ReqParserTiming timing = {T_RESYNC_IDLE_US, T_QUIET_US, T_IDLE_BEFORE_REQUEST_US};
     const PollSchedConfig config = {T_FIRST_BYTE_TIMEOUT_US, T_FRAME_MARGIN_US,
                                     PROTO_BYTE_TIME_US,      T_GUARD_US,
                                     PRESENCE_MISS_LIMIT,     PROBES_PER_SWEEP};

@@ -7,5 +7,9 @@
  * byte times (2 x 87 us), or the request is ignored (§8.7). */
 #define T_QUIET_US           200u
 #define T_REPLY_START_MAX_US 300u /* us: budget from request end to first reply byte */
+/* us: a request's first byte must follow at least this much bus silence
+ * (quiet-before, §8.7). The hub always leaves T_GUARD (1 ms) or a timeout
+ * before a request, so this must stay below T_GUARD. 0 disables the rule. */
+#define T_IDLE_BEFORE_REQUEST_US 500u
 
 #endif /* LINK_CONFIG_H */

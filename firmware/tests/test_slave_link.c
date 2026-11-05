@@ -33,7 +33,7 @@ static size_t frame_len;
 
 void setUp(void)
 {
-    const ReqParserTiming timing = {T_RESYNC_IDLE_US, T_QUIET_US};
+    const ReqParserTiming timing = {T_RESYNC_IDLE_US, T_QUIET_US, T_IDLE_BEFORE_REQUEST_US};
     Diag_Init(&diag);
     SlaveLink_Init(&link, MY_ADDR, &timing, (SlaveLinkReportSource){fake_fill, NULL}, &diag);
     fake_count = 0;

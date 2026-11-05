@@ -8,9 +8,10 @@
 #include "test_rng.h"
 #include "unity.h"
 
-#define RESYNC_US 3000u
-#define QUIET_US  200u
-#define GUARD_US  1000u
+#define RESYNC_US      3000u
+#define QUIET_US       200u
+#define IDLE_BEFORE_US 500u
+#define GUARD_US       1000u
 /* The addressed module answers after its own quiet window, so other listeners
  * see the reply start a little later than QUIET_US. */
 #define REPLY_START_US 250u
@@ -21,13 +22,19 @@ static uint32_t now_us;
 static unsigned accepted;
 static ReqParserRequest last;
 
-void setUp(void)
+/* idle_before_us = 0 tests the plan's original layers on their own. */
+static void init_parser(uint32_t idle_before_us)
 {
-    const ReqParserTiming timing = {RESYNC_US, QUIET_US};
+    const ReqParserTiming timing = {RESYNC_US, QUIET_US, idle_before_us};
     stats = (ReqParserStats){0};
     ReqParser_Init(&parser, &timing, &stats);
-    now_us = 1000u;
     accepted = 0;
+}
+
+void setUp(void)
+{
+    init_parser(0u);
+    now_us = 1000u;
 }
 
 void tearDown(void)
@@ -200,7 +207,7 @@ static void test_responses_are_never_accepted(void)
     TEST_ASSERT_EQUAL_UINT(0u, accepted);
 }
 
-static void test_fuzz_no_false_accepts_in_a_million_reply_bytes(void)
+static void fuzz_reply_traffic(void)
 {
     TestRng rng;
     TestRng_Seed(&rng, 0x5EED0001u);
@@ -217,7 +224,18 @@ static void test_fuzz_no_false_accepts_in_a_million_reply_bytes(void)
     TEST_ASSERT_EQUAL_UINT(0u, accepted);
 }
 
-static void test_fuzz_real_requests_survive_mixed_traffic(void)
+static void test_fuzz_no_false_accepts_in_a_million_reply_bytes(void)
+{
+    fuzz_reply_traffic();
+}
+
+static void test_fuzz_no_false_accepts_with_quiet_before(void)
+{
+    init_parser(IDLE_BEFORE_US);
+    fuzz_reply_traffic();
+}
+
+static void fuzz_mixed_traffic(void)
 {
     TestRng rng;
     TestRng_Seed(&rng, 0x5EED0002u);
@@ -252,6 +270,109 @@ static void test_fuzz_real_requests_survive_mixed_traffic(void)
     TEST_ASSERT_EQUAL_UINT(requests, accepted);
 }
 
+static void test_fuzz_real_requests_survive_mixed_traffic(void)
+{
+    fuzz_mixed_traffic();
+}
+
+static void test_fuzz_real_requests_survive_with_quiet_before(void)
+{
+    init_parser(IDLE_BEFORE_US);
+    fuzz_mixed_traffic();
+}
+
+static void test_quiet_before_refuses_a_request_straight_after_other_bytes(void)
+{
+    init_parser(IDLE_BEFORE_US);
+    uint8_t stream[1 + PROTO_REQUEST_LEN] = {0x42u};
+    Frame_EncodeRequest(7u, PROTO_CMD_POLL, &stream[1]);
+    send_bytes(stream, sizeof(stream)); /* request glued to a preceding byte */
+    wait_us(5000u);
+    TEST_ASSERT_EQUAL_UINT(0u, accepted);
+
+    /* The same request after a gap just under the limit: still refused. */
+    send_bytes(stream, 1u);
+    now_us += IDLE_BEFORE_US - 1u;
+    send_bytes(&stream[1], PROTO_REQUEST_LEN);
+    wait_us(5000u);
+    TEST_ASSERT_EQUAL_UINT(0u, accepted);
+
+    /* After a gap of exactly the limit: accepted. */
+    send_bytes(stream, 1u);
+    now_us += IDLE_BEFORE_US;
+    send_bytes(&stream[1], PROTO_REQUEST_LEN);
+    wait_us(QUIET_US);
+    TEST_ASSERT_EQUAL_UINT(1u, accepted);
+    TEST_ASSERT_EQUAL_UINT8(7u, last.addr);
+}
+
+static void test_quiet_before_accepts_the_first_byte_after_boot_or_discard(void)
+{
+    init_parser(IDLE_BEFORE_US);
+    send_request(4u, PROTO_CMD_POLL); /* nothing heard before */
+    wait_us(QUIET_US);
+    TEST_ASSERT_EQUAL_UINT(1u, accepted);
+
+    const uint8_t noise = 0x99u;
+    send_bytes(&noise, 1u);
+    ReqParser_DiscardAll(&parser); /* e.g. after our own reply's echo */
+    now_us += PROTO_BYTE_TIME_US;
+    send_request(4u, PROTO_CMD_POLL);
+    wait_us(QUIET_US);
+    TEST_ASSERT_EQUAL_UINT(2u, accepted);
+}
+
+/* Finds a module reply whose last four bytes form a valid CMD_POLL request.
+ * The reply ends with an encoder report of delta -96: its type byte (4) reads
+ * as "address 4" and its value (0xA0) as CMD_POLL. Because the CRC has no final
+ * XOR, the reply's CRC equals the CRC of that 2-byte "request" exactly when the
+ * CRC of everything before it is 0xFFFF: about 1 reply in 65536. Silence
+ * follows a reply, so the plan's original layers cannot refuse it. */
+static size_t find_reply_with_request_tail(uint8_t frame[PROTO_RESPONSE_MAX_LEN])
+{
+    for (unsigned addr = PROTO_ADDR_MIN; addr <= PROTO_ADDR_MAX; addr++) {
+        for (unsigned pot = 0; pot <= PROTO_VALUE_MAX; pot++) {
+            for (unsigned fader = 0; fader <= PROTO_VALUE_MAX; fader++) {
+                const ProtoReport reports[] = {{0u, PROTO_TYPE_POT, (uint8_t)pot},
+                                               {1u, PROTO_TYPE_FADER, (uint8_t)fader},
+                                               {2u, PROTO_TYPE_ENC, PROTO_CMD_POLL}};
+                size_t len = 0;
+                Frame_EncodeResponse((uint8_t)addr, reports, 3u, frame, PROTO_RESPONSE_MAX_LEN,
+                                     &len);
+                uint8_t tail_addr, tail_cmd;
+                if (Frame_DecodeRequest(&frame[len - PROTO_REQUEST_LEN], &tail_addr, &tail_cmd) ==
+                    FRAME_OK) {
+                    TEST_ASSERT_EQUAL_UINT8(PROTO_TYPE_ENC, tail_addr);
+                    TEST_ASSERT_EQUAL_HEX8(PROTO_CMD_POLL, tail_cmd);
+                    return len;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+static void test_quiet_before_closes_the_reply_tail_hole(void)
+{
+    uint8_t frame[PROTO_RESPONSE_MAX_LEN];
+    const size_t len = find_reply_with_request_tail(frame);
+    TEST_ASSERT_TRUE_MESSAGE(len > 0u, "search space too small");
+
+    /* Original layers: the tail is accepted as a request. */
+    init_parser(0u);
+    now_us += GUARD_US;
+    send_bytes(frame, len);
+    wait_us(GUARD_US);
+    TEST_ASSERT_EQUAL_UINT(1u, accepted);
+
+    /* With quiet-before: refused. */
+    init_parser(IDLE_BEFORE_US);
+    now_us += GUARD_US;
+    send_bytes(frame, len);
+    wait_us(GUARD_US);
+    TEST_ASSERT_EQUAL_UINT(0u, accepted);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -266,5 +387,10 @@ int main(void)
     RUN_TEST(test_responses_are_never_accepted);
     RUN_TEST(test_fuzz_no_false_accepts_in_a_million_reply_bytes);
     RUN_TEST(test_fuzz_real_requests_survive_mixed_traffic);
+    RUN_TEST(test_fuzz_no_false_accepts_with_quiet_before);
+    RUN_TEST(test_fuzz_real_requests_survive_with_quiet_before);
+    RUN_TEST(test_quiet_before_refuses_a_request_straight_after_other_bytes);
+    RUN_TEST(test_quiet_before_accepts_the_first_byte_after_boot_or_discard);
+    RUN_TEST(test_quiet_before_closes_the_reply_tail_hole);
     return UNITY_END();
 }
