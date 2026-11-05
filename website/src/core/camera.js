@@ -95,7 +95,10 @@ export function frameModel(size) {
   );
 
   camera.position.copy(position);
-  camera.near = Math.max(maxDim / 400, 0.0001);
+  // minDistance keeps the camera a few centimetres from the model, so a near
+  // plane of ~3 mm clips nothing and buys 10x the depth precision of maxDim/400;
+  // coarser depth made coplanar switch-housing faces flicker as the model bobs
+  camera.near = Math.max(maxDim / 40, 0.0001);
   camera.far = Math.max(maxDim * 60, 5);
   camera.updateProjectionMatrix();
   if (infoPaneOpen) {
