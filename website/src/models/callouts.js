@@ -232,7 +232,8 @@ export function updateLayerCalloutsPositions() {
   const mobileScale = isMobile ? 0.65 : 1.0;
   const worldPt = new THREE.Vector3();
 
-  calloutDomItems.forEach(({ def, el, path, shelf }) => {
+  calloutDomItems.forEach((item) => {
+    const { def, el, path, shelf } = item;
     const group = record.explodeGroups[def.key];
     if (!group) return;
     const text = labels[def.key] || def.label;
@@ -244,14 +245,17 @@ export function updateLayerCalloutsPositions() {
     const sx = rect.left + (worldPt.x * 0.5 + 0.5) * rect.width;
     const sy = rect.top + (-worldPt.y * 0.5 + 0.5) * rect.height;
 
-    const ex = Math.round(def.elbowX * mobileScale);
-    const ey = Math.round(def.elbowY * mobileScale);
-    const shelfOffsetX = Math.abs(ex);
+    // The leader shape only changes with the mobile breakpoint, so skip the
+    // style and SVG writes on frames where it is unchanged
+    if (item.leaderScale !== mobileScale) {
+      item.leaderScale = mobileScale;
+      const ex = Math.round(def.elbowX * mobileScale);
+      const ey = Math.round(def.elbowY * mobileScale);
+      el.style.setProperty('--shelf-offset-x', `${Math.abs(ex)}px`);
+      el.style.setProperty('--shelf-offset-y', `${ey}px`);
+      path.setAttribute('d', `M 0 0 L ${ex} ${ey}`);
+    }
 
-    el.style.setProperty('--shelf-offset-x', `${shelfOffsetX}px`);
-    el.style.setProperty('--shelf-offset-y', `${ey}px`);
-
-    path.setAttribute('d', `M 0 0 L ${ex} ${ey}`);
     el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
   });
 }

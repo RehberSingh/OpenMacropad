@@ -97,6 +97,11 @@ export function prepareModelRecord(modelId, index, holder, root, data) {
         material.transparent = true;
         material.opacity = 0.36;
         material.depthWrite = false;
+        // Where the clear upper housing sits on the black lower housing the faces
+        // are coplanar; nudge it back so the opaque face wins every frame
+        material.polygonOffset = true;
+        material.polygonOffsetFactor = 1;
+        material.polygonOffsetUnits = 1;
         material.roughness = 0.12;
         material.envMapIntensity = 1.4;
         object.castShadow = false;

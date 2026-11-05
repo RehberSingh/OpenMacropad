@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js';
 import { gsap } from 'gsap';
 import { playDustSound } from '../audio/ui.js';
-import { camera, renderer, scene } from '../core/scene.js';
+import { camera, invalidateShadows, renderer, scene } from '../core/scene.js';
 import { DEG2RAD } from '../core/util.js';
 import { hubAttachedIds, killHubTweens } from './layout.js';
 import { DISSOLVE_FRAGMENT_MAIN, DISSOLVE_FRAGMENT_PARS, DUST_FRAGMENT } from './shaders.js';
@@ -128,6 +128,7 @@ function sampleRecordDust(record) {
 // Sample hub modules ahead of time so the first snap does not stall
 export function prewarmHubDust(records) {
   const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
+  idle(prewarmDustShader);
   records.forEach((record, i) => {
     idle(() => setTimeout(() => sampleRecordDust(record), i * 60));
   });
@@ -175,6 +176,41 @@ void main() {
 }
 `;
 
+function createDustMaterial(wind) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uDuration: { value: SNAP_DISSOLVE_S },
+      uWind: { value: wind },
+      uSize: { value: 0.001 },
+      uPixelScale: {
+        value: renderer.domElement.height / (2 * Math.tan((camera.fov * DEG2RAD) / 2)),
+      },
+      uAsh: { value: SNAP_ASH },
+    },
+    vertexShader: DUST_VERTEX,
+    fragmentShader: DUST_FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+  });
+}
+
+// Kept alive so its compiled program stays cached for every later dust cloud
+let warmDust = null;
+
+// Compile the dust shader ahead of time so the first snap does not stall on it
+function prewarmDustShader() {
+  if (warmDust) return;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
+  geometry.setAttribute('aNormal', new THREE.Float32BufferAttribute([0, 1, 0], 3));
+  geometry.setAttribute('aColor', new THREE.Float32BufferAttribute([0, 0, 0], 3));
+  geometry.setAttribute('aRelease', new THREE.Float32BufferAttribute([0], 1));
+  geometry.setAttribute('aSeed', new THREE.Float32BufferAttribute([0, 0, 0, 0], 4));
+  warmDust = new THREE.Points(geometry, createDustMaterial(new THREE.Vector3()));
+  renderer.compile(warmDust, camera, scene);
+}
+
 function createDustCloud(record, origin, sweep, span, wind) {
   const samples = sampleRecordDust(record);
   const { count } = samples;
@@ -211,24 +247,7 @@ function createDustCloud(record, origin, sweep, span, wind) {
   geometry.setAttribute('aRelease', new THREE.BufferAttribute(release, 1));
   geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4));
 
-  const material = new THREE.ShaderMaterial({
-    uniforms: {
-      uTime: { value: 0 },
-      uDuration: { value: SNAP_DISSOLVE_S },
-      uWind: { value: wind },
-      uSize: { value: 0.001 },
-      uPixelScale: {
-        value: renderer.domElement.height / (2 * Math.tan((camera.fov * DEG2RAD) / 2)),
-      },
-      uAsh: { value: SNAP_ASH },
-    },
-    vertexShader: DUST_VERTEX,
-    fragmentShader: DUST_FRAGMENT,
-    transparent: true,
-    depthWrite: false,
-  });
-
-  const points = new THREE.Points(geometry, material);
+  const points = new THREE.Points(geometry, createDustMaterial(wind));
   points.frustumCulled = false;
   points.renderOrder = 5;
   points.raycast = () => {};
@@ -243,6 +262,7 @@ function setRecordShadowDissolve(record, enabled) {
     if (enabled) object.customDepthMaterial = depthMaterial;
     else if (object.customDepthMaterial === depthMaterial) delete object.customDepthMaterial;
   });
+  invalidateShadows();
 }
 
 export function cancelHubSnap(record) {
