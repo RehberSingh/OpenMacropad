@@ -191,6 +191,19 @@
         "kind": "test",
         "isDefault": true
       }
+    },
+    {
+      "label": "tools: open flasher",
+      "type": "process",
+      "command": "uv",
+      "args": [
+        "run",
+        "${workspaceFolder}/firmware/tools/flasher/macropad_flasher.py"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
     }
   ],
   "inputs": [
