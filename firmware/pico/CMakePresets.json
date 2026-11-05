@@ -1,0 +1,51 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "hub-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "PICO_BOARD": "pico",
+        "FETCHCONTENT_FULLY_DISCONNECTED": "ON",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "hub-debug",
+      "displayName": "Hub (Debug)",
+      "inherits": "hub-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "hub-release",
+      "displayName": "Hub (Release)",
+      "inherits": "hub-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "hub-debug", "configurePreset": "hub-debug" },
+    { "name": "hub-release", "configurePreset": "hub-release" },
+    { "name": "hub-debug-flash", "configurePreset": "hub-debug", "targets": ["flash"] },
+    { "name": "hub-release-flash", "configurePreset": "hub-release", "targets": ["flash"] }
+  ],
+  "workflowPresets": [
+    {
+      "name": "hub",
+      "steps": [
+        { "type": "configure", "name": "hub-release" },
+        { "type": "build", "name": "hub-release" }
+      ]
+    },
+    {
+      "name": "hub-debug",
+      "steps": [
+        { "type": "configure", "name": "hub-debug" },
+        { "type": "build", "name": "hub-debug" }
+      ]
+    }
+  ]
+}

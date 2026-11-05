@@ -1,0 +1,32 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "STM32: debug (OpenOCD + ST-Link)",
+      "type": "cortex-debug",
+      "request": "launch",
+      "servertype": "openocd",
+      "cwd": "${workspaceFolder}/firmware/stm32",
+      "executable": "${command:cmake.launchTargetPath}",
+      "configFiles": [
+        "interface/stlink.cfg",
+        "target/stm32g0x.cfg"
+      ],
+      "runToEntryPoint": "main",
+      "showDevDebugOutput": "none"
+    },
+    {
+      "name": "STM32: attach (read diag counters, no reset)",
+      "type": "cortex-debug",
+      "request": "attach",
+      "servertype": "openocd",
+      "cwd": "${workspaceFolder}/firmware/stm32",
+      "executable": "${command:cmake.launchTargetPath}",
+      "configFiles": [
+        "interface/stlink.cfg",
+        "target/stm32g0x.cfg"
+      ],
+      "showDevDebugOutput": "none"
+    }
+  ]
+}

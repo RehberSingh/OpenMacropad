@@ -1,0 +1,221 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "stm32: configure",
+      "type": "process",
+      "command": "cmake",
+      "args": [
+        "--preset",
+        "${input:stm32Preset}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/stm32"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ]
+    },
+    {
+      "label": "stm32: build Debug",
+      "type": "process",
+      "command": "cmake",
+      "args": [
+        "--build",
+        "--preset",
+        "${input:stm32Preset}-debug"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/stm32"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "stm32: build Release",
+      "type": "process",
+      "command": "cmake",
+      "args": [
+        "--build",
+        "--preset",
+        "${input:stm32Preset}-release"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/stm32"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ],
+      "group": "build"
+    },
+    {
+      "label": "stm32: build all presets (Debug + Release)",
+      "type": "process",
+      "command": "cmake",
+      "args": [
+        "--workflow",
+        "--preset",
+        "all-presets"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/stm32"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ],
+      "group": "build"
+    },
+    {
+      "label": "stm32: flash Debug",
+      "type": "process",
+      "command": "cmake",
+      "args": [
+        "--build",
+        "--preset",
+        "${input:stm32Preset}-debug",
+        "--target",
+        "flash"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/stm32"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ]
+    },
+    {
+      "label": "stm32: flash Release",
+      "type": "process",
+      "command": "cmake",
+      "args": [
+        "--build",
+        "--preset",
+        "${input:stm32Preset}-release",
+        "--target",
+        "flash"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/stm32"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ]
+    },
+    {
+      "label": "stm32: read option bytes",
+      "type": "process",
+      "command": "cmake",
+      "args": [
+        "--build",
+        "--preset",
+        "${input:stm32Preset}-debug",
+        "--target",
+        "read-option-bytes"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/stm32"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "hub: configure",
+      "type": "process",
+      "command": "cmake",
+      "args": [
+        "--preset",
+        "${input:hubPreset}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/pico"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ]
+    },
+    {
+      "label": "hub: build",
+      "type": "process",
+      "command": "cmake",
+      "args": [
+        "--build",
+        "--preset",
+        "${input:hubPreset}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/pico"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ],
+      "group": "build"
+    },
+    {
+      "label": "hub: flash (picotool)",
+      "type": "process",
+      "command": "cmake",
+      "args": [
+        "--build",
+        "--preset",
+        "${input:hubPreset}",
+        "--target",
+        "flash"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/pico"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ]
+    },
+    {
+      "label": "tests: configure, build and run",
+      "type": "process",
+      "command": "cmake",
+      "args": [
+        "--workflow",
+        "--preset",
+        "host"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/tests"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ],
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "stm32Preset",
+      "type": "pickString",
+      "description": "Module preset",
+      "options": [
+        "keys16",
+        "keys12_enc4",
+        "keys12_pot4",
+        "keys8_fader1_enc4",
+        "enc4_fader3"
+      ],
+      "default": "keys16"
+    },
+    {
+      "id": "hubPreset",
+      "type": "pickString",
+      "description": "Hub preset",
+      "options": [
+        "hub-debug",
+        "hub-release"
+      ],
+      "default": "hub-debug"
+    }
+  ]
+}

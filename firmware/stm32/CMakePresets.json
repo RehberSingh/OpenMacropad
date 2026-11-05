@@ -1,0 +1,152 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja Multi-Config",
+      "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Debug;Release",
+        "CMAKE_DEFAULT_BUILD_TYPE": "Debug",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "keys16",
+      "displayName": "Preset 1: KEYS16",
+      "inherits": "base",
+      "cacheVariables": {
+        "MODULE_PRESET": "1"
+      }
+    },
+    {
+      "name": "keys12_enc4",
+      "displayName": "Preset 2: KEYS12_ENC4",
+      "inherits": "base",
+      "cacheVariables": {
+        "MODULE_PRESET": "2"
+      }
+    },
+    {
+      "name": "keys12_pot4",
+      "displayName": "Preset 3: KEYS12_POT4",
+      "inherits": "base",
+      "cacheVariables": {
+        "MODULE_PRESET": "3"
+      }
+    },
+    {
+      "name": "keys8_fader1_enc4",
+      "displayName": "Preset 4: KEYS8_FADER1_ENC4",
+      "inherits": "base",
+      "cacheVariables": {
+        "MODULE_PRESET": "4"
+      }
+    },
+    {
+      "name": "enc4_fader3",
+      "displayName": "Preset 5: ENC4_FADER3",
+      "inherits": "base",
+      "cacheVariables": {
+        "MODULE_PRESET": "5"
+      }
+    },
+    {
+      "name": "all-presets",
+      "displayName": "All five presets",
+      "inherits": "base",
+      "cacheVariables": {
+        "MODULE_PRESET": "all"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "keys16-debug",
+      "configurePreset": "keys16",
+      "configuration": "Debug"
+    },
+    {
+      "name": "keys16-release",
+      "configurePreset": "keys16",
+      "configuration": "Release"
+    },
+    {
+      "name": "keys12_enc4-debug",
+      "configurePreset": "keys12_enc4",
+      "configuration": "Debug"
+    },
+    {
+      "name": "keys12_enc4-release",
+      "configurePreset": "keys12_enc4",
+      "configuration": "Release"
+    },
+    {
+      "name": "keys12_pot4-debug",
+      "configurePreset": "keys12_pot4",
+      "configuration": "Debug"
+    },
+    {
+      "name": "keys12_pot4-release",
+      "configurePreset": "keys12_pot4",
+      "configuration": "Release"
+    },
+    {
+      "name": "keys8_fader1_enc4-debug",
+      "configurePreset": "keys8_fader1_enc4",
+      "configuration": "Debug"
+    },
+    {
+      "name": "keys8_fader1_enc4-release",
+      "configurePreset": "keys8_fader1_enc4",
+      "configuration": "Release"
+    },
+    {
+      "name": "enc4_fader3-debug",
+      "configurePreset": "enc4_fader3",
+      "configuration": "Debug"
+    },
+    {
+      "name": "enc4_fader3-release",
+      "configurePreset": "enc4_fader3",
+      "configuration": "Release"
+    },
+    {
+      "name": "all-presets-debug",
+      "configurePreset": "all-presets",
+      "configuration": "Debug"
+    },
+    {
+      "name": "all-presets-release",
+      "configurePreset": "all-presets",
+      "configuration": "Release"
+    }
+  ],
+  "workflowPresets": [
+    {
+      "name": "all-presets",
+      "displayName": "Build all five presets (Debug + Release)",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "all-presets"
+        },
+        {
+          "type": "build",
+          "name": "all-presets-debug"
+        },
+        {
+          "type": "build",
+          "name": "all-presets-release"
+        }
+      ]
+    }
+  ]
+}
