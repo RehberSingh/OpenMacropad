@@ -25,6 +25,7 @@ add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../shared" shared)
 # ---- Hub firmware ----
 set(HUB_SOURCES
     app/main.c
+    core/bus_monitor.c
     core/midi_xlate.c
     core/poll_sched.c
     drivers/bus_uart.c
@@ -53,6 +54,8 @@ target_link_libraries(hub PRIVATE
     macropad_protocol
     pico_stdlib
     pico_unique_id
+    hardware_irq
+    hardware_sync
     hardware_uart
     tinyusb_device
 )

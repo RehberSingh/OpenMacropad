@@ -1,10 +1,52 @@
 #include "bus_uart.h"
 
 #include "hardware/gpio.h"
+#include "hardware/irq.h"
+#include "hardware/sync.h"
 #include "hardware/uart.h"
+#include "pico/time.h"
 
 #include "hub_config.h"
 #include "hub_pins.h"
+#include "rx_ring.h"
+
+#define BUS_UART UART_INSTANCE(HUB_BUS_UART_INDEX)
+
+static volatile uint8_t ring_bytes[HUB_BUS_RX_RING_SIZE];
+static volatile uint32_t ring_times[HUB_BUS_RX_RING_SIZE];
+static RxRing ring;
+
+static volatile bool tx_active;
+static volatile uint32_t overruns;
+static volatile uint32_t framing_errors;
+static volatile uint32_t breaks;
+
+static void on_bus_uart_irq(void)
+{
+    uart_hw_t *hw = uart_get_hw(BUS_UART);
+    while (uart_is_readable(BUS_UART)) {
+        /* Raw data-register read: the SDK's uart_getc() drops the per-byte
+         * error bits (overrun, break, framing), and there is no SDK accessor
+         * for them. Reading DR returns the byte and its flags together. */
+        const uint32_t dr = hw->dr;
+        const uint32_t now_us = time_us_32();
+        if (tx_active) {
+            continue; /* our own echo: garbage by design (ADR 0005 §4) */
+        }
+        if (dr & UART_UARTDR_OE_BITS) {
+            overruns++;
+        }
+        if (dr & UART_UARTDR_BE_BITS) {
+            breaks++; /* RX held LOW for a whole frame: a node is jamming the bus */
+            continue;
+        }
+        if (dr & (UART_UARTDR_FE_BITS | UART_UARTDR_PE_BITS)) {
+            framing_errors++;
+            continue; /* not a valid byte; the frame will fail its CRC or time out */
+        }
+        RxRing_Push(&ring, (uint8_t)(dr & 0xFFu), now_us);
+    }
+}
 
 void BusUart_InitIdle(void)
 {
@@ -14,10 +56,48 @@ void BusUart_InitIdle(void)
     gpio_put(HUB_PIN_BUS_TX, true);
     gpio_set_dir(HUB_PIN_BUS_TX, GPIO_OUT);
 
-    uart_init(UART_INSTANCE(HUB_BUS_UART_INDEX), HUB_BUS_BAUD);
+    uart_init(BUS_UART, HUB_BUS_BAUD);
     gpio_set_function(HUB_PIN_BUS_TX, GPIO_FUNC_UART);
 
     /* The breakout's RO output floats while any node transmits a 0. */
     gpio_pull_up(HUB_PIN_BUS_RX);
     gpio_set_function(HUB_PIN_BUS_RX, GPIO_FUNC_UART);
+}
+
+void BusUart_Start(void)
+{
+    (void)RxRing_Init(&ring, ring_bytes, ring_times, HUB_BUS_RX_RING_SIZE);
+    const unsigned irq = UART_IRQ_NUM(BUS_UART);
+    irq_set_exclusive_handler(irq, on_bus_uart_irq);
+    irq_set_enabled(irq, true);
+    uart_set_irqs_enabled(BUS_UART, true, false);
+}
+
+bool BusUart_Pop(uint8_t *byte, uint32_t *time_us)
+{
+    return RxRing_Pop(&ring, byte, time_us);
+}
+
+void BusUart_Send(const uint8_t *data, size_t len)
+{
+    tx_active = true;
+    uart_write_blocking(BUS_UART, data, len);
+    uart_tx_wait_blocking(BUS_UART); /* until the last stop bit has left */
+
+    /* Flush the echo still in the hardware FIFO, then anything already queued. */
+    const uint32_t saved = save_and_disable_interrupts();
+    while (uart_is_readable(BUS_UART)) {
+        (void)uart_get_hw(BUS_UART)->dr;
+    }
+    tx_active = false;
+    restore_interrupts(saved);
+    RxRing_Clear(&ring);
+}
+
+void BusUart_GetCounters(BusUartCounters *counters)
+{
+    counters->overruns = overruns;
+    counters->framing_errors = framing_errors;
+    counters->breaks = breaks;
+    counters->ring_overflows = ring.overflows;
 }
