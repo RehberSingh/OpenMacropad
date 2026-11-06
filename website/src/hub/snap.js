@@ -15,6 +15,9 @@ import { stowHubRecord } from './stage.js';
 
 export const SNAP_DISSOLVE_S = 1.4;
 const SNAP_DUST_LIFE_S = 1.7;
+const SNAP_REFORM_SPEED = 1.6;
+// How long a reversed snap takes to blow the dust back in and re-form
+export const SNAP_REFORM_S = (SNAP_DISSOLVE_S + SNAP_DUST_LIFE_S) / SNAP_REFORM_SPEED;
 const SNAP_DUST_COUNT = 9000;
 const SNAP_ASH = new THREE.Color(0.16, 0.15, 0.14);
 
@@ -322,11 +325,10 @@ export function snapHubModule(record, outward, { reverse = false } = {}) {
   record.snap = { timeline, points };
 
   if (reverse) {
-    const speed = 1.6;
-    timeline.progress(1, true).timeScale(speed).reverse();
+    timeline.progress(1, true).timeScale(SNAP_REFORM_SPEED).reverse();
     timeline.paused(false);
     playDustSound(SNAP_DISSOLVE_S, outward.x * 0.35);
-    return total / speed;
+    return SNAP_REFORM_S;
   }
   playDustSound(SNAP_DISSOLVE_S, outward.x * 0.35);
   return SNAP_DISSOLVE_S;

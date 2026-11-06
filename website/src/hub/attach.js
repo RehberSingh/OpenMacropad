@@ -17,8 +17,9 @@ import {
   hubRestPose,
   hubRowNeighbours,
   killHubTweens,
+  unsnapHubModule,
 } from './layout.js';
-import { cancelHubSnap, snapHubModule } from './snap.js';
+import { SNAP_REFORM_S, cancelHubSnap, snapHubModule } from './snap.js';
 import {
   hubTable,
   hubTableScale,
@@ -86,11 +87,18 @@ export function setHubModuleAttached(id, attached) {
     },
   });
 
-  // An unplugged module crumbles to dust before the rest close the gap; a
-  // plugged one waits for its gap to open
-  const shiftAt = attached
-    ? 0
-    : snapHubModule(record, hubPlugDirection(id, previousLayout));
+  // An unplugged module crumbles to dust (or pulls away, with the snap turned
+  // off) before the rest close the gap; a plugged one waits for its gap to open
+  let shiftAt = 0;
+  if (!attached) {
+    const outward = hubPlugDirection(id, previousLayout);
+    if (state.thanosSnapDisconnect) {
+      shiftAt = snapHubModule(record, outward);
+    } else {
+      playUiClickSound('toggle', false);
+      shiftAt = unsnapHubModule(record, outward);
+    }
+  }
   const shiftDuration = 0.55;
   // Unplugging from mid-row leaves a gap whose two sides pull together and
   // snap on magnetically; otherwise the row just recentres
@@ -136,31 +144,45 @@ export function setHubModuleAttached(id, attached) {
     holder.rotation.set(0, 0, 0);
     root.rotation.set(rest.angle, 0, 0);
     root.position.copy(rest.position);
-    holder.visible = true;
-    holder.position.copy(slot.position).addScaledVector(dir, HUB_SLIDE_M);
-    holder.scale.setScalar(0.001);
     placeHubShadow(record, slot);
     record.hubShadowFade.value = 0;
 
     // Hold off until its slot has opened, or it cuts through the neighbours that
     // are still sliding aside (a mid-row module overlaps them front to back)
     const at = records.length > 1 ? shiftAt + shiftDuration - 0.05 : 0.15;
-    const contact = at + HUB_JOIN_DURATION;
-    state.hubTimeline.to(holder.scale, { x: 1, y: 1, z: 1, duration: 0.2, ease: 'power2.out' }, at);
-    state.hubTimeline.to(record.hubShadowFade, { value: 1, duration: 0.25 }, at + 0.05);
-    state.hubTimeline.to(holder.position, { x, z, duration: HUB_JOIN_DURATION, ease: 'power3.in' }, at);
-    state.hubTimeline.to(holder.position, {
-      x: x + dir.x * 0.0012,
-      z: z + dir.z * 0.0012,
-      duration: 0.05,
-      ease: 'power1.out',
-    }, contact);
-    state.hubTimeline.to(holder.position, { x, z, duration: 0.12, ease: 'power2.in' }, contact + 0.05);
-    state.hubTimeline.call(() => {
-      playUiClickSound('toggle', true);
-      triggerHaptic(6);
-    }, null, contact - 0.02);
-    hubLabelEls.get(id)?.style.setProperty('--delay', `${Math.round(contact * 1000)}ms`);
+    if (state.thanosSnapConnect) {
+      // Its dust blows back in from outside and it re-forms in its slot
+      holder.visible = false;
+      holder.position.copy(slot.position);
+      holder.scale.set(1, 1, 1);
+      state.hubTimeline.call(() => {
+        holder.visible = true;
+        snapHubModule(record, dir, { reverse: true });
+        gsap.to(record.hubShadowFade, { value: 1, duration: SNAP_REFORM_S * 0.6, delay: SNAP_REFORM_S * 0.4 });
+      }, null, at);
+      hubLabelEls.get(id)?.style.setProperty('--delay', `${Math.round((at + SNAP_REFORM_S) * 1000)}ms`);
+    } else {
+      // It slides in along the table and snaps on magnetically
+      holder.visible = true;
+      holder.position.copy(slot.position).addScaledVector(dir, HUB_SLIDE_M);
+      holder.scale.setScalar(0.001);
+      const contact = at + HUB_JOIN_DURATION;
+      state.hubTimeline.to(holder.scale, { x: 1, y: 1, z: 1, duration: 0.2, ease: 'power2.out' }, at);
+      state.hubTimeline.to(record.hubShadowFade, { value: 1, duration: 0.25 }, at + 0.05);
+      state.hubTimeline.to(holder.position, { x, z, duration: HUB_JOIN_DURATION, ease: 'power3.in' }, at);
+      state.hubTimeline.to(holder.position, {
+        x: x + dir.x * 0.0012,
+        z: z + dir.z * 0.0012,
+        duration: 0.05,
+        ease: 'power1.out',
+      }, contact);
+      state.hubTimeline.to(holder.position, { x, z, duration: 0.12, ease: 'power2.in' }, contact + 0.05);
+      state.hubTimeline.call(() => {
+        playUiClickSound('toggle', true);
+        triggerHaptic(6);
+      }, null, contact - 0.02);
+      hubLabelEls.get(id)?.style.setProperty('--delay', `${Math.round(contact * 1000)}ms`);
+    }
   }
 
   const table = hubTableScale(state.hubLayout);

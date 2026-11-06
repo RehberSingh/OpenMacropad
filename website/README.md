@@ -19,7 +19,8 @@ A static website showcasing the OpenMacropad assemblies as interactive 3D models
   - Explode View: Vertical scrubber breaking apart the faceplate, switches, PCB, and base chassis
 - **Raspberry Pi Hub Overview**:
   - Simulated connect/disconnect button (or `P`) that lays every connected module out side by side in 3D, still fully interactive
-  - USB tray to plug in or unplug individual modules while connected (stand-in for the Pi's USB CDC attach/detach reports); unplugged modules crumble to dust (Thanos snap) before the assembly re-joins around the gap
+  - USB tray to plug in or unplug individual modules while connected (stand-in for the Pi's USB CDC attach/detach reports); unplugged modules crumble to dust (Thanos snap) before the assembly re-joins around the gap, and re-form from dust when plugged back in
+- **Settings** (gear button): an Animation tab to turn the Thanos snap off separately for connecting and disconnecting, so modules slide in and snap on, or pull away, instead
   - Only modules the Pi reports join the assembly: if the module on screen isn't one of them it crumbles away and an attached module takes its place; with none attached the hub still shows as connected, with an empty bay waiting for a module
 - **Real-Time Filament Color Customizer**:
   - Customize case and faceplate with Bambu Lab PLA Matte finishes

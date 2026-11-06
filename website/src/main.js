@@ -30,6 +30,7 @@ import { setupInfoPane } from './ui/info-pane.js';
 import { setupKeyboard } from './ui/keyboard.js';
 import { setLoading, setupLoading, showError } from './ui/loading.js';
 import { renderInfoTabBtns, renderModelSelector, renderModuleDots } from './ui/nav.js';
+import { setupSettings } from './ui/settings.js';
 import { setupWiring } from './ui/wiring.js';
 
 let hoverFactor = 1;
@@ -87,6 +88,7 @@ setupDebug();
 setupWiring();
 setupExplode();
 setupKeyboard();
+setupSettings();
 
 renderer.setAnimationLoop(animate);
 
