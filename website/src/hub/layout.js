@@ -145,6 +145,27 @@ export function killHubTweens(record) {
   gsap.killTweensOf(record.root.rotation);
 }
 
+// Unsnap (the disconnect Thanos snap turned off in settings): the module pulls off its
+// magnets outward and shrinks away on the hub timeline. Returns how long until
+// it is gone.
+export function unsnapHubModule(record, outward) {
+  const { holder } = record;
+  const { x, z } = holder.position;
+  killHubTweens(record);
+  state.hubTimeline.to(holder.position, {
+    x: x + outward.x * HUB_SLIDE_M,
+    z: z + outward.z * HUB_SLIDE_M,
+    duration: 0.4,
+    ease: 'power2.out',
+  }, 0);
+  state.hubTimeline.to(holder.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.2, ease: 'power2.in' }, 0.2);
+  if (record.hubShadowFade) {
+    gsap.killTweensOf(record.hubShadowFade);
+    state.hubTimeline.to(record.hubShadowFade, { value: 0, duration: 0.25 }, 0.15);
+  }
+  return 0.4;
+}
+
 // Direction a module slides along the table to reach its slot, pointing away
 // from the module it snaps onto
 export function hubJoinDirection(slot, anchorSlot) {

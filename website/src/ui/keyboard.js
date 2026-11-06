@@ -13,10 +13,20 @@ import { applyRecordExplodeProgress, setRecordExploded } from '../models/explode
 import { state } from '../state.js';
 import { highlightsEnabled, setHighlightsEnabled } from './hover.js';
 import { infoPaneOpen, setInfoPaneOpen } from './info-pane.js';
+import { setSettingsOpen, settingsOpen } from './settings.js';
 
 // Runs once from main.js, in the original load order
 export function setupKeyboard() {
   window.addEventListener('keydown', (event) => {
+    // The settings dialog keeps the keyboard to itself until it is closed
+    if (settingsOpen) {
+      if (event.key === 'Escape') {
+        triggerHaptic(5);
+        playUiClickSound('drawer', false);
+        setSettingsOpen(false);
+      }
+      return;
+    }
     if (event.key === 'ArrowRight') {
       stepModel(1);
     } else if (event.key === 'ArrowLeft') {

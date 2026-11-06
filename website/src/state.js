@@ -23,4 +23,8 @@ export const state = {
   hubLayout: null,
   // hub/layout.js
   hubTimeline: null,
+  // ui/settings.js: modules re-form from dust instead of sliding in
+  thanosSnapConnect: true,
+  // ui/settings.js: modules crumble to dust instead of pulling away
+  thanosSnapDisconnect: true,
 };

@@ -28,8 +28,9 @@ import {
   hubRecords,
   hubRestPose,
   killHubTweens,
+  unsnapHubModule,
 } from './layout.js';
-import { SNAP_DISSOLVE_S, cancelHubSnap, prewarmHubDust, snapHubModule } from './snap.js';
+import { SNAP_REFORM_S, cancelHubSnap, prewarmHubDust, snapHubModule } from './snap.js';
 import {
   hubTable,
   layHubTable,
@@ -94,16 +95,20 @@ function enterHubView(current) {
   });
   state.hubTimeline.to(hubTable.material, { opacity: isDarkMode ? 0.62 : 0.55, duration: 0.6 }, 0);
 
-  if (departing) snapHubModule(departing, new THREE.Vector3(1, 0, 0));
+  let goneAt = 0;
+  if (departing) {
+    const outward = new THREE.Vector3(1, 0, 0);
+    goneAt = state.thanosSnapDisconnect ? snapHubModule(departing, outward) : unsnapHubModule(departing, outward);
+  }
   if (!anchor) {
     // Pi detected but nothing plugged in: show the empty bay waiting for one
-    state.hubTimeline.call(() => setHubEmptyShown(true), null, SNAP_DISSOLVE_S * 0.8);
+    state.hubTimeline.call(() => setHubEmptyShown(true), null, goneAt * 0.8);
     return;
   }
 
   const anchorSlot = state.hubLayout.slots.get(anchor.id);
-  // A module dropping in waits for the departing one to crumble out of its way
-  const settleDuration = departing ? SNAP_DISSOLVE_S + 0.4 : 0.8;
+  // A module dropping in waits for the departing one to get out of its way
+  const settleDuration = departing ? goneAt + 0.4 : 0.8;
   records.forEach((record) => {
     killHubTweens(record);
     record.holder.rotation.set(0, 0, 0);
@@ -189,7 +194,8 @@ function exitHubView(current) {
   playUiClickSound('drawer', false);
 
   // The focused module is off the Pi when the hub is empty; it re-forms from
-  // dust instead of lifting off the table
+  // dust (or slides back in, with the connect snap turned off) instead of
+  // lifting off the table
   const restoring = !hubAttachedIds.has(current.id);
   const anchorSlot = state.hubLayout.slots.get(current.id) || { position: new THREE.Vector3() };
   setHubEmptyShown(false);
@@ -246,13 +252,20 @@ function exitHubView(current) {
 
   // Then lift the focused module off the table and back into its floating pose
   const liftAt = leavers.length ? (leavers.length - 1) * 0.1 + 0.3 : 0;
-  const liftDuration = restoring ? (SNAP_DISSOLVE_S + 1.7) / 1.6 : 0.8;
+  const liftDuration = restoring && state.thanosSnapConnect ? SNAP_REFORM_S : 0.8;
   const base = current.baseRootPosition;
-  if (restoring) {
+  if (restoring && state.thanosSnapConnect) {
     state.hubTimeline.call(() => {
       current.holder.visible = true;
       snapHubModule(current, new THREE.Vector3(1, 0, 0), { reverse: true });
     }, null, liftAt);
+  } else if (restoring) {
+    // Grows back in from where it pulled away to
+    current.holder.visible = true;
+    current.holder.position.set(HUB_SLIDE_M, 0, 0);
+    current.holder.scale.setScalar(0.001);
+    state.hubTimeline.to(current.holder.scale, { x: 1, y: 1, z: 1, duration: 0.25, ease: 'power2.out' }, liftAt);
+    state.hubTimeline.to(current.holder.position, { x: 0, duration: liftDuration, ease: 'power3.out' }, liftAt);
   } else {
     killHubTweens(current);
     state.hubTimeline.to(current.holder.position, { x: 0, y: 0, z: 0, duration: liftDuration, ease: 'power3.inOut' }, liftAt);
