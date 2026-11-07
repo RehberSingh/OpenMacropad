@@ -310,12 +310,13 @@ export function snapRecordToAssembled(record) {
 export function setupExplode() {
   if (explodeScrubberEl) {
     let isDraggingScrubber = false;
+    let dragPointerId = null;
     let dragStartClientY = 0;
     let dragStartProgress = 0;
     let dragIsThumbTarget = false;
 
     const onScrubberPointerMove = (e) => {
-      if (!isDraggingScrubber) return;
+      if (!isDraggingScrubber || e.pointerId !== dragPointerId) return;
       e.preventDefault();
       const record = loadedModels.get(currentModelId);
       if (!record?.explodeGroups) return;
@@ -343,8 +344,11 @@ export function setupExplode() {
     };
 
     const endScrubberDrag = (e) => {
-      if (!isDraggingScrubber) return;
+      if (!isDraggingScrubber || (e?.pointerId !== undefined && e.pointerId !== dragPointerId)) return;
       isDraggingScrubber = false;
+      const pointerId = dragPointerId;
+      dragPointerId = null;
+      if (explodeScrubberEl.hasPointerCapture(pointerId)) explodeScrubberEl.releasePointerCapture(pointerId);
       explodeScrubberEl.classList.remove('dragging');
       document.body.style.userSelect = '';
       document.body.style.webkitUserSelect = '';
@@ -353,6 +357,7 @@ export function setupExplode() {
       window.removeEventListener('pointermove', onScrubberPointerMove);
       window.removeEventListener('pointerup', endScrubberDrag);
       window.removeEventListener('pointercancel', endScrubberDrag);
+      window.removeEventListener('blur', endScrubberDrag);
 
       const record = loadedModels.get(currentModelId);
       if (record) {
@@ -368,7 +373,10 @@ export function setupExplode() {
       const record = loadedModels.get(currentModelId);
       if (!record?.explodeGroups) return;
 
+      if (isDraggingScrubber || (e.pointerType === 'mouse' && e.button !== 0)) return;
       isDraggingScrubber = true;
+      dragPointerId = e.pointerId;
+      explodeScrubberEl.setPointerCapture(e.pointerId);
       explodeScrubberEl.classList.add('dragging');
       document.body.style.userSelect = 'none';
       document.body.style.webkitUserSelect = 'none';
@@ -397,9 +405,11 @@ export function setupExplode() {
       window.addEventListener('pointermove', onScrubberPointerMove, { passive: false });
       window.addEventListener('pointerup', endScrubberDrag, { passive: false });
       window.addEventListener('pointercancel', endScrubberDrag, { passive: false });
+      window.addEventListener('blur', endScrubberDrag);
     };
 
     explodeScrubberEl.addEventListener('pointerdown', startScrubberDrag);
+    explodeScrubberEl.addEventListener('lostpointercapture', endScrubberDrag);
 
     explodeScrubberEl.addEventListener('keydown', (e) => {
       let delta = 0;
