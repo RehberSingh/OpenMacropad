@@ -19,6 +19,7 @@ import { setSettingsOpen, settingsOpen } from './settings.js';
 export function setupKeyboard() {
   window.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!state.singleKeyShortcuts && event.key.length === 1) return;
     const target = event.target;
     if (target?.isContentEditable || target?.closest?.('input, textarea, select, [role="slider"], [role="tablist"], [role="toolbar"]')) return;
     if (event.repeat && event.key !== '[' && event.key !== ']') return;
