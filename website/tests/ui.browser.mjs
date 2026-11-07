@@ -44,6 +44,35 @@ try {
   assert(await page.locator('#tooltip').evaluate((el) => el.hidden));
   await page.mouse.up();
   console.log('PASS tooltip stays within viewport and hides while orbiting');
+  await page.evaluate(async () => (await import('/src/models/carousel.js')).loadModel('Macropad 5 Assembly'));
+  await page.locator('#accessible-controls summary').click();
+  const fader = page.locator('#accessible-control-list input[type="range"]').first();
+  assert.equal(await fader.getAttribute('min'), '0');
+  assert.equal(await fader.getAttribute('max'), '60');
+  await fader.focus();
+  await page.keyboard.press('End');
+  assert.equal(await fader.inputValue(), '60');
+  assert.equal(await fader.locator('xpath=..').locator('output').textContent(), '60 mm');
+  assert(await page.evaluate(async () => {
+    const c = await import('/src/models/carousel.js');
+    const { partStates } = await import('/src/models/interactive-parts.js');
+    return [...c.loadedModels.get(c.currentModelId).interactiveNodes.values()]
+      .some((node) => partStates.get(node).definition.type === 'fader' && partStates.get(node).controlOffset === 0.03);
+  }));
+  await page.getByRole('button', { name: 'Increase Encoder 01 on Macropad 5 Assembly' }).click();
+  assert.equal(await page.locator('#accessible-control-list input[type="number"]').first().inputValue(), '12');
+  console.log('PASS control panel sliders, readouts and encoder steppers operate the model');
+  await page.setViewportSize({ width: 400, height: 500 });
+  const panel = await page.locator('#accessible-controls').boundingBox();
+  assert(panel && panel.x >= 0 && panel.y >= 0 && panel.x + panel.width <= 400 && panel.y + panel.height <= 500);
+  await page.locator('#accessible-controls summary').focus();
+  await page.evaluate(async () => (await import('/src/core/theme.js')).applyStudioTheme(true, false));
+  if (process.env.UI_CAPTURE_DIR) {
+    const { mkdir } = await import('node:fs/promises');
+    await mkdir(process.env.UI_CAPTURE_DIR, { recursive: true });
+    await page.screenshot({ path: `${process.env.UI_CAPTURE_DIR}/model-controls-dark.png` });
+  }
+  console.log('PASS control panel fits a short mobile viewport');
   assert.deepEqual(errors, []);
   await page.close();
 } finally {

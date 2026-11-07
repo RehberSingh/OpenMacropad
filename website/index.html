@@ -227,8 +227,15 @@
     </nav>
 
     <details id="accessible-controls" class="accessible-controls">
-      <summary>Operate model controls</summary>
-      <div id="accessible-control-list"></div>
+      <summary aria-label="Operate model controls">
+        <span class="control-panel-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3v5m0 4v9M12 3v10m0 4v4M19 3v2m0 4v12M2 8h6m1 9h6m1-12h6" /></svg></span>
+        <span class="control-panel-title"><span>Model controls</span><small>Operate keys, knobs &amp; faders</small></span>
+        <svg class="control-panel-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 14 4-4 4 4" /></svg>
+      </summary>
+      <div class="control-panel-body">
+        <p class="control-panel-hint">Click a key or adjust a value to operate the model.</p>
+        <div id="accessible-control-list"></div>
+      </div>
     </details>
 
     <div id="settings" class="settings" aria-hidden="true">
