@@ -85,17 +85,51 @@ try {
   assert.equal(await normal.evaluate(() => window.__macropad), undefined);
   await normal.locator('#settings-toggle').click();
   const motionHelp = normal.locator('#setting-reduce-motion-help');
-  await normal.locator('label[for="setting-reduce-motion"]').hover();
-  await normal.waitForFunction(() => !document.querySelector('#setting-reduce-motion-help').hidden);
+  await normal.emulateMedia({ reducedMotion: 'no-preference' });
+  const motionTrigger = normal.locator('#setting-reduce-motion-help-trigger');
+  await motionTrigger.hover();
+  await normal.waitForFunction(() => {
+    const tip = document.querySelector('#setting-reduce-motion-help');
+    return !tip.hidden && tip.classList.contains('is-visible') && getComputedStyle(tip).opacity === '1';
+  });
+  assert.equal(await normal.locator('.settings-help-trigger').count(), 6);
+  assert.equal(await normal.locator('.settings-row-description').count(), 0);
+  await normal.evaluate(() => {
+    window.__helpFlicker = false;
+    window.__helpObserver = new MutationObserver(() => {
+      const tip = document.querySelector('#setting-reduce-motion-help');
+      if (tip.hidden || !tip.classList.contains('is-visible')) window.__helpFlicker = true;
+    });
+    window.__helpObserver.observe(document.querySelector('#setting-reduce-motion-help'), { attributes: true, attributeFilter: ['hidden', 'class'] });
+  });
+  await motionHelp.hover();
+  await normal.waitForTimeout(220);
+  await motionTrigger.hover();
+  await normal.waitForTimeout(220);
+  assert.equal(await normal.evaluate(() => { window.__helpObserver.disconnect(); return window.__helpFlicker; }), false);
+  if (process.env.UI_CAPTURE_DIR) await normal.screenshot({ path: `${process.env.UI_CAPTURE_DIR}/settings-info.png` });
+  const unchanged = await normal.locator('#setting-reduce-motion').isChecked();
+  await motionTrigger.click();
+  assert.equal(await normal.locator('#setting-reduce-motion').isChecked(), unchanged);
   assert.match(await motionHelp.textContent(), /Pause floating/);
   assert.equal(await normal.locator('#setting-debug-mode').isChecked(), false);
   await normal.locator('#settings-tab-animation').focus();
   await normal.keyboard.press('Tab');
   await normal.mouse.move(10, 10);
-  await normal.waitForTimeout(160);
+  await normal.waitForTimeout(220);
   assert(await motionHelp.isVisible());
   await normal.keyboard.press('Escape');
   assert(await motionHelp.evaluate((el) => el.hidden));
+  assert.equal(await normal.locator('#settings').getAttribute('aria-hidden'), 'false');
+  await normal.mouse.move(10, 10);
+  await motionTrigger.hover();
+  await normal.waitForTimeout(60);
+  await normal.mouse.move(10, 10);
+  await normal.waitForTimeout(250);
+  assert(await motionHelp.evaluate((el) => el.hidden));
+  console.log('PASS info icons do not toggle settings or flicker across tooltip hover, and quick passes stay closed');
+  await normal.keyboard.press('Escape');
+  await normal.emulateMedia({ reducedMotion: 'reduce' });
   await normal.locator('#settings-toggle').click();
   assert.equal(await normal.locator('#highlight-toggle').count(), 0);
   assert.equal(await normal.locator('#setting-highlights').isChecked(), true);
@@ -172,8 +206,8 @@ try {
   await normal.setViewportSize({ width: 400, height: 500 });
   await normal.locator('#settings-toggle').click();
   await normal.locator('#settings-tab-developer').click();
-  await normal.locator('#setting-debug-mode').focus();
-  await normal.waitForFunction(() => !document.querySelector('#setting-debug-mode-help').hidden);
+  await normal.locator('#setting-debug-mode-help-trigger').focus();
+  await normal.waitForFunction(() => document.querySelector('#setting-debug-mode-help').classList.contains('is-visible'));
   const helpBounds = await normal.locator('#setting-debug-mode-help').boundingBox();
   assert(helpBounds && helpBounds.x >= 16 && helpBounds.y >= 16 && helpBounds.x + helpBounds.width <= 384 && helpBounds.y + helpBounds.height <= 484);
   assert(await normal.locator('.settings-switch').evaluateAll((inputs) => inputs.every((input) => {
@@ -182,6 +216,7 @@ try {
   })));
   await normal.keyboard.press('Escape');
   assert.equal(await normal.locator('.settings-help-tooltip:not([hidden])').count(), 0);
+  await normal.keyboard.press('Escape');
   console.log('PASS concise Settings help works on hover/focus without Debug mode and fits mobile screens');
   await normal.close();
   assert.deepEqual(errors, []);

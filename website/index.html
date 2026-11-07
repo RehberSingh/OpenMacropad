@@ -253,43 +253,43 @@
         <div class="settings-content">
           <section class="settings-panel active" id="settings-panel-animation" role="tabpanel" data-section="animation" aria-labelledby="settings-tab-animation">
             <h3 class="settings-panel-title">Animation</h3>
-            <label class="settings-row" for="setting-reduce-motion">
-              <span class="settings-row-title">Reduce motion and pause floating</span>
+            <div class="settings-row">
+              <label class="settings-row-title" for="setting-reduce-motion">Reduce motion and pause floating</label>
               <input id="setting-reduce-motion" class="settings-switch" type="checkbox" role="switch" data-setting="reduceMotion" data-help="Pause floating and shorten animations. System Reduce Motion also applies." />
-            </label>
+            </div>
 
-            <label class="settings-row" for="setting-highlights">
-              <span><span class="settings-row-title">Component glow</span><span class="settings-row-description" id="highlights-description">Highlight keys, knobs and faders when hovering or pressing them.</span></span>
-              <input id="setting-highlights" class="settings-switch" type="checkbox" role="switch" data-setting="highlightsEnabled" data-help="Glow on hover and press. Shortcut: H." aria-describedby="highlights-description" />
-            </label>
+            <div class="settings-row">
+              <label class="settings-row-title" for="setting-highlights">Component glow</label>
+              <input id="setting-highlights" class="settings-switch" type="checkbox" role="switch" data-setting="highlightsEnabled" data-help="Glow on hover and press. Shortcut: H." />
+            </div>
 
-            <label class="settings-row" for="setting-shortcuts">
-              <span class="settings-row-title">Single-key viewer shortcuts</span>
+            <div class="settings-row">
+              <label class="settings-row-title" for="setting-shortcuts">Single-key viewer shortcuts</label>
               <input id="setting-shortcuts" class="settings-switch" type="checkbox" role="switch" data-setting="singleKeyShortcuts" data-help="Enable shortcuts such as R (reset), E (explode) and P (hub)." checked />
-            </label>
+            </div>
             <div class="settings-group">
               <div class="settings-group-header">
                 <h4 class="settings-group-title">Thanos snap</h4>
               </div>
 
-              <label class="settings-row" for="setting-thanos-connect">
-                <span class="settings-row-title">Connect</span>
+              <div class="settings-row">
+                <label class="settings-row-title" for="setting-thanos-connect">Connect</label>
                 <input id="setting-thanos-connect" class="settings-switch" type="checkbox" role="switch" data-setting="thanosSnapConnect" data-help="Re-form modules from dust when attaching. Off: slide them into place." checked />
-              </label>
+              </div>
 
-              <label class="settings-row" for="setting-thanos-disconnect">
-                <span class="settings-row-title">Disconnect</span>
+              <div class="settings-row">
+                <label class="settings-row-title" for="setting-thanos-disconnect">Disconnect</label>
                 <input id="setting-thanos-disconnect" class="settings-switch" type="checkbox" role="switch" data-setting="thanosSnapDisconnect" data-help="Dissolve detached modules into dust. Off: slide them away." checked />
-              </label>
+              </div>
             </div>
           </section>
           <section class="settings-panel" id="settings-panel-developer" role="tabpanel" data-section="developer" aria-labelledby="settings-tab-developer">
             <h3 class="settings-panel-title">Developer</h3>
             <div class="settings-group">
-              <label class="settings-row" for="setting-debug-mode">
-                <span><span class="settings-row-title">Debug mode</span><span class="settings-row-description" id="debug-mode-description">Show model tooltips, the control panel, scene guides and performance diagnostics.</span></span>
-                <input id="setting-debug-mode" class="settings-switch" type="checkbox" role="switch" data-setting="debugMode" data-help="Show model tooltips, manual controls, scene guides and performance diagnostics." aria-describedby="debug-mode-description" />
-              </label>
+              <div class="settings-row">
+                <label class="settings-row-title" for="setting-debug-mode">Debug mode</label>
+                <input id="setting-debug-mode" class="settings-switch" type="checkbox" role="switch" data-setting="debugMode" data-help="Show model tooltips, manual controls, scene guides and performance diagnostics." />
+              </div>
             </div>
           </section>
         </div>
