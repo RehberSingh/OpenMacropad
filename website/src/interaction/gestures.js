@@ -34,6 +34,22 @@ import {
 } from '../ui/hover.js';
 
 export const gestures = new Map();
+const touchPointers = new Map();
+let forwardingTouches = false;
+
+function forwardTouch(type, pointer) {
+  renderer.domElement.dispatchEvent(new PointerEvent(type, {
+    bubbles: true, pointerType: 'touch', pointerId: pointer.pointerId,
+    clientX: pointer.clientX, clientY: pointer.clientY, buttons: type === 'pointercancel' ? 0 : 1,
+  }));
+}
+
+function resetOrbitTouches() {
+  forwardingTouches = true;
+  try { touchPointers.forEach((pointer) => forwardTouch('pointercancel', pointer)); }
+  finally { forwardingTouches = false; }
+}
+
 
 // ---------------------------------------------------------------------------
 // Interaction
@@ -319,11 +335,15 @@ function finishGesture(event) {
   }
 }
 
-export function cancelAllGestures() {
+export function cancelAllGestures({ keepTouches = false } = {}) {
   gestures.forEach((gesture) => {
     if (gesture.kind === 'key') releaseKey(gesture.node, gesture.state);
   });
   gestures.clear();
+  if (!keepTouches) {
+    resetOrbitTouches();
+    touchPointers.clear();
+  }
   bgTouchStart = null;
   controls.enabled = true;
   setHovered(null, false);
@@ -336,9 +356,24 @@ let lastBgTapY = 0;
 let bgTouchStart = null;
 
 function onPointerDown(event) {
+  if (forwardingTouches) return;
   if (event.target !== renderer.domElement) return;
   if (event.pointerType === 'mouse' && event.button !== 0) return;
 
+  if (event.pointerType === 'touch') {
+    touchPointers.set(event.pointerId, event);
+    if (touchPointers.size > 1) {
+      // OrbitControls missed any touch owned by a part: restart its complete
+      // pointer sequence at the current coordinates before handing over.
+      cancelAllGestures({ keepTouches: true });
+      resetOrbitTouches();
+      forwardingTouches = true;
+      try { touchPointers.forEach((pointer) => forwardTouch('pointerdown', pointer)); }
+      finally { forwardingTouches = false; }
+      event.stopImmediatePropagation();
+      return;
+    }
+  }
   const hit = pickAt(event.clientX, event.clientY);
   if (!hit) {
     highlightExplodedLayer(null);
@@ -386,6 +421,8 @@ function onPointerDown(event) {
 }
 
 function onPointerMove(event) {
+  if (forwardingTouches) return;
+  if (touchPointers.has(event.pointerId)) touchPointers.set(event.pointerId, event);
   if (gestures.has(event.pointerId)) {
     updateGesture(event);
     return;
@@ -397,6 +434,8 @@ function onPointerMove(event) {
 }
 
 function onPointerUp(event) {
+  if (forwardingTouches) return;
+  touchPointers.delete(event.pointerId);
   if (bgTouchStart && bgTouchStart.pointerId === event.pointerId) {
     const dx = event.clientX - bgTouchStart.x;
     const dy = event.clientY - bgTouchStart.y;
