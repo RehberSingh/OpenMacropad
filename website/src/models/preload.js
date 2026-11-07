@@ -69,6 +69,21 @@ export function ensureModelReady(id) {
       const compilation = renderer.compileAsync(holder, camera, scene);
       holder.visible = false;
       await compilation;
+      // Upload buffers offscreen so first navigation does not pay that cost.
+      const target = new THREE.WebGLRenderTarget(1, 1);
+      target.texture.colorSpace = renderer.outputColorSpace;
+      const previousTarget = renderer.getRenderTarget();
+      try {
+        holder.visible = true;
+        renderer.setRenderTarget(target);
+        scene.updateMatrixWorld(true);
+        renderer.render(scene, camera);
+      } finally {
+        holder.visible = false;
+        renderer.setRenderTarget(previousTarget);
+        renderer.shadowMap.needsUpdate = true;
+        target.dispose();
+      }
       loadedModels.set(id, record);
       state.modelLoadStatus.set(id, 'ready');
       prewarmHubDust([record]);
