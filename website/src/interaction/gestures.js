@@ -161,8 +161,8 @@ function startGesture(mesh, meta, event) {
       kind: 'knob',
       center,
       lastAngle: angle,
-      offset: 0,
-      lastDetentIndex: 0,
+      offset: state.controlOffset || 0,
+      lastDetentIndex: Math.round((state.controlOffset || 0) / (12 * DEG2RAD)),
       atLimit: 0,
     });
     return;
@@ -186,7 +186,8 @@ function startGesture(mesh, meta, event) {
       dir,
       worldPerPixel,
       maxOffset: mmToMeters(meta.definition.motion?.travel_mm, 60) / 2,
-      lastOffset: 0,
+      startOffset: state.controlOffset || 0,
+      lastOffset: state.controlOffset || 0,
       atLimit: 0,
     });
   }
@@ -243,6 +244,7 @@ function updateGesture(event) {
       }
     }
 
+    state.controlOffset = offset;
     node.rotation.y = state.baseRotationY + offset;
     return;
   }
@@ -252,7 +254,7 @@ function updateGesture(event) {
     const along =
       (event.clientX - gesture.startX) * gesture.dir.x +
       (event.clientY - gesture.startY) * gesture.dir.y;
-    const rawOffset = along * gesture.worldPerPixel;
+    const rawOffset = gesture.startOffset + along * gesture.worldPerPixel;
     const hitLimit =
       rawOffset <= -gesture.maxOffset
         ? -1
@@ -275,6 +277,7 @@ function updateGesture(event) {
       playFaderSlideGrain(stepDelta / 0.004, node, state.definition);
     }
 
+    state.controlOffset = offset;
     node.position[axis] = state.basePosition[axis] + sign * offset;
   }
 }
