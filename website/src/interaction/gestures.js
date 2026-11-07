@@ -216,10 +216,19 @@ function updateGesture(event) {
   const { node, state } = gesture;
 
   if (gesture.kind === 'knob') {
+    const radius = Math.hypot(event.clientX - gesture.center.x, event.clientY - gesture.center.y);
+    if (radius < 10) {
+      gesture.lastAngle = null;
+      return;
+    }
     const angle = Math.atan2(
       event.clientY - gesture.center.y,
       event.clientX - gesture.center.x,
     );
+    if (gesture.lastAngle === null) {
+      gesture.lastAngle = angle;
+      return;
+    }
     let delta = angle - gesture.lastAngle;
     delta = Math.atan2(Math.sin(delta), Math.cos(delta));
     gesture.lastAngle = angle;
