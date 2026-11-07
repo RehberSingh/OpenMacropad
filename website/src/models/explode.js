@@ -113,7 +113,9 @@ export function applyRecordExplodeProgress(record, progress) {
   });
 
   const baseShadowW = record.size.x * 1.85;
-  contactShadow.scale.x = baseShadowW * (1 + 0.4 * p);
+  if (record.id === currentModelId && !state.hubConnected) {
+    contactShadow.scale.x = baseShadowW * (1 + 0.4 * p);
+  }
 
   if (record.id === currentModelId) {
     updateExplodeButtonUI(record);
@@ -277,10 +279,19 @@ export function setRecordExploded(record, exploded, animate = true) {
   updateExplodeButtonUI(record);
 }
 
+export function cancelExplode(record) {
+  if (activeExplodeTween) {
+    activeExplodeTween.kill();
+    activeExplodeTween = null;
+  }
+  if (record) snapRecordToAssembled(record);
+}
+
 export function snapRecordToAssembled(record) {
   if (!record?.explodeGroups) return;
   record.isExploded = false;
   record.explodeProgress = 0;
+  if (record.id === currentModelId && !state.hubConnected) contactShadow.scale.x = record.size.x * 1.85;
   if (record.id === currentModelId) {
     updateExplodeButtonUI(record);
     updateExplodeScrubberUI(0);

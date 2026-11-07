@@ -17,7 +17,7 @@ import { cancelHubSnap } from '../hub/snap.js';
 import { stowHubRecord } from '../hub/stage.js';
 import { cancelAllGestures } from '../interaction/gestures.js';
 import { highlightExplodedLayer } from './callouts.js';
-import { snapRecordToAssembled, updateExplodeButtonUI } from './explode.js';
+import { cancelExplode, snapRecordToAssembled, updateExplodeButtonUI } from './explode.js';
 import { MODELS, syncUrlHash } from './manifest.js';
 import { state } from '../state.js';
 import { setupDebugHelpers, updateDebugPanel } from '../ui/debug.js';
@@ -140,6 +140,7 @@ export async function loadModel(modelId, direction = 0) {
   const previousRecord = loadedModels.get(currentModelId);
   const wasExploded = Boolean(previousRecord?.isExploded || (previousRecord?.explodeProgress || 0) > 0.05);
 
+  cancelExplode();
   if (wasExploded) {
     // 1. Immediately hide callout HUD to prevent frozen floating labels
     if (layerCalloutsEl) layerCalloutsEl.classList.remove('visible');

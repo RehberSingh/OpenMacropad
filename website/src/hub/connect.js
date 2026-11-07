@@ -44,6 +44,7 @@ import { cancelAllGestures } from '../interaction/gestures.js';
 import { highlightExplodedLayer } from '../models/callouts.js';
 import { activateModelRecord, currentModelId, loadedModels } from '../models/carousel.js';
 import {
+  cancelExplode,
   setRecordExploded,
   snapRecordToAssembled,
   updateExplodeButtonUI,
@@ -298,6 +299,7 @@ export function setHubConnected(connected) {
   const current = loadedModels.get(currentModelId);
   if (!current) return;
 
+  cancelExplode(current);
   ++state.modelLoadEpoch;
   ++state.urlLoadEpoch;
   state.isApplyingUrlHash = false;
