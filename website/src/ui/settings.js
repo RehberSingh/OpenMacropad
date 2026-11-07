@@ -12,6 +12,7 @@ import {
 } from '../core/dom.js';
 import { triggerHaptic } from '../core/util.js';
 import { applyMotionPreference } from '../core/motion.js';
+import { setHighlightsEnabled } from './hover.js';
 import { setDebugMode } from './debug.js';
 import { state } from '../state.js';
 
@@ -84,6 +85,7 @@ export function setSetting(key, enabled) {
   state[key] = Boolean(enabled);
   if (key === 'reduceMotion') applyMotionPreference();
   if (key === 'debugMode') setDebugMode(state.debugMode);
+  if (key === 'highlightsEnabled') setHighlightsEnabled(state.highlightsEnabled);
   settingSwitchInputs.forEach((input) => {
     if (input.dataset.setting === key) input.checked = state[key];
   });
@@ -120,7 +122,8 @@ export function setupSettings() {
     // The legacy query is an explicit opt-in; a saved toggle choice wins.
     if (key === 'debugMode') state.debugMode = new URLSearchParams(window.location.search).has('debug');
     try {
-      const saved = localStorage.getItem(settingStorageKey(key));
+      let saved = localStorage.getItem(settingStorageKey(key));
+      if (key === 'highlightsEnabled' && saved === null) saved = localStorage.getItem('macropad_highlights');
       if (saved !== null) state[key] = saved === 'true';
     } catch {
       // Ignore
@@ -134,6 +137,7 @@ export function setupSettings() {
   });
 
   setDebugMode(state.debugMode);
+  setHighlightsEnabled(state.highlightsEnabled);
 
   settingsToggleBtn?.addEventListener('click', () => {
     triggerHaptic(5);

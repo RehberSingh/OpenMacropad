@@ -17,7 +17,6 @@ export const leftNavEl = document.getElementById('left-nav');
 export const rightNavEl = document.getElementById('right-nav');
 export const cameraPresetBtns = Array.from(document.querySelectorAll('.preset-btn'));
 export const themeToggleBtn = document.getElementById('theme-toggle');
-export const highlightToggleBtn = document.getElementById('highlight-toggle');
 export const infoToggleBtn = document.getElementById('info-toggle');
 export const explodeScrubberEl = document.getElementById('explode-scrubber');
 export const explodeFillEl = document.getElementById('explode-fill');

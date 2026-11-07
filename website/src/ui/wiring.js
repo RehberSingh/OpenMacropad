@@ -4,7 +4,6 @@ import { reframeViewport, currentCameraPreset, setCameraPreset, updateCameraPres
 import {
   cameraPresetBtns,
   explodeToggleBtn,
-  highlightToggleBtn,
   hubToggleBtn,
   infoCloseBtn,
   infoToggleBtn,
@@ -28,7 +27,6 @@ import { setRecordExploded } from '../models/explode.js';
 import { MODELS, parseUrlState } from '../models/manifest.js';
 import { updateDustPixelScale } from '../hub/snap.js';
 import { state } from '../state.js';
-import { highlightsEnabled, setHighlightsEnabled } from './hover.js';
 import { infoPaneOpen, setInfoPaneOpen, updateCameraViewOffset } from './info-pane.js';
 import { showError } from './loading.js';
 import { infoTabBtns, moduleDotBtns } from './nav.js';
@@ -74,14 +72,6 @@ export function setupWiring() {
       triggerHaptic(6);
       playUiClickSound('toggle', !isDarkMode);
       applyStudioTheme(!isDarkMode, true);
-    });
-  }
-
-  if (highlightToggleBtn) {
-    highlightToggleBtn.addEventListener('click', () => {
-      triggerHaptic(6);
-      playUiClickSound('toggle', !highlightsEnabled);
-      setHighlightsEnabled(!highlightsEnabled);
     });
   }
 

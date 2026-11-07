@@ -11,9 +11,9 @@ import { setHubConnected } from '../hub/connect.js';
 import { currentModelId, loadedModels, stepModel } from '../models/carousel.js';
 import { applyRecordExplodeProgress, setRecordExploded } from '../models/explode.js';
 import { state } from '../state.js';
-import { highlightsEnabled, setHighlightsEnabled } from './hover.js';
+import { highlightsEnabled } from './hover.js';
 import { infoPaneOpen, setInfoPaneOpen } from './info-pane.js';
-import { setSettingsOpen, settingsOpen } from './settings.js';
+import { setSetting, setSettingsOpen, settingsOpen } from './settings.js';
 
 // Runs once from main.js, in the original load order
 export function setupKeyboard() {
@@ -60,7 +60,7 @@ export function setupKeyboard() {
     } else if (event.key === 'h' || event.key === 'H') {
       triggerHaptic(6);
       playUiClickSound('toggle', !highlightsEnabled);
-      setHighlightsEnabled(!highlightsEnabled);
+      setSetting('highlightsEnabled', !highlightsEnabled);
     } else if (event.key === 'p' || event.key === 'P') {
       triggerHaptic(6);
       setHubConnected(!state.hubConnected);

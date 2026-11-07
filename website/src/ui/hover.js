@@ -1,7 +1,7 @@
 import { getCanvasRect } from '../core/viewport.js';
 // Component highlight toggle, hover highlighting and tooltip picking.
 import * as THREE from 'three';
-import { highlightToggleBtn, tooltip } from '../core/dom.js';
+import { tooltip } from '../core/dom.js';
 import { camera, controls, renderer } from '../core/scene.js';
 import { gestures } from '../interaction/gestures.js';
 import { highlightExplodedLayer } from '../models/callouts.js';
@@ -11,32 +11,16 @@ import { state } from '../state.js';
 
 export let highlightsEnabled = false;
 
-function updateHighlightToggleUI() {
-  if (!highlightToggleBtn) return;
-  highlightToggleBtn.classList.toggle('active', highlightsEnabled);
-  highlightToggleBtn.setAttribute('aria-pressed', highlightsEnabled ? 'true' : 'false');
-  highlightToggleBtn.setAttribute(
-    'title',
-    highlightsEnabled
-      ? 'Highlights: On (click to remove)'
-      : 'Highlights: Off (click to enable)',
-  );
-  highlightToggleBtn.setAttribute(
-    'aria-label',
-    highlightsEnabled
-      ? 'Disable component highlights'
-      : 'Enable component highlights',
-  );
-}
-
 export function setHighlightsEnabled(enabled) {
   highlightsEnabled = Boolean(enabled);
+  state.highlightsEnabled = highlightsEnabled;
+  const input = document.getElementById('setting-highlights');
+  if (input) input.checked = highlightsEnabled;
   try {
-    localStorage.setItem('macropad_highlights', highlightsEnabled ? 'true' : 'false');
+    localStorage.setItem('macropad-highlights-enabled', highlightsEnabled ? 'true' : 'false');
   } catch {
     // Ignore
   }
-  updateHighlightToggleUI();
 
   if (!highlightsEnabled) {
     if (state.hoveredMesh) {
@@ -245,14 +229,4 @@ export function setupHover() {
   window.addEventListener('resize', clearHover);
   controls.addEventListener('start', () => { orbiting = true; clearHover(); });
   controls.addEventListener('end', () => { orbiting = false; });
-  try {
-    const savedHighlights = localStorage.getItem('macropad_highlights');
-    if (savedHighlights !== null) {
-      highlightsEnabled = savedHighlights === 'true';
-    }
-  } catch {
-    // Ignore
-  }
-
-  updateHighlightToggleUI();
 }

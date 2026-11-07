@@ -27,7 +27,7 @@ try {
   const tooltipText = await page.locator('#tooltip').textContent();
   assert.match(tooltipText, /Mechanical key.*Key \d+/);
   assert(tooltipText.includes(point.switchLabel));
-  await page.mouse.move(194, 40);
+  await page.locator('#settings-toggle').hover();
   await page.waitForFunction(() => document.querySelector('#tooltip').hidden);
   console.log('PASS key tooltip content and dismissal over interface');
   await page.evaluate(async () => {
@@ -77,11 +77,41 @@ try {
   const normal = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
   normal.on('pageerror', (error) => errors.push(error.message));
   const waitForViewer = () => normal.waitForFunction(() => document.querySelector('#canvas-container.ready') && document.querySelector('#loading.hidden'), null, { timeout: 90000 });
+  await normal.addInitScript(() => { if (!localStorage.getItem('macropad-highlights-enabled')) localStorage.setItem('macropad_highlights', 'true'); });
   await normal.goto(url);
   await waitForViewer();
   assert(await normal.locator('#accessible-controls').evaluate((el) => el.hidden && !el.open));
   assert.equal(await normal.locator('#accessible-control-list').evaluate((el) => el.childElementCount), 0);
   assert.equal(await normal.evaluate(() => window.__macropad), undefined);
+  await normal.locator('#settings-toggle').click();
+  assert.equal(await normal.locator('#highlight-toggle').count(), 0);
+  assert.equal(await normal.locator('#setting-highlights').isChecked(), true);
+  await normal.locator('#setting-highlights').uncheck();
+  await normal.locator('#setting-highlights').check();
+  await normal.keyboard.press('Escape');
+  const keyPoint = await normal.evaluate(async () => {
+    const c = await import('/src/models/carousel.js');
+    const { projectNodeToScreen } = await import('/src/core/util.js');
+    const { pickAt } = await import('/src/ui/hover.js');
+    for (const node of c.loadedModels.get(c.currentModelId).interactiveNodes.values()) {
+      const point = projectNodeToScreen(node);
+      if (pickAt(point.x, point.y)?.meta.node === node) return point;
+    }
+  });
+  await normal.mouse.move(keyPoint.x, keyPoint.y);
+  await normal.waitForFunction(() => document.querySelector('canvas').style.cursor === 'pointer');
+  assert(await normal.evaluate(async () => {
+    const { state } = await import('/src/state.js');
+    const { meshMeta } = await import('/src/models/interactive-parts.js');
+    const meta = meshMeta.get(state.hoveredMesh);
+    return meta.materials.some((material, index) => material.emissive?.getHex() !== meta.baseEmissive[index].color?.getHex());
+  }));
+  await normal.keyboard.press('h');
+  assert.equal(await normal.locator('#setting-highlights').isChecked(), false);
+  await normal.reload();
+  await waitForViewer();
+  assert.equal(await normal.locator('#setting-highlights').isChecked(), false);
+  console.log('PASS glow moved to Settings with legacy preferences, live keyboard sync and persistence');
   await normal.locator('#settings-toggle').click();
   await normal.locator('#settings-tab-developer').click();
   assert.equal(await normal.locator('#setting-debug-mode').isChecked(), false);
