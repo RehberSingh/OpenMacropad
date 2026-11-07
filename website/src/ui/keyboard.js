@@ -11,13 +11,18 @@ import { setHubConnected } from '../hub/connect.js';
 import { currentModelId, loadedModels, stepModel } from '../models/carousel.js';
 import { applyRecordExplodeProgress, setRecordExploded } from '../models/explode.js';
 import { state } from '../state.js';
-import { highlightsEnabled, setHighlightsEnabled } from './hover.js';
+import { highlightsEnabled } from './hover.js';
 import { infoPaneOpen, setInfoPaneOpen } from './info-pane.js';
-import { setSettingsOpen, settingsOpen } from './settings.js';
+import { setSetting, setSettingsOpen, settingsOpen } from './settings.js';
 
 // Runs once from main.js, in the original load order
 export function setupKeyboard() {
   window.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!state.singleKeyShortcuts && event.key.length === 1) return;
+    const target = event.target;
+    if (target?.isContentEditable || target?.closest?.('input, textarea, select, [role="slider"], [role="tablist"], [role="toolbar"]')) return;
+    if (event.repeat && event.key !== '[' && event.key !== ']') return;
     // The settings dialog keeps the keyboard to itself until it is closed
     if (settingsOpen) {
       if (event.key === 'Escape') {
@@ -55,7 +60,7 @@ export function setupKeyboard() {
     } else if (event.key === 'h' || event.key === 'H') {
       triggerHaptic(6);
       playUiClickSound('toggle', !highlightsEnabled);
-      setHighlightsEnabled(!highlightsEnabled);
+      setSetting('highlightsEnabled', !highlightsEnabled);
     } else if (event.key === 'p' || event.key === 'P') {
       triggerHaptic(6);
       setHubConnected(!state.hubConnected);

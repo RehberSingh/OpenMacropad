@@ -15,7 +15,6 @@ import {
 import { setupTheme } from './core/theme.js';
 import { renderHubLabels, renderHubTray, updateHubLabelPositions } from './hub/hud.js';
 import { hubAttachedIds } from './hub/layout.js';
-import { prewarmHubDust } from './hub/snap.js';
 import { setupHubStage, singleShadowFade, updateHubBay } from './hub/stage.js';
 import { gestures, setupGestures } from './interaction/gestures.js';
 import { updateLayerCalloutsPositions } from './models/callouts.js';
@@ -24,7 +23,7 @@ import { setupExplode } from './models/explode.js';
 import { MODELS, loadManifest } from './models/manifest.js';
 import { preloadAllModels } from './models/preload.js';
 import { state } from './state.js';
-import { DEBUG, setupDebug } from './ui/debug.js';
+import { onDebugModeChange, setupDebug } from './ui/debug.js';
 import { flushHover, setupHover } from './ui/hover.js';
 import { setupInfoPane } from './ui/info-pane.js';
 import { setupKeyboard } from './ui/keyboard.js';
@@ -33,9 +32,15 @@ import { renderInfoTabBtns, renderModelSelector, renderModuleDots } from './ui/n
 import { setupSettings } from './ui/settings.js';
 import { setupWiring } from './ui/wiring.js';
 
+import { motionReduced, setupMotion } from './core/motion.js';
+import { getCanvasRect, setupViewport } from './core/viewport.js';
+import { createFrameProfile } from './core/profile.js';
+let frameProfile = null;
 let hoverFactor = 1;
 
 function animate(timeMs) {
+  getCanvasRect(renderer.domElement);
+  const cpuStart = frameProfile ? performance.now() : 0;
   const t = (timeMs || performance.now()) * 0.001;
   const record = loadedModels.get(currentModelId);
   if (state.hubConnected || state.hubTimeline) {
@@ -54,8 +59,8 @@ function animate(timeMs) {
     // Pause floating motion while dragging a control so pointer tracking stays exact
     const targetHover = gestures.size ? 0 : 1;
     hoverFactor += (targetHover - hoverFactor) * 0.08;
-    const wave = Math.sin(t * 1.45);
-    const sway = Math.cos(t * 1.05);
+    const wave = motionReduced() ? 0 : Math.sin(t * 1.45);
+    const sway = motionReduced() ? 0 : Math.cos(t * 1.05);
     record.root.position.y = record.baseRootY + wave * 0.0016 * hoverFactor;
     record.root.rotation.z = record.baseRootRotZ + sway * 0.0045 * hoverFactor;
     if (contactShadow.material) {
@@ -63,7 +68,7 @@ function animate(timeMs) {
     }
   }
 
-  updateHubBay(t);
+  updateHubBay(motionReduced() ? 0 : t);
   flushHover();
   controls.update();
   updateShadowsIfMoved();
@@ -71,11 +76,39 @@ function animate(timeMs) {
   loadedModels.forEach((entry) => {
     if (entry.snap) invalidateShadows();
   });
+  const shadowUpdate = renderer.shadowMap.needsUpdate;
   renderer.render(scene, camera);
   updateLayerCalloutsPositions();
   updateHubLabelPositions();
+  frameProfile?.record(timeMs, performance.now() - cpuStart, renderer, scene, shadowUpdate);
 }
 
+onDebugModeChange((enabled) => {
+  frameProfile = enabled ? createFrameProfile() : null;
+  if (enabled) {
+    window.__macropad = {
+      frameProfile,
+      scene,
+      camera,
+      controls,
+      renderer,
+      loadModel,
+      get model() {
+        return currentModel;
+      },
+      get modelId() {
+        return currentModelId;
+      },
+      get interactiveMeshes() {
+        return state.interactiveMeshes;
+      },
+    };
+  } else {
+    delete window.__macropad;
+  }
+});
+
+setupViewport(renderer.domElement);
 setupLoading();
 setupTheme();
 setupHover();
@@ -89,8 +122,13 @@ setupWiring();
 setupExplode();
 setupKeyboard();
 setupSettings();
+setupMotion();
 
 renderer.setAnimationLoop(animate);
+document.addEventListener('visibilitychange', () => {
+  frameProfile?.reset();
+  renderer.setAnimationLoop(document.hidden ? null : animate);
+});
 
 async function init() {
   if (!MeshoptDecoder || MeshoptDecoder.supported === false) {
@@ -111,6 +149,8 @@ async function init() {
   state.loader.setMeshoptDecoder(MeshoptDecoder);
 
   await loadManifest();
+  const hubButton = document.getElementById('hub-toggle');
+  if (hubButton) hubButton.disabled = true;
   renderModuleDots();
   renderInfoTabBtns();
   renderModelSelector();
@@ -121,29 +161,9 @@ async function init() {
 
   try {
     await preloadAllModels();
-    prewarmHubDust([...loadedModels.values()]);
   } catch (error) {
     setLoading(false);
     showError(error);
-  }
-
-  if (DEBUG) {
-    window.__macropad = {
-      scene,
-      camera,
-      controls,
-      renderer,
-      loadModel,
-      get model() {
-        return currentModel;
-      },
-      get modelId() {
-        return currentModelId;
-      },
-      get interactiveMeshes() {
-        return state.interactiveMeshes;
-      },
-    };
   }
 }
 

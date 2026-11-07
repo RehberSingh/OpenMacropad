@@ -5,8 +5,12 @@ export const state = {
   hasFramedOnce: false,
   // models/carousel.js
   activeTransitionTween: null,
+  modelLoadEpoch: 0,
+  urlLoadEpoch: 0,
   // models/preload.js
   loader: null,
+  modelsReady: false,
+  modelLoadStatus: new Map(),
   // models/carousel.js
   interactiveMeshes: [],
   // ui/hover.js
@@ -24,6 +28,10 @@ export const state = {
   // hub/layout.js
   hubTimeline: null,
   // ui/settings.js: modules re-form from dust instead of sliding in
+  debugMode: false,
+  highlightsEnabled: false,
+  singleKeyShortcuts: true,
+  reduceMotion: false,
   thanosSnapConnect: true,
   // ui/settings.js: modules crumble to dust instead of pulling away
   thanosSnapDisconnect: true,

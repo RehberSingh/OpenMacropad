@@ -78,25 +78,28 @@ function isVisibleWithin(object, root) {
 
 // Dust grains spread over the module's surfaces by area, cached in root space.
 // Colours are read when snapping so they follow the filament customiser.
-function sampleRecordDust(record) {
-  if (record.dustSamples) return record.dustSamples;
+function* sampleRecordDustSteps(record) {
   const { root } = record;
   root.updateMatrixWorld(true);
   const toRoot = root.matrixWorld.clone().invert();
 
   const sources = [];
+  const meshes = [];
   root.traverse((object) => {
     if (!object.isMesh || !object.geometry?.attributes.position) return;
     if (!isVisibleWithin(object, root)) return;
     const material = Array.isArray(object.material) ? object.material[0] : object.material;
     if (!material || material.visible === false || material.opacity < 0.05) return;
-    const sampler = new MeshSurfaceSampler(object).build();
-    const { distribution } = sampler;
-    if (!distribution?.length) return;
-    const scale = object.matrixWorld.getMaxScaleOnAxis();
-    const area = distribution[distribution.length - 1] * scale * scale;
-    if (area > 0) sources.push({ object, material, sampler, area });
+    meshes.push({ object, material, matrix: object.matrixWorld.clone(), transform: toRoot.clone().multiply(object.matrixWorld) });
   });
+  for (const source of meshes) {
+    const sampler = new MeshSurfaceSampler(source.object).build();
+    const { distribution } = sampler;
+    const scale = source.matrix.getMaxScaleOnAxis();
+    const area = distribution?.length ? distribution[distribution.length - 1] * scale * scale : 0;
+    if (area > 0) sources.push({ ...source, sampler, area });
+    yield;
+  }
   const totalArea = sources.reduce((sum, source) => sum + source.area, 0);
 
   const positions = [];
@@ -105,9 +108,9 @@ function sampleRecordDust(record) {
   const point = new THREE.Vector3();
   const normal = new THREE.Vector3();
   const toRootFromMesh = new THREE.Matrix4();
-  sources.forEach((source, index) => {
+  for (const [index, source] of sources.entries()) {
     const count = Math.round((SNAP_DUST_COUNT * source.area) / totalArea);
-    toRootFromMesh.multiplyMatrices(toRoot, source.object.matrixWorld);
+    toRootFromMesh.copy(source.transform);
     for (let i = 0; i < count; i++) {
       source.sampler.sample(point, normal);
       point.applyMatrix4(toRootFromMesh);
@@ -115,8 +118,9 @@ function sampleRecordDust(record) {
       positions.push(point.x, point.y, point.z);
       normals.push(normal.x, normal.y, normal.z);
       sourceIndex.push(index);
+      if (i % 256 === 255) yield;
     }
-  });
+  }
 
   record.dustSamples = {
     count: sourceIndex.length,
@@ -128,13 +132,44 @@ function sampleRecordDust(record) {
   return record.dustSamples;
 }
 
-// Sample hub modules ahead of time so the first snap does not stall
+function dustIterator(record) {
+  return record.dustSamplingIterator ||= sampleRecordDustSteps(record);
+}
+function sampleRecordDust(record) {
+  if (!record.dustSamples) {
+    const iterator = dustIterator(record);
+    while (!iterator.next().done) { /* Finish pending samples if used immediately. */ }
+    record.dustSamplingIterator = null;
+  }
+  return record.dustSamples;
+}
+
+const dustQueue = new Set();
+let dustWorkScheduled = false;
+function scheduleDustWork() {
+  if (dustWorkScheduled || !dustQueue.size) return;
+  dustWorkScheduled = true;
+  const idle = window.requestIdleCallback || ((callback) => setTimeout(() => callback({ timeRemaining: () => 4 }), 100));
+  idle((deadline) => {
+    dustWorkScheduled = false;
+    const started = performance.now();
+    for (const record of dustQueue) {
+      if (record.dustSamples || dustIterator(record).next().done) {
+        dustQueue.delete(record);
+        record.dustSamplingIterator = null;
+      }
+      if (deadline.timeRemaining() < 1 || performance.now() - started > 4) break;
+    }
+    scheduleDustWork();
+  }, { timeout: 1000 });
+}
+
+// Yield between sampler builds and grain batches instead of monopolizing idle.
 export function prewarmHubDust(records) {
-  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 100));
   idle(prewarmDustShader);
-  records.forEach((record, i) => {
-    idle(() => setTimeout(() => sampleRecordDust(record), i * 60));
-  });
+  records.forEach((record) => { if (!record.dustSamples) dustQueue.add(record); });
+  scheduleDustWork();
 }
 
 const DUST_VERTEX = /* glsl */ `
@@ -143,6 +178,7 @@ uniform float uDuration;
 uniform vec3 uWind;
 uniform float uSize;
 uniform float uPixelScale;
+uniform vec2 uPointRange;
 uniform vec3 uAsh;
 attribute vec3 aNormal;
 attribute vec3 aColor;
@@ -173,7 +209,10 @@ void main() {
   gl_Position = projectionMatrix * mvPosition;
 
   float alive = step( 0.0, age ) * ( 1.0 - step( 1.0, t ) );
-  gl_PointSize = alive * uSize * ( 1.0 - t * 0.55 ) * uPixelScale / -mvPosition.z;
+  float depth = -mvPosition.z;
+  float pointSize = uSize * ( 1.0 - t * 0.55 ) * uPixelScale / max( depth, 0.0001 );
+  gl_PointSize = clamp( pointSize, uPointRange.x, uPointRange.y );
+  if ( alive < 0.5 || depth <= 0.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
   vColor = mix( aColor, uAsh, smoothstep( 0.0, 0.5, t ) );
   vAlpha = alive * ( 1.0 - smoothstep( 0.35, 1.0, t ) );
 }
@@ -186,6 +225,7 @@ function createDustMaterial(wind) {
       uDuration: { value: SNAP_DISSOLVE_S },
       uWind: { value: wind },
       uSize: { value: 0.001 },
+      uPointRange: { value: new THREE.Vector2().fromArray(renderer.getContext().getParameter(renderer.getContext().ALIASED_POINT_SIZE_RANGE)) },
       uPixelScale: {
         value: renderer.domElement.height / (2 * Math.tan((camera.fov * DEG2RAD) / 2)),
       },
@@ -196,6 +236,14 @@ function createDustMaterial(wind) {
     transparent: true,
     depthWrite: false,
   });
+}
+
+export function updateDustPixelScale() {
+  const scale = renderer.domElement.height / (2 * Math.tan((camera.fov * DEG2RAD) / 2));
+  scene.traverse((object) => {
+    if (object.isPoints && object.material.uniforms?.uPixelScale) object.material.uniforms.uPixelScale.value = scale;
+  });
+  if (warmDust) warmDust.material.uniforms.uPixelScale.value = scale;
 }
 
 // Kept alive so its compiled program stays cached for every later dust cloud

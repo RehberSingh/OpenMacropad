@@ -134,3 +134,26 @@ export function tweenCameraTo({ position, target }, duration) {
     ease: 'power3.inOut',
   });
 }
+
+// Preserve the user's orbit and relative zoom while adapting to portrait width.
+export function reframeViewport(previousAspect) {
+  const record = loadedModels.get(currentModelId);
+  if (!record || state.hubTimeline || state.activeTransitionTween) return;
+  const portraitScale = (aspect) => aspect < 1
+    ? THREE.MathUtils.clamp(0.7 / Math.max(aspect, 0.42), 1.2, 1.5) : 1;
+  const ratio = portraitScale(camera.aspect) / portraitScale(previousAspect);
+  if (state.hubConnected && currentCameraPreset !== 'custom') {
+    setCameraPreset(currentCameraPreset, false);
+    return;
+  }
+  gsap.killTweensOf(camera.position);
+  gsap.killTweensOf(controls.target);
+  camera.position.sub(controls.target).multiplyScalar(ratio).add(controls.target);
+  controls.minDistance *= ratio;
+  controls.maxDistance *= ratio;
+  if (state.preExplodeCameraState) {
+    const saved = state.preExplodeCameraState;
+    saved.position.sub(saved.target).multiplyScalar(ratio).add(saved.target);
+  }
+  controls.update();
+}

@@ -8,6 +8,7 @@ import {
   playFaderSlideGrain,
   playPotentiometerGrain,
 } from '../audio/controls.js';
+import { setControlOffset } from './control-values.js';
 import { ensureAudioContext } from '../audio/engine.js';
 import { playSwitchSound } from '../audio/switch.js';
 import { resetCameraView } from '../core/camera.js';
@@ -34,6 +35,31 @@ import {
 } from '../ui/hover.js';
 
 export const gestures = new Map();
+const touchPointers = new Map();
+const orbitTouchIds = new Set();
+let forwardingTouches = false;
+
+function forwardTouch(type, pointer) {
+  if (type === 'pointerdown') orbitTouchIds.add(pointer.pointerId);
+  else orbitTouchIds.delete(pointer.pointerId);
+  renderer.domElement.dispatchEvent(new PointerEvent(type, {
+    bubbles: true, pointerType: 'touch', pointerId: pointer.pointerId,
+    clientX: pointer.clientX, clientY: pointer.clientY, buttons: type === 'pointercancel' ? 0 : 1,
+  }));
+}
+
+function resetOrbitTouches() {
+  forwardingTouches = true;
+  try {
+    for (const id of [...orbitTouchIds]) {
+      const pointer = touchPointers.get(id);
+      if (pointer) forwardTouch('pointercancel', pointer);
+    }
+    orbitTouchIds.clear();
+  }
+  finally { forwardingTouches = false; }
+}
+
 
 // ---------------------------------------------------------------------------
 // Interaction
@@ -161,8 +187,8 @@ function startGesture(mesh, meta, event) {
       kind: 'knob',
       center,
       lastAngle: angle,
-      offset: 0,
-      lastDetentIndex: 0,
+      offset: state.controlOffset || 0,
+      lastDetentIndex: Math.round((state.controlOffset || 0) / (12 * DEG2RAD)),
       atLimit: 0,
     });
     return;
@@ -186,7 +212,8 @@ function startGesture(mesh, meta, event) {
       dir,
       worldPerPixel,
       maxOffset: mmToMeters(meta.definition.motion?.travel_mm, 60) / 2,
-      lastOffset: 0,
+      startOffset: state.controlOffset || 0,
+      lastOffset: state.controlOffset || 0,
       atLimit: 0,
     });
   }
@@ -199,10 +226,19 @@ function updateGesture(event) {
   const { node, state } = gesture;
 
   if (gesture.kind === 'knob') {
+    const radius = Math.hypot(event.clientX - gesture.center.x, event.clientY - gesture.center.y);
+    if (radius < 10) {
+      gesture.lastAngle = null;
+      return;
+    }
     const angle = Math.atan2(
       event.clientY - gesture.center.y,
       event.clientX - gesture.center.x,
     );
+    if (gesture.lastAngle === null) {
+      gesture.lastAngle = angle;
+      return;
+    }
     let delta = angle - gesture.lastAngle;
     delta = Math.atan2(Math.sin(delta), Math.cos(delta));
     gesture.lastAngle = angle;
@@ -243,7 +279,7 @@ function updateGesture(event) {
       }
     }
 
-    node.rotation.y = state.baseRotationY + offset;
+    setControlOffset(node, state, offset);
     return;
   }
 
@@ -252,7 +288,7 @@ function updateGesture(event) {
     const along =
       (event.clientX - gesture.startX) * gesture.dir.x +
       (event.clientY - gesture.startY) * gesture.dir.y;
-    const rawOffset = along * gesture.worldPerPixel;
+    const rawOffset = gesture.startOffset + along * gesture.worldPerPixel;
     const hitLimit =
       rawOffset <= -gesture.maxOffset
         ? -1
@@ -275,7 +311,7 @@ function updateGesture(event) {
       playFaderSlideGrain(stepDelta / 0.004, node, state.definition);
     }
 
-    node.position[axis] = state.basePosition[axis] + sign * offset;
+    setControlOffset(node, state, offset);
   }
 }
 
@@ -316,11 +352,15 @@ function finishGesture(event) {
   }
 }
 
-export function cancelAllGestures() {
+export function cancelAllGestures({ keepTouches = false } = {}) {
   gestures.forEach((gesture) => {
     if (gesture.kind === 'key') releaseKey(gesture.node, gesture.state);
   });
   gestures.clear();
+  if (!keepTouches) {
+    resetOrbitTouches();
+    touchPointers.clear();
+  }
   bgTouchStart = null;
   controls.enabled = true;
   setHovered(null, false);
@@ -333,11 +373,27 @@ let lastBgTapY = 0;
 let bgTouchStart = null;
 
 function onPointerDown(event) {
+  if (forwardingTouches) return;
   if (event.target !== renderer.domElement) return;
   if (event.pointerType === 'mouse' && event.button !== 0) return;
 
+  if (event.pointerType === 'touch') {
+    touchPointers.set(event.pointerId, event);
+    if (touchPointers.size > 1) {
+      // OrbitControls missed any touch owned by a part: restart its complete
+      // pointer sequence at the current coordinates before handing over.
+      cancelAllGestures({ keepTouches: true });
+      resetOrbitTouches();
+      forwardingTouches = true;
+      try { touchPointers.forEach((pointer) => forwardTouch('pointerdown', pointer)); }
+      finally { forwardingTouches = false; }
+      event.stopImmediatePropagation();
+      return;
+    }
+  }
   const hit = pickAt(event.clientX, event.clientY);
   if (!hit) {
+    if (event.pointerType === 'touch') orbitTouchIds.add(event.pointerId);
     highlightExplodedLayer(null);
     bgTouchStart = {
       pointerId: event.pointerId,
@@ -383,6 +439,8 @@ function onPointerDown(event) {
 }
 
 function onPointerMove(event) {
+  if (forwardingTouches) return;
+  if (touchPointers.has(event.pointerId)) touchPointers.set(event.pointerId, event);
   if (gestures.has(event.pointerId)) {
     updateGesture(event);
     return;
@@ -394,6 +452,9 @@ function onPointerMove(event) {
 }
 
 function onPointerUp(event) {
+  if (forwardingTouches) return;
+  touchPointers.delete(event.pointerId);
+  orbitTouchIds.delete(event.pointerId);
   if (bgTouchStart && bgTouchStart.pointerId === event.pointerId) {
     const dx = event.clientX - bgTouchStart.x;
     const dy = event.clientY - bgTouchStart.y;
@@ -414,6 +475,15 @@ function onPointerUp(event) {
   finishGesture(event);
 }
 
+function onPointerCancel(event) {
+  if (forwardingTouches) return;
+  touchPointers.delete(event.pointerId);
+  orbitTouchIds.delete(event.pointerId);
+  bgTouchStart = null;
+  lastBgTapTime = 0;
+  finishGesture(event);
+}
+
 // Runs once from main.js, in the original load order
 export function setupGestures() {
   window.addEventListener('pointerdown', onPointerDown, true);
@@ -422,7 +492,7 @@ export function setupGestures() {
 
   window.addEventListener('pointerup', onPointerUp);
 
-  window.addEventListener('pointercancel', onPointerUp);
+  window.addEventListener('pointercancel', onPointerCancel);
 
   window.addEventListener('blur', cancelAllGestures);
 }

@@ -17,10 +17,13 @@ import { cancelHubSnap } from '../hub/snap.js';
 import { stowHubRecord } from '../hub/stage.js';
 import { cancelAllGestures } from '../interaction/gestures.js';
 import { highlightExplodedLayer } from './callouts.js';
-import { snapRecordToAssembled, updateExplodeButtonUI } from './explode.js';
+import { cancelExplode, snapRecordToAssembled, updateExplodeButtonUI } from './explode.js';
 import { MODELS, syncUrlHash } from './manifest.js';
+import { ensureModelReady } from './preload.js';
+import { motionReduced } from '../core/motion.js';
+import { updateAccessibleControls } from '../ui/accessible-controls.js';
 import { state } from '../state.js';
-import { setupDebugHelpers, updateDebugPanel } from '../ui/debug.js';
+import { setupDebugHelpers } from '../ui/debug.js';
 import { hideTooltip } from '../ui/hover.js';
 import { updateInfoPaneContent } from '../ui/info-pane.js';
 import { showError } from '../ui/loading.js';
@@ -49,17 +52,18 @@ export function activateModelRecord(record, direction = 0, duration = 0) {
   moduleDotBtns.forEach((btn, idx) => {
     const isActive = idx === record.index;
     btn.classList.toggle('active', isActive);
-    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    btn.tabIndex = isActive ? 0 : -1;
   });
 
   updateExplodeButtonUI(record);
   positionLightsAndShadows(record.size, record.maxDim);
-  updateDebugPanel();
   setupDebugHelpers(record.maxDim);
   syncUrlHash();
   updateInfoPaneContent(record.index, direction, duration);
   colorArcs.forEach((arc) => revertArcPreview(arc, false));
   updateColorPickerUI();
+  updateAccessibleControls();
 }
 
 function computeArcMetrics(maxDim) {
@@ -114,10 +118,19 @@ function disposeGhostHolder(holder) {
 
 export async function loadModel(modelId, direction = 0) {
   if (state.hubConnected) return;
-  const nextRecord = loadedModels.get(modelId);
-  if (!nextRecord) {
-    throw new Error(`Unknown or unloaded model: ${modelId}`);
+  const epoch = ++state.modelLoadEpoch;
+  const isCurrent = () => epoch === state.modelLoadEpoch && !state.hubConnected;
+  if (state.activeTransitionTween) {
+    state.activeTransitionTween.kill();
+    state.activeTransitionTween = null;
+    loadedModels.forEach((record) => {
+      record.holder.visible = record.id === currentModelId;
+      record.holder.position.set(0, 0, 0);
+      record.holder.rotation.set(0, 0, 0);
+    });
   }
+  const nextRecord = loadedModels.get(modelId) || await ensureModelReady(modelId);
+  if (!isCurrent()) return false;
   if (nextRecord.snap) {
     // Still crumbling from a hub unplug: rebuild it before showing it again
     cancelHubSnap(nextRecord);
@@ -137,6 +150,7 @@ export async function loadModel(modelId, direction = 0) {
   const previousRecord = loadedModels.get(currentModelId);
   const wasExploded = Boolean(previousRecord?.isExploded || (previousRecord?.explodeProgress || 0) > 0.05);
 
+  cancelExplode();
   if (wasExploded) {
     // 1. Immediately hide callout HUD to prevent frozen floating labels
     if (layerCalloutsEl) layerCalloutsEl.classList.remove('visible');
@@ -209,7 +223,9 @@ export async function loadModel(modelId, direction = 0) {
     });
 
     // Wait for the collapse animation to finish so the macropad is solidly assembled
-    await new Promise((resolve) => setTimeout(resolve, 280));
+    await new Promise((resolve) => setTimeout(resolve, motionReduced() ? 0 : 280));
+
+    if (!isCurrent()) return false;
 
     // Ensure layers are cleanly at zero
     snapRecordToAssembled(previousRecord);
@@ -257,6 +273,7 @@ export async function loadModel(modelId, direction = 0) {
       duration: transitionDuration,
       ease: 'power2.inOut',
       onUpdate: () => {
+        if (!isCurrent()) return;
         const p = transitionState.progress;
         const uOut = -dirSign * p;
         const uIn = dirSign * (1 - p);
@@ -264,6 +281,8 @@ export async function loadModel(modelId, direction = 0) {
         applyArcTransform(incomingHolder, uIn, metrics);
       },
       onComplete: () => {
+        if (!isCurrent()) return;
+        incomingHolder.visible = true;
         incomingHolder.position.set(0, 0, 0);
         incomingHolder.rotation.set(0, 0, 0);
         incomingHolder.updateMatrixWorld(true);

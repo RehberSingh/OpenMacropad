@@ -1,0 +1,50 @@
+{
+  "baselineRevision": "ef8a9919624090661c0469d300609815f176d415",
+  "currentRevision": "56cc3e79187c2e6a5ee0e46e4cf0fd3544bb108f",
+  "browser": "158.0.8127.18",
+  "conditions": "Production Vite builds, local HTTP server, new browser context per sample, desktop 1280x900 DPR 1, no network or CPU throttling, ready overlay marker. Small local sample; not a deployed-network or battery benchmark.",
+  "results": [
+    {
+      "name": "baseline",
+      "run": 1,
+      "firstReadyMs": 1335.6000000089407,
+      "modelTransfers": 4,
+      "errors": []
+    },
+    {
+      "name": "current",
+      "run": 1,
+      "firstReadyMs": 984.2000000029802,
+      "modelTransfers": 1,
+      "errors": []
+    },
+    {
+      "name": "baseline",
+      "run": 2,
+      "firstReadyMs": 1049.3999999910593,
+      "modelTransfers": 4,
+      "errors": []
+    },
+    {
+      "name": "current",
+      "run": 2,
+      "firstReadyMs": 962.5,
+      "modelTransfers": 1,
+      "errors": []
+    },
+    {
+      "name": "baseline",
+      "run": 3,
+      "firstReadyMs": 1037.2999999970198,
+      "modelTransfers": 4,
+      "errors": []
+    },
+    {
+      "name": "current",
+      "run": 3,
+      "firstReadyMs": 962.2000000029802,
+      "modelTransfers": 1,
+      "errors": []
+    }
+  ]
+}

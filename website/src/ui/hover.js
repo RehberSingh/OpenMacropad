@@ -1,7 +1,8 @@
+import { getCanvasRect } from '../core/viewport.js';
 // Component highlight toggle, hover highlighting and tooltip picking.
 import * as THREE from 'three';
-import { highlightToggleBtn, tooltip } from '../core/dom.js';
-import { camera, renderer } from '../core/scene.js';
+import { tooltip } from '../core/dom.js';
+import { camera, controls, renderer } from '../core/scene.js';
 import { gestures } from '../interaction/gestures.js';
 import { highlightExplodedLayer } from '../models/callouts.js';
 import { currentModelId, loadedModels } from '../models/carousel.js';
@@ -10,32 +11,16 @@ import { state } from '../state.js';
 
 export let highlightsEnabled = false;
 
-function updateHighlightToggleUI() {
-  if (!highlightToggleBtn) return;
-  highlightToggleBtn.classList.toggle('active', highlightsEnabled);
-  highlightToggleBtn.setAttribute('aria-pressed', highlightsEnabled ? 'true' : 'false');
-  highlightToggleBtn.setAttribute(
-    'title',
-    highlightsEnabled
-      ? 'Highlights: On (click to remove)'
-      : 'Highlights: Off (click to enable)',
-  );
-  highlightToggleBtn.setAttribute(
-    'aria-label',
-    highlightsEnabled
-      ? 'Disable component highlights'
-      : 'Enable component highlights',
-  );
-}
-
 export function setHighlightsEnabled(enabled) {
   highlightsEnabled = Boolean(enabled);
+  state.highlightsEnabled = highlightsEnabled;
+  const input = document.getElementById('setting-highlights');
+  if (input) input.checked = highlightsEnabled;
   try {
-    localStorage.setItem('macropad_highlights', highlightsEnabled ? 'true' : 'false');
+    localStorage.setItem('macropad-highlights-enabled', highlightsEnabled ? 'true' : 'false');
   } catch {
     // Ignore
   }
-  updateHighlightToggleUI();
 
   if (!highlightsEnabled) {
     if (state.hoveredMesh) {
@@ -146,44 +131,61 @@ export function setHovered(mesh, allowPointerCursor = true) {
   renderer.domElement.style.cursor = '';
 }
 
-// Mesh whose details are currently in the tooltip, so its HTML is only rebuilt
-// when the hovered part changes
-let tooltipMesh = null;
+// Cache content and dimensions per control, not per child mesh of a key.
+let tooltipNode = null;
+let tooltipSize = null;
+let orbiting = false;
 
 export function hideTooltip() {
+  tooltip.hidden = true;
   tooltip.classList.remove('visible');
-  tooltipMesh = null;
+  tooltipNode = null;
+  tooltipSize = null;
 }
 
 export function showTooltip(mesh, event) {
-  const meta = meshMeta.get(mesh);
-  if (!meta) return;
-
-  if (tooltipMesh !== mesh) {
-    tooltipMesh = mesh;
-    const definition = meta.definition;
-    const switchInfo = definition.switchLabel
-      ? `<div class="name">${definition.switchLabel}</div>`
-      : `<div class="name">${definition.originalName || ''}</div>`;
-    tooltip.innerHTML =
-      `<div class="type">${definition.switchFeel ? `${definition.type} · ${definition.switchFeel}` : definition.type}</div>` +
-      `<div>${definition.name}</div>` +
-      switchInfo;
+  if (!state.debugMode) {
+    hideTooltip();
+    return;
   }
+  const meta = meshMeta.get(mesh);
+  if (!meta || document.elementFromPoint(event.clientX, event.clientY) !== renderer.domElement) {
+    hideTooltip();
+    return;
+  }
+  if (tooltipNode !== meta.node) {
+    tooltipNode = meta.node;
+    tooltipSize = null;
+    const definition = meta.definition;
+    const title = document.createElement('strong');
+    title.className = 'tooltip-heading';
+    title.textContent = definition.name.replace(/_/g, ' ');
+    const category = document.createElement('span');
+    category.className = 'tooltip-category';
+    category.textContent = definition.type === 'key' ? 'Mechanical key' : definition.type === 'pot' ? 'Potentiometer' : definition.type;
+    const detail = document.createElement('span');
+    detail.className = 'tooltip-detail';
+    detail.textContent = definition.switchLabel || ({ encoder: 'Drag to rotate', pot: 'Drag to adjust', fader: 'Drag to slide' }[definition.type]) || 'Click to press';
+    tooltip.replaceChildren(category, title, detail);
+  }
+  tooltip.hidden = false;
   tooltip.classList.add('visible');
-
-  const margin = 14;
-  const width = 180;
-  const left = Math.min(event.clientX + 16, window.innerWidth - width - margin);
-  const top = Math.min(event.clientY + 16, window.innerHeight - 80);
-  tooltip.style.left = `${Math.max(margin, left)}px`;
-  tooltip.style.top = `${Math.max(margin, top)}px`;
+  if (!tooltipSize) tooltipSize = { width: tooltip.offsetWidth, height: tooltip.offsetHeight };
+  const margin = 12;
+  const gap = 16;
+  const left = Math.max(margin, Math.min(event.clientX + gap, window.innerWidth - tooltipSize.width - margin));
+  const below = event.clientY + gap;
+  const top = Math.max(margin, Math.min(
+    below + tooltipSize.height > window.innerHeight - margin ? event.clientY - tooltipSize.height - gap : below,
+    window.innerHeight - tooltipSize.height - margin,
+  ));
+  tooltip.style.transform = `translate3d(${left}px, ${top}px, 0)`;
 }
 
 export function pickAt(clientX, clientY) {
   if (!state.interactiveMeshes.length) return null;
 
-  const rect = renderer.domElement.getBoundingClientRect();
+  const rect = getCanvasRect(renderer.domElement);
   pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
@@ -199,6 +201,7 @@ export function pickAt(clientX, clientY) {
 let pendingHover = null;
 
 export function queueHover(event) {
+  if (orbiting || event.buttons) return;
   pendingHover = { clientX: event.clientX, clientY: event.clientY };
 }
 
@@ -206,7 +209,7 @@ export function flushHover() {
   if (!pendingHover) return;
   const event = pendingHover;
   pendingHover = null;
-  if (gestures.size) return;
+  if (gestures.size || orbiting) return;
 
   const hit = pickAt(event.clientX, event.clientY);
   if (hit) {
@@ -220,14 +223,14 @@ export function flushHover() {
 
 // Runs once from main.js, in the original load order
 export function setupHover() {
-  try {
-    const savedHighlights = localStorage.getItem('macropad_highlights');
-    if (savedHighlights !== null) {
-      highlightsEnabled = savedHighlights === 'true';
-    }
-  } catch {
-    // Ignore
-  }
-
-  updateHighlightToggleUI();
+  const clearHover = () => {
+    pendingHover = null;
+    setHovered(null);
+    hideTooltip();
+  };
+  renderer.domElement.addEventListener('pointerleave', clearHover);
+  window.addEventListener('blur', clearHover);
+  window.addEventListener('resize', clearHover);
+  controls.addEventListener('start', () => { orbiting = true; clearHover(); });
+  controls.addEventListener('end', () => { orbiting = false; });
 }

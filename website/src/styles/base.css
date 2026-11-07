@@ -64,10 +64,31 @@ canvas {
 }
 
 #model-selector,
-#loading-text,
-#debug-toggle,
-#debug-panel,
-#tooltip,
-#error-display {
+#loading-text {
   display: none !important;
 }
+
+#error-display:not([hidden]) {
+  position: fixed;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  width: min(520px, calc(100vw - 32px));
+  padding: 20px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  pointer-events: auto;
+}
+#error-display button { margin: 12px 12px 0 0; padding: 8px 16px; }
+
+[data-reduced-motion] *, [data-reduced-motion] *::before, [data-reduced-motion] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+:focus-visible { outline: 2px solid #3379c9; outline-offset: 3px; }

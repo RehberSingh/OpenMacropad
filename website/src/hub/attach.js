@@ -4,7 +4,7 @@ import { playUiClickSound } from '../audio/ui.js';
 import { currentCameraPreset, tweenCameraTo, updateCameraPresetUI } from '../core/camera.js';
 import { controls, positionLightsAndShadows } from '../core/scene.js';
 import { triggerHaptic } from '../core/util.js';
-import { hubSavedMaxDistance } from './connect.js';
+import { hubSavedMaxDistance, settleHubTransition } from './connect.js';
 import { hubLabelEls, syncHubAttachUI } from './hud.js';
 import {
   HUB_JOIN_DURATION,
@@ -30,6 +30,8 @@ import {
 import { cancelAllGestures } from '../interaction/gestures.js';
 import { activateModelRecord, currentModelId, loadedModels } from '../models/carousel.js';
 import { snapRecordToAssembled } from '../models/explode.js';
+import { motionReduced } from '../core/motion.js';
+import { updateAccessibleControls } from '../ui/accessible-controls.js';
 import { state } from '../state.js';
 import { hideTooltip, setHovered } from '../ui/hover.js';
 
@@ -44,6 +46,7 @@ export function setHubModuleAttached(id, attached) {
     state.hubTimeline.kill();
     state.hubTimeline = null;
   }
+  settleHubTransition();
   cancelAllGestures();
   setHovered(null);
   hideTooltip();
@@ -73,6 +76,7 @@ export function setHubModuleAttached(id, attached) {
   }
   state.interactiveMeshes = records.flatMap((entry) => entry.interactiveMeshes);
   syncHubAttachUI();
+  updateAccessibleControls();
 
   // Light and shadow the larger of the two assemblies until the move settles
   const lightLayout =
@@ -92,7 +96,7 @@ export function setHubModuleAttached(id, attached) {
   let shiftAt = 0;
   if (!attached) {
     const outward = hubPlugDirection(id, previousLayout);
-    if (state.thanosSnapDisconnect) {
+    if (state.thanosSnapDisconnect && !motionReduced()) {
       shiftAt = snapHubModule(record, outward);
     } else {
       playUiClickSound('toggle', false);
@@ -150,7 +154,7 @@ export function setHubModuleAttached(id, attached) {
     // Hold off until its slot has opened, or it cuts through the neighbours that
     // are still sliding aside (a mid-row module overlaps them front to back)
     const at = records.length > 1 ? shiftAt + shiftDuration - 0.05 : 0.15;
-    if (state.thanosSnapConnect) {
+    if (state.thanosSnapConnect && !motionReduced()) {
       // Its dust blows back in from outside and it re-forms in its slot
       holder.visible = false;
       holder.position.copy(slot.position);

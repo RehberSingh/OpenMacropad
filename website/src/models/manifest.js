@@ -1,5 +1,5 @@
 // Module list and spec data (manifest.json with built-in fallback) and the URL hash.
-import { DEFAULT_FILAMENT_COLORS, customFilamentColors } from '../colors/filaments.js';
+import { initializeFilamentColors } from '../colors/filaments.js';
 import { currentModelId, loadedModels } from './carousel.js';
 import { state } from '../state.js';
 
@@ -145,15 +145,15 @@ export let MODULE_INFO_DATA = [
     badge: '3 Faders · 4 Encoders',
     stats: [
       { label: 'Controls', value: '3 Faders + 4 Enc' },
-      { label: 'Fader Stroke', value: '40 mm' },
+      { label: 'Fader Stroke', value: '60 mm' },
       { label: 'Encoders', value: '4 Detented' },
       { label: 'Footprint', value: '92.2 × 107.2 mm' },
     ],
     sections: [
       {
-        heading: 'Triple 40mm Slide Faders',
+        heading: 'Triple 60mm Slide Faders',
         description:
-          'Three high-durability 40mm linear slide potentiometers with custom aluminum fader caps and center-guided travel slots, tuned for broadcast volume automation and crossfades.',
+          'Three high-durability 60mm linear slide potentiometers with custom aluminum fader caps and center-guided travel slots, tuned for broadcast volume automation and crossfades.',
       },
       {
         heading: 'Quad Rotary Gallery',
@@ -167,7 +167,7 @@ export let MODULE_INFO_DATA = [
       },
     ],
     highlights: [
-      '3 precision 40mm linear slide potentiometers',
+      '3 precision 60mm linear slide potentiometers',
       '4 stepped rotary encoders with pushbutton click',
       'Dual-tier studio console faceplate angle',
       'Mackie Control & MIDI CC volume channel mapping',
@@ -235,14 +235,10 @@ export async function loadManifest() {
         ...m,
         index: idx,
       }));
-      for (let i = 0; i < MODELS.length; i++) {
-        if (!customFilamentColors[i]) {
-          customFilamentColors[i] = { ...DEFAULT_FILAMENT_COLORS };
-        }
-      }
       console.log(`[OpenMacropad] Loaded ${MODELS.length} module(s) dynamically from manifest.json`);
     }
   } catch (err) {
     console.warn('[OpenMacropad] Could not load manifest.json, continuing with fallback:', err);
   }
+  initializeFilamentColors(MODELS);
 }

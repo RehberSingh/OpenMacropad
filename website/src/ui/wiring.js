@@ -1,10 +1,9 @@
 // Button / control event listeners, URL hash and resize handling.
 import { playUiClickSound } from '../audio/ui.js';
-import { currentCameraPreset, setCameraPreset, updateCameraPresetUI } from '../core/camera.js';
+import { reframeViewport, currentCameraPreset, setCameraPreset, updateCameraPresetUI } from '../core/camera.js';
 import {
   cameraPresetBtns,
   explodeToggleBtn,
-  highlightToggleBtn,
   hubToggleBtn,
   infoCloseBtn,
   infoToggleBtn,
@@ -26,8 +25,8 @@ import {
 } from '../models/carousel.js';
 import { setRecordExploded } from '../models/explode.js';
 import { MODELS, parseUrlState } from '../models/manifest.js';
+import { updateDustPixelScale } from '../hub/snap.js';
 import { state } from '../state.js';
-import { highlightsEnabled, setHighlightsEnabled } from './hover.js';
 import { infoPaneOpen, setInfoPaneOpen, updateCameraViewOffset } from './info-pane.js';
 import { showError } from './loading.js';
 import { infoTabBtns, moduleDotBtns } from './nav.js';
@@ -73,14 +72,6 @@ export function setupWiring() {
       triggerHaptic(6);
       playUiClickSound('toggle', !isDarkMode);
       applyStudioTheme(!isDarkMode, true);
-    });
-  }
-
-  if (highlightToggleBtn) {
-    highlightToggleBtn.addEventListener('click', () => {
-      triggerHaptic(6);
-      playUiClickSound('toggle', !highlightsEnabled);
-      setHighlightsEnabled(!highlightsEnabled);
     });
   }
 
@@ -130,11 +121,13 @@ export function setupWiring() {
     const targetModel = MODELS[modelIndex];
     if (!targetModel) return;
 
+    const urlEpoch = ++state.urlLoadEpoch;
     state.isApplyingUrlHash = true;
     const curIdx = currentModelIndex;
     const dir = modelIndex >= curIdx ? 1 : -1;
 
     const afterLoad = () => {
+      if (urlEpoch !== state.urlLoadEpoch || state.hubConnected || currentModelId !== targetModel.id) return;
       const record = loadedModels.get(targetModel.id);
       if (record && Boolean(record.isExploded) !== isExploded) {
         setRecordExploded(record, isExploded, true);
@@ -144,7 +137,7 @@ export function setupWiring() {
 
     if (targetModel.id !== currentModelId) {
       loadModel(targetModel.id, dir).then(afterLoad).catch(() => {
-        state.isApplyingUrlHash = false;
+        if (urlEpoch === state.urlLoadEpoch) state.isApplyingUrlHash = false;
       });
     } else {
       afterLoad();
@@ -159,14 +152,29 @@ export function setupWiring() {
     });
   }
 
-  window.addEventListener('resize', () => {
+  let resizeFrame = 0;
+  const applyResize = () => {
+    resizeFrame = 0;
+    const width = window.innerWidth;
+    const height = Math.max(window.innerHeight, 1);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const unchanged = renderer.domElement.width === Math.floor(width * dpr)
+      && renderer.domElement.height === Math.floor(height * dpr)
+      && renderer.getPixelRatio() === dpr;
+    if (unchanged) return;
+    const previousAspect = camera.aspect;
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     if (infoPaneOpen) {
       updateCameraViewOffset();
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
+    renderer.setSize(width, height);
+    updateDustPixelScale();
     relayoutHub();
+    reframeViewport(previousAspect);
+  };
+  window.addEventListener('resize', () => {
+    if (!resizeFrame) resizeFrame = requestAnimationFrame(applyResize);
   });
 }

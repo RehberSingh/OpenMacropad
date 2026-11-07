@@ -12,7 +12,7 @@ import {
   updateCameraPresetUI,
 } from '../core/camera.js';
 import { layerCalloutsEl } from '../core/dom.js';
-import { contactShadow, controls, positionLightsAndShadows } from '../core/scene.js';
+import { camera, contactShadow, controls, positionLightsAndShadows } from '../core/scene.js';
 import { isDarkMode } from '../core/theme.js';
 import { triggerHaptic } from '../core/util.js';
 import { hubLabelEls, syncHubAttachUI, updateHubToggleUI } from './hud.js';
@@ -44,10 +44,13 @@ import { cancelAllGestures } from '../interaction/gestures.js';
 import { highlightExplodedLayer } from '../models/callouts.js';
 import { activateModelRecord, currentModelId, loadedModels } from '../models/carousel.js';
 import {
+  cancelExplode,
   setRecordExploded,
   snapRecordToAssembled,
   updateExplodeButtonUI,
 } from '../models/explode.js';
+import { motionReduced } from '../core/motion.js';
+import { updateAccessibleControls } from '../ui/accessible-controls.js';
 import { state } from '../state.js';
 import { hideTooltip, setHovered } from '../ui/hover.js';
 import { infoPaneOpen, setInfoPaneOpen } from '../ui/info-pane.js';
@@ -98,7 +101,7 @@ function enterHubView(current) {
   let goneAt = 0;
   if (departing) {
     const outward = new THREE.Vector3(1, 0, 0);
-    goneAt = state.thanosSnapDisconnect ? snapHubModule(departing, outward) : unsnapHubModule(departing, outward);
+    goneAt = state.thanosSnapDisconnect && !motionReduced() ? snapHubModule(departing, outward) : unsnapHubModule(departing, outward);
   }
   if (!anchor) {
     // Pi detected but nothing plugged in: show the empty bay waiting for one
@@ -252,9 +255,9 @@ function exitHubView(current) {
 
   // Then lift the focused module off the table and back into its floating pose
   const liftAt = leavers.length ? (leavers.length - 1) * 0.1 + 0.3 : 0;
-  const liftDuration = restoring && state.thanosSnapConnect ? SNAP_REFORM_S : 0.8;
+  const liftDuration = restoring && state.thanosSnapConnect && !motionReduced() ? SNAP_REFORM_S : 0.8;
   const base = current.baseRootPosition;
-  if (restoring && state.thanosSnapConnect) {
+  if (restoring && state.thanosSnapConnect && !motionReduced()) {
     state.hubTimeline.call(() => {
       current.holder.visible = true;
       snapHubModule(current, new THREE.Vector3(1, 0, 0), { reverse: true });
@@ -292,12 +295,48 @@ function exitHubView(current) {
   updateColorPickerUI();
 }
 
+// Cancel child effects as well as parent callbacks, then normalize visibility.
+export function settleHubTransition() {
+  state.hubTimeline?.kill();
+  state.hubTimeline = null;
+  gsap.killTweensOf(camera.position);
+  gsap.killTweensOf(controls.target);
+  gsap.killTweensOf(hubTable.material);
+  gsap.killTweensOf(hubTable.scale);
+  gsap.killTweensOf(singleShadowFade);
+  loadedModels.forEach((record) => {
+    cancelHubSnap(record);
+    killHubTweens(record);
+    if (record.hubShadowFade) gsap.killTweensOf(record.hubShadowFade);
+    record.holder.scale.set(1, 1, 1);
+    record.holder.rotation.set(0, 0, 0);
+    const slot = state.hubConnected && state.hubLayout?.slots.get(record.id);
+    if (slot) {
+      const rest = hubRestPose(record);
+      record.holder.visible = true;
+      record.holder.position.copy(slot.position);
+      record.root.position.copy(rest.position);
+      record.root.rotation.set(rest.angle, 0, 0);
+      placeHubShadow(record, slot);
+      record.hubShadowFade.value = 1;
+    } else {
+      stowHubRecord(record);
+      if (!state.hubConnected && record.id === currentModelId) record.holder.visible = true;
+    }
+  });
+}
+
 export function setHubConnected(connected) {
   const next = Boolean(connected);
+  if (next && !state.modelsReady) return;
   if (next === state.hubConnected) return;
   const current = loadedModels.get(currentModelId);
   if (!current) return;
 
+  cancelExplode(current);
+  ++state.modelLoadEpoch;
+  ++state.urlLoadEpoch;
+  state.isApplyingUrlHash = false;
   if (state.activeTransitionTween) {
     // Finish any module carousel slide so every holder is at rest
     state.activeTransitionTween.progress(1);
@@ -309,7 +348,7 @@ export function setHubConnected(connected) {
     state.hubTimeline = null;
   }
   document.body.classList.remove('hub-exiting');
-  stowDetachedHubRecords();
+  settleHubTransition();
   if (!next && !state.hubLayout) return;
 
   cancelAllGestures();
@@ -326,6 +365,7 @@ export function setHubConnected(connected) {
     document.body.classList.add('hub-exiting');
     exitHubView(current);
   }
+  updateAccessibleControls();
 }
 
 export function relayoutHub() {

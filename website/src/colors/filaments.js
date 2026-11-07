@@ -45,47 +45,32 @@ export const DEFAULT_FILAMENT_COLORS = {
   baseCase: 'Ivory White',
 };
 
-const FILAMENT_STORAGE_KEY = 'macropad_custom_filament_v4';
-function loadSavedFilamentColors() {
-  const createFreshMap = () => ({
-    0: { ...DEFAULT_FILAMENT_COLORS },
-    1: { ...DEFAULT_FILAMENT_COLORS },
-    2: { ...DEFAULT_FILAMENT_COLORS },
-    3: { ...DEFAULT_FILAMENT_COLORS },
-  });
+const FILAMENT_STORAGE_KEY = 'macropad_custom_filament_v5';
+export let customFilamentColors = {};
 
+// Run after the runtime manifest is loaded. Persist by stable ID, not order.
+export function initializeFilamentColors(models) {
+  let saved = {};
   try {
-    const raw = localStorage.getItem(FILAMENT_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
-        const map = createFreshMap();
-        if (parsed[0] || parsed['0']) {
-          for (let i = 0; i < 4; i++) {
-            if (parsed[i]) {
-              map[i] = {
-                faceplate: parsed[i].faceplate || 'Ivory White',
-                baseCase: parsed[i].baseCase || 'Ivory White',
-              };
-            }
-          }
-          return map;
-        } else if (parsed.faceplate) {
-          for (let i = 0; i < 4; i++) {
-            map[i] = {
-              faceplate: parsed.faceplate || 'Ivory White',
-              baseCase: parsed.baseCase || 'Ivory White',
-            };
-          }
-          return map;
-        }
-      }
-    }
-  } catch (_) {}
-  return createFreshMap();
+    saved = JSON.parse(localStorage.getItem(FILAMENT_STORAGE_KEY)
+      || localStorage.getItem('macropad_custom_filament_v4') || '{}') || {};
+  } catch {}
+  customFilamentColors = Object.fromEntries(models.map((model, index) => {
+    const value = saved[model.id] || saved[index] || (saved.faceplate ? saved : DEFAULT_FILAMENT_COLORS);
+    return [index, {
+      faceplate: getColorByName(value.faceplate).name,
+      baseCase: getColorByName(value.baseCase).name,
+    }];
+  }));
+  saveFilamentColors(models);
 }
-
-export let customFilamentColors = loadSavedFilamentColors();
+function saveFilamentColors(models = MODELS) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(FILAMENT_STORAGE_KEY) || '{}') || {};
+    models.forEach((model, index) => { saved[model.id] = customFilamentColors[index] || { ...DEFAULT_FILAMENT_COLORS }; });
+    localStorage.setItem(FILAMENT_STORAGE_KEY, JSON.stringify(saved));
+  } catch {}
+}
 
 export function getColorByName(name) {
   return (
@@ -161,12 +146,7 @@ export function applyFilamentColor(partKey, colorName, animate = true) {
     applyRecordFilamentColor(record, partKey, colorObj, animate);
   }
 
-  try {
-    localStorage.setItem(
-      FILAMENT_STORAGE_KEY,
-      JSON.stringify(customFilamentColors),
-    );
-  } catch (_) {}
+  saveFilamentColors();
 
   updateColorPickerUI();
 }

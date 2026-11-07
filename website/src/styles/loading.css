@@ -34,3 +34,16 @@
   background: var(--text);
   transition: width 120ms ease-out;
 }
+
+.graphics-status:not([hidden]) {
+  position: fixed;
+  inset: auto 24px 24px;
+  z-index: 100;
+  padding: 20px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  pointer-events: auto;
+}
+.graphics-status button { margin-top: 12px; padding: 8px 16px; }

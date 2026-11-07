@@ -1,4 +1,5 @@
 // Module dots, info pane tabs and the hidden model selector.
+import { state } from '../state.js';
 import { modelSelector } from '../core/dom.js';
 import { triggerHaptic } from '../core/util.js';
 import { currentModelIndex, loadModel } from '../models/carousel.js';
@@ -12,10 +13,20 @@ export function renderModuleDots() {
   const container = document.getElementById('module-dots');
   if (!container) return;
   container.innerHTML = MODELS.map((m, idx) => `
-    <button class="module-dot ${idx === currentModelIndex ? 'active' : ''}" type="button" data-index="${idx}" aria-label="${m.name}" aria-selected="${idx === currentModelIndex ? 'true' : 'false'}"></button>
+    <button class="module-dot ${idx === currentModelIndex ? 'active' : ''}" type="button" data-index="${idx}" aria-label="${m.name}" aria-pressed="${idx === currentModelIndex ? 'true' : 'false'}" tabindex="${idx === currentModelIndex ? '0' : '-1'}"></button>
   `).join('');
   moduleDotBtns = Array.from(container.querySelectorAll('.module-dot'));
   moduleDotBtns.forEach((btn, idx) => {
+    btn.addEventListener('keydown', (event) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (!step && event.key !== 'Home' && event.key !== 'End') return;
+      event.preventDefault();
+      event.stopPropagation();
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? moduleDotBtns.length - 1
+        : (idx + step + moduleDotBtns.length) % moduleDotBtns.length;
+      moduleDotBtns[next].focus();
+      moduleDotBtns[next].click();
+    });
     btn.addEventListener('click', () => {
       const model = MODELS[idx];
       if (!model || idx === currentModelIndex) return;
@@ -55,4 +66,13 @@ export function renderModelSelector() {
   if (MODELS[currentModelIndex]) {
     modelSelector.value = MODELS[currentModelIndex].id;
   }
+}
+
+export function updateModelAvailability() {
+  moduleDotBtns.forEach((btn, index) => {
+    const status = state.modelLoadStatus.get(MODELS[index].id) || 'pending';
+    btn.dataset.loadStatus = status;
+    btn.setAttribute('aria-busy', status === 'loading' ? 'true' : 'false');
+    btn.title = status === 'failed' ? `${MODELS[index].name}: unavailable, select to retry` : `${MODELS[index].name}${status === 'loading' ? ': loading' : ''}`;
+  });
 }

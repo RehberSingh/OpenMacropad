@@ -103,7 +103,7 @@ export function ensureAudioContext() {
   if (!audioCtx) {
     audioCtx = new AudioContextClass();
   }
-  if (audioCtx.state === 'suspended') {
+  if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
     audioCtx.resume().catch(() => {});
   }
   if (!whiteNoiseBuffer && audioCtx) {
@@ -182,12 +182,34 @@ export function getControlPan(node, definition) {
   return 0;
 }
 
+const voiceTargets = new WeakMap();
+export const audioResources = { sources: 0, panners: 0 };
+
+// A destination can be shared by many grains scheduled at different times.
+// Release it only after every source has ended, preserving the full tail.
+export function ownAudioSource(dest, source, nodes) {
+  const owner = voiceTargets.get(dest);
+  if (owner) owner.sources++;
+  audioResources.sources++;
+  source.addEventListener('ended', () => {
+    nodes.forEach((node) => node.disconnect());
+    audioResources.sources--;
+    if (owner && --owner.sources === 0) {
+      dest.disconnect();
+      voiceTargets.delete(dest);
+      audioResources.panners--;
+    }
+  }, { once: true });
+}
+
 export function createVoiceTarget(ctx, pan = 0) {
   const dest = masterBus || ctx.destination;
   if (typeof ctx.createStereoPanner === 'function' && Math.abs(pan) > 0.005) {
     const panner = ctx.createStereoPanner();
     panner.pan.value = THREE.MathUtils.clamp(pan, -1, 1);
     panner.connect(dest);
+    voiceTargets.set(panner, { sources: 0 });
+    audioResources.panners++;
     return panner;
   }
   return dest;
@@ -244,6 +266,7 @@ export function triggerNoiseBurst(
   // Randomize start offset inside noise buffer so every single transient has unique organic grain
   const maxOffset = Math.max(0.01, buffer.duration - duration - 0.02);
   const randomOffset = Math.random() * maxOffset;
+  ownAudioSource(dest, src, [src, filter, gain]);
   src.start(startTime, randomOffset, duration + 0.004);
   src.stop(startTime + duration + 0.005);
 }
@@ -280,6 +303,7 @@ export function triggerModalResonator(
   osc.connect(gain);
   gain.connect(dest);
 
+  ownAudioSource(dest, osc, [osc, gain]);
   osc.start(startTime);
   osc.stop(startTime + duration + 0.003);
 }
@@ -326,6 +350,7 @@ export function triggerInharmonicPing(
   carrier.connect(outGain);
   outGain.connect(dest);
 
+  ownAudioSource(dest, carrier, [carrier, modulator, modGain, outGain]);
   modulator.start(startTime);
   carrier.start(startTime);
   modulator.stop(startTime + duration + 0.002);

@@ -1,0 +1,55 @@
+{
+  "baselineRevision": "ef8a9919624090661c0469d300609815f176d415",
+  "comparedRevision": "424996b78ab35bd5bbc34744452a14452ca0c33f",
+  "conditions": "Chromium, viewport 1280x900 DPR 1, fixed root pose, model region x=300..999 y=150..779. UI excluded. Original GLB assets. Later changes warm GPU buffers and yield dust sampling; no visual quality reduction. This is a subset of views, not full device certification.",
+  "results": [
+    {
+      "view": "1-dark-hero",
+      "identical": true
+    },
+    {
+      "view": "1-dark-side",
+      "identical": true
+    },
+    {
+      "view": "1-dark-top",
+      "identical": true
+    },
+    {
+      "view": "1-light-hero",
+      "identical": true
+    },
+    {
+      "view": "1-light-side",
+      "identical": true
+    },
+    {
+      "view": "1-light-top",
+      "identical": true
+    },
+    {
+      "view": "5-dark-hero",
+      "identical": true
+    },
+    {
+      "view": "5-dark-side",
+      "identical": true
+    },
+    {
+      "view": "5-dark-top",
+      "identical": true
+    },
+    {
+      "view": "5-light-hero",
+      "identical": true
+    },
+    {
+      "view": "5-light-side",
+      "identical": true
+    },
+    {
+      "view": "5-light-top",
+      "identical": true
+    }
+  ]
+}

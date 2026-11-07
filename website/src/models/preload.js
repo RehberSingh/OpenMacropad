@@ -1,137 +1,143 @@
-// Loads every module up front.
+// Requested model first; other models prepare independently in the background.
 import * as THREE from 'three';
-import { gsap } from 'gsap';
-import {
-  DEFAULT_FILAMENT_COLORS,
-  applyRecordFilamentColor,
-  customFilamentColors,
-  getColorByName,
-} from '../colors/filaments.js';
+import { DEFAULT_FILAMENT_COLORS, applyRecordFilamentColor, customFilamentColors, getColorByName } from '../colors/filaments.js';
 import { frameModel } from '../core/camera.js';
-import { camera, positionLightsAndShadows, renderer, scene } from '../core/scene.js';
+import { camera, renderer, scene } from '../core/scene.js';
+import { prewarmHubDust } from '../hub/snap.js';
 import { activateModelRecord, loadedModels } from './carousel.js';
 import { setRecordExploded } from './explode.js';
 import { MODELS, parseUrlState, syncUrlHash } from './manifest.js';
 import { prepareModelRecord } from './prepare.js';
 import { state } from '../state.js';
-import { setLoading, setLoadingProgress } from '../ui/loading.js';
+import { setLoading, setLoadingProgress, showError } from '../ui/loading.js';
+import { updateModelAvailability } from '../ui/nav.js';
+import { hubToggleBtn } from '../core/dom.js';
 
-// ---------------------------------------------------------------------------
-// Model lifecycle
-// ---------------------------------------------------------------------------
+const pending = new Map();
 
 function disposeModel(root) {
-  const geometries = new Set();
-  const materials = new Set();
-  const textures = new Set();
-
+  const resources = new Set();
   root.traverse((object) => {
-    gsap.killTweensOf(object.position);
-    gsap.killTweensOf(object.rotation);
-    gsap.killTweensOf(object.scale);
-
-    if (!object.isMesh && !object.isLineSegments) return;
-
-    if (object.geometry) geometries.add(object.geometry);
-    const objectMaterials = Array.isArray(object.material)
-      ? object.material
-      : [object.material];
-    objectMaterials.forEach((material) => {
-      if (!material) return;
-      materials.add(material);
-      for (const value of Object.values(material)) {
-        if (value && value.isTexture) textures.add(value);
-      }
+    if (object.geometry) resources.add(object.geometry);
+    const mats = Array.isArray(object.material) ? object.material : [object.material];
+    mats.filter(Boolean).forEach((material) => {
+      resources.add(material);
+      Object.values(material).forEach((value) => { if (value?.isTexture) resources.add(value); });
     });
   });
+  resources.forEach((resource) => resource.dispose());
+}
 
-  geometries.forEach((geometry) => geometry.dispose());
-  materials.forEach((material) => material.dispose());
-  textures.forEach((texture) => texture.dispose());
+export function ensureModelReady(id) {
+  if (loadedModels.has(id)) return Promise.resolve(loadedModels.get(id));
+  if (pending.has(id)) return pending.get(id);
+  const index = MODELS.findIndex((entry) => entry.id === id);
+  if (index < 0) return Promise.reject(new Error(`Unknown model: ${id}`));
+  const entry = MODELS[index];
+  state.modelLoadStatus.set(id, 'loading');
+  updateModelAvailability();
+  const task = (async () => {
+    const base = (import.meta.env.BASE_URL || './').replace(/\/?$/, '/');
+    const encoded = encodeURIComponent(id);
+    const results = await Promise.allSettled([
+      state.loader.loadAsync(`${base}${entry.assets?.glb || `models/${encoded}.glb`}`),
+      fetch(`${base}${entry.assets?.parts || `models/${encoded}.json`}`).then((response) => {
+        if (!response.ok) throw new Error(`Parts data missing for ${id} (${response.status})`);
+        return response.json();
+      }),
+    ]);
+    const [glb, parts] = results;
+    if (results.some((result) => result.status === 'rejected')) {
+      if (glb.status === 'fulfilled') disposeModel(glb.value.scene);
+      throw new Error(`${id}: ${results.find((result) => result.status === 'rejected').reason}`);
+    }
+    const holder = new THREE.Group();
+    holder.name = `${id}_holder`;
+    holder.visible = false;
+    holder.add(glb.value.scene);
+    scene.add(holder);
+    let record;
+    try {
+      record = prepareModelRecord(id, index, holder, glb.value.scene, parts.value);
+      const colors = customFilamentColors[index] || DEFAULT_FILAMENT_COLORS;
+      for (const part of ['baseCase', 'faceplate']) {
+        applyRecordFilamentColor(record, part, getColorByName(colors[part]), false);
+      }
+      // Compile only this record, without drawing or exposing background holders.
+      holder.visible = true;
+      scene.updateMatrixWorld(true);
+      const compilation = renderer.compileAsync(holder, camera, scene);
+      holder.visible = false;
+      await compilation;
+      // Upload buffers offscreen so first navigation does not pay that cost.
+      const target = new THREE.WebGLRenderTarget(1, 1);
+      target.texture.colorSpace = renderer.outputColorSpace;
+      const previousTarget = renderer.getRenderTarget();
+      try {
+        holder.visible = true;
+        renderer.setRenderTarget(target);
+        scene.updateMatrixWorld(true);
+        renderer.render(scene, camera);
+      } finally {
+        holder.visible = false;
+        renderer.setRenderTarget(previousTarget);
+        renderer.shadowMap.needsUpdate = true;
+        target.dispose();
+      }
+      loadedModels.set(id, record);
+      state.modelLoadStatus.set(id, 'ready');
+      prewarmHubDust([record]);
+      return record;
+    } catch (error) {
+      scene.remove(holder);
+      disposeModel(holder);
+      throw error;
+    }
+  })().catch((error) => {
+    state.modelLoadStatus.set(id, 'failed');
+    throw error;
+  }).finally(() => {
+    pending.delete(id);
+    state.modelsReady = MODELS.every((model) => loadedModels.has(model.id));
+    if (hubToggleBtn) {
+      hubToggleBtn.disabled = !state.modelsReady;
+      hubToggleBtn.title = state.modelsReady ? 'Connect Raspberry Pi' : 'Hub needs all modules. Select an unavailable module to retry its load.';
+    }
+    updateModelAvailability();
+  });
+  pending.set(id, task);
+  return task;
 }
 
 export async function preloadAllModels() {
-  setLoadingProgress(0.04);
   setLoading(true);
-
-  const modelProgress = new Array(MODELS.length).fill(0);
-  const updateCombinedProgress = () => {
-    const sum = modelProgress.reduce((acc, val) => acc + val, 0);
-    setLoadingProgress(0.04 + (sum / MODELS.length) * 0.9);
-  };
-
-  const baseUrl = import.meta.env.BASE_URL || './';
-  const cleanBase = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
-
-  const entries = await Promise.all(
-    MODELS.map(async (entry, index) => {
-      const encoded = encodeURIComponent(entry.id);
-      const glbPath = entry.assets?.glb || `models/${encoded}.glb`;
-      const partsPath = entry.assets?.parts || `models/${encoded}.json`;
-      const [gltf, data] = await Promise.all([
-        state.loader.loadAsync(`${cleanBase}${glbPath}`, (event) => {
-          if (event.total > 0) {
-            modelProgress[index] = Math.min(0.95, event.loaded / event.total);
-            updateCombinedProgress();
-          }
-        }),
-        fetch(`${cleanBase}${partsPath}`).then((response) => {
-          if (!response.ok) {
-            throw new Error(`Parts data missing for ${entry.id} (${response.status})`);
-          }
-          return response.json();
-        }),
-      ]);
-      const holder = new THREE.Group();
-      holder.name = `${entry.id}_holder`;
-      holder.visible = false;
-      holder.add(gltf.scene);
-      scene.add(holder);
-      const record = prepareModelRecord(entry.id, index, holder, gltf.scene, data);
-      loadedModels.set(entry.id, record);
-      modelProgress[index] = 1;
-      updateCombinedProgress();
-      return record;
-    }),
-  );
-
-  const { modelIndex: initialIndex, isExploded: initialExploded } = parseUrlState();
-  const initialRecord = entries[initialIndex] || entries[0];
-  positionLightsAndShadows(initialRecord.size, initialRecord.maxDim);
-  frameModel(initialRecord.size);
-  state.hasFramedOnce = true;
-
-  // Pre-compile shaders and upload all 4 models' geometry/textures to WebGL
-  // one by one while the canvas is still hidden behind the progress screen.
-  for (const record of entries) {
-    record.holder.visible = true;
-    scene.updateMatrixWorld(true);
-    renderer.compile(scene, camera);
-    renderer.render(scene, camera);
-    record.holder.visible = false;
-  }
-
-  entries.forEach((record) => {
-    record.holder.visible = record.index === initialRecord.index;
-    record.holder.position.set(0, 0, 0);
-    record.holder.rotation.set(0, 0, 0);
-  });
-
-  MODELS.forEach((model, idx) => {
-    const record = loadedModels.get(model.id);
-    if (record) {
-      const colors = customFilamentColors[idx] || DEFAULT_FILAMENT_COLORS;
-      applyRecordFilamentColor(record, 'faceplate', getColorByName(colors.faceplate), false);
-      applyRecordFilamentColor(record, 'baseCase', getColorByName(colors.baseCase), false);
+  setLoadingProgress(0.04);
+  const { modelIndex, isExploded } = parseUrlState();
+  const requested = MODELS[modelIndex] || MODELS[0];
+  let initial;
+  try { initial = await ensureModelReady(requested.id); }
+  catch (error) {
+    showError(error);
+    for (const entry of MODELS) {
+      if (entry === requested) continue;
+      try { initial = await ensureModelReady(entry.id); break; } catch { /* Try another valid module. */ }
     }
-  });
-
-  activateModelRecord(initialRecord);
-  if (initialExploded && initialRecord.explodeGroups) {
-    setRecordExploded(initialRecord, true, false);
+    if (!initial) throw new Error('No modules could be loaded. Reload the viewer to retry.');
   }
+  frameModel(initial.size);
+  state.hasFramedOnce = true;
+  initial.holder.visible = true;
+  activateModelRecord(initial);
+  if (isExploded && initial.id === requested.id) setRecordExploded(initial, true, false);
   syncUrlHash();
-  renderer.render(scene, camera);
   setLoadingProgress(1);
   setLoading(false);
+  // One background job at a time keeps decode/prepare work bounded.
+  void (async () => {
+    for (const entry of MODELS) {
+      if (loadedModels.has(entry.id) || state.modelLoadStatus.get(entry.id) === 'failed') continue;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      try { await ensureModelReady(entry.id); } catch (error) { showError(error); }
+    }
+  })();
 }

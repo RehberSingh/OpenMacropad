@@ -126,24 +126,6 @@
   display: none;
 }
 
-#highlight-toggle .sparkle-icon {
-  display: block;
-}
-#highlight-toggle .sparkle-off-icon {
-  display: none;
-}
-
-#highlight-toggle:not(.active) {
-  opacity: 0.62;
-}
-
-#highlight-toggle:not(.active) .sparkle-icon {
-  display: none;
-}
-#highlight-toggle:not(.active) .sparkle-off-icon {
-  display: block;
-}
-
 #color-toggle.active,
 #info-toggle.active {
   background: var(--text);

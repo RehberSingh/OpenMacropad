@@ -27,6 +27,10 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 container.appendChild(renderer.domElement);
 
 export const scene = new THREE.Scene();
+// updateShadowsIfMoved() updates world matrices once before every render.
+// Avoid the renderer traversing the same graph a second time. Animated shadow
+// casters still invalidate shadows: retaining correct bobbing shadows matters.
+scene.matrixWorldAutoUpdate = false;
 scene.environmentIntensity = 0.35;
 
 export const camera = new THREE.PerspectiveCamera(
@@ -47,11 +51,42 @@ controls.maxPolarAngle = Math.PI - 0.08;
 controls.target.set(0, 0, 0);
 
 // Studio environment (low intensity so directional lights sculpt the matte case).
-const pmremGenerator = new THREE.PMREMGenerator(renderer);
-const roomEnvironment = new RoomEnvironment();
-scene.environment = pmremGenerator.fromScene(roomEnvironment, 0.04).texture;
-roomEnvironment.dispose();
-pmremGenerator.dispose();
+let environmentTarget;
+function rebuildEnvironment() {
+  const generator = new THREE.PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  const previous = environmentTarget;
+  environmentTarget = generator.fromScene(room, 0.04);
+  scene.environment = environmentTarget.texture;
+  previous?.dispose();
+  room.dispose();
+  generator.dispose();
+}
+rebuildEnvironment();
+
+// Three.js owns context restoration; rebuild our generated render-target texture.
+const graphicsStatus = document.createElement('div');
+graphicsStatus.className = 'graphics-status';
+graphicsStatus.setAttribute('role', 'status');
+graphicsStatus.hidden = true;
+const graphicsMessage = document.createElement('p');
+graphicsMessage.textContent = 'Graphics paused. Waiting for your browser to restore the scene.';
+const graphicsRetry = document.createElement('button');
+graphicsRetry.type = 'button';
+graphicsRetry.textContent = 'Reload viewer';
+graphicsRetry.addEventListener('click', () => window.location.reload());
+graphicsStatus.append(graphicsMessage, graphicsRetry);
+document.body.append(graphicsStatus);
+renderer.domElement.addEventListener('webglcontextlost', () => {
+  graphicsStatus.hidden = false;
+  renderer.domElement.setAttribute('aria-busy', 'true');
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  rebuildEnvironment();
+  invalidateShadows();
+  graphicsStatus.hidden = true;
+  renderer.domElement.removeAttribute('aria-busy');
+});
 
 export const hemiLight = new THREE.HemisphereLight(0xfffdf8, 0x706b60, 0.48);
 scene.add(hemiLight);

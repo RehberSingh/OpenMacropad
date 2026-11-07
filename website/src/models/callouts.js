@@ -1,3 +1,4 @@
+import { getCanvasRect } from '../core/viewport.js';
 // Exploded-view layer callouts and layer highlighting.
 import * as THREE from 'three';
 import { gsap } from 'gsap';
@@ -219,6 +220,7 @@ export function initLayerCalloutsDom() {
   });
 }
 
+const calloutWorldPoint = new THREE.Vector3();
 export function updateLayerCalloutsPositions() {
   if (!layerCalloutsEl) return;
   const record = loadedModels.get(currentModelId);
@@ -227,10 +229,10 @@ export function updateLayerCalloutsPositions() {
 
   initLayerCalloutsDom();
   const labels = MODEL_LAYER_LABELS[record.id] || {};
-  const rect = renderer.domElement.getBoundingClientRect();
+  const rect = getCanvasRect(renderer.domElement);
   const isMobile = window.innerWidth <= 720;
   const mobileScale = isMobile ? 0.65 : 1.0;
-  const worldPt = new THREE.Vector3();
+  const worldPt = calloutWorldPoint;
 
   calloutDomItems.forEach((item) => {
     const { def, el, path, shelf } = item;
@@ -256,6 +258,7 @@ export function updateLayerCalloutsPositions() {
       path.setAttribute('d', `M 0 0 L ${ex} ${ey}`);
     }
 
-    el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
+    const transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
+    if (el.style.transform !== transform) el.style.transform = transform;
   });
 }

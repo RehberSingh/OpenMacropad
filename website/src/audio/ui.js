@@ -3,6 +3,7 @@ import {
   createVoiceTarget,
   ensureAudioContext,
   pinkNoiseBuffer,
+  ownAudioSource,
   triggerModalResonator,
   triggerNoiseBurst,
 } from './engine.js';
@@ -251,6 +252,7 @@ export function playDustSound(duration = 1.4, pan = 0) {
   src.connect(filter);
   filter.connect(gain);
   gain.connect(dest);
+  ownAudioSource(dest, src, [src, filter, gain]);
   src.start(now, Math.random() * 0.2);
   src.stop(now + tail + 0.01);
 

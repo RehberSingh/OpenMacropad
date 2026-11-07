@@ -1,0 +1,58 @@
+/* Direct model inputs, grouped into a small studio control panel. */
+.accessible-controls {
+  position: fixed;
+  left: 20px;
+  bottom: 80px;
+  z-index: 20;
+  width: min(340px, calc(100vw - 40px));
+  border: 1px solid var(--panel-border);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 10%);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  pointer-events: auto;
+  font-size: 12px;
+}
+.accessible-controls[hidden] { display: none !important; }
+.accessible-controls summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  list-style: none;
+  cursor: pointer;
+}
+.accessible-controls summary::-webkit-details-marker { display: none; }
+.control-panel-icon { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--panel-border); border-radius: 10px; }
+.accessible-controls svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.control-panel-title { display: grid; gap: 4px; flex: 1; font-size: 13px; font-weight: 600; }
+.control-panel-title small { font-size: 10px; font-weight: 400; opacity: 0.55; }
+.control-panel-chevron { opacity: 0.5; transition: transform 160ms ease; }
+.accessible-controls[open] .control-panel-chevron { transform: rotate(180deg); }
+.control-panel-body { max-height: min(460px, calc(100dvh - 180px)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 16px 16px; border-top: 1px solid var(--panel-border); scrollbar-width: thin; }
+.control-panel-hint { margin: 14px 0 18px; line-height: 1.6; font-size: 11px; opacity: 0.6; }
+.control-module + .control-module { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--panel-border); }
+.control-module h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; font-size: 12px; font-weight: 600; }
+.control-count { padding: 4px 7px; border: 1px solid var(--panel-border); border-radius: 6px; font-size: 10px; font-weight: 400; opacity: 0.6; }
+.control-key-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.control-key, .control-stepper button { border: 1px solid var(--panel-border); background: transparent; color: var(--text); cursor: pointer; font: inherit; }
+.control-key { min-height: 38px; border-radius: 8px; font-size: 10px; font-weight: 500; box-shadow: 0 2px 0 var(--panel-border); transition: background 120ms ease, transform 120ms ease; }
+.control-key:hover, .control-stepper button:hover { background: var(--panel-border); }
+.control-key:active { transform: translateY(2px); box-shadow: none; }
+.control-value-list { display: grid; gap: 16px; }
+.control-key-grid + .control-value-list { margin-top: 20px; }
+.control-row-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.control-row-heading label { font-size: 11px; font-weight: 500; }
+.control-reading { font-size: 11px; font-variant-numeric: tabular-nums; opacity: 0.65; }
+.control-row input[type="range"] { display: block; width: 100%; height: 20px; accent-color: var(--text); cursor: ew-resize; }
+.control-limits { display: flex; justify-content: space-between; margin-top: 4px; font-size: 9px; opacity: 0.45; font-variant-numeric: tabular-nums; }
+.control-stepper { display: grid; grid-template-columns: 36px 1fr 36px; border: 1px solid var(--panel-border); border-radius: 9px; overflow: hidden; }
+.control-stepper button { min-height: 34px; border: 0; font-size: 17px; }
+.control-stepper input { min-width: 0; width: 100%; border: 0; border-inline: 1px solid var(--panel-border); border-radius: 0; background: transparent; color: var(--text); text-align: center; font: inherit; font-variant-numeric: tabular-nums; appearance: textfield; user-select: text; -webkit-user-select: text; }
+.control-stepper input::-webkit-inner-spin-button, .control-stepper input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+@media (max-width: 699px) {
+  .accessible-controls { left: 16px; bottom: 84px; width: min(340px, calc(100vw - 32px)); }
+}

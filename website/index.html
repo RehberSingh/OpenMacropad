@@ -23,20 +23,6 @@
         </svg>
       </button>
 
-      <button id="highlight-toggle" class="top-icon-btn" type="button" aria-label="Enable component highlights" title="Highlights: Off (click to enable)" aria-pressed="false">
-        <svg class="sparkle-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
-          <path d="M5 3v4" />
-          <path d="M19 17v4" />
-          <path d="M3 5h4" />
-          <path d="M17 19h4" />
-        </svg>
-        <svg class="sparkle-off-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" opacity="0.38" />
-          <line x1="3" y1="3" x2="21" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-        </svg>
-      </button>
-
       <button id="color-toggle" class="top-icon-btn" type="button" aria-label="Choose colors" title="Colors" aria-expanded="false" aria-controls="color-dropdown">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" />
@@ -199,7 +185,7 @@
     <div id="faceplate-color-arc" class="color-arc" data-part="faceplate" data-side="right" role="group" aria-label="Faceplate colors" aria-hidden="true"></div>
 
     <nav id="bottom-nav" aria-label="Module navigation">
-      <div id="module-dots" class="module-dots" role="tablist" aria-label="Select module">
+      <div id="module-dots" class="module-dots" role="toolbar" aria-label="Select module">
         <button class="module-dot active" type="button" data-index="0" aria-label="Module 1" aria-selected="true"></button>
         <button class="module-dot" type="button" data-index="1" aria-label="Module 2" aria-selected="false"></button>
         <button class="module-dot" type="button" data-index="2" aria-label="Module 3" aria-selected="false"></button>
@@ -226,6 +212,18 @@
       </div>
     </nav>
 
+    <details id="accessible-controls" class="accessible-controls" hidden>
+      <summary aria-label="Operate model controls">
+        <span class="control-panel-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3v5m0 4v9M12 3v10m0 4v4M19 3v2m0 4v12M2 8h6m1 9h6m1-12h6" /></svg></span>
+        <span class="control-panel-title"><span>Model controls</span><small>Operate keys, knobs &amp; faders</small></span>
+        <svg class="control-panel-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 14 4-4 4 4" /></svg>
+      </summary>
+      <div class="control-panel-body">
+        <p class="control-panel-hint">Click a key or adjust a value to operate the model.</p>
+        <div id="accessible-control-list"></div>
+      </div>
+    </details>
+
     <div id="settings" class="settings" aria-hidden="true">
       <div class="settings-backdrop"></div>
       <div class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
@@ -245,27 +243,53 @@
               </svg>
               Animation
             </button>
+            <button class="settings-tab" id="settings-tab-developer" type="button" role="tab" data-section="developer" aria-selected="false" aria-controls="settings-panel-developer" tabindex="-1">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16" /></svg>
+              Developer
+            </button>
           </div>
         </nav>
 
         <div class="settings-content">
           <section class="settings-panel active" id="settings-panel-animation" role="tabpanel" data-section="animation" aria-labelledby="settings-tab-animation">
             <h3 class="settings-panel-title">Animation</h3>
+            <div class="settings-row">
+              <label class="settings-row-title" for="setting-reduce-motion">Reduce motion and pause floating</label>
+              <input id="setting-reduce-motion" class="settings-switch" type="checkbox" role="switch" data-setting="reduceMotion" data-help="Pause floating and shorten animations. System Reduce Motion also applies." />
+            </div>
 
+            <div class="settings-row">
+              <label class="settings-row-title" for="setting-highlights">Component glow</label>
+              <input id="setting-highlights" class="settings-switch" type="checkbox" role="switch" data-setting="highlightsEnabled" data-help="Glow on hover and press. Shortcut: H." />
+            </div>
+
+            <div class="settings-row">
+              <label class="settings-row-title" for="setting-shortcuts">Single-key viewer shortcuts</label>
+              <input id="setting-shortcuts" class="settings-switch" type="checkbox" role="switch" data-setting="singleKeyShortcuts" data-help="Enable shortcuts such as R (reset), E (explode) and P (hub)." checked />
+            </div>
             <div class="settings-group">
               <div class="settings-group-header">
                 <h4 class="settings-group-title">Thanos snap</h4>
               </div>
 
-              <label class="settings-row" for="setting-thanos-connect">
-                <span class="settings-row-title">Connect</span>
-                <input id="setting-thanos-connect" class="settings-switch" type="checkbox" role="switch" data-setting="thanosSnapConnect" checked />
-              </label>
+              <div class="settings-row">
+                <label class="settings-row-title" for="setting-thanos-connect">Connect</label>
+                <input id="setting-thanos-connect" class="settings-switch" type="checkbox" role="switch" data-setting="thanosSnapConnect" data-help="Re-form modules from dust when attaching. Off: slide them into place." checked />
+              </div>
 
-              <label class="settings-row" for="setting-thanos-disconnect">
-                <span class="settings-row-title">Disconnect</span>
-                <input id="setting-thanos-disconnect" class="settings-switch" type="checkbox" role="switch" data-setting="thanosSnapDisconnect" checked />
-              </label>
+              <div class="settings-row">
+                <label class="settings-row-title" for="setting-thanos-disconnect">Disconnect</label>
+                <input id="setting-thanos-disconnect" class="settings-switch" type="checkbox" role="switch" data-setting="thanosSnapDisconnect" data-help="Dissolve detached modules into dust. Off: slide them away." checked />
+              </div>
+            </div>
+          </section>
+          <section class="settings-panel" id="settings-panel-developer" role="tabpanel" data-section="developer" aria-labelledby="settings-tab-developer">
+            <h3 class="settings-panel-title">Developer</h3>
+            <div class="settings-group">
+              <div class="settings-row">
+                <label class="settings-row-title" for="setting-debug-mode">Debug mode</label>
+                <input id="setting-debug-mode" class="settings-switch" type="checkbox" role="switch" data-setting="debugMode" data-help="Show model tooltips, manual controls, scene guides and performance diagnostics." />
+              </div>
             </div>
           </section>
         </div>
@@ -287,12 +311,10 @@
     </div>
 
     <select id="model-selector" hidden></select>
-    <button id="debug-toggle" type="button" hidden></button>
-    <aside id="debug-panel" hidden><div id="debug-parts"></div></aside>
     <div id="tooltip" role="tooltip" hidden></div>
     <div id="error-display" role="alert" hidden></div>
   </div>
 
-  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/bootstrap.js"></script>
 </body>
 </html>
