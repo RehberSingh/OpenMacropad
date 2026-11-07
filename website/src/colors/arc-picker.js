@@ -291,6 +291,8 @@ function previewArcColor(arc, colorName) {
   clearTimeout(arc.revertTimer);
   const record = loadedModels.get(currentModelId);
   if (!record) return;
+  arc.previewRecord = record;
+  arc.previewColor = getCommittedColorName(arc.part);
   arc.isPreviewing = true;
   applyRecordFilamentColor(record, arc.part, getColorByName(colorName), true, 0.09, 'power1.out');
 }
@@ -300,12 +302,13 @@ export function revertArcPreview(arc, animate = true) {
   arc.label.classList.remove('visible');
   if (!arc.isPreviewing) return;
   arc.isPreviewing = false;
-  const record = loadedModels.get(currentModelId);
+  const record = arc.previewRecord;
+  arc.previewRecord = null;
   if (!record) return;
   applyRecordFilamentColor(
     record,
     arc.part,
-    getColorByName(getCommittedColorName(arc.part)),
+    getColorByName(arc.previewColor),
     animate,
     0.16,
     'power2.out',
