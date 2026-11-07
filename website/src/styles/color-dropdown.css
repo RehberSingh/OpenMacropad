@@ -183,3 +183,8 @@
     display: none !important;
   }
 }
+
+.compact-colors #color-toggle { display: inline-flex; }
+.compact-colors .color-dropdown { display: block; }
+.compact-colors #left-nav, .compact-colors #right-nav, .compact-colors .color-arc { display: none !important; }
+.color-dropdown { max-height: calc(100dvh - 80px); overflow-y: auto; touch-action: pan-y; }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { playUiClickSound } from '../audio/ui.js';
-import { colorFields } from './dropdown.js';
+import { colorFields, setColorDropdownOpen } from './dropdown.js';
 import {
   BAMBU_PLA_MATTE_COLORS,
   DEFAULT_FILAMENT_COLORS,
@@ -120,15 +120,7 @@ function computeArcLayout(arc) {
     }
     if (best) chosen = { pitch, size, firstOffset, radius: best };
   }
-  if (!chosen) {
-    const size = ARC_MIN_SWATCH_SIZE;
-    chosen = {
-      pitch: ARC_MIN_PITCH,
-      size,
-      firstOffset: buttonRadius + ARC_SWATCH_GAP + size / 2,
-      radius: ARC_PREFERRED_RADIUS,
-    };
-  }
+  if (!chosen) return null;
 
   const { pitch, size, firstOffset, radius } = chosen;
   const pointAt = (s) => {
@@ -195,8 +187,13 @@ function applyArcLayout(arc, layout) {
 }
 
 function relayoutOpenArcs() {
-  colorArcs.forEach((arc) => {
-    if (arc.isOpen || arc.tween) applyArcLayout(arc, computeArcLayout(arc));
+  document.body.classList.remove('compact-colors');
+  const layouts = colorArcs.map(computeArcLayout);
+  const compact = window.innerWidth >= 700 && layouts.some((layout) => !layout);
+  document.body.classList.toggle('compact-colors', compact);
+  colorArcs.forEach((arc, i) => {
+    if (compact || !layouts[i]) setColorArcOpen(arc, false);
+    else if (arc.isOpen || arc.tween) applyArcLayout(arc, layouts[i]);
   });
 }
 
@@ -320,7 +317,15 @@ export function setColorArcOpen(arc, open) {
   arc.isOpen = open;
 
   if (open) {
-    applyArcLayout(arc, computeArcLayout(arc));
+    const layout = computeArcLayout(arc);
+    if (!layout) {
+      arc.isOpen = false;
+      document.body.classList.add('compact-colors');
+      setColorDropdownOpen(true);
+      colorFields.find((field) => field.part === arc.part)?.toggle?.focus();
+      return;
+    }
+    applyArcLayout(arc, layout);
   } else {
     revertArcPreview(arc);
     if (arc.el.contains(document.activeElement)) {
@@ -344,6 +349,7 @@ export function closeAllColorArcs() {
 
 // Runs once from main.js, in the original load order
 export function setupArcPicker() {
+  relayoutOpenArcs();
   colorArcs.forEach((arc) => {
     arc.trigger?.addEventListener('click', (event) => {
       const open = !arc.isOpen;
@@ -351,7 +357,7 @@ export function setupArcPicker() {
       playUiClickSound('drawer', open);
       setColorArcOpen(arc, open);
       // Keyboard activation (detail 0) moves focus into the arc.
-      if (open && event.detail === 0) {
+      if (arc.isOpen && event.detail === 0) {
         arc.swatches.find((btn) => btn.classList.contains('selected'))?.focus({ preventScroll: true });
       }
     });
