@@ -27,6 +27,10 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 container.appendChild(renderer.domElement);
 
 export const scene = new THREE.Scene();
+// updateShadowsIfMoved() updates world matrices once before every render.
+// Avoid the renderer traversing the same graph a second time. Animated shadow
+// casters still invalidate shadows: retaining correct bobbing shadows matters.
+scene.matrixWorldAutoUpdate = false;
 scene.environmentIntensity = 0.35;
 
 export const camera = new THREE.PerspectiveCamera(
