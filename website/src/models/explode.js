@@ -412,6 +412,7 @@ export function setupExplode() {
       else return;
 
       e.preventDefault();
+      e.stopPropagation();
       const record = loadedModels.get(currentModelId);
       if (!record?.explodeGroups) return;
       if (activeExplodeTween) {
