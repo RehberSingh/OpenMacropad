@@ -58,8 +58,14 @@ void Timebase_DelayUs(uint32_t us)
 
 void Timebase_OnOverflowIrq(void)
 {
+    /* USART2 outranks TIM14 and reads the time in its RX callback. Between
+     * clearing the flag and counting the overflow it would see neither and
+     * stamp its byte ~65.5 ms early, so do both in one critical section. */
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
     if (__HAL_TIM_GET_FLAG(&htim14, TIM_FLAG_UPDATE) != RESET) {
         __HAL_TIM_CLEAR_FLAG(&htim14, TIM_FLAG_UPDATE);
         overflows++;
     }
+    __set_PRIMASK(primask);
 }

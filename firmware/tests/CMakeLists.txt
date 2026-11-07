@@ -84,6 +84,13 @@ macropad_add_test(test_poll_sched LIBRARIES pico_core)
 macropad_add_test(test_midi_xlate LIBRARIES pico_core)
 macropad_add_test(test_bus_monitor LIBRARIES pico_core)
 macropad_add_test(test_end_to_end LIBRARIES stm32_core pico_core)
+
+# STM32 timebase driver on a fake HAL.
+macropad_add_test(test_timebase SOURCES "${FIRMWARE_DIR}/stm32/drivers/timebase.c")
+target_include_directories(test_timebase PRIVATE
+    fakes/stm32_hal
+    "${FIRMWARE_DIR}/stm32/drivers"
+    "${FIRMWARE_DIR}/stm32/config")
 add_test(NAME preset_lists_agree
          COMMAND "${CMAKE_COMMAND}" "-DSTM32_DIR=${FIRMWARE_DIR}/stm32"
                  -P "${FIRMWARE_DIR}/stm32/cmake/preset_list.cmake")
