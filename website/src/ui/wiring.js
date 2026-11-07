@@ -162,17 +162,29 @@ export function setupWiring() {
     });
   }
 
-  window.addEventListener('resize', () => {
+  let resizeFrame = 0;
+  const applyResize = () => {
+    resizeFrame = 0;
+    const width = window.innerWidth;
+    const height = Math.max(window.innerHeight, 1);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const unchanged = renderer.domElement.width === Math.floor(width * dpr)
+      && renderer.domElement.height === Math.floor(height * dpr)
+      && renderer.getPixelRatio() === dpr;
+    if (unchanged) return;
     const previousAspect = camera.aspect;
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     if (infoPaneOpen) {
       updateCameraViewOffset();
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
+    renderer.setSize(width, height);
     updateDustPixelScale();
     relayoutHub();
     reframeViewport(previousAspect);
+  };
+  window.addEventListener('resize', () => {
+    if (!resizeFrame) resizeFrame = requestAnimationFrame(applyResize);
   });
 }
