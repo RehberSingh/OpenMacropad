@@ -127,6 +127,9 @@ export async function loadModel(modelId, direction = 0) {
     return;
   }
 
+  const epoch = ++state.modelLoadEpoch;
+  const isCurrent = () => epoch === state.modelLoadEpoch && !state.hubConnected;
+
   if (state.activeTransitionTween) {
     state.activeTransitionTween.kill();
     state.activeTransitionTween = null;
@@ -211,6 +214,8 @@ export async function loadModel(modelId, direction = 0) {
     // Wait for the collapse animation to finish so the macropad is solidly assembled
     await new Promise((resolve) => setTimeout(resolve, 280));
 
+    if (!isCurrent()) return false;
+
     // Ensure layers are cleanly at zero
     snapRecordToAssembled(previousRecord);
   }
@@ -257,6 +262,7 @@ export async function loadModel(modelId, direction = 0) {
       duration: transitionDuration,
       ease: 'power2.inOut',
       onUpdate: () => {
+        if (!isCurrent()) return;
         const p = transitionState.progress;
         const uOut = -dirSign * p;
         const uIn = dirSign * (1 - p);
@@ -264,6 +270,8 @@ export async function loadModel(modelId, direction = 0) {
         applyArcTransform(incomingHolder, uIn, metrics);
       },
       onComplete: () => {
+        if (!isCurrent()) return;
+        incomingHolder.visible = true;
         incomingHolder.position.set(0, 0, 0);
         incomingHolder.rotation.set(0, 0, 0);
         incomingHolder.updateMatrixWorld(true);

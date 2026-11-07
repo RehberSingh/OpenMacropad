@@ -130,11 +130,13 @@ export function setupWiring() {
     const targetModel = MODELS[modelIndex];
     if (!targetModel) return;
 
+    const urlEpoch = ++state.urlLoadEpoch;
     state.isApplyingUrlHash = true;
     const curIdx = currentModelIndex;
     const dir = modelIndex >= curIdx ? 1 : -1;
 
     const afterLoad = () => {
+      if (urlEpoch !== state.urlLoadEpoch || state.hubConnected || currentModelId !== targetModel.id) return;
       const record = loadedModels.get(targetModel.id);
       if (record && Boolean(record.isExploded) !== isExploded) {
         setRecordExploded(record, isExploded, true);
@@ -144,7 +146,7 @@ export function setupWiring() {
 
     if (targetModel.id !== currentModelId) {
       loadModel(targetModel.id, dir).then(afterLoad).catch(() => {
-        state.isApplyingUrlHash = false;
+        if (urlEpoch === state.urlLoadEpoch) state.isApplyingUrlHash = false;
       });
     } else {
       afterLoad();

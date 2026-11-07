@@ -5,6 +5,8 @@ export const state = {
   hasFramedOnce: false,
   // models/carousel.js
   activeTransitionTween: null,
+  modelLoadEpoch: 0,
+  urlLoadEpoch: 0,
   // models/preload.js
   loader: null,
   // models/carousel.js

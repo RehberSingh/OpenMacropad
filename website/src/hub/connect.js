@@ -298,6 +298,9 @@ export function setHubConnected(connected) {
   const current = loadedModels.get(currentModelId);
   if (!current) return;
 
+  ++state.modelLoadEpoch;
+  ++state.urlLoadEpoch;
+  state.isApplyingUrlHash = false;
   if (state.activeTransitionTween) {
     // Finish any module carousel slide so every holder is at rest
     state.activeTransitionTween.progress(1);
