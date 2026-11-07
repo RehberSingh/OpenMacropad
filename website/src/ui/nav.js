@@ -13,10 +13,20 @@ export function renderModuleDots() {
   const container = document.getElementById('module-dots');
   if (!container) return;
   container.innerHTML = MODELS.map((m, idx) => `
-    <button class="module-dot ${idx === currentModelIndex ? 'active' : ''}" type="button" data-index="${idx}" aria-label="${m.name}" aria-selected="${idx === currentModelIndex ? 'true' : 'false'}"></button>
+    <button class="module-dot ${idx === currentModelIndex ? 'active' : ''}" type="button" data-index="${idx}" aria-label="${m.name}" aria-pressed="${idx === currentModelIndex ? 'true' : 'false'}" tabindex="${idx === currentModelIndex ? '0' : '-1'}"></button>
   `).join('');
   moduleDotBtns = Array.from(container.querySelectorAll('.module-dot'));
   moduleDotBtns.forEach((btn, idx) => {
+    btn.addEventListener('keydown', (event) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (!step && event.key !== 'Home' && event.key !== 'End') return;
+      event.preventDefault();
+      event.stopPropagation();
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? moduleDotBtns.length - 1
+        : (idx + step + moduleDotBtns.length) % moduleDotBtns.length;
+      moduleDotBtns[next].focus();
+      moduleDotBtns[next].click();
+    });
     btn.addEventListener('click', () => {
       const model = MODELS[idx];
       if (!model || idx === currentModelIndex) return;

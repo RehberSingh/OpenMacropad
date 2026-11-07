@@ -52,7 +52,8 @@ export function activateModelRecord(record, direction = 0, duration = 0) {
   moduleDotBtns.forEach((btn, idx) => {
     const isActive = idx === record.index;
     btn.classList.toggle('active', isActive);
-    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    btn.tabIndex = isActive ? 0 : -1;
   });
 
   updateExplodeButtonUI(record);
