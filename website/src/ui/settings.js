@@ -11,6 +11,7 @@ import {
   settingsToggleBtn,
 } from '../core/dom.js';
 import { triggerHaptic } from '../core/util.js';
+import { applyMotionPreference } from '../core/motion.js';
 import { state } from '../state.js';
 
 export let settingsOpen = false;
@@ -80,6 +81,7 @@ function selectSettingsSection(section) {
 
 export function setSetting(key, enabled) {
   state[key] = Boolean(enabled);
+  if (key === 'reduceMotion') applyMotionPreference();
   settingSwitchInputs.forEach((input) => {
     if (input.dataset.setting === key) input.checked = state[key];
   });

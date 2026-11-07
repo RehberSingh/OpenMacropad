@@ -20,6 +20,7 @@ import { highlightExplodedLayer } from './callouts.js';
 import { cancelExplode, snapRecordToAssembled, updateExplodeButtonUI } from './explode.js';
 import { MODELS, syncUrlHash } from './manifest.js';
 import { ensureModelReady } from './preload.js';
+import { motionReduced } from '../core/motion.js';
 import { state } from '../state.js';
 import { setupDebugHelpers, updateDebugPanel } from '../ui/debug.js';
 import { hideTooltip } from '../ui/hover.js';
@@ -211,7 +212,7 @@ export async function loadModel(modelId, direction = 0) {
     });
 
     // Wait for the collapse animation to finish so the macropad is solidly assembled
-    await new Promise((resolve) => setTimeout(resolve, 280));
+    await new Promise((resolve) => setTimeout(resolve, motionReduced() ? 0 : 280));
 
     if (!isCurrent()) return false;
 

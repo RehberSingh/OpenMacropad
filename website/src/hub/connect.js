@@ -49,6 +49,7 @@ import {
   snapRecordToAssembled,
   updateExplodeButtonUI,
 } from '../models/explode.js';
+import { motionReduced } from '../core/motion.js';
 import { state } from '../state.js';
 import { hideTooltip, setHovered } from '../ui/hover.js';
 import { infoPaneOpen, setInfoPaneOpen } from '../ui/info-pane.js';
@@ -99,7 +100,7 @@ function enterHubView(current) {
   let goneAt = 0;
   if (departing) {
     const outward = new THREE.Vector3(1, 0, 0);
-    goneAt = state.thanosSnapDisconnect ? snapHubModule(departing, outward) : unsnapHubModule(departing, outward);
+    goneAt = state.thanosSnapDisconnect && !motionReduced() ? snapHubModule(departing, outward) : unsnapHubModule(departing, outward);
   }
   if (!anchor) {
     // Pi detected but nothing plugged in: show the empty bay waiting for one
@@ -253,9 +254,9 @@ function exitHubView(current) {
 
   // Then lift the focused module off the table and back into its floating pose
   const liftAt = leavers.length ? (leavers.length - 1) * 0.1 + 0.3 : 0;
-  const liftDuration = restoring && state.thanosSnapConnect ? SNAP_REFORM_S : 0.8;
+  const liftDuration = restoring && state.thanosSnapConnect && !motionReduced() ? SNAP_REFORM_S : 0.8;
   const base = current.baseRootPosition;
-  if (restoring && state.thanosSnapConnect) {
+  if (restoring && state.thanosSnapConnect && !motionReduced()) {
     state.hubTimeline.call(() => {
       current.holder.visible = true;
       snapHubModule(current, new THREE.Vector3(1, 0, 0), { reverse: true });
