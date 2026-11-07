@@ -14,6 +14,16 @@ import { triggerHaptic } from '../core/util.js';
 import { state } from '../state.js';
 
 export let settingsOpen = false;
+let returnFocus = null;
+const backgroundInert = new Map();
+const focusableSelector = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]';
+function dialogFocusables() {
+  return [...settingsEl.querySelectorAll(focusableSelector)].filter((el) => el.getClientRects().length && !el.closest('[inert]'));
+}
+function containFocus(event) {
+  if (settingsOpen && !settingsEl.contains(event.target)) dialogFocusables()[0]?.focus();
+}
+
 
 // Each switch names the boolean on `state` it controls (data-setting) and is
 // saved under that name, e.g. thanosSnapConnect -> macropad-thanos-snap-connect
@@ -23,7 +33,22 @@ function settingStorageKey(key) {
 
 export function setSettingsOpen(open) {
   if (!settingsEl || settingsOpen === open) return;
+  if (open) returnFocus = document.activeElement;
   settingsOpen = open;
+  settingsEl.inert = !open;
+  if (open) {
+    for (let node = settingsEl; node.parentElement; node = node.parentElement) {
+      for (const sibling of node.parentElement.children) {
+        if (sibling === node) continue;
+        backgroundInert.set(sibling, sibling.inert);
+        sibling.inert = true;
+      }
+      if (node.parentElement === document.body) break;
+    }
+  } else {
+    backgroundInert.forEach((inert, element) => { element.inert = inert; });
+    backgroundInert.clear();
+  }
   settingsEl.classList.toggle('open', open);
   settingsEl.setAttribute('aria-hidden', open ? 'false' : 'true');
   if (settingsToggleBtn) {
@@ -37,7 +62,7 @@ export function setSettingsOpen(open) {
       preventScroll: true,
     });
   } else if (settingsEl.contains(document.activeElement)) {
-    settingsToggleBtn?.focus({ preventScroll: true });
+    (returnFocus?.isConnected ? returnFocus : settingsToggleBtn)?.focus({ preventScroll: true });
   }
 }
 
@@ -67,6 +92,25 @@ export function setSetting(key, enabled) {
 
 // Runs once from main.js, in the original load order
 export function setupSettings() {
+  settingsEl.inert = true;
+  document.addEventListener('focusin', containFocus);
+  settingsEl.addEventListener('keydown', (event) => {
+    if (!settingsOpen) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      setSettingsOpen(false);
+    } else if (event.key === 'Tab') {
+      const items = dialogFocusables();
+      const first = items[0];
+      const last = items.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault(); last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault(); first?.focus();
+      }
+    }
+  });
   settingSwitchInputs.forEach((input) => {
     const key = input.dataset.setting;
     try {
