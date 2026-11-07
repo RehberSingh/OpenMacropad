@@ -456,6 +456,14 @@ function onPointerUp(event) {
   finishGesture(event);
 }
 
+function onPointerCancel(event) {
+  if (forwardingTouches) return;
+  touchPointers.delete(event.pointerId);
+  bgTouchStart = null;
+  lastBgTapTime = 0;
+  finishGesture(event);
+}
+
 // Runs once from main.js, in the original load order
 export function setupGestures() {
   window.addEventListener('pointerdown', onPointerDown, true);
@@ -464,7 +472,7 @@ export function setupGestures() {
 
   window.addEventListener('pointerup', onPointerUp);
 
-  window.addEventListener('pointercancel', onPointerUp);
+  window.addEventListener('pointercancel', onPointerCancel);
 
   window.addEventListener('blur', cancelAllGestures);
 }
