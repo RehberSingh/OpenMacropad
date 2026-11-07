@@ -1,3 +1,4 @@
+import { getCanvasRect } from './viewport.js';
 // Small shared helpers: unit conversion, screen projection, haptics.
 import * as THREE from 'three';
 import { camera, renderer } from './scene.js';
@@ -31,7 +32,7 @@ export function projectNodeToScreen(node) {
   const world = new THREE.Vector3();
   node.getWorldPosition(world);
   world.project(camera);
-  const rect = renderer.domElement.getBoundingClientRect();
+  const rect = getCanvasRect(renderer.domElement);
   return {
     x: rect.left + (world.x * 0.5 + 0.5) * rect.width,
     y: rect.top + (-world.y * 0.5 + 0.5) * rect.height,
@@ -39,7 +40,7 @@ export function projectNodeToScreen(node) {
 }
 
 export function screenDirection(node, localAxis) {
-  const rect = renderer.domElement.getBoundingClientRect();
+  const rect = getCanvasRect(renderer.domElement);
   const world = new THREE.Vector3();
   const quaternion = new THREE.Quaternion();
   node.getWorldPosition(world);

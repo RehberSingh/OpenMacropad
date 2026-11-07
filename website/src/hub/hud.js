@@ -1,3 +1,4 @@
+import { getCanvasRect } from '../core/viewport.js';
 // Hub HTML overlays: module labels, USB tray, connection status pill.
 import * as THREE from 'three';
 import {
@@ -38,7 +39,7 @@ export function renderHubLabels() {
 
 export function updateHubLabelPositions() {
   if ((!state.hubConnected && !state.hubTimeline) || !state.hubLayout) return;
-  const rect = renderer.domElement.getBoundingClientRect();
+  const rect = getCanvasRect(renderer.domElement);
   hubLabelEls.forEach((el, id) => {
     const record = loadedModels.get(id);
     const slot = state.hubLayout.slots.get(id);

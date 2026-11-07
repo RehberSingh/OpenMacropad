@@ -1,3 +1,4 @@
+import { getCanvasRect } from '../core/viewport.js';
 // Component highlight toggle, hover highlighting and tooltip picking.
 import * as THREE from 'three';
 import { highlightToggleBtn, tooltip } from '../core/dom.js';
@@ -185,7 +186,7 @@ export function showTooltip(mesh, event) {
 export function pickAt(clientX, clientY) {
   if (!state.interactiveMeshes.length) return null;
 
-  const rect = renderer.domElement.getBoundingClientRect();
+  const rect = getCanvasRect(renderer.domElement);
   pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);

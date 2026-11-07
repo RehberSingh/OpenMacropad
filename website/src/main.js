@@ -34,11 +34,13 @@ import { setupSettings } from './ui/settings.js';
 import { setupWiring } from './ui/wiring.js';
 
 import { motionReduced, setupMotion } from './core/motion.js';
+import { getCanvasRect, setupViewport } from './core/viewport.js';
 import { createFrameProfile } from './core/profile.js';
 const frameProfile = DEBUG ? createFrameProfile() : null;
 let hoverFactor = 1;
 
 function animate(timeMs) {
+  getCanvasRect(renderer.domElement);
   const cpuStart = frameProfile ? performance.now() : 0;
   const t = (timeMs || performance.now()) * 0.001;
   const record = loadedModels.get(currentModelId);
@@ -82,6 +84,7 @@ function animate(timeMs) {
   frameProfile?.record(timeMs, performance.now() - cpuStart, renderer, scene, shadowUpdate);
 }
 
+setupViewport(renderer.domElement);
 setupLoading();
 setupTheme();
 setupHover();
