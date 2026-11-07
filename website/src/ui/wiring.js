@@ -1,6 +1,6 @@
 // Button / control event listeners, URL hash and resize handling.
 import { playUiClickSound } from '../audio/ui.js';
-import { currentCameraPreset, setCameraPreset, updateCameraPresetUI } from '../core/camera.js';
+import { reframeViewport, currentCameraPreset, setCameraPreset, updateCameraPresetUI } from '../core/camera.js';
 import {
   cameraPresetBtns,
   explodeToggleBtn,
@@ -163,6 +163,7 @@ export function setupWiring() {
   }
 
   window.addEventListener('resize', () => {
+    const previousAspect = camera.aspect;
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     if (infoPaneOpen) {
@@ -172,5 +173,6 @@ export function setupWiring() {
     renderer.setSize(window.innerWidth, window.innerHeight);
     updateDustPixelScale();
     relayoutHub();
+    reframeViewport(previousAspect);
   });
 }
