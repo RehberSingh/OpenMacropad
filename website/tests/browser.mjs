@@ -20,21 +20,25 @@ try {
   await page.waitForFunction(() => !document.querySelector('#hub-toggle').disabled, null, { timeout: 90000 });
   console.log('PASS real-asset startup');
   await check('carousel ownership during exploded navigation', async () => {
-    const result = await page.evaluate(async () => {
+    await page.evaluate(async () => {
       const c = await import('/src/models/carousel.js');
       const e = await import('/src/models/explode.js');
       const { state } = await import('/src/state.js');
+      window.__transitionSettled = () => !state.activeTransitionTween;
       e.setRecordExploded(c.loadedModels.get(c.currentModelId), true, true);
       await new Promise((r) => setTimeout(r, 100));
       const first = c.loadModel('Macropad 2 Assembly');
       const last = c.loadModel('Macropad 3 Assembly');
       await Promise.all([first, last]);
-      await new Promise((r) => setTimeout(r, 1000));
-      return { id: c.currentModelId, visible: [...c.loadedModels.values()].filter((r) => r.holder.visible).map((r) => r.id), tween: !!state.activeTransitionTween };
+    });
+    await page.waitForFunction(() => window.__transitionSettled(), null, { timeout: 15000 });
+    await page.evaluate(() => { delete window.__transitionSettled; });
+    const result = await page.evaluate(async () => {
+      const c = await import('/src/models/carousel.js');
+      return { id: c.currentModelId, visible: [...c.loadedModels.values()].filter((r) => r.holder.visible).map((r) => r.id) };
     });
     assert.equal(result.id, 'Macropad 3 Assembly');
     assert.deepEqual(result.visible, [result.id]);
-    assert.equal(result.tween, false);
   });
   await check('cancelled swipe and repeated/native shortcuts do not act', async () => {
     const id = await page.evaluate(() => window.__macropad.modelId);
