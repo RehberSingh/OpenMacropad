@@ -15,13 +15,14 @@ A static website showcasing the OpenMacropad assemblies as interactive 3D models
   - Keys: Click & spring-back animation (3.5mm travel) with mechanical switch sound synthesis
   - Rotary Encoders: Continuous 360° rotation with position indicators
   - Potentiometers: 300° limited analog sweep
-  - Faders: 40mm smooth vertical slider tracking
+  - Faders: 60 mm smooth slider tracking
   - Explode View: Vertical scrubber breaking apart the faceplate, switches, PCB, and base chassis
 - **Raspberry Pi Hub Overview**:
   - Simulated connect/disconnect button (or `P`) that lays every connected module out side by side in 3D, still fully interactive
   - USB tray to plug in or unplug individual modules while connected (stand-in for the Pi's USB CDC attach/detach reports); unplugged modules crumble to dust (Thanos snap) before the assembly re-joins around the gap, and re-form from dust when plugged back in
 - **Settings** (gear button): an Animation tab to turn the Thanos snap off separately for connecting and disconnecting, so modules slide in and snap on, or pull away, instead
   - Only modules the Pi reports join the assembly: if the module on screen isn't one of them it crumbles away and an attached module takes its place; with none attached the hub still shows as connected, with an empty bay waiting for a module
+- **Developer tools**: Settings → Developer → Debug mode enables the model control panel, scene guides and performance diagnostics. It defaults to off; disabling it hides and closes the panel and releases the guides. The saved choice survives reloads. The legacy `?debug` URL remains an explicit opt-in when no preference has been saved.
 - **Real-Time Filament Color Customizer**:
   - Customize case and faceplate with Bambu Lab PLA Matte finishes
 - **Controls**:
