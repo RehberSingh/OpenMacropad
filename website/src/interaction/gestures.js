@@ -8,6 +8,7 @@ import {
   playFaderSlideGrain,
   playPotentiometerGrain,
 } from '../audio/controls.js';
+import { setControlOffset } from './control-values.js';
 import { ensureAudioContext } from '../audio/engine.js';
 import { playSwitchSound } from '../audio/switch.js';
 import { resetCameraView } from '../core/camera.js';
@@ -269,8 +270,7 @@ function updateGesture(event) {
       }
     }
 
-    state.controlOffset = offset;
-    node.rotation.y = state.baseRotationY + offset;
+    setControlOffset(node, state, offset);
     return;
   }
 
@@ -302,8 +302,7 @@ function updateGesture(event) {
       playFaderSlideGrain(stepDelta / 0.004, node, state.definition);
     }
 
-    state.controlOffset = offset;
-    node.position[axis] = state.basePosition[axis] + sign * offset;
+    setControlOffset(node, state, offset);
   }
 }
 

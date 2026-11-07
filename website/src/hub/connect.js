@@ -50,6 +50,7 @@ import {
   updateExplodeButtonUI,
 } from '../models/explode.js';
 import { motionReduced } from '../core/motion.js';
+import { updateAccessibleControls } from '../ui/accessible-controls.js';
 import { state } from '../state.js';
 import { hideTooltip, setHovered } from '../ui/hover.js';
 import { infoPaneOpen, setInfoPaneOpen } from '../ui/info-pane.js';
@@ -364,6 +365,7 @@ export function setHubConnected(connected) {
     document.body.classList.add('hub-exiting');
     exitHubView(current);
   }
+  updateAccessibleControls();
 }
 
 export function relayoutHub() {

@@ -31,6 +31,7 @@ import { cancelAllGestures } from '../interaction/gestures.js';
 import { activateModelRecord, currentModelId, loadedModels } from '../models/carousel.js';
 import { snapRecordToAssembled } from '../models/explode.js';
 import { motionReduced } from '../core/motion.js';
+import { updateAccessibleControls } from '../ui/accessible-controls.js';
 import { state } from '../state.js';
 import { hideTooltip, setHovered } from '../ui/hover.js';
 
@@ -75,6 +76,7 @@ export function setHubModuleAttached(id, attached) {
   }
   state.interactiveMeshes = records.flatMap((entry) => entry.interactiveMeshes);
   syncHubAttachUI();
+  updateAccessibleControls();
 
   // Light and shadow the larger of the two assemblies until the move settles
   const lightLayout =

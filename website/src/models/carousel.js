@@ -21,6 +21,7 @@ import { cancelExplode, snapRecordToAssembled, updateExplodeButtonUI } from './e
 import { MODELS, syncUrlHash } from './manifest.js';
 import { ensureModelReady } from './preload.js';
 import { motionReduced } from '../core/motion.js';
+import { updateAccessibleControls } from '../ui/accessible-controls.js';
 import { state } from '../state.js';
 import { setupDebugHelpers, updateDebugPanel } from '../ui/debug.js';
 import { hideTooltip } from '../ui/hover.js';
@@ -62,6 +63,7 @@ export function activateModelRecord(record, direction = 0, duration = 0) {
   updateInfoPaneContent(record.index, direction, duration);
   colorArcs.forEach((arc) => revertArcPreview(arc, false));
   updateColorPickerUI();
+  updateAccessibleControls();
 }
 
 function computeArcMetrics(maxDim) {
