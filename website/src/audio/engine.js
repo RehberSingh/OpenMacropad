@@ -103,7 +103,7 @@ export function ensureAudioContext() {
   if (!audioCtx) {
     audioCtx = new AudioContextClass();
   }
-  if (audioCtx.state === 'suspended') {
+  if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
     audioCtx.resume().catch(() => {});
   }
   if (!whiteNoiseBuffer && audioCtx) {
