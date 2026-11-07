@@ -255,17 +255,17 @@
             <h3 class="settings-panel-title">Animation</h3>
             <label class="settings-row" for="setting-reduce-motion">
               <span class="settings-row-title">Reduce motion and pause floating</span>
-              <input id="setting-reduce-motion" class="settings-switch" type="checkbox" role="switch" data-setting="reduceMotion" />
+              <input id="setting-reduce-motion" class="settings-switch" type="checkbox" role="switch" data-setting="reduceMotion" data-help="Pause floating and shorten animations. System Reduce Motion also applies." />
             </label>
 
             <label class="settings-row" for="setting-highlights">
               <span><span class="settings-row-title">Component glow</span><span class="settings-row-description" id="highlights-description">Highlight keys, knobs and faders when hovering or pressing them.</span></span>
-              <input id="setting-highlights" class="settings-switch" type="checkbox" role="switch" data-setting="highlightsEnabled" aria-describedby="highlights-description" />
+              <input id="setting-highlights" class="settings-switch" type="checkbox" role="switch" data-setting="highlightsEnabled" data-help="Glow on hover and press. Shortcut: H." aria-describedby="highlights-description" />
             </label>
 
             <label class="settings-row" for="setting-shortcuts">
               <span class="settings-row-title">Single-key viewer shortcuts</span>
-              <input id="setting-shortcuts" class="settings-switch" type="checkbox" role="switch" data-setting="singleKeyShortcuts" checked />
+              <input id="setting-shortcuts" class="settings-switch" type="checkbox" role="switch" data-setting="singleKeyShortcuts" data-help="Enable shortcuts such as R (reset), E (explode) and P (hub)." checked />
             </label>
             <div class="settings-group">
               <div class="settings-group-header">
@@ -274,12 +274,12 @@
 
               <label class="settings-row" for="setting-thanos-connect">
                 <span class="settings-row-title">Connect</span>
-                <input id="setting-thanos-connect" class="settings-switch" type="checkbox" role="switch" data-setting="thanosSnapConnect" checked />
+                <input id="setting-thanos-connect" class="settings-switch" type="checkbox" role="switch" data-setting="thanosSnapConnect" data-help="Re-form modules from dust when attaching. Off: slide them into place." checked />
               </label>
 
               <label class="settings-row" for="setting-thanos-disconnect">
                 <span class="settings-row-title">Disconnect</span>
-                <input id="setting-thanos-disconnect" class="settings-switch" type="checkbox" role="switch" data-setting="thanosSnapDisconnect" checked />
+                <input id="setting-thanos-disconnect" class="settings-switch" type="checkbox" role="switch" data-setting="thanosSnapDisconnect" data-help="Dissolve detached modules into dust. Off: slide them away." checked />
               </label>
             </div>
           </section>
@@ -288,7 +288,7 @@
             <div class="settings-group">
               <label class="settings-row" for="setting-debug-mode">
                 <span><span class="settings-row-title">Debug mode</span><span class="settings-row-description" id="debug-mode-description">Show model tooltips, the control panel, scene guides and performance diagnostics.</span></span>
-                <input id="setting-debug-mode" class="settings-switch" type="checkbox" role="switch" data-setting="debugMode" aria-describedby="debug-mode-description" />
+                <input id="setting-debug-mode" class="settings-switch" type="checkbox" role="switch" data-setting="debugMode" data-help="Show model tooltips, manual controls, scene guides and performance diagnostics." aria-describedby="debug-mode-description" />
               </label>
             </div>
           </section>

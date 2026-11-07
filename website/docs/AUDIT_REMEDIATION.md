@@ -28,7 +28,7 @@ npm run test:ui
 npm run build
 ```
 
-The UI suite adds seven scenarios for key tooltip content/dismissal and viewport bounds, grouped control inputs/readouts, short-screen layout, glow settings with legacy preference migration and keyboard synchronization, Debug mode defaults/cleanup and preference persistence. Model tooltips and controls now live behind Settings → Developer → Debug mode (default off). The saved setting takes priority over the legacy `?debug` opt-in.
+The UI suite adds eight scenarios for key tooltip content/dismissal and viewport bounds, grouped control inputs/readouts, short-screen layout, glow settings with legacy preference migration and keyboard synchronization, Debug mode defaults/cleanup, preference persistence and Settings help on hover/keyboard focus. Model tooltips and controls now live behind Settings → Developer → Debug mode (default off). The saved setting takes priority over the legacy `?debug` opt-in.
 
 The browser suite starts and closes its own isolated Vite server and browser. Its state assertions use development modules; a separate production startup sample is recorded in [validation/startup.json](validation/startup.json). Those local, unthrottled, three-run samples are not a deployed-network, mobile GPU or battery benchmark. The ready-overlay marker measures initial viewer readiness, not completion of background work.
 

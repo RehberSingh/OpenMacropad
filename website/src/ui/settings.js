@@ -14,6 +14,7 @@ import { triggerHaptic } from '../core/util.js';
 import { applyMotionPreference } from '../core/motion.js';
 import { setHighlightsEnabled } from './hover.js';
 import { setDebugMode } from './debug.js';
+import { hideSettingsHelp, setupSettingsHelp } from './settings-help.js';
 import { state } from '../state.js';
 
 export let settingsOpen = false;
@@ -38,6 +39,7 @@ export function setSettingsOpen(open) {
   if (!settingsEl || settingsOpen === open) return;
   if (open) returnFocus = document.activeElement;
   settingsOpen = open;
+  if (!open) hideSettingsHelp();
   settingsEl.inert = !open;
   if (open) {
     for (let node = settingsEl; node.parentElement; node = node.parentElement) {
@@ -70,6 +72,7 @@ export function setSettingsOpen(open) {
 }
 
 function selectSettingsSection(section) {
+  hideSettingsHelp();
   settingsTabBtns.forEach((btn) => {
     const active = btn.dataset.section === section;
     btn.classList.toggle('active', active);
@@ -98,6 +101,7 @@ export function setSetting(key, enabled) {
 
 // Runs once from main.js, in the original load order
 export function setupSettings() {
+  setupSettingsHelp();
   settingsEl.inert = true;
   document.addEventListener('focusin', containFocus);
   settingsEl.addEventListener('keydown', (event) => {
