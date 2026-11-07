@@ -111,6 +111,14 @@ try {
   await normal.reload();
   await waitForViewer();
   assert.equal(await normal.locator('#setting-highlights').isChecked(), false);
+  await normal.mouse.move(keyPoint.x + 1, keyPoint.y);
+  await normal.waitForFunction(() => document.querySelector('canvas').style.cursor === 'pointer');
+  assert(await normal.locator('#tooltip').evaluate((el) => el.hidden));
+  assert(await normal.evaluate(async (point) => {
+    const c = await import('/src/models/carousel.js');
+    (await import('/src/ui/hover.js')).showTooltip(c.loadedModels.get(c.currentModelId).interactiveMeshes[0], { clientX: point.x, clientY: point.y });
+    return document.querySelector('#tooltip').hidden;
+  }, keyPoint));
   console.log('PASS glow moved to Settings with legacy preferences, live keyboard sync and persistence');
   await normal.locator('#settings-toggle').click();
   await normal.locator('#settings-tab-developer').click();
@@ -119,6 +127,13 @@ try {
   await normal.keyboard.press('Escape');
   assert(await normal.locator('#accessible-controls').isVisible());
   assert(await normal.evaluate(() => window.__macropad.scene.children.some((node) => node.name === 'debug-axes')));
+  await normal.mouse.move(keyPoint.x, keyPoint.y);
+  await normal.waitForFunction(() => !document.querySelector('#tooltip').hidden);
+  await normal.evaluate(async () => (await import('/src/ui/settings.js')).setSetting('debugMode', false));
+  assert(await normal.locator('#tooltip').evaluate((el) => el.hidden));
+  await normal.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert(await normal.locator('#tooltip').evaluate((el) => el.hidden));
+  await normal.evaluate(async () => (await import('/src/ui/settings.js')).setSetting('debugMode', true));
   await normal.locator('#accessible-controls summary').click();
   assert.equal(await normal.locator('.control-key').count(), 16);
   await normal.locator('#settings-toggle').click();
@@ -128,7 +143,7 @@ try {
   assert.equal(await normal.locator('#accessible-control-list').evaluate((el) => el.childElementCount), 0);
   assert.equal(await normal.evaluate(() => window.__macropad), undefined);
   assert(await normal.evaluate(async () => !(await import('/src/core/scene.js')).scene.children.some((node) => node.name.startsWith('debug-'))));
-  console.log('PASS Debug mode defaults off and removes controls, guides and diagnostics when disabled');
+  console.log('PASS Debug mode gates model tooltips and removes controls, guides and diagnostics when disabled');
   await normal.goto(`${url}/?debug`);
   await waitForViewer();
   assert.equal(await normal.locator('#setting-debug-mode').isChecked(), false);

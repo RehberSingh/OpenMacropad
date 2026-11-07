@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { scene } from '../core/scene.js';
 import { currentModelId, interactiveNodes, loadedModels } from '../models/carousel.js';
 import { updateAccessibleControls } from './accessible-controls.js';
+import { hideTooltip } from './hover.js';
 import { state } from '../state.js';
 
 const listeners = new Set();
@@ -42,6 +43,7 @@ export function setupDebugHelpers(maxDim) {
 
 export function setDebugMode(enabled) {
   state.debugMode = Boolean(enabled);
+  if (!state.debugMode) hideTooltip();
   const panel = document.getElementById('accessible-controls');
   if (panel) {
     if (!state.debugMode && panel.contains(document.activeElement)) document.getElementById('settings-toggle')?.focus();

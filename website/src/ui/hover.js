@@ -144,6 +144,10 @@ export function hideTooltip() {
 }
 
 export function showTooltip(mesh, event) {
+  if (!state.debugMode) {
+    hideTooltip();
+    return;
+  }
   const meta = meshMeta.get(mesh);
   if (!meta || document.elementFromPoint(event.clientX, event.clientY) !== renderer.domElement) {
     hideTooltip();
