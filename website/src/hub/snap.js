@@ -143,6 +143,7 @@ uniform float uDuration;
 uniform vec3 uWind;
 uniform float uSize;
 uniform float uPixelScale;
+uniform vec2 uPointRange;
 uniform vec3 uAsh;
 attribute vec3 aNormal;
 attribute vec3 aColor;
@@ -173,7 +174,10 @@ void main() {
   gl_Position = projectionMatrix * mvPosition;
 
   float alive = step( 0.0, age ) * ( 1.0 - step( 1.0, t ) );
-  gl_PointSize = alive * uSize * ( 1.0 - t * 0.55 ) * uPixelScale / -mvPosition.z;
+  float depth = -mvPosition.z;
+  float pointSize = uSize * ( 1.0 - t * 0.55 ) * uPixelScale / max( depth, 0.0001 );
+  gl_PointSize = clamp( pointSize, uPointRange.x, uPointRange.y );
+  if ( alive < 0.5 || depth <= 0.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
   vColor = mix( aColor, uAsh, smoothstep( 0.0, 0.5, t ) );
   vAlpha = alive * ( 1.0 - smoothstep( 0.35, 1.0, t ) );
 }
@@ -186,6 +190,7 @@ function createDustMaterial(wind) {
       uDuration: { value: SNAP_DISSOLVE_S },
       uWind: { value: wind },
       uSize: { value: 0.001 },
+      uPointRange: { value: new THREE.Vector2().fromArray(renderer.getContext().getParameter(renderer.getContext().ALIASED_POINT_SIZE_RANGE)) },
       uPixelScale: {
         value: renderer.domElement.height / (2 * Math.tan((camera.fov * DEG2RAD) / 2)),
       },
@@ -196,6 +201,14 @@ function createDustMaterial(wind) {
     transparent: true,
     depthWrite: false,
   });
+}
+
+export function updateDustPixelScale() {
+  const scale = renderer.domElement.height / (2 * Math.tan((camera.fov * DEG2RAD) / 2));
+  scene.traverse((object) => {
+    if (object.isPoints && object.material.uniforms?.uPixelScale) object.material.uniforms.uPixelScale.value = scale;
+  });
+  if (warmDust) warmDust.material.uniforms.uPixelScale.value = scale;
 }
 
 // Kept alive so its compiled program stays cached for every later dust cloud

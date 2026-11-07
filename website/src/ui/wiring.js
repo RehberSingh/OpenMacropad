@@ -26,6 +26,7 @@ import {
 } from '../models/carousel.js';
 import { setRecordExploded } from '../models/explode.js';
 import { MODELS, parseUrlState } from '../models/manifest.js';
+import { updateDustPixelScale } from '../hub/snap.js';
 import { state } from '../state.js';
 import { highlightsEnabled, setHighlightsEnabled } from './hover.js';
 import { infoPaneOpen, setInfoPaneOpen, updateCameraViewOffset } from './info-pane.js';
@@ -169,6 +170,7 @@ export function setupWiring() {
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
+    updateDustPixelScale();
     relayoutHub();
   });
 }
