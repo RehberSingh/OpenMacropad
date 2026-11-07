@@ -18,6 +18,10 @@ import { setSettingsOpen, settingsOpen } from './settings.js';
 // Runs once from main.js, in the original load order
 export function setupKeyboard() {
   window.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target;
+    if (target?.isContentEditable || target?.closest?.('input, textarea, select, [role="slider"], [role="tablist"]')) return;
+    if (event.repeat && event.key !== '[' && event.key !== ']') return;
     // The settings dialog keeps the keyboard to itself until it is closed
     if (settingsOpen) {
       if (event.key === 'Escape') {
