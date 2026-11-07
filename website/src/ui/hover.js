@@ -151,6 +151,7 @@ export function setHovered(mesh, allowPointerCursor = true) {
 let tooltipMesh = null;
 
 export function hideTooltip() {
+  tooltip.hidden = true;
   tooltip.classList.remove('visible');
   tooltipMesh = null;
 }
@@ -170,6 +171,7 @@ export function showTooltip(mesh, event) {
       `<div>${definition.name}</div>` +
       switchInfo;
   }
+  tooltip.hidden = false;
   tooltip.classList.add('visible');
 
   const margin = 14;

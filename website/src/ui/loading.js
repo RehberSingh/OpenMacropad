@@ -21,11 +21,23 @@ export function setLoading(visible, text) {
 export function showError(message) {
   const text = message instanceof Error ? message.message : String(message);
   console.error('[Macropad]', message);
-  errorDisplay.textContent = text;
+  errorDisplay.replaceChildren(document.createTextNode(text));
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = 'Reload viewer';
+  retry.addEventListener('click', () => window.location.reload());
+  const dismiss = document.createElement('button');
+  dismiss.type = 'button';
+  dismiss.textContent = 'Dismiss';
+  dismiss.addEventListener('click', clearError);
+  errorDisplay.append(document.createElement('br'), retry, dismiss);
+  errorDisplay.hidden = false;
+  setLoading(false);
   errorDisplay.classList.add('visible');
 }
 
-function clearError() {
+export function clearError() {
+  errorDisplay.hidden = true;
   errorDisplay.classList.remove('visible');
   errorDisplay.textContent = '';
 }
