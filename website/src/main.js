@@ -111,6 +111,8 @@ async function init() {
   state.loader.setMeshoptDecoder(MeshoptDecoder);
 
   await loadManifest();
+  const hubButton = document.getElementById('hub-toggle');
+  if (hubButton) hubButton.disabled = true;
   renderModuleDots();
   renderInfoTabBtns();
   renderModelSelector();
@@ -121,7 +123,7 @@ async function init() {
 
   try {
     await preloadAllModels();
-    prewarmHubDust([...loadedModels.values()]);
+
   } catch (error) {
     setLoading(false);
     showError(error);

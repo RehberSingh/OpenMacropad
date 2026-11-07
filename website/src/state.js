@@ -9,6 +9,8 @@ export const state = {
   urlLoadEpoch: 0,
   // models/preload.js
   loader: null,
+  modelsReady: false,
+  modelLoadStatus: new Map(),
   // models/carousel.js
   interactiveMeshes: [],
   // ui/hover.js

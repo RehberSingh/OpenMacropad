@@ -1,4 +1,5 @@
 // Module dots, info pane tabs and the hidden model selector.
+import { state } from '../state.js';
 import { modelSelector } from '../core/dom.js';
 import { triggerHaptic } from '../core/util.js';
 import { currentModelIndex, loadModel } from '../models/carousel.js';
@@ -55,4 +56,13 @@ export function renderModelSelector() {
   if (MODELS[currentModelIndex]) {
     modelSelector.value = MODELS[currentModelIndex].id;
   }
+}
+
+export function updateModelAvailability() {
+  moduleDotBtns.forEach((btn, index) => {
+    const status = state.modelLoadStatus.get(MODELS[index].id) || 'pending';
+    btn.dataset.loadStatus = status;
+    btn.setAttribute('aria-busy', status === 'loading' ? 'true' : 'false');
+    btn.title = status === 'failed' ? `${MODELS[index].name}: unavailable, select to retry` : `${MODELS[index].name}${status === 'loading' ? ': loading' : ''}`;
+  });
 }

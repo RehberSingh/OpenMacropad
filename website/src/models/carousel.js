@@ -19,6 +19,7 @@ import { cancelAllGestures } from '../interaction/gestures.js';
 import { highlightExplodedLayer } from './callouts.js';
 import { cancelExplode, snapRecordToAssembled, updateExplodeButtonUI } from './explode.js';
 import { MODELS, syncUrlHash } from './manifest.js';
+import { ensureModelReady } from './preload.js';
 import { state } from '../state.js';
 import { setupDebugHelpers, updateDebugPanel } from '../ui/debug.js';
 import { hideTooltip } from '../ui/hover.js';
@@ -114,10 +115,10 @@ function disposeGhostHolder(holder) {
 
 export async function loadModel(modelId, direction = 0) {
   if (state.hubConnected) return;
-  const nextRecord = loadedModels.get(modelId);
-  if (!nextRecord) {
-    throw new Error(`Unknown or unloaded model: ${modelId}`);
-  }
+  const epoch = ++state.modelLoadEpoch;
+  const isCurrent = () => epoch === state.modelLoadEpoch && !state.hubConnected;
+  const nextRecord = loadedModels.get(modelId) || await ensureModelReady(modelId);
+  if (!isCurrent()) return false;
   if (nextRecord.snap) {
     // Still crumbling from a hub unplug: rebuild it before showing it again
     cancelHubSnap(nextRecord);
@@ -126,9 +127,6 @@ export async function loadModel(modelId, direction = 0) {
   if (nextRecord.id === currentModelId && !state.activeTransitionTween) {
     return;
   }
-
-  const epoch = ++state.modelLoadEpoch;
-  const isCurrent = () => epoch === state.modelLoadEpoch && !state.hubConnected;
 
   if (state.activeTransitionTween) {
     state.activeTransitionTween.kill();

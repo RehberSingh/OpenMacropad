@@ -326,6 +326,7 @@ export function settleHubTransition() {
 
 export function setHubConnected(connected) {
   const next = Boolean(connected);
+  if (next && !state.modelsReady) return;
   if (next === state.hubConnected) return;
   const current = loadedModels.get(currentModelId);
   if (!current) return;
