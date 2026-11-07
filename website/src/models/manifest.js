@@ -1,5 +1,5 @@
 // Module list and spec data (manifest.json with built-in fallback) and the URL hash.
-import { DEFAULT_FILAMENT_COLORS, customFilamentColors } from '../colors/filaments.js';
+import { initializeFilamentColors } from '../colors/filaments.js';
 import { currentModelId, loadedModels } from './carousel.js';
 import { state } from '../state.js';
 
@@ -235,14 +235,10 @@ export async function loadManifest() {
         ...m,
         index: idx,
       }));
-      for (let i = 0; i < MODELS.length; i++) {
-        if (!customFilamentColors[i]) {
-          customFilamentColors[i] = { ...DEFAULT_FILAMENT_COLORS };
-        }
-      }
       console.log(`[OpenMacropad] Loaded ${MODELS.length} module(s) dynamically from manifest.json`);
     }
   } catch (err) {
     console.warn('[OpenMacropad] Could not load manifest.json, continuing with fallback:', err);
   }
+  initializeFilamentColors(MODELS);
 }
