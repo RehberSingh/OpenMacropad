@@ -70,18 +70,6 @@ canvas {
   display: none !important;
 }
 
-#tooltip:not([hidden]) {
-  position: fixed;
-  z-index: 40;
-  max-width: 260px;
-  padding: 10px 14px;
-  border: 1px solid var(--panel-border);
-  border-radius: 10px;
-  background: var(--panel);
-  color: var(--text);
-  font-size: 12px;
-  pointer-events: none;
-}
 #error-display:not([hidden]) {
   position: fixed;
   top: 80px;
