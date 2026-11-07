@@ -356,3 +356,5 @@
     transition: none;
   }
 }
+
+.settings-row-description { display: block; max-width: 340px; margin-top: 6px; font-size: 12px; line-height: 1.6; opacity: 0.55; }

@@ -89,6 +89,7 @@ export function updateAccessibleControls() {
   if (!host) return;
   host.replaceChildren();
   inputs.clear();
+  if (!state.debugMode) return;
   if (!subscribed) {
     subscribeControlValues(updateInput);
     host.addEventListener('keydown', (event) => {

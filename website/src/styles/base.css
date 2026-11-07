@@ -64,9 +64,7 @@ canvas {
 }
 
 #model-selector,
-#loading-text,
-#debug-toggle,
-#debug-panel {
+#loading-text {
   display: none !important;
 }
 

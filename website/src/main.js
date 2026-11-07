@@ -15,7 +15,6 @@ import {
 import { setupTheme } from './core/theme.js';
 import { renderHubLabels, renderHubTray, updateHubLabelPositions } from './hub/hud.js';
 import { hubAttachedIds } from './hub/layout.js';
-import { prewarmHubDust } from './hub/snap.js';
 import { setupHubStage, singleShadowFade, updateHubBay } from './hub/stage.js';
 import { gestures, setupGestures } from './interaction/gestures.js';
 import { updateLayerCalloutsPositions } from './models/callouts.js';
@@ -24,7 +23,7 @@ import { setupExplode } from './models/explode.js';
 import { MODELS, loadManifest } from './models/manifest.js';
 import { preloadAllModels } from './models/preload.js';
 import { state } from './state.js';
-import { DEBUG, setupDebug } from './ui/debug.js';
+import { onDebugModeChange, setupDebug } from './ui/debug.js';
 import { flushHover, setupHover } from './ui/hover.js';
 import { setupInfoPane } from './ui/info-pane.js';
 import { setupKeyboard } from './ui/keyboard.js';
@@ -36,7 +35,7 @@ import { setupWiring } from './ui/wiring.js';
 import { motionReduced, setupMotion } from './core/motion.js';
 import { getCanvasRect, setupViewport } from './core/viewport.js';
 import { createFrameProfile } from './core/profile.js';
-const frameProfile = DEBUG ? createFrameProfile() : null;
+let frameProfile = null;
 let hoverFactor = 1;
 
 function animate(timeMs) {
@@ -83,6 +82,31 @@ function animate(timeMs) {
   updateHubLabelPositions();
   frameProfile?.record(timeMs, performance.now() - cpuStart, renderer, scene, shadowUpdate);
 }
+
+onDebugModeChange((enabled) => {
+  frameProfile = enabled ? createFrameProfile() : null;
+  if (enabled) {
+    window.__macropad = {
+      frameProfile,
+      scene,
+      camera,
+      controls,
+      renderer,
+      loadModel,
+      get model() {
+        return currentModel;
+      },
+      get modelId() {
+        return currentModelId;
+      },
+      get interactiveMeshes() {
+        return state.interactiveMeshes;
+      },
+    };
+  } else {
+    delete window.__macropad;
+  }
+});
 
 setupViewport(renderer.domElement);
 setupLoading();
@@ -137,30 +161,9 @@ async function init() {
 
   try {
     await preloadAllModels();
-
   } catch (error) {
     setLoading(false);
     showError(error);
-  }
-
-  if (DEBUG) {
-    window.__macropad = {
-      frameProfile,
-      scene,
-      camera,
-      controls,
-      renderer,
-      loadModel,
-      get model() {
-        return currentModel;
-      },
-      get modelId() {
-        return currentModelId;
-      },
-      get interactiveMeshes() {
-        return state.interactiveMeshes;
-      },
-    };
   }
 }
 

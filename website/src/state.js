@@ -28,6 +28,7 @@ export const state = {
   // hub/layout.js
   hubTimeline: null,
   // ui/settings.js: modules re-form from dust instead of sliding in
+  debugMode: false,
   singleKeyShortcuts: true,
   reduceMotion: false,
   thanosSnapConnect: true,

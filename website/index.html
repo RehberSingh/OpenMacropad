@@ -226,7 +226,7 @@
       </div>
     </nav>
 
-    <details id="accessible-controls" class="accessible-controls">
+    <details id="accessible-controls" class="accessible-controls" hidden>
       <summary aria-label="Operate model controls">
         <span class="control-panel-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3v5m0 4v9M12 3v10m0 4v4M19 3v2m0 4v12M2 8h6m1 9h6m1-12h6" /></svg></span>
         <span class="control-panel-title"><span>Model controls</span><small>Operate keys, knobs &amp; faders</small></span>
@@ -256,6 +256,10 @@
                 <path d="M11 3H9" />
               </svg>
               Animation
+            </button>
+            <button class="settings-tab" id="settings-tab-developer" type="button" role="tab" data-section="developer" aria-selected="false" aria-controls="settings-panel-developer" tabindex="-1">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16" /></svg>
+              Developer
             </button>
           </div>
         </nav>
@@ -288,6 +292,15 @@
               </label>
             </div>
           </section>
+          <section class="settings-panel" id="settings-panel-developer" role="tabpanel" data-section="developer" aria-labelledby="settings-tab-developer">
+            <h3 class="settings-panel-title">Developer</h3>
+            <div class="settings-group">
+              <label class="settings-row" for="setting-debug-mode">
+                <span><span class="settings-row-title">Debug mode</span><span class="settings-row-description" id="debug-mode-description">Show the model control panel, scene guides and performance diagnostics.</span></span>
+                <input id="setting-debug-mode" class="settings-switch" type="checkbox" role="switch" data-setting="debugMode" aria-describedby="debug-mode-description" />
+              </label>
+            </div>
+          </section>
         </div>
 
         <button id="settings-close-btn" class="settings-close-btn" type="button" aria-label="Close settings" title="Close (Esc)">
@@ -307,8 +320,6 @@
     </div>
 
     <select id="model-selector" hidden></select>
-    <button id="debug-toggle" type="button" hidden></button>
-    <aside id="debug-panel" hidden><div id="debug-parts"></div></aside>
     <div id="tooltip" role="tooltip" hidden></div>
     <div id="error-display" role="alert" hidden></div>
   </div>

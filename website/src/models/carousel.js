@@ -23,7 +23,7 @@ import { ensureModelReady } from './preload.js';
 import { motionReduced } from '../core/motion.js';
 import { updateAccessibleControls } from '../ui/accessible-controls.js';
 import { state } from '../state.js';
-import { setupDebugHelpers, updateDebugPanel } from '../ui/debug.js';
+import { setupDebugHelpers } from '../ui/debug.js';
 import { hideTooltip } from '../ui/hover.js';
 import { updateInfoPaneContent } from '../ui/info-pane.js';
 import { showError } from '../ui/loading.js';
@@ -58,7 +58,6 @@ export function activateModelRecord(record, direction = 0, duration = 0) {
 
   updateExplodeButtonUI(record);
   positionLightsAndShadows(record.size, record.maxDim);
-  updateDebugPanel();
   setupDebugHelpers(record.maxDim);
   syncUrlHash();
   updateInfoPaneContent(record.index, direction, duration);

@@ -1,4 +1,4 @@
-// Opt-in measurements (?debug). Keep full-quality rendering while profiling.
+// Opt-in measurements (Settings > Developer). Keep full-quality rendering.
 export function createFrameProfile(limit = 600) {
   const frames = [];
   let previous = null;
