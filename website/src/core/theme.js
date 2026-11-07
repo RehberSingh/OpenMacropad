@@ -61,11 +61,9 @@ export function applyStudioTheme(dark, animate = true) {
   } catch {}
 }
 
-const savedTheme = localStorage.getItem('macropad-theme');
-// Default is light mode unless user previously clicked dark mode
-const isInitialDark = savedTheme === 'dark';
-
 // Runs once from main.js, in the original load order
 export function setupTheme() {
-  applyStudioTheme(isInitialDark, false);
+  let savedTheme = null;
+  try { savedTheme = localStorage.getItem('macropad-theme'); } catch {}
+  applyStudioTheme(savedTheme === 'dark', false);
 }
