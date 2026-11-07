@@ -121,6 +121,15 @@ export async function loadModel(modelId, direction = 0) {
   if (state.hubConnected) return;
   const epoch = ++state.modelLoadEpoch;
   const isCurrent = () => epoch === state.modelLoadEpoch && !state.hubConnected;
+  if (state.activeTransitionTween) {
+    state.activeTransitionTween.kill();
+    state.activeTransitionTween = null;
+    loadedModels.forEach((record) => {
+      record.holder.visible = record.id === currentModelId;
+      record.holder.position.set(0, 0, 0);
+      record.holder.rotation.set(0, 0, 0);
+    });
+  }
   const nextRecord = loadedModels.get(modelId) || await ensureModelReady(modelId);
   if (!isCurrent()) return false;
   if (nextRecord.snap) {
