@@ -36,9 +36,12 @@ import {
 
 export const gestures = new Map();
 const touchPointers = new Map();
+const orbitTouchIds = new Set();
 let forwardingTouches = false;
 
 function forwardTouch(type, pointer) {
+  if (type === 'pointerdown') orbitTouchIds.add(pointer.pointerId);
+  else orbitTouchIds.delete(pointer.pointerId);
   renderer.domElement.dispatchEvent(new PointerEvent(type, {
     bubbles: true, pointerType: 'touch', pointerId: pointer.pointerId,
     clientX: pointer.clientX, clientY: pointer.clientY, buttons: type === 'pointercancel' ? 0 : 1,
@@ -47,7 +50,13 @@ function forwardTouch(type, pointer) {
 
 function resetOrbitTouches() {
   forwardingTouches = true;
-  try { touchPointers.forEach((pointer) => forwardTouch('pointercancel', pointer)); }
+  try {
+    for (const id of [...orbitTouchIds]) {
+      const pointer = touchPointers.get(id);
+      if (pointer) forwardTouch('pointercancel', pointer);
+    }
+    orbitTouchIds.clear();
+  }
   finally { forwardingTouches = false; }
 }
 
@@ -384,6 +393,7 @@ function onPointerDown(event) {
   }
   const hit = pickAt(event.clientX, event.clientY);
   if (!hit) {
+    if (event.pointerType === 'touch') orbitTouchIds.add(event.pointerId);
     highlightExplodedLayer(null);
     bgTouchStart = {
       pointerId: event.pointerId,
@@ -444,6 +454,7 @@ function onPointerMove(event) {
 function onPointerUp(event) {
   if (forwardingTouches) return;
   touchPointers.delete(event.pointerId);
+  orbitTouchIds.delete(event.pointerId);
   if (bgTouchStart && bgTouchStart.pointerId === event.pointerId) {
     const dx = event.clientX - bgTouchStart.x;
     const dy = event.clientY - bgTouchStart.y;
@@ -467,6 +478,7 @@ function onPointerUp(event) {
 function onPointerCancel(event) {
   if (forwardingTouches) return;
   touchPointers.delete(event.pointerId);
+  orbitTouchIds.delete(event.pointerId);
   bgTouchStart = null;
   lastBgTapTime = 0;
   finishGesture(event);
