@@ -12,7 +12,7 @@ import {
   updateCameraPresetUI,
 } from '../core/camera.js';
 import { layerCalloutsEl } from '../core/dom.js';
-import { contactShadow, controls, positionLightsAndShadows } from '../core/scene.js';
+import { camera, contactShadow, controls, positionLightsAndShadows } from '../core/scene.js';
 import { isDarkMode } from '../core/theme.js';
 import { triggerHaptic } from '../core/util.js';
 import { hubLabelEls, syncHubAttachUI, updateHubToggleUI } from './hud.js';
@@ -293,6 +293,37 @@ function exitHubView(current) {
   updateColorPickerUI();
 }
 
+// Cancel child effects as well as parent callbacks, then normalize visibility.
+export function settleHubTransition() {
+  state.hubTimeline?.kill();
+  state.hubTimeline = null;
+  gsap.killTweensOf(camera.position);
+  gsap.killTweensOf(controls.target);
+  gsap.killTweensOf(hubTable.material);
+  gsap.killTweensOf(hubTable.scale);
+  gsap.killTweensOf(singleShadowFade);
+  loadedModels.forEach((record) => {
+    cancelHubSnap(record);
+    killHubTweens(record);
+    if (record.hubShadowFade) gsap.killTweensOf(record.hubShadowFade);
+    record.holder.scale.set(1, 1, 1);
+    record.holder.rotation.set(0, 0, 0);
+    const slot = state.hubConnected && state.hubLayout?.slots.get(record.id);
+    if (slot) {
+      const rest = hubRestPose(record);
+      record.holder.visible = true;
+      record.holder.position.copy(slot.position);
+      record.root.position.copy(rest.position);
+      record.root.rotation.set(rest.angle, 0, 0);
+      placeHubShadow(record, slot);
+      record.hubShadowFade.value = 1;
+    } else {
+      stowHubRecord(record);
+      if (!state.hubConnected && record.id === currentModelId) record.holder.visible = true;
+    }
+  });
+}
+
 export function setHubConnected(connected) {
   const next = Boolean(connected);
   if (next === state.hubConnected) return;
@@ -314,7 +345,7 @@ export function setHubConnected(connected) {
     state.hubTimeline = null;
   }
   document.body.classList.remove('hub-exiting');
-  stowDetachedHubRecords();
+  settleHubTransition();
   if (!next && !state.hubLayout) return;
 
   cancelAllGestures();

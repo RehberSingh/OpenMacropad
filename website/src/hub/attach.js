@@ -4,7 +4,7 @@ import { playUiClickSound } from '../audio/ui.js';
 import { currentCameraPreset, tweenCameraTo, updateCameraPresetUI } from '../core/camera.js';
 import { controls, positionLightsAndShadows } from '../core/scene.js';
 import { triggerHaptic } from '../core/util.js';
-import { hubSavedMaxDistance } from './connect.js';
+import { hubSavedMaxDistance, settleHubTransition } from './connect.js';
 import { hubLabelEls, syncHubAttachUI } from './hud.js';
 import {
   HUB_JOIN_DURATION,
@@ -44,6 +44,7 @@ export function setHubModuleAttached(id, attached) {
     state.hubTimeline.kill();
     state.hubTimeline = null;
   }
+  settleHubTransition();
   cancelAllGestures();
   setHovered(null);
   hideTooltip();
