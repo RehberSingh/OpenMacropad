@@ -66,8 +66,9 @@ export function ensureModelReady(id) {
       // Compile only this record, without drawing or exposing background holders.
       holder.visible = true;
       scene.updateMatrixWorld(true);
-      await renderer.compileAsync(holder, camera, scene);
+      const compilation = renderer.compileAsync(holder, camera, scene);
       holder.visible = false;
+      await compilation;
       loadedModels.set(id, record);
       state.modelLoadStatus.set(id, 'ready');
       prewarmHubDust([record]);
