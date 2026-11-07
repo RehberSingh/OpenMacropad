@@ -33,9 +33,12 @@ import { renderInfoTabBtns, renderModelSelector, renderModuleDots } from './ui/n
 import { setupSettings } from './ui/settings.js';
 import { setupWiring } from './ui/wiring.js';
 
+import { createFrameProfile } from './core/profile.js';
+const frameProfile = DEBUG ? createFrameProfile() : null;
 let hoverFactor = 1;
 
 function animate(timeMs) {
+  const cpuStart = frameProfile ? performance.now() : 0;
   const t = (timeMs || performance.now()) * 0.001;
   const record = loadedModels.get(currentModelId);
   if (state.hubConnected || state.hubTimeline) {
@@ -71,9 +74,11 @@ function animate(timeMs) {
   loadedModels.forEach((entry) => {
     if (entry.snap) invalidateShadows();
   });
+  const shadowUpdate = renderer.shadowMap.needsUpdate;
   renderer.render(scene, camera);
   updateLayerCalloutsPositions();
   updateHubLabelPositions();
+  frameProfile?.record(timeMs, performance.now() - cpuStart, renderer, scene, shadowUpdate);
 }
 
 setupLoading();
@@ -131,6 +136,7 @@ async function init() {
 
   if (DEBUG) {
     window.__macropad = {
+      frameProfile,
       scene,
       camera,
       controls,
