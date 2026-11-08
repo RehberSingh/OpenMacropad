@@ -4,6 +4,10 @@ node_modules/
 # Production build outputs
 dist/
 
+# Rust build outputs and generated Tauri schemas
+src-tauri/target/
+src-tauri/gen/schemas/
+
 # Development pipeline & intermediate reports (private offline tools)
 pipeline/
 reports/
