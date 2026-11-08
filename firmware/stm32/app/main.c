@@ -1,6 +1,7 @@
-/* Module firmware, Phase 3: bus TX held HIGH, lamp test, DIP address, RS-485
- * link answering polls with n = 0, yellow blip per reply, 1 Hz green heartbeat.
- * No inputs or watchdog yet. Identical for every preset. */
+/* Module firmware, Phase 4: bus TX held HIGH, lamp test, DIP address, key
+ * matrix scanned and debounced every 1 ms, RS-485 link answering polls with
+ * the changed keys and pushes, yellow blip per reply, 1 Hz green heartbeat.
+ * No analog inputs, encoders or watchdog yet. */
 #include <stddef.h>
 #include <stdint.h>
 
@@ -10,11 +11,13 @@
 #include "app_config.h"
 #include "bus_tx.h"
 #include "clock.h"
+#include "controls.h"
 #include "diag.h"
 #include "dip_input.h"
 #include "error_handler.h"
 #include "led.h"
 #include "link_config.h"
+#include "matrix.h"
 #include "reset_cause.h"
 #include "rs485.h"
 #include "slave_link.h"
@@ -25,16 +28,7 @@
 Diag g_diag;
 
 static SlaveLink link;
-
-/* Phase 3: nothing to report yet, so every reply carries n = 0. The controls
- * dispatcher replaces this in Phase 4. */
-static size_t no_reports(void *ctx, ProtoReport *reports, size_t max_reports)
-{
-    (void)ctx;
-    (void)reports;
-    (void)max_reports;
-    return 0;
-}
+static Controls controls;
 
 static void lamp_test(void)
 {
@@ -62,11 +56,16 @@ int main(void)
     const uint8_t address = DipInput_ReadAddress();
     g_diag.bus_address = address;
 
+    /* Pots, faders and encoders are not wired yet (Phases 5-6): no hooks. */
+    Matrix_Init();
+    Controls_Init(&controls, ACTIVE_PRESET, NULL, DEBOUNCE_SAMPLES);
+
     const ReqParserTiming timing = {T_RESYNC_IDLE_US, T_QUIET_US, T_IDLE_BEFORE_REQUEST_US};
-    SlaveLink_Init(&link, address, &timing, (SlaveLinkReportSource){no_reports, NULL, NULL}, &g_diag);
+    SlaveLink_Init(&link, address, &timing, Controls_ReportSource(&controls), &g_diag);
     Rs485_Init(&g_diag);
 
     uint32_t last_toggle_ms = HAL_GetTick();
+    uint32_t last_scan_ms = HAL_GetTick();
     uint32_t blip_start_ms = 0;
     bool blip_on = false;
     uint32_t check_start_ms = HAL_GetTick();
@@ -74,6 +73,16 @@ int main(void)
 
     for (;;) {
         const uint32_t loop_start_us = Timebase_NowUs();
+
+        /* Input tick: one scan and one debounce sample per ms. A late tick
+         * (e.g. after a long reply) is not caught up; it just samples once. */
+        if ((uint32_t)(HAL_GetTick() - last_scan_ms) >= INPUT_TICK_MS) {
+            last_scan_ms = HAL_GetTick();
+            const uint32_t scan_start_us = Timebase_NowUs();
+            const uint16_t cells = Matrix_Scan();
+            Diag_Max(&g_diag.max_scan_us, Timebase_NowUs() - scan_start_us);
+            Controls_SampleKeys(&controls, cells);
+        }
 
         uint8_t byte;
         uint32_t byte_us;

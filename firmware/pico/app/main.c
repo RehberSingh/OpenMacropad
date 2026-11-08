@@ -1,6 +1,6 @@
-/* Hub firmware, Phase 3: USB MIDI + CDC, GP25 heartbeat, and the RS-485 bus:
+/* Hub firmware, Phase 4: USB MIDI + CDC, GP25 heartbeat, and the RS-485 bus:
  * the poll scheduler sweeps addresses 1-16, tracks presence and reports on the
- * CDC log. Replies carry no MIDI yet (Phase 4). */
+ * CDC log, and every report in a reply becomes MIDI (plan §11). */
 #include <stdint.h>
 #include <stdio.h>
 
@@ -11,6 +11,7 @@
 #include "bus_uart.h"
 #include "cdc_log.h"
 #include "led.h"
+#include "midi_xlate.h"
 #include "poll_sched.h"
 #include "usb_descriptors.h"
 #include "usb_midi.h"
@@ -19,12 +20,33 @@
 
 static PollSched sched;
 static BusMonitor monitor;
+static MidiXlate xlate;
 
 #if defined(HUB_BENCH_SILENT) || defined(HUB_BENCH_TESTBYTE)
 #define HUB_BENCH_BUS 1 /* a bench build replaces normal polling */
 #endif
 
 #ifndef HUB_BENCH_BUS
+/* Turns a reply's reports into MIDI. Unknown types are logged once each. */
+static void send_midi(const PollEvent *event)
+{
+    for (uint8_t i = 0; i < event->n_reports; i++) {
+        MidiMessage messages[MIDI_XLATE_MAX_MESSAGES];
+        bool first_unknown = false;
+        const size_t count =
+            MidiXlate_Report(&xlate, event->addr, &event->reports[i], messages, &first_unknown);
+        for (size_t m = 0; m < count; m++) {
+            (void)UsbMidi_Send(messages[m].status, messages[m].data1, messages[m].data2);
+        }
+        if (first_unknown) {
+            char line[64];
+            (void)snprintf(line, sizeof(line), "midi: ignoring report type 0x%02X (addr %u)",
+                           event->reports[i].control_type, (unsigned)event->addr);
+            CdcLog_Line(line);
+        }
+    }
+}
+
 /* Moves bytes and timestamps between the bus driver and the scheduler. */
 static void bus_task(void)
 {
@@ -42,6 +64,9 @@ static void bus_task(void)
 
     PollEvent event;
     while (PollSched_PopEvent(&sched, &event)) {
+        if (event.type == POLL_EVT_REPLY) {
+            send_midi(&event);
+        }
         BusMonitor_OnEvent(&monitor, &event);
     }
 }
@@ -132,6 +157,7 @@ int main(void)
         .probes_per_sweep = PROBES_PER_SWEEP,
     };
     PollSched_Init(&sched, &sched_config);
+    MidiXlate_Init(&xlate);
     const BusMonitorConfig monitor_config = {HUB_BUS_SUMMARY_US, HUB_BUS_ERROR_US};
     BusMonitor_Init(&monitor, &monitor_config, time_us_32());
     BusUart_Start();
