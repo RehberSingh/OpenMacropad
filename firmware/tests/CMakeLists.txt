@@ -46,6 +46,7 @@ target_link_libraries(stm32_config PUBLIC macropad_protocol PRIVATE first_party_
 
 # STM32 pure logic (firmware/stm32/core): no HAL, so it builds on the host.
 add_library(stm32_core STATIC
+    "${FIRMWARE_DIR}/stm32/core/controls.c"
     "${FIRMWARE_DIR}/stm32/core/debounce.c"
     "${FIRMWARE_DIR}/stm32/core/diag.c"
     "${FIRMWARE_DIR}/stm32/core/dip.c"
@@ -81,6 +82,7 @@ macropad_add_test(test_board_config LIBRARIES stm32_config)
 macropad_add_test(test_presets LIBRARIES stm32_config)
 macropad_add_test(test_dip LIBRARIES stm32_core)
 macropad_add_test(test_debounce LIBRARIES stm32_core)
+macropad_add_test(test_controls LIBRARIES stm32_core)
 macropad_add_test(test_slave_link LIBRARIES stm32_core)
 macropad_add_test(test_poll_sched LIBRARIES pico_core)
 macropad_add_test(test_midi_xlate LIBRARIES pico_core)

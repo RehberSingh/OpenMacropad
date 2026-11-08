@@ -63,7 +63,7 @@ int main(void)
     g_diag.bus_address = address;
 
     const ReqParserTiming timing = {T_RESYNC_IDLE_US, T_QUIET_US, T_IDLE_BEFORE_REQUEST_US};
-    SlaveLink_Init(&link, address, &timing, (SlaveLinkReportSource){no_reports, NULL}, &g_diag);
+    SlaveLink_Init(&link, address, &timing, (SlaveLinkReportSource){no_reports, NULL, NULL}, &g_diag);
     Rs485_Init(&g_diag);
 
     uint32_t last_toggle_ms = HAL_GetTick();

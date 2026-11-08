@@ -10,6 +10,7 @@ void SlaveLink_Init(SlaveLink *link, uint8_t my_addr, const ReqParserTiming *tim
     link->source = source;
     link->diag = diag;
     link->request_end_us = 0;
+    link->ack_due = false;
 }
 
 void SlaveLink_OnByte(SlaveLink *link, uint8_t byte, uint32_t now_us)
@@ -34,6 +35,7 @@ SlaveLinkAction SlaveLink_Poll(SlaveLink *link, uint32_t now_us, uint8_t *frame,
         return SLAVE_LINK_IDLE;
     }
 
+    link->ack_due = false;
     ProtoReport reports[PROTO_MAX_REPORTS];
     size_t n = link->source.fill(link->source.ctx, reports, PROTO_MAX_REPORTS);
     if (n > PROTO_MAX_REPORTS) {
@@ -48,6 +50,8 @@ SlaveLinkAction SlaveLink_Poll(SlaveLink *link, uint32_t now_us, uint8_t *frame,
             FRAME_OK) {
             return SLAVE_LINK_IDLE;
         }
+    } else {
+        link->ack_due = true;
     }
     link->request_end_us = request.end_us;
     return SLAVE_LINK_REPLY;
@@ -56,6 +60,10 @@ SlaveLinkAction SlaveLink_Poll(SlaveLink *link, uint32_t now_us, uint8_t *frame,
 void SlaveLink_ReplySent(SlaveLink *link, uint32_t first_byte_us)
 {
     Diag_Count(&link->diag->replies_sent);
+    if (link->ack_due && link->source.ack != NULL) {
+        link->source.ack(link->source.ctx);
+    }
+    link->ack_due = false;
     Diag_Max(&link->diag->max_reply_latency_us, (uint32_t)(first_byte_us - link->request_end_us));
     /* Our own echo (partial or garbage with the auto-direction breakout) is never parsed. */
     ReqParser_DiscardAll(&link->parser);

@@ -15,6 +15,7 @@
 static ProtoReport fake_reports[PROTO_MAX_REPORTS + 4u];
 static size_t fake_count;
 static unsigned fill_calls;
+static unsigned ack_calls;
 
 static size_t fake_fill(void *ctx, ProtoReport *reports, size_t max_reports)
 {
@@ -23,6 +24,12 @@ static size_t fake_fill(void *ctx, ProtoReport *reports, size_t max_reports)
     const size_t n = fake_count < max_reports ? fake_count : max_reports;
     memcpy(reports, fake_reports, n * sizeof(ProtoReport));
     return fake_count; /* may over-report on purpose; SlaveLink must clamp */
+}
+
+static void fake_ack(void *ctx)
+{
+    (void)ctx;
+    ack_calls++;
 }
 
 static SlaveLink link;
@@ -35,9 +42,11 @@ void setUp(void)
 {
     const ReqParserTiming timing = {T_RESYNC_IDLE_US, T_QUIET_US, T_IDLE_BEFORE_REQUEST_US};
     Diag_Init(&diag);
-    SlaveLink_Init(&link, MY_ADDR, &timing, (SlaveLinkReportSource){fake_fill, NULL}, &diag);
+    SlaveLink_Init(&link, MY_ADDR, &timing, (SlaveLinkReportSource){fake_fill, NULL, fake_ack},
+                   &diag);
     fake_count = 0;
     fill_calls = 0;
+    ack_calls = 0;
     now_us = 10000u;
 }
 
@@ -169,6 +178,37 @@ static void test_reply_sent_hook_updates_diag_and_flushes_echo(void)
     TEST_ASSERT_EQUAL_UINT32(2u, diag.replies_sent);
 }
 
+static void test_reports_are_committed_only_after_the_reply_is_sent(void)
+{
+    fake_reports[0] = (ProtoReport){3u, PROTO_TYPE_KEY, 1u};
+    fake_count = 1;
+
+    /* Built but never sent (e.g. the TX timed out): nothing is committed. */
+    send_request(MY_ADDR, PROTO_CMD_POLL);
+    TEST_ASSERT_EQUAL(SLAVE_LINK_REPLY, poll_at(now_us + T_QUIET_US));
+    TEST_ASSERT_EQUAL_UINT(0u, ack_calls);
+
+    /* Built and sent: committed once. */
+    now_us += 5000u; /* the hub's next poll, after its timeout and guard */
+    send_request(MY_ADDR, PROTO_CMD_POLL);
+    TEST_ASSERT_EQUAL(SLAVE_LINK_REPLY, poll_at(now_us + T_QUIET_US));
+    SlaveLink_ReplySent(&link, now_us);
+    TEST_ASSERT_EQUAL_UINT(1u, ack_calls);
+    SlaveLink_ReplySent(&link, now_us); /* a second hook call commits nothing more */
+    TEST_ASSERT_EQUAL_UINT(1u, ack_calls);
+}
+
+static void test_fallback_reply_commits_nothing(void)
+{
+    fake_reports[0] = (ProtoReport){3u, PROTO_TYPE_KEY, 1u};
+    fake_reports[1] = (ProtoReport){3u, PROTO_TYPE_KEY, 0u}; /* duplicate: encoding fails */
+    fake_count = 2;
+    send_request(MY_ADDR, PROTO_CMD_POLL);
+    TEST_ASSERT_EQUAL(SLAVE_LINK_REPLY, poll_at(now_us + T_QUIET_US));
+    SlaveLink_ReplySent(&link, now_us);
+    TEST_ASSERT_EQUAL_UINT(0u, ack_calls); /* the n = 0 reply did not carry the reports */
+}
+
 static void test_diag_counts_rx_bytes_and_wraps(void)
 {
     send_request(MY_ADDR + 2u, PROTO_CMD_POLL);
@@ -196,6 +236,8 @@ int main(void)
     RUN_TEST(test_bad_report_list_still_answers_with_zero_reports);
     RUN_TEST(test_report_count_is_clamped_to_max_reports);
     RUN_TEST(test_reply_sent_hook_updates_diag_and_flushes_echo);
+    RUN_TEST(test_reports_are_committed_only_after_the_reply_is_sent);
+    RUN_TEST(test_fallback_reply_commits_nothing);
     RUN_TEST(test_diag_counts_rx_bytes_and_wraps);
     return UNITY_END();
 }
