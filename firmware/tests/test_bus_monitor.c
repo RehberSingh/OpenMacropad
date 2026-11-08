@@ -105,13 +105,15 @@ static void test_summary_then_one_line_per_present_module(void)
     sched.addr_stats[12].crc_errors = 0u;
     mon.logged[12] = sched.addr_stats[12]; /* already reported */
     uart.framing_errors = 2u;
+    uart.rx_bytes = 37u;
+    uart.echo_bytes = 1188u;
     for (unsigned i = 0; i < 75u; i++) {
         event(POLL_EVT_SWEEP_DONE, 0u, 13021u);
     }
 
     TEST_ASSERT_TRUE(next(SUMMARY_US));
     TEST_ASSERT_EQUAL_STRING("bus: sweeps/s 75, last sweep 13021 us, present [3,12], uart ovr 0 "
-                             "fe 2 brk 0 ring 0",
+                             "fe 2 brk 0 ring 0 rx 37 echo 1188",
                              line);
     TEST_ASSERT_TRUE(next(SUMMARY_US));
     TEST_ASSERT_EQUAL_STRING("bus: addr 3 ok 1234 timeout 0 crc 0 bad 0", line);
@@ -123,7 +125,7 @@ static void test_summary_then_one_line_per_present_module(void)
     TEST_ASSERT_FALSE(next(2u * SUMMARY_US - 1u));
     TEST_ASSERT_TRUE(next(2u * SUMMARY_US));
     TEST_ASSERT_EQUAL_STRING("bus: sweeps/s 0, last sweep 13021 us, present [3,12], uart ovr 0 "
-                             "fe 2 brk 0 ring 0",
+                             "fe 2 brk 0 ring 0 rx 37 echo 1188",
                              line);
 }
 
@@ -131,7 +133,8 @@ static void test_summary_with_nothing_present(void)
 {
     TEST_ASSERT_TRUE(next(SUMMARY_US));
     TEST_ASSERT_EQUAL_STRING(
-        "bus: sweeps/s 0, last sweep 0 us, present [], uart ovr 0 fe 0 brk 0 ring 0", line);
+        "bus: sweeps/s 0, last sweep 0 us, present [], uart ovr 0 fe 0 brk 0 ring 0 rx 0 echo 0",
+        line);
     TEST_ASSERT_FALSE(next(SUMMARY_US));
 }
 

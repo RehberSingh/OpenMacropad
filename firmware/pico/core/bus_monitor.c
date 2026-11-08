@@ -108,10 +108,11 @@ static void summary_text(BusMonitor *mon, const PollSched *sched, const BusUartC
 
     (void)snprintf(buf, size,
                    "bus: sweeps/s %lu, last sweep %lu us, present [%s], uart ovr %lu fe %lu brk "
-                   "%lu ring %lu",
+                   "%lu ring %lu rx %lu echo %lu",
                    (unsigned long)sweeps_per_s, (unsigned long)mon->last_sweep_us, present,
                    (unsigned long)uart->overruns, (unsigned long)uart->framing_errors,
-                   (unsigned long)uart->breaks, (unsigned long)uart->ring_overflows);
+                   (unsigned long)uart->breaks, (unsigned long)uart->ring_overflows,
+                   (unsigned long)uart->rx_bytes, (unsigned long)uart->echo_bytes);
 }
 
 static bool summary_line(BusMonitor *mon, const PollSched *sched, const BusUartCounters *uart,

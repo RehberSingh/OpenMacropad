@@ -51,10 +51,53 @@ static void bus_log_task(void)
 {
     BusUartCounters counters;
     BusUart_GetCounters(&counters);
-    char line[160];
+    char line[192];
     if (BusMonitor_NextLine(&monitor, &sched, &counters, time_us_32(), line, sizeof(line))) {
         CdcLog_Line(line);
     }
+}
+#endif
+
+#if defined(HUB_BENCH_SILENT)
+/* Bench build: never transmit, but report once per second what arrives on
+ * GP1, so a module's transmit path can be checked without polling. */
+static void bench_listen_task(void)
+{
+    static uint32_t window_start_us;
+    static uint32_t window_bytes;
+    static uint8_t first[8];
+    static unsigned first_len;
+
+    uint8_t byte;
+    uint32_t byte_us;
+    while (BusUart_Pop(&byte, &byte_us)) {
+        window_bytes++;
+        if (first_len < sizeof(first)) {
+            first[first_len++] = byte;
+        }
+    }
+
+    const uint32_t now_us = time_us_32();
+    if ((uint32_t)(now_us - window_start_us) < HUB_BUS_SUMMARY_US) {
+        return;
+    }
+    window_start_us = now_us;
+
+    BusUartCounters counters;
+    BusUart_GetCounters(&counters);
+    char hex[3u * sizeof(first) + 1u] = "";
+    for (unsigned i = 0; i < first_len; i++) {
+        (void)snprintf(&hex[3u * i], sizeof(hex) - 3u * i, " %02X", first[i]);
+    }
+    char line[128];
+    (void)snprintf(line, sizeof(line),
+                   "listen: %lu bytes/s, first:%s | total rx %lu ovr %lu fe %lu brk %lu",
+                   (unsigned long)window_bytes, first_len != 0u ? hex : " -",
+                   (unsigned long)counters.rx_bytes, (unsigned long)counters.overruns,
+                   (unsigned long)counters.framing_errors, (unsigned long)counters.breaks);
+    CdcLog_Line(line);
+    window_bytes = 0;
+    first_len = 0;
 }
 #endif
 
@@ -101,6 +144,7 @@ int main(void)
         UsbMidi_DrainOut();
 #if defined(HUB_BENCH_SILENT)
         /* Bench build: the hub never transmits (idle A-B measurement). */
+        bench_listen_task();
 #elif defined(HUB_BENCH_TESTBYTE)
         bench_testbyte_task();
 #else

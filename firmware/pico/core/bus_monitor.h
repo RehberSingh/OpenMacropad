@@ -25,6 +25,8 @@ typedef struct {
     uint32_t framing_errors;
     uint32_t breaks; /* line held LOW for a whole frame: a jammed bus shows up here */
     uint32_t ring_overflows;
+    uint32_t rx_bytes;   /* every byte received outside our own transmission, errors included */
+    uint32_t echo_bytes; /* bytes received while we transmitted: proves the RX path is wired */
 } BusUartCounters;
 
 typedef struct {

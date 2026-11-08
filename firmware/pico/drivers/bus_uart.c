@@ -20,6 +20,8 @@ static volatile bool tx_active;
 static volatile uint32_t overruns;
 static volatile uint32_t framing_errors;
 static volatile uint32_t breaks;
+static volatile uint32_t rx_bytes;
+static volatile uint32_t echo_bytes;
 
 static void on_bus_uart_irq(void)
 {
@@ -31,8 +33,10 @@ static void on_bus_uart_irq(void)
         const uint32_t dr = hw->dr;
         const uint32_t now_us = time_us_32();
         if (tx_active) {
+            echo_bytes++;
             continue; /* our own echo: garbage by design (ADR 0005 §4) */
         }
+        rx_bytes++;
         if (dr & UART_UARTDR_OE_BITS) {
             overruns++;
         }
@@ -88,6 +92,7 @@ void BusUart_Send(const uint8_t *data, size_t len)
     const uint32_t saved = save_and_disable_interrupts();
     while (uart_is_readable(BUS_UART)) {
         (void)uart_get_hw(BUS_UART)->dr;
+        echo_bytes++;
     }
     tx_active = false;
     restore_interrupts(saved);
@@ -100,4 +105,6 @@ void BusUart_GetCounters(BusUartCounters *counters)
     counters->framing_errors = framing_errors;
     counters->breaks = breaks;
     counters->ring_overflows = ring.overflows;
+    counters->rx_bytes = rx_bytes;
+    counters->echo_bytes = echo_bytes;
 }
