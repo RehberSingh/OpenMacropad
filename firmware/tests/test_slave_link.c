@@ -209,6 +209,15 @@ static void test_fallback_reply_commits_nothing(void)
     TEST_ASSERT_EQUAL_UINT(0u, ack_calls); /* the n = 0 reply did not carry the reports */
 }
 
+static void test_request_waiting_until_it_is_answered(void)
+{
+    TEST_ASSERT_FALSE(SlaveLink_RequestWaiting(&link));
+    send_request(MY_ADDR + 1u, PROTO_CMD_POLL); /* any address defers slow work */
+    TEST_ASSERT_TRUE(SlaveLink_RequestWaiting(&link));
+    TEST_ASSERT_EQUAL(SLAVE_LINK_IDLE, poll_at(now_us + T_QUIET_US));
+    TEST_ASSERT_FALSE(SlaveLink_RequestWaiting(&link));
+}
+
 static void test_diag_counts_rx_bytes_and_wraps(void)
 {
     send_request(MY_ADDR + 2u, PROTO_CMD_POLL);
@@ -238,6 +247,7 @@ int main(void)
     RUN_TEST(test_reply_sent_hook_updates_diag_and_flushes_echo);
     RUN_TEST(test_reports_are_committed_only_after_the_reply_is_sent);
     RUN_TEST(test_fallback_reply_commits_nothing);
+    RUN_TEST(test_request_waiting_until_it_is_answered);
     RUN_TEST(test_diag_counts_rx_bytes_and_wraps);
     return UNITY_END();
 }

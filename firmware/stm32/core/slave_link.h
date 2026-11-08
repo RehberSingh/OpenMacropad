@@ -63,6 +63,13 @@ SlaveLinkAction SlaveLink_Poll(SlaveLink *link, uint32_t now_us, uint8_t *frame,
  * feeds the reply-latency counter. Not called when sending failed. */
 void SlaveLink_ReplySent(SlaveLink *link, uint32_t first_byte_us);
 
+/* A request is waiting for its quiet window: the superloop should not start
+ * slow work now (plan §9.11, reply start <= 300 us). */
+static inline bool SlaveLink_RequestWaiting(const SlaveLink *link)
+{
+    return ReqParser_HasRequest(&link->parser);
+}
+
 /* When the request being answered ended, for latency measurement by the driver. */
 uint32_t SlaveLink_RequestEndUs(const SlaveLink *link);
 

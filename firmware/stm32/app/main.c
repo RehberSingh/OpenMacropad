@@ -74,20 +74,22 @@ int main(void)
     for (;;) {
         const uint32_t loop_start_us = Timebase_NowUs();
 
-        /* Input tick: one scan and one debounce sample per ms. A late tick
-         * (e.g. after a long reply) is not caught up; it just samples once. */
-        if ((uint32_t)(HAL_GetTick() - last_scan_ms) >= INPUT_TICK_MS) {
+        uint8_t byte;
+        uint32_t byte_us;
+        while (Rs485_Pop(&byte, &byte_us)) {
+            SlaveLink_OnByte(&link, byte, byte_us);
+        }
+
+        /* Input tick: one scan and one debounce sample per ms. A late tick is
+         * not caught up; it just samples once. The scan waits while a request
+         * sits in its quiet window, so it never delays a reply (§9.11). */
+        if ((uint32_t)(HAL_GetTick() - last_scan_ms) >= INPUT_TICK_MS &&
+            !SlaveLink_RequestWaiting(&link)) {
             last_scan_ms = HAL_GetTick();
             const uint32_t scan_start_us = Timebase_NowUs();
             const uint16_t cells = Matrix_Scan();
             Diag_Max(&g_diag.max_scan_us, Timebase_NowUs() - scan_start_us);
             Controls_SampleKeys(&controls, cells);
-        }
-
-        uint8_t byte;
-        uint32_t byte_us;
-        while (Rs485_Pop(&byte, &byte_us)) {
-            SlaveLink_OnByte(&link, byte, byte_us);
         }
 
         uint8_t frame[PROTO_RESPONSE_MAX_LEN];

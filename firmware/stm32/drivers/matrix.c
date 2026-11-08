@@ -1,6 +1,7 @@
 #include "matrix.h"
 
 #include "stm32g0xx_hal.h"
+#include "stm32g0xx_ll_gpio.h"
 
 #include "app_config.h"
 #include "board_pins.h"
@@ -49,19 +50,21 @@ void Matrix_Init(void)
     }
 }
 
+/* The scan runs every 1 ms with a 100 us budget (plan §9.11), so it uses ST's
+ * inline LL pin accessors rather than the out-of-line HAL calls. */
 uint16_t Matrix_Scan(void)
 {
     uint16_t cells = 0;
     for (unsigned r = 0; r < MATRIX_LINES; r++) {
-        HAL_GPIO_WritePin(row_port[r], row_mask[r], GPIO_PIN_RESET);
+        LL_GPIO_ResetOutputPin(row_port[r], row_mask[r]);
         Timebase_DelayUs(MATRIX_SETTLE_US); /* columns are read only after the settle time */
         for (unsigned c = 0; c < MATRIX_LINES; c++) {
-            if (HAL_GPIO_ReadPin(col_port[c], col_mask[c]) == GPIO_PIN_RESET) {
+            if (!LL_GPIO_IsInputPinSet(col_port[c], col_mask[c])) {
                 cells |= (uint16_t)(1u << (r * MATRIX_LINES + c));
             }
         }
         /* Back HIGH before the next row is driven, or keys ghost into it. */
-        HAL_GPIO_WritePin(row_port[r], row_mask[r], GPIO_PIN_SET);
+        LL_GPIO_SetOutputPin(row_port[r], row_mask[r]);
     }
     return cells;
 }
