@@ -1,6 +1,7 @@
 #include "rs485.h"
 
 #include "stm32g0xx_hal.h"
+#include "stm32g0xx_ll_usart.h"
 
 #include "bus_tx.h"
 #include "error_handler.h"
@@ -14,7 +15,6 @@
 static UART_HandleTypeDef huart2;
 static Diag *diag;
 
-static uint8_t rx_byte;
 static volatile bool tx_active;
 
 static volatile uint8_t ring_bytes[RS485_RX_RING_SIZE];
@@ -35,9 +35,20 @@ static void configure_pin(BoardPinRole role)
     HAL_GPIO_Init(port, &init);
 }
 
-static void arm_receive(void)
+/* Reception bypasses the HAL's interrupt state machine: HAL_UART_IRQHandler
+ * plus re-arming HAL_UART_Receive_IT took ~60 us per byte at 16 MHz, which
+ * preempted the matrix scan past its 100 us budget and cost ~15 % of the CPU
+ * at full bus traffic. The ISR below uses ST's inline LL accessors instead.
+ * Transmit stays on the HAL; it never touches the receive side. */
+static void start_receive(void)
 {
-    (void)HAL_UART_Receive_IT(&huart2, &rx_byte, 1u);
+    LL_USART_ClearFlag_ORE(USART2);
+    LL_USART_ClearFlag_FE(USART2);
+    LL_USART_ClearFlag_NE(USART2);
+    if (LL_USART_IsActiveFlag_RXNE_RXFNE(USART2)) {
+        (void)LL_USART_ReceiveData8(USART2); /* stale byte from before the start */
+    }
+    LL_USART_EnableIT_RXNE_RXFNE(USART2); /* also raised by an overrun */
 }
 
 void Rs485_Init(Diag *diag_counters)
@@ -76,7 +87,7 @@ void Rs485_Init(Diag *diag_counters)
 
     HAL_NVIC_SetPriority(USART2_IRQn, IRQ_PRIO_USART2, 0u);
     HAL_NVIC_EnableIRQ(USART2_IRQn);
-    arm_receive();
+    start_receive();
 }
 
 bool Rs485_Pop(uint8_t *byte, uint32_t *time_us)
@@ -111,50 +122,41 @@ bool Rs485_Send(const uint8_t *frame, size_t len, uint32_t *first_byte_us)
     return true;
 }
 
+/* Interrupt context: count errors, store the byte with its timestamp, return
+ * (plan §7.2.4). A byte with a framing or noise error is still stored; the
+ * parser's CRC rejects it. Our own echo is garbage by design (ADR 0005), so
+ * nothing received while transmitting is counted or stored. */
 void Rs485_OnIrq(void)
 {
-    HAL_UART_IRQHandler(&huart2);
-}
-
-/* HAL callbacks: interrupt context. Store, re-arm, return (plan §7.2.4). */
-
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
-{
-    if (huart->Instance != USART2) {
+    if (LL_USART_IsActiveFlag_ORE(USART2)) {
+        LL_USART_ClearFlag_ORE(USART2);
+        if (!tx_active) {
+            Diag_Count(&diag->uart_overruns);
+        }
+    }
+    if (!LL_USART_IsActiveFlag_RXNE_RXFNE(USART2)) {
         return;
     }
     const uint32_t now_us = Timebase_NowUs();
+    if (LL_USART_IsActiveFlag_FE(USART2)) {
+        LL_USART_ClearFlag_FE(USART2);
+        if (!tx_active) {
+            Diag_Count(&diag->uart_framing_errors);
+        }
+    }
+    if (LL_USART_IsActiveFlag_NE(USART2)) {
+        LL_USART_ClearFlag_NE(USART2);
+        if (!tx_active) {
+            Diag_Count(&diag->uart_noise_errors);
+        }
+    }
+    const uint8_t byte = LL_USART_ReceiveData8(USART2); /* clears RXNE */
 #ifdef MACROPAD_BENCH_PROBES
     /* Bench build: the yellow LED pin toggles on every RX interrupt, so a logic
      * analyser on PC13 vs PA3 shows each byte's interrupt latency (task 3.4). */
     Led_Toggle(LED_YELLOW);
 #endif
     if (!tx_active) {
-        RxRing_Push(&ring, rx_byte, now_us);
-    }
-    arm_receive();
-}
-
-void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
-{
-    if (huart->Instance != USART2) {
-        return;
-    }
-    /* Our own echo is garbage by design (ADR 0005): don't count it. */
-    if (!tx_active) {
-        const uint32_t errors = huart->ErrorCode;
-        if (errors & HAL_UART_ERROR_ORE) {
-            Diag_Count(&diag->uart_overruns);
-        }
-        if (errors & HAL_UART_ERROR_FE) {
-            Diag_Count(&diag->uart_framing_errors);
-        }
-        if (errors & HAL_UART_ERROR_NE) {
-            Diag_Count(&diag->uart_noise_errors);
-        }
-    }
-    /* An overrun aborts reception; framing/noise errors do not. */
-    if (huart->RxState == HAL_UART_STATE_READY) {
-        arm_receive();
+        RxRing_Push(&ring, byte, now_us);
     }
 }
