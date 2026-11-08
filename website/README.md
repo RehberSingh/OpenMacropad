@@ -43,6 +43,47 @@ npm run dev
 npm run build
 ```
 
+## Desktop app (Tauri 2)
+
+The desktop app uses the same `src/`, `index.html`, and `public/` assets as the
+website. `src-tauri/` contains only the Rust application shell, window configuration,
+and desktop icons. There is no separate copy of the viewer and no hardware access
+or flashing integration yet. The packaged app includes the models and works offline.
+
+Install Node.js 20.19+ (or a supported newer LTS), the stable Rust toolchain, and
+the [Tauri prerequisites for your OS](https://v2.tauri.app/start/prerequisites/).
+On macOS, install Xcode Command Line Tools with `xcode-select --install`.
+Windows requires the C++ build tools and WebView2; Linux requires the WebKitGTK
+and other system packages listed in the prerequisites.
+
+Run these commands from `website/`:
+
+```bash
+npm ci
+
+# Open the native window with frontend hot reload
+npm run desktop:dev
+
+# Build the desktop application and platform installer
+npm run desktop:build
+
+# Faster local macOS .app build, without creating a DMG
+npm run desktop:build -- --debug --bundles app
+```
+
+Desktop development starts Vite on port 3000 without opening a browser. Keep that
+port free; desktop mode fails rather than silently switching ports. `npm run dev`
+and `npm run build` still run the browser version without compiling Rust.
+
+Build outputs are under `src-tauri/target/release/bundle/` (or
+`src-tauri/target/debug/bundle/` for `--debug`). Build on each target operating
+system to produce its application package. Local builds are unsigned; distributing
+the app publicly requires the appropriate platform signing setup.
+
+Browser and desktop preferences are stored separately in their respective webview
+origins. To regenerate desktop icons from the shared favicon design, run
+`npx tauri icon src-tauri/icons/app.svg`.
+
 ## License
 
 MIT

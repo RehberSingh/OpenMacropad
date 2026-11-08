@@ -1,6 +1,9 @@
 import { defineConfig } from 'vite';
 
+const desktop = Boolean(process.env.TAURI_ENV_PLATFORM);
+
 export default defineConfig({
+  clearScreen: !desktop,
   root: '.',
   base: process.env.BASE_URL || './',
   publicDir: 'public',
@@ -10,6 +13,10 @@ export default defineConfig({
   },
   server: {
     port: 3000,
-    open: true,
+    strictPort: desktop,
+    open: !desktop,
+    watch: {
+      ignored: ['**/src-tauri/**'],
+    },
   },
 });
