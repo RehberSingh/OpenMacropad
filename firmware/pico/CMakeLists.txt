@@ -82,6 +82,20 @@ elseif(NOT MACROPAD_HUB_BENCH STREQUAL "OFF")
     message(FATAL_ERROR "MACROPAD_HUB_BENCH must be OFF, SILENT or TESTBYTE")
 endif()
 
+# Bus transceiver on GP0 (ADR 0005):
+#   BREAKOUT  auto-direction breakout, GP0 -> its TXD/DI (default)
+#   DE_KEYED  bare transceiver (e.g. SN75LBC180) with D tied to GND and GP0 ->
+#             DE; GP0 is inverted so the driver is on only for 0 bits.
+# Flashing the wrong one jams the bus. Example:
+#   cmake --preset hub-release -DMACROPAD_HUB_TRANSCEIVER=DE_KEYED
+set(MACROPAD_HUB_TRANSCEIVER BREAKOUT CACHE STRING "Bus transceiver: BREAKOUT or DE_KEYED")
+set_property(CACHE MACROPAD_HUB_TRANSCEIVER PROPERTY STRINGS BREAKOUT DE_KEYED)
+if(MACROPAD_HUB_TRANSCEIVER STREQUAL "DE_KEYED")
+    target_compile_definitions(hub PRIVATE HUB_BUS_TX_KEYS_DE)
+elseif(NOT MACROPAD_HUB_TRANSCEIVER STREQUAL "BREAKOUT")
+    message(FATAL_ERROR "MACROPAD_HUB_TRANSCEIVER must be BREAKOUT or DE_KEYED")
+endif()
+
 pico_add_extra_outputs(hub)
 
 # ---- Size report after every build ----

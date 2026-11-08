@@ -54,6 +54,27 @@ static void on_bus_uart_irq(void)
 
 void BusUart_InitIdle(void)
 {
+#if defined(HUB_BUS_TX_KEYS_DE)
+    /* GP0 drives the transceiver's DE and its D input is tied LOW, so the
+     * driver may only send a 0. The pin's output is inverted: a 0 bit enables
+     * the driver, idle and 1 bits leave the bus to the bias resistors - the
+     * same bus behaviour as the auto-direction breakout (ADR 0005). DE must be
+     * LOW whenever we are not sending, so GP0 gets a pull-down and is driven
+     * LOW (logical HIGH through the inversion) before the UART owns it. */
+    gpio_pull_down(HUB_PIN_BUS_TX);
+    gpio_init(HUB_PIN_BUS_TX); /* selecting a function clears the override */
+    gpio_set_outover(HUB_PIN_BUS_TX, GPIO_OVERRIDE_INVERT);
+    gpio_put(HUB_PIN_BUS_TX, true);
+    gpio_set_dir(HUB_PIN_BUS_TX, GPIO_OUT);
+
+    uart_init(BUS_UART, HUB_BUS_BAUD);
+    /* Switching to the UART clears the override again; restore it at once so
+     * DE sees at most a few clock cycles of HIGH, far shorter than a bit. */
+    const uint32_t saved = save_and_disable_interrupts();
+    gpio_set_function(HUB_PIN_BUS_TX, GPIO_FUNC_UART);
+    gpio_set_outover(HUB_PIN_BUS_TX, GPIO_OVERRIDE_INVERT);
+    restore_interrupts(saved);
+#else
     /* A LOW or floating TX turns the auto-direction breakout's driver on and
      * jams the whole bus, so hold it HIGH as a GPIO before the UART owns it. */
     gpio_init(HUB_PIN_BUS_TX);
@@ -62,6 +83,7 @@ void BusUart_InitIdle(void)
 
     uart_init(BUS_UART, HUB_BUS_BAUD);
     gpio_set_function(HUB_PIN_BUS_TX, GPIO_FUNC_UART);
+#endif
 
     /* The breakout's RO output floats while any node transmits a 0. */
     gpio_pull_up(HUB_PIN_BUS_RX);
