@@ -11,5 +11,6 @@
 
 #define INPUT_TICK_MS    1u /* ms between matrix scans; one debounce sample each (plan §9.2) */
 #define DEBOUNCE_SAMPLES 5u /* consecutive opposite samples before a key changes state (§9.3) */
+#define MATRIX_SETTLE_US 5u /* us between driving a row LOW and reading the columns (§9.3) */
 
 #endif /* APP_CONFIG_H */

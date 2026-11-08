@@ -26,6 +26,7 @@ typedef struct {
     uint32_t bus_address;          /* address read from the DIP switch at boot, 1-16 */
     uint32_t
         timebase_us_per_s; /* us counted per 1000 SysTick ms; ~1000000 if the timebase is right */
+    uint32_t max_scan_us;  /* longest full matrix scan (budget 100 us, plan §9.11) */
 } Diag;
 
 void Diag_Init(Diag *diag);
