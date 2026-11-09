@@ -159,7 +159,11 @@ export function showToast(id, options) {
 export function updateToast(id, patch) {
   if (current?.id === id) {
     const previousWidth = pill.offsetWidth;
+    const fields = ['title', 'subtitle', 'tooltip', 'action', 'sticky', 'progress', 'tone', 'hold'];
+    const changed = fields.some((key) => key in patch && patch[key] !== current.options[key]);
     current.options = { ...current.options, ...patch };
+    // Polling the same device must not keep its popup alive indefinitely.
+    if (!changed) return;
     render(current.options);
     if (!timeline?.isActive() && !motionReduced()) {
       const width = naturalWidth();
