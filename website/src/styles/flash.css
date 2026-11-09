@@ -676,3 +676,30 @@
   .flash-dot, .flash-toggle-badge { animation: none !important; }
   [data-tone] > .flash-dot::after, .flash-toggle.has-board .flash-toggle-badge::after { display: none; }
 }
+
+/* Persistent details use the same panel surface and entrance as Settings. */
+.device-count { position: absolute; right: -3px; top: -3px; border-radius: 99px; background: var(--accent); color: var(--bg-center); font-size: 10px; padding: 0 4px; }
+.device-count:empty { display: none; }
+.connection-panel {
+  position: fixed; top: 76px; left: 24px; width: min(370px, calc(100vw - 32px));
+  max-height: calc(100dvh - 100px); overflow: auto; padding: 20px; z-index: 35;
+  border: 1px solid var(--panel-border); border-radius: var(--radius-panel);
+  background: var(--surface-panel); box-shadow: var(--shadow-panel);
+  backdrop-filter: blur(32px); -webkit-backdrop-filter: blur(32px);
+  opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-8px) scale(0.98);
+  transition: opacity var(--motion-base) var(--ease-out), transform var(--motion-panel) var(--ease-settle), visibility 0s linear var(--motion-panel);
+}
+.connection-panel.open { opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition-delay: 0s; }
+.connection-panel header { display: flex; align-items: center; justify-content: space-between; }
+.connection-panel article { padding-top: 16px; margin-top: 16px; border-top: 1px solid var(--panel-border); }
+.connection-panel h3 { font-size: 14px; }
+.connection-panel h3 span { color: var(--status-warn); font-size: 11px; }
+.connection-panel p { font-size: 13px; line-height: 1.5; margin-top: 8px; }
+.connection-panel .module-live { color: var(--accent); }
+.device-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.connection-panel button { border: 1px solid var(--panel-border); border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 12px; background: var(--panel); color: var(--text); cursor: pointer; transition: transform var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out); }
+.connection-panel button:hover { border-color: var(--panel-hover); }
+.connection-panel button:active { transform: scale(0.96); }
+.connection-panel button:disabled { opacity: 0.5; cursor: default; }
+.connection-panel button[hidden] { display: none; }
+@media (max-width: 560px) { .connection-panel { left: 16px; } }

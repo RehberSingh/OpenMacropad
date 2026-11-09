@@ -8,6 +8,7 @@ import { addSettingsSection } from '../ui/settings.js';
 import { state } from '../state.js';
 import { addDeviceSource, devices, onDevicesChange } from './devices.js';
 import { closeFlashMode, flashToggleButton, openFlashMode, render, setupFlashMode } from './flash-mode.js';
+import { createConnectionPanel } from './connection-panel.js';
 import { createProgressLabel } from './flash-progress.js';
 import { updateHubToggleUI } from '../hub/hud.js';
 import { setHubConnected } from '../hub/connect.js';
@@ -212,6 +213,7 @@ export function setupDevice() {
   setupFlashMode(overlay);
   overlay.append(createProgressLabel(), createToast(flashToggleButton()), createHubFirmware());
   setupLiveInput();
+  createConnectionPanel(overlay, connectHubFromPopup);
 
   sim = createSimulator();
   addDeviceSource(sim.source);
