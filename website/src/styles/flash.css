@@ -703,3 +703,16 @@
 .connection-panel button:disabled { opacity: 0.5; cursor: default; }
 .connection-panel button[hidden] { display: none; }
 @media (max-width: 560px) { .connection-panel { left: 16px; } }
+
+/* Hardware adds two toolbar actions. Give the hub and camera their own rows
+   before they can cover those actions on compact desktop windows. */
+@media (max-width: 1000px) {
+  .desktop-app #hub-toggle { top: 76px; left: 24px; transform: none; }
+  .desktop-app .hub-firmware { top: 128px; left: 24px; transform: translateY(-8px); }
+  .desktop-app .hub-firmware.visible { transform: none; }
+}
+@media (max-width: 640px) {
+  .desktop-app #camera-presets { top: 62px; right: 16px; }
+  .desktop-app #hub-toggle { top: 104px; left: 16px; }
+  .desktop-app .hub-firmware { top: 156px; left: 16px; }
+}
