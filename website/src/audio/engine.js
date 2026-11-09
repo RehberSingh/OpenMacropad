@@ -1,5 +1,6 @@
 // Audio context, master bus, noise buffers and synthesis primitives.
 import * as THREE from 'three';
+import { state } from '../state.js';
 
 // ---------------------------------------------------------------------------
 // Physical-Modeling Studio Acoustic Synthesizer
@@ -7,6 +8,13 @@ import * as THREE from 'three';
 
 let audioCtx = null;
 let masterBus = null;
+let masterOutput = null;
+
+export function applySoundPreference() {
+  if (!masterOutput || !audioCtx) return;
+  masterOutput.gain.cancelScheduledValues(audioCtx.currentTime);
+  masterOutput.gain.setTargetAtTime(state.soundEnabled ? 1.08 : 0, audioCtx.currentTime, 0.015);
+}
 let whiteNoiseBuffer = null;
 export let pinkNoiseBuffer = null;
 let brownNoiseBuffer = null;
@@ -98,6 +106,7 @@ function createEnclosureImpulseBuffer(ctx) {
 }
 
 export function ensureAudioContext() {
+  if (!state.soundEnabled) return null;
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextClass) return null;
   if (!audioCtx) {
@@ -148,7 +157,8 @@ export function ensureAudioContext() {
     compressor.release.value = 0.075;
 
     const masterOut = audioCtx.createGain();
-    masterOut.gain.value = 1.08;
+    masterOutput = masterOut;
+    masterOut.gain.value = state.soundEnabled ? 1.08 : 0;
 
     input.connect(highpass);
     highpass.connect(bodyWarmth);

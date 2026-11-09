@@ -1,4 +1,5 @@
 // Settings dialog: a sidebar of sections, each with its own panel of options.
+import { applySoundPreference } from '../audio/engine.js';
 import { playUiClickSound } from '../audio/ui.js';
 import { closeAllColorArcs } from '../colors/arc-picker.js';
 import { setColorDropdownOpen } from '../colors/dropdown.js';
@@ -86,6 +87,7 @@ function selectSettingsSection(section) {
 
 export function setSetting(key, enabled) {
   state[key] = Boolean(enabled);
+  if (key === 'soundEnabled') applySoundPreference();
   if (key === 'reduceMotion') applyMotionPreference();
   if (key === 'debugMode') setDebugMode(state.debugMode);
   if (key === 'highlightsEnabled') setHighlightsEnabled(state.highlightsEnabled);
@@ -114,8 +116,8 @@ function wireSettingSwitch(input) {
   input.checked = Boolean(state[key]);
   input.addEventListener('change', () => {
     triggerHaptic(5);
-    playUiClickSound('toggle', input.checked);
     setSetting(key, input.checked);
+    playUiClickSound('toggle', input.checked);
   });
 }
 
