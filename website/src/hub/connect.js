@@ -49,7 +49,7 @@ import {
   snapRecordToAssembled,
   updateExplodeButtonUI,
 } from '../models/explode.js';
-import { motionReduced } from '../core/motion.js';
+import { motion, motionReduced } from '../core/motion.js';
 import { updateAccessibleControls } from '../ui/accessible-controls.js';
 import { state } from '../state.js';
 import { hideTooltip, setHovered } from '../ui/hover.js';
@@ -122,10 +122,10 @@ function enterHubView(current) {
   anchor.holder.visible = true;
   if (anchor === current) {
     // The focused module settles flat onto the table in its slot
-    state.hubTimeline.to(anchor.holder.position, { x: ax, y: ay, z: az, duration: settleDuration, ease: 'power3.inOut' }, 0);
+    state.hubTimeline.to(anchor.holder.position, { x: ax, y: ay, z: az, duration: settleDuration, ease: motion.travel }, 0);
     state.hubTimeline.to(anchor.holder.scale, { x: 1, y: 1, z: 1, duration: 0.4 }, 0);
-    state.hubTimeline.to(anchor.root.rotation, { x: rest.angle, z: 0, duration: settleDuration, ease: 'power3.inOut' }, 0);
-    state.hubTimeline.to(anchor.root.position, { x: rest.position.x, y: rest.position.y, z: rest.position.z, duration: settleDuration, ease: 'power3.inOut' }, 0);
+    state.hubTimeline.to(anchor.root.rotation, { x: rest.angle, z: 0, duration: settleDuration, ease: motion.travel }, 0);
+    state.hubTimeline.to(anchor.root.position, { x: rest.position.x, y: rest.position.y, z: rest.position.z, duration: settleDuration, ease: motion.travel }, 0);
   } else {
     // A module that is on the Pi drops into the middle slot instead
     const appearAt = settleDuration - 0.5;
@@ -174,7 +174,7 @@ function enterHubView(current) {
     state.hubTimeline.to(holder.scale, { x: 1, y: 1, z: 1, duration: 0.2, ease: 'power2.out' }, at);
     state.hubTimeline.to(record.hubShadowFade, { value: 1, duration: 0.25 }, at + 0.05);
     // Accelerate into the neighbour like it is being pulled by the magnets...
-    state.hubTimeline.to(holder.position, { x, z, duration: HUB_JOIN_DURATION, ease: 'power3.in' }, at);
+    state.hubTimeline.to(holder.position, { x, z, duration: HUB_JOIN_DURATION, ease: motion.exit }, at);
     // ...then a tiny recoil off the contact face
     state.hubTimeline.to(holder.position, {
       x: x + dir.x * 0.0012,
@@ -268,13 +268,13 @@ function exitHubView(current) {
     current.holder.position.set(HUB_SLIDE_M, 0, 0);
     current.holder.scale.setScalar(0.001);
     state.hubTimeline.to(current.holder.scale, { x: 1, y: 1, z: 1, duration: 0.25, ease: 'power2.out' }, liftAt);
-    state.hubTimeline.to(current.holder.position, { x: 0, duration: liftDuration, ease: 'power3.out' }, liftAt);
+    state.hubTimeline.to(current.holder.position, { x: 0, duration: liftDuration, ease: motion.enter }, liftAt);
   } else {
     killHubTweens(current);
-    state.hubTimeline.to(current.holder.position, { x: 0, y: 0, z: 0, duration: liftDuration, ease: 'power3.inOut' }, liftAt);
+    state.hubTimeline.to(current.holder.position, { x: 0, y: 0, z: 0, duration: liftDuration, ease: motion.travel }, liftAt);
     state.hubTimeline.to(current.holder.scale, { x: 1, y: 1, z: 1, duration: 0.3 }, liftAt);
-    state.hubTimeline.to(current.root.rotation, { x: current.baseRootRotX, z: current.baseRootRotZ, duration: liftDuration, ease: 'power3.inOut' }, liftAt);
-    state.hubTimeline.to(current.root.position, { x: base.x, y: base.y, z: base.z, duration: liftDuration, ease: 'power3.inOut' }, liftAt);
+    state.hubTimeline.to(current.root.rotation, { x: current.baseRootRotX, z: current.baseRootRotZ, duration: liftDuration, ease: motion.travel }, liftAt);
+    state.hubTimeline.to(current.root.position, { x: base.x, y: base.y, z: base.z, duration: liftDuration, ease: motion.travel }, liftAt);
     if (current.hubShadowFade) {
       state.hubTimeline.to(current.hubShadowFade, { value: 0, duration: 0.25 }, liftAt);
     }

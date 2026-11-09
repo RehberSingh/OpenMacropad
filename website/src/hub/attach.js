@@ -30,7 +30,7 @@ import {
 import { cancelAllGestures } from '../interaction/gestures.js';
 import { activateModelRecord, currentModelId, loadedModels } from '../models/carousel.js';
 import { snapRecordToAssembled } from '../models/explode.js';
-import { motionReduced } from '../core/motion.js';
+import { motion, motionReduced } from '../core/motion.js';
 import { updateAccessibleControls } from '../ui/accessible-controls.js';
 import { state } from '../state.js';
 import { hideTooltip, setHovered } from '../ui/hover.js';
@@ -108,7 +108,7 @@ export function setHubModuleAttached(id, attached) {
   // snap on magnetically; otherwise the row just recentres
   const { left, right } = attached ? {} : hubRowNeighbours(id, previousLayout);
   const closesGap = left && right;
-  const shiftEase = closesGap ? 'power3.in' : 'power3.inOut';
+  const shiftEase = closesGap ? motion.exit : motion.travel;
 
   // Everything still plugged in slides to its new slot and settles onto the table
   records.forEach((entry) => {
@@ -123,8 +123,8 @@ export function setHubModuleAttached(id, attached) {
     const { x, z } = slot.position;
     state.hubTimeline.to(entry.holder.position, { x, y: 0, z, duration: shiftDuration, ease: shiftEase }, shiftAt);
     state.hubTimeline.to(entry.holder.scale, { x: 1, y: 1, z: 1, duration: 0.2 }, shiftAt);
-    state.hubTimeline.to(entry.root.rotation, { x: rest.angle, z: 0, duration: shiftDuration, ease: 'power3.inOut' }, shiftAt);
-    state.hubTimeline.to(entry.root.position, { x: rest.position.x, y: rest.position.y, z: rest.position.z, duration: shiftDuration, ease: 'power3.inOut' }, shiftAt);
+    state.hubTimeline.to(entry.root.rotation, { x: rest.angle, z: 0, duration: shiftDuration, ease: motion.travel }, shiftAt);
+    state.hubTimeline.to(entry.root.position, { x: rest.position.x, y: rest.position.y, z: rest.position.z, duration: shiftDuration, ease: motion.travel }, shiftAt);
     state.hubTimeline.to(entry.hubShadowFade, { value: 1, duration: 0.25 }, shiftAt);
   });
 
@@ -173,7 +173,7 @@ export function setHubModuleAttached(id, attached) {
       const contact = at + HUB_JOIN_DURATION;
       state.hubTimeline.to(holder.scale, { x: 1, y: 1, z: 1, duration: 0.2, ease: 'power2.out' }, at);
       state.hubTimeline.to(record.hubShadowFade, { value: 1, duration: 0.25 }, at + 0.05);
-      state.hubTimeline.to(holder.position, { x, z, duration: HUB_JOIN_DURATION, ease: 'power3.in' }, at);
+      state.hubTimeline.to(holder.position, { x, z, duration: HUB_JOIN_DURATION, ease: motion.exit }, at);
       state.hubTimeline.to(holder.position, {
         x: x + dir.x * 0.0012,
         z: z + dir.z * 0.0012,

@@ -3,7 +3,7 @@
 // and the keys ripple when it is done. Errors leave the board glowing red.
 import * as THREE from 'three';
 import { gsap } from 'gsap';
-import { motionReduced } from '../core/motion.js';
+import { motion, motionReduced } from '../core/motion.js';
 import { camera, controls, renderer } from '../core/scene.js';
 import { getCanvasRect } from '../core/viewport.js';
 import { meshMeta } from '../models/interactive-parts.js';
@@ -122,7 +122,7 @@ function zoomCamera(out, duration) {
   zoomTween = gsap.to(proxy, {
     distance: out ? zoomBase * ZOOM_OUT : zoomBase,
     duration: motionReduced() ? 0 : duration,
-    ease: 'power3.inOut',
+    ease: motion.travel,
     onUpdate: () => {
       const direction = camera.position.clone().sub(controls.target).normalize();
       camera.position.copy(controls.target).addScaledVector(direction, proxy.distance);
@@ -185,7 +185,7 @@ export function beginFlashProgress(target) {
   gsap.to(fx.lift, {
     value: LIFT,
     duration: motionReduced() ? 0 : 0.75,
-    ease: 'power3.inOut',
+    ease: motion.travel,
     onUpdate: () => target.setExplode(fx?.lift.value ?? 0),
   });
 }
@@ -269,7 +269,7 @@ export function finishFlashProgress(ok) {
       value: 0,
       delay: 0.35,
       duration: motionReduced() ? 0 : 0.8,
-      ease: 'power3.inOut',
+      ease: motion.travel,
       onUpdate: () => target.setExplode(fx?.lift.value ?? 0),
       onComplete: () => {
         endFlashProgress(false);
@@ -311,7 +311,7 @@ export function endFlashProgress(instant = true) {
     gsap.to(lift, {
       value: 0,
       duration: motionReduced() ? 0 : 0.55,
-      ease: 'power3.inOut',
+      ease: motion.travel,
       onUpdate: () => current.target.setExplode(lift.value),
     });
   }
