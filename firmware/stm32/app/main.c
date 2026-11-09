@@ -1,6 +1,7 @@
 /* Module firmware, Phase 4: bus TX held HIGH, lamp test, DIP address, key
  * matrix scanned and debounced every 1 ms, RS-485 link answering polls with
- * the changed keys and pushes, yellow blip per reply, 1 Hz green heartbeat.
+ * the changed keys and pushes, yellow blip per reply, 1 Hz green heartbeat,
+ * pressed controls published in LiveState for the desktop app (ADR 0008).
  * No analog inputs, encoders or watchdog yet. */
 #include <stddef.h>
 #include <stdint.h>
@@ -17,6 +18,7 @@
 #include "error_handler.h"
 #include "led.h"
 #include "link_config.h"
+#include "live_state.h"
 #include "matrix.h"
 #include "reset_cause.h"
 #include "rs485.h"
@@ -26,6 +28,10 @@
 /* Diagnostic counters, read over SWD (ADR 0007 §3). The red LED uses
  * reset_cause in Phase 7. */
 Diag g_diag;
+
+/* Live input record for the desktop app, read over SWD at 0x20000000 while
+ * the core runs (ADR 0008). The linker pins the section to the start of RAM. */
+__attribute__((section(".live_state"))) volatile LiveState g_live;
 
 static SlaveLink link;
 static Controls controls;
@@ -59,6 +65,7 @@ int main(void)
     /* Pots, faders and encoders are not wired yet (Phases 5-6): no hooks. */
     Matrix_Init();
     Controls_Init(&controls, ACTIVE_PRESET, NULL, DEBOUNCE_SAMPLES);
+    LiveState_Init(&g_live, ACTIVE_PRESET->number);
 
     const ReqParserTiming timing = {T_RESYNC_IDLE_US, T_QUIET_US, T_IDLE_BEFORE_REQUEST_US};
     SlaveLink_Init(&link, address, &timing, Controls_ReportSource(&controls), &g_diag);
@@ -66,6 +73,7 @@ int main(void)
 
     uint32_t last_toggle_ms = HAL_GetTick();
     uint32_t last_scan_ms = HAL_GetTick();
+    uint16_t live_cells = 0; /* debounced cells last published in g_live */
     uint32_t blip_start_ms = 0;
     bool blip_on = false;
     uint32_t check_start_ms = HAL_GetTick();
@@ -90,6 +98,13 @@ int main(void)
             const uint16_t cells = Matrix_Scan();
             Diag_Max(&g_diag.max_scan_us, Timebase_NowUs() - scan_start_us);
             Controls_SampleKeys(&controls, cells);
+            /* Only a change in the debounced cells can change LiveState. */
+            const uint16_t stable_cells = Debounce_Stable(&controls.keys);
+            if (stable_cells != live_cells) {
+                live_cells = stable_cells;
+                LiveState_SetPressed(&g_live,
+                                     LiveState_PressedFromCells(ACTIVE_PRESET, stable_cells));
+            }
         }
 
         uint8_t frame[PROTO_RESPONSE_MAX_LEN];

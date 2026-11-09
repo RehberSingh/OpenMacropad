@@ -29,6 +29,8 @@
  *   - device name in the brief
  *   - heap size 0 (no dynamic allocation, plan §7.2), stack 1 KB
  *   - READONLY section keywords removed so binutils < 2.38 (GCC 10) also links it
+ *   - .live_state (NOLOAD) pinned to the start of RAM: the desktop app reads
+ *     it over SWD at 0x20000000 (ADR 0008)
  ******************************************************************************
  */
 
@@ -129,6 +131,18 @@ SECTIONS
     PROVIDE_HIDDEN (__fini_array_end = .);
     . = ALIGN(4);
   } >FLASH
+
+  /* LiveState record, read over SWD by the desktop app at a fixed address
+     (ADR 0008). NOLOAD: the startup code neither copies nor clears it; the
+     firmware initialises it at boot. It must stay first in RAM. */
+  .live_state (NOLOAD) :
+  {
+    KEEP(*(.live_state))
+    . = ALIGN(4);
+  } >RAM
+
+  ASSERT(ADDR(.live_state) == ORIGIN(RAM), "LiveState must sit at the start of RAM (ADR 0008)")
+  ASSERT(SIZEOF(.live_state) == 32, "LiveState must be exactly 32 bytes (ADR 0008)")
 
   /* Used by the startup to initialize data */
   _sidata = LOADADDR(.data);

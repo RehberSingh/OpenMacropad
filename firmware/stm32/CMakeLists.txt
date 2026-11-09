@@ -76,6 +76,7 @@ set(FIRMWARE_SOURCES
     core/debounce.c
     core/diag.c
     core/dip.c
+    core/live_state.c
     core/slave_link.c
     drivers/bus_tx.c
     drivers/clock.c
