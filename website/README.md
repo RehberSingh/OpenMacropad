@@ -47,8 +47,37 @@ npm run build
 
 The desktop app uses the same `src/`, `index.html`, and `public/` assets as the
 website. `src-tauri/` contains only the Rust application shell, window configuration,
-and desktop icons. There is no separate copy of the viewer and no hardware access
-or flashing integration yet. The packaged app includes the models and works offline.
+and desktop icons. There is no separate copy of the viewer. The packaged app
+includes the models and works offline.
+
+### Flashing (desktop only)
+
+The desktop app adds firmware flashing for the STM32G030 modules and the Pico hub.
+None of it is in the website: `src/device/` is compiled out of `npm run build` and
+only starts inside the Tauri shell.
+
+- **Detection:** a popup appears only when a single ST-Link is connected and an
+  STM32G030 (64 KB) has answered for 300 ms. Unplugging dismisses it. A Pico in
+  BOOTSEL mode, or a hub with older firmware, gets its own popup with an install
+  button.
+- **Flash mode** (⚡ button, or the popup): a side panel takes the specifications
+  pane's place and the model stays beside it. The DIP switch picks the module; the
+  Module menu overrides it, and flashing an override needs a press and hold.
+  Presets without a 3D model (4 and 6) show a generated stand-in.
+- **Progress on the model:** the PCB lifts out of the case, a band of light sweeps
+  across it as bytes are written, a shimmer verifies it, and the keys ripple when
+  done. A failure leaves the PCB glowing red with a Retry button.
+- **Live input:** when the board's firmware reports its controls, the model moves
+  with them.
+- **Settings → Hardware:** open flash mode straight away instead of the popup, and
+  turn live input on or off.
+- **Debug mode → Hardware simulator** (bottom left): fake ST-Links, boards, Picos,
+  flash failures and live input, plus one-click scenarios, so the whole flow can
+  be tested without hardware. `npm run test:flasher` drives it end to end.
+
+The real hardware engine (probe-rs for the ST-Link, UF2 copy for the Pico) is the
+next step. It plugs in as a second device source next to the simulator
+(`src/device/devices.js` documents the interface).
 
 Install Node.js 20.19+ (or a supported newer LTS), the stable Rust toolchain, and
 the [Tauri prerequisites for your OS](https://v2.tauri.app/start/prerequisites/).
