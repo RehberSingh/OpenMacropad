@@ -24,4 +24,9 @@
 /* ms: boot waits this long at most for the first full conversion sequence. */
 #define ADC_FIRST_SEQUENCE_TIMEOUT_MS 5u
 
+/* Pot filter (§9.4), in 12-bit LSB. One 7-bit step is about 31 LSB. */
+#define POT_HYSTERESIS_LSB 8u  /* past a step's edge before the value moves */
+#define POT_ENDPOINT_LSB   48u /* at each end of travel, read as 0 or 127 */
+_Static_assert(POT_ENDPOINT_LSB >= POT_HYSTERESIS_LSB, "pot ends would be unreachable");
+
 #endif /* APP_CONFIG_H */

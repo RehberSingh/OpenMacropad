@@ -51,6 +51,7 @@ add_library(stm32_core STATIC
     "${FIRMWARE_DIR}/stm32/core/diag.c"
     "${FIRMWARE_DIR}/stm32/core/dip.c"
     "${FIRMWARE_DIR}/stm32/core/live_state.c"
+    "${FIRMWARE_DIR}/stm32/core/pot_filter.c"
     "${FIRMWARE_DIR}/stm32/core/slave_link.c")
 target_include_directories(stm32_core PUBLIC "${FIRMWARE_DIR}/stm32/core")
 target_link_libraries(stm32_core PUBLIC stm32_config PRIVATE first_party_warnings)
@@ -83,6 +84,7 @@ macropad_add_test(test_board_config LIBRARIES stm32_config)
 macropad_add_test(test_presets LIBRARIES stm32_config)
 macropad_add_test(test_dip LIBRARIES stm32_core)
 macropad_add_test(test_debounce LIBRARIES stm32_core)
+macropad_add_test(test_pot_filter LIBRARIES stm32_core)
 macropad_add_test(test_controls LIBRARIES stm32_core)
 macropad_add_test(test_live_state LIBRARIES stm32_core)
 macropad_add_test(test_slave_link LIBRARIES stm32_core)
