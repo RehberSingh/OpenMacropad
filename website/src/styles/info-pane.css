@@ -81,15 +81,15 @@
   letter-spacing: 0.02em;
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(16, 185, 129, 0.12);
-  color: #059669;
-  border: 1px solid rgba(16, 185, 129, 0.25);
+  background: color-mix(in srgb, var(--status-ok) 12%, transparent);
+  color: var(--status-ok);
+  border: 1px solid color-mix(in srgb, var(--status-ok) 25%, transparent);
 }
 
 [data-theme="dark"] .info-module-badge {
-  background: rgba(16, 185, 129, 0.18);
-  color: #34d399;
-  border-color: rgba(16, 185, 129, 0.35);
+  background: color-mix(in srgb, var(--status-ok) 18%, transparent);
+  color: var(--status-ok);
+  border-color: color-mix(in srgb, var(--status-ok) 35%, transparent);
 }
 
 .info-module-title {
@@ -339,7 +339,7 @@
 .info-check-icon {
   width: 15px;
   height: 15px;
-  stroke: #10b981;
+  stroke: var(--status-ok);
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -349,7 +349,7 @@
 }
 
 [data-theme="dark"] .info-check-icon {
-  stroke: #34d399;
+  stroke: var(--status-ok);
 }
 
 .info-tags-container {
@@ -393,15 +393,15 @@
   text-transform: uppercase;
   padding: 3px 8px;
   border-radius: 999px;
-  background: rgba(16, 185, 129, 0.12);
-  color: #059669;
-  border: 1px solid rgba(16, 185, 129, 0.25);
+  background: color-mix(in srgb, var(--status-ok) 12%, transparent);
+  color: var(--status-ok);
+  border: 1px solid color-mix(in srgb, var(--status-ok) 25%, transparent);
 }
 
 [data-theme="dark"] .info-downloads-badge {
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
-  border-color: rgba(16, 185, 129, 0.3);
+  background: color-mix(in srgb, var(--status-ok) 15%, transparent);
+  color: var(--status-ok);
+  border-color: color-mix(in srgb, var(--status-ok) 30%, transparent);
 }
 
 .info-downloads-grid {
@@ -575,7 +575,7 @@
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: #10b981;
+  background: var(--status-ok);
 }
 
 .info-footer-hint kbd {

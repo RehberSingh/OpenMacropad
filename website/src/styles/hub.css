@@ -54,7 +54,7 @@
 }
 
 #hub-toggle.connected .hub-toggle-dot {
-  background: #22c55e;
+  background: var(--status-ok);
 }
 
 #hub-toggle.connected .hub-toggle-dot::after {
@@ -62,7 +62,7 @@
   position: absolute;
   inset: -4px;
   border-radius: inherit;
-  border: 1.5px solid #22c55e;
+  border: 1.5px solid var(--status-ok);
   opacity: 0;
   animation: hub-pulse 1.8s ease-out infinite;
 }
@@ -164,8 +164,8 @@
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: #22c55e;
-  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.16);
+  background: var(--status-ok);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-ok) 16%, transparent);
 }
 
 .hub-label-detail {
@@ -213,7 +213,7 @@
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background: #22c55e;
+  background: var(--status-ok);
 }
 
 .hub-empty-dot::after {
@@ -221,7 +221,7 @@
   position: absolute;
   inset: -4px;
   border-radius: inherit;
-  border: 1.5px solid #22c55e;
+  border: 1.5px solid var(--status-ok);
   opacity: 0;
   animation: hub-pulse 1.8s ease-out infinite;
 }
@@ -365,8 +365,8 @@
 }
 
 .hub-chip.attached .hub-chip-dot {
-  background: #22c55e;
-  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.16);
+  background: var(--status-ok);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-ok) 16%, transparent);
   opacity: 1;
 }
 
