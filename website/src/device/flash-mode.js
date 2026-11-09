@@ -7,7 +7,7 @@ import { setColorDropdownOpen } from '../colors/dropdown.js';
 import { setCameraPreset } from '../core/camera.js';
 import { triggerHaptic } from '../core/util.js';
 import { setHubConnected } from '../hub/connect.js';
-import { currentModelId, loadModel, loadedModels } from '../models/carousel.js';
+import { activateModelRecord, currentModelId, loadModel, loadedModels } from '../models/carousel.js';
 import { setRecordExploded } from '../models/explode.js';
 import { state } from '../state.js';
 import { infoPaneOpen, setFlashPanelViewOffset, setInfoPaneOpen } from '../ui/info-pane.js';
@@ -24,7 +24,7 @@ import { hubImage, hubJob, hubNeedsInstall, onHubJobChange, startHubFlash } from
 import { liveInputStatus, onLiveStatusChange, recentLiveEvents, setLiveInputPaused } from './live-input.js';
 import { CONTROL_TYPES, PRESETS, modelForPreset, moduleName, presetByName, presetForDip } from './presets.js';
 import { playFlashErrorSound, playFlashSuccessSound } from './sounds.js';
-import { finishSilhouetteArc, hideSilhouette, showSilhouette, silhouette } from './silhouette.js';
+import { closestModel, finishSilhouetteArc, hideSilhouette, showSilhouette, silhouette } from './silhouette.js';
 import { shownTarget } from './target.js';
 
 const WEIGHTS = { connect: 0.05, erase: 0.2, program: 0.5, verify: 0.2, reset: 0.05 };
@@ -465,7 +465,8 @@ export function render() {
 
 async function showSelection() {
   const preset = resolvedPreset();
-  if (!state.flashMode || !preset || preset.name === shownPresetName) return;
+  // Leaving the hub moves every module; openFlashMode runs this once it settles
+  if (!state.flashMode || !preset || preset.name === shownPresetName || state.hubTimeline) return;
   const epoch = ++showEpoch;
   shownPresetName = preset.name;
   endFlashProgress(true);
@@ -562,9 +563,16 @@ function waitForHubIdle() {
 export async function openFlashMode() {
   if (state.flashMode || !panel) return;
   if (settingsOpen) setSettingsOpen(false);
-  if (state.hubConnected) {
+  selection = 'auto';
+  const fromHub = state.hubConnected;
+  if (fromHub) {
+    // Focus the board's module first: leaving the hub then lifts it straight
+    // into view while the others pull away, with no second slide afterwards
+    const preset = resolvedPreset();
+    const model = preset && (modelForPreset(preset.name) || closestModel(preset));
+    const record = model && loadedModels.get(model.id);
+    if (record && record.id !== currentModelId) activateModelRecord(record);
     setHubConnected(false);
-    await waitForHubIdle();
   }
   infoWasOpen = infoPaneOpen;
   if (infoPaneOpen) setInfoPaneOpen(false);
@@ -575,7 +583,6 @@ export async function openFlashMode() {
 
   state.flashMode = true;
   boardSeen = board().state === 'ready';
-  selection = 'auto';
   shownPresetName = shownTarget()?.preset?.name || null;
   document.body.classList.add('flash-mode');
   panel.classList.add('open');
@@ -583,11 +590,13 @@ export async function openFlashMode() {
   panel.inert = false;
   toggleBtn.classList.add('active');
   toggleBtn.setAttribute('aria-expanded', 'true');
+  // The panel slides in while the hub lets go; leaving the hub frames the camera
   setFlashPanelViewOffset(true);
-  setCameraPreset('hero', true);
+  if (!fromHub) setCameraPreset('hero', true);
   playUiClickSound('drawer', true);
   render();
   (ui.primary.disabled ? ui.select : ui.primary).focus({ preventScroll: true });
+  if (fromHub) await waitForHubIdle();
   await showSelection();
 }
 

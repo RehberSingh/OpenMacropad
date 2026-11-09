@@ -118,6 +118,8 @@ try {
   console.log('PASS live input moves the model and lists events');
 
   await page.locator('#flash-module-select').selectOption('keys8_pot4_enc4');
+  // The silhouette arcs in: a copy of the lit model leaves while the dark one arrives
+  await page.waitForFunction(() => window.__macropad.scene.children.filter((node) => node.name === 'Macropad 2 Assembly_holder').length === 2, null, { timeout: 1000 });
   await page.waitForFunction(() => window.__flasherTest.silhouette.silhouette()?.preset.name === 'keys8_pot4_enc4');
   await page.waitForTimeout(900);
   assert(await page.locator('.flash-silhouette-badge.visible').count());
@@ -197,6 +199,28 @@ try {
   console.log('PASS narrow windows use a bottom sheet');
 
   await page.setViewportSize({ width: 1440, height: 900 });
+  // From the hub, the board's module lifts straight into view: no carousel slide after
+  await page.evaluate(() => window.__macropad.sim.unplugProbe());
+  await page.waitForFunction(() => !document.body.classList.contains('flash-mode'), null, { timeout: 4000 });
+  await page.evaluate(async () => (await import('/src/hub/connect.js')).setHubConnected(true));
+  await page.waitForFunction(() => document.body.classList.contains('hub-mode'));
+  await page.waitForTimeout(2500);
+  const fromHub = await page.evaluate(async () => {
+    const { state } = await import('/src/state.js');
+    let slid = false;
+    const watch = setInterval(() => { if (state.activeTransitionTween) slid = true; }, 16);
+    window.__macropad.sim.plugProbe({ dip: 2 });
+    await new Promise((resolve) => {
+      const check = () => (document.body.classList.contains('flash-mode') && !state.hubTimeline && !state.hubConnected ? resolve() : setTimeout(check, 50));
+      check();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    clearInterval(watch);
+    return { slid, model: window.__flasherTest.carousel.currentModelId };
+  });
+  assert.deepEqual(fromHub, { slid: false, model: 'Macropad 2 Assembly' });
+  console.log('PASS from the hub, the board\'s module lifts straight into flash mode');
+
   // Unplugging leaves flash mode for the viewer, also in the middle of a flash
   await page.evaluate(() => window.__macropad.sim.setTarget(null));
   await page.waitForFunction(() => !document.body.classList.contains('flash-mode'), null, { timeout: 4000 });
