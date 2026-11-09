@@ -109,7 +109,7 @@ function moduleToast() {
 // unplugging it leaves the hub view (unless an update is restarting it)
 function onHubChange() {
   const present = devices.hub.state !== 'none' || hubJob.state === 'running';
-  state.hubAvailable = present;
+  state.hubAvailable = devices.hub.state === 'running' || hubJob.state === 'running';
   state.hubDeviceStatus = hubJob.state === 'running' ? 'Updating…'
     : devices.hub.state === 'bootsel' ? 'Bootloader mode'
     : devices.hub.state === 'running' ? 'Connected · preview layout' : 'No hub connected';
@@ -151,17 +151,17 @@ async function connectHubFromPopup() {
 
 function hubToast() {
   if (hubJob.state === 'running') return {
-    target: connectionPanel.toggle, title: 'Updating Pico hub', subtitle: hubJob.step === 'verify' ? 'Reconnecting…' : 'Keep the Pico plugged in',
+    target: connectionPanel.toggle, tone: null, title: 'Updating Pico hub', subtitle: hubJob.step === 'verify' ? 'Reconnecting…' : 'Keep the Pico plugged in',
     tooltip: 'The hub restarts during installation', action: 'Details',
     onAction: () => connectionPanel.open(), sticky: true, progress: hubJob.overall,
   };
   if (devices.hub.state === 'bootsel') return {
-    target: connectionPanel.toggle, title: 'Pico bootloader', subtitle: 'Ready to install hub firmware',
+    target: connectionPanel.toggle, tone: null, title: 'Pico bootloader', subtitle: 'Ready to install hub firmware',
     tooltip: 'BOOTSEL mode', action: 'Install firmware', sticky: false, progress: null,
     onAction: () => { startHubFlash(); connectionPanel.open(); },
   };
   return {
-    target: connectionPanel.toggle, title: 'Hub connected', subtitle: `Firmware v${devices.hub.version || 'unknown'}`,
+    target: connectionPanel.toggle, tone: null, title: 'Hub connected', subtitle: `Firmware v${devices.hub.version || 'unknown'}`,
     tooltip: 'Open the preview layout', action: 'Open hub', sticky: false, progress: null,
     onAction: connectHubFromPopup,
   };

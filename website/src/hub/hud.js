@@ -108,11 +108,12 @@ export function syncHubAttachUI() {
 export function updateHubToggleUI() {
   if (!hubToggleBtn) return;
   const desktop = document.body.classList.contains('desktop-app');
+  hubToggleBtn.disabled = !state.modelsReady || (desktop && !state.hubAvailable);
   const action = state.hubConnected ? 'Close hub' : 'Open hub';
   hubToggleBtn.classList.toggle('connected', state.hubConnected);
   hubToggleBtn.setAttribute('aria-pressed', String(state.hubConnected));
   hubToggleBtn.setAttribute('aria-label', desktop ? action : `${action} demo`);
-  hubToggleBtn.title = `${action}${desktop ? '' : ' demo'} (P)`;
+  hubToggleBtn.title = desktop && !state.hubAvailable ? 'Install Pico hub firmware from Devices' : `${action}${desktop ? '' : ' demo'} (P)`;
   if (hubToggleStatusEl) {
     hubToggleStatusEl.textContent = desktop ? state.hubDeviceStatus
       : state.hubConnected ? `Demo · ${hubRecords().length} modules` : 'Demo';
