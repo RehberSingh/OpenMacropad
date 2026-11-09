@@ -24,8 +24,8 @@
   user-select: none;
   -webkit-user-select: none;
   transition:
-    opacity 280ms cubic-bezier(0.16, 1, 0.3, 1),
-    transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 280ms var(--ease-settle),
+    transform 280ms var(--ease-settle),
     visibility 280ms ease;
 }
 

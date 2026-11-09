@@ -41,7 +41,7 @@
   stroke-linejoin: round;
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
-  transition: stroke-dashoffset 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: stroke-dashoffset 220ms var(--ease-out);
 }
 
 .callout-leader circle {
@@ -74,9 +74,9 @@
   pointer-events: auto;
   cursor: pointer;
   transition:
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 160ms ease,
-    text-shadow 160ms ease;
+    transform 200ms var(--ease-out),
+    color var(--motion-fast) ease,
+    text-shadow var(--motion-fast) ease;
 }
 
 .callout-shelf:hover,
@@ -107,8 +107,8 @@
   opacity: 0;
   transform: translateY(5px);
   transition:
-    opacity 240ms ease,
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity var(--motion-base) ease,
+    transform var(--motion-base) var(--ease-out);
 }
 
 #layer-callouts.visible .callout-text {
@@ -127,7 +127,7 @@
   height: 1.25px;
   background: rgba(24, 24, 27, 0.36);
   transform: scaleX(0);
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--motion-base) var(--ease-out);
 }
 
 #layer-callouts.visible .callout-shelf::before {
@@ -144,7 +144,7 @@
   width: 64%;
   background: var(--text);
   transform: scaleX(0);
-  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 260ms var(--ease-out);
 }
 
 #layer-callouts.visible .callout-shelf::after {
