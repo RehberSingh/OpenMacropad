@@ -491,6 +491,9 @@
   transition: right 480ms var(--flash-ease);
 }
 .device-toast[hidden] { display: none; }
+/* Settings > Hardware > Popup at the bottom: above the module dots and arrows */
+.device-toast.at-bottom { top: auto; bottom: 112px; }
+.flash-mode .device-toast.at-bottom { bottom: 40px; }
 @media (min-width: 861px) {
   .info-pane-open .device-toast,
   .flash-mode .device-toast { right: calc(var(--flash-panel-w) + 24px); }
@@ -564,22 +567,6 @@
 }
 .device-toast-main:hover .device-toast-action { transform: scale(1.03); }
 .device-toast-action[hidden] { display: none; }
-.device-toast-close {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  margin-right: 8px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  opacity: 0.45;
-  cursor: pointer;
-}
-.device-toast-close:hover, .device-toast-close:focus-visible { opacity: 1; background: rgb(127 127 127 / 18%); outline: none; }
-.device-toast-close svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .device-toast-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* ---- Debug dock: hardware simulator above the model control panel --------- */
@@ -681,10 +668,12 @@
   .flash-title { font-size: 19px; }
   .flash-scroll { padding: 14px 20px 20px; gap: 14px; }
   .flash-mode .debug-dock { bottom: calc(46vh + 12px); max-height: calc(54vh - 90px); }
+  .flash-mode .device-toast.at-bottom { bottom: calc(46vh + 24px); }
 }
 @media (max-width: 640px) {
   .flash-silhouette-badge { top: 72px; }
   .device-toast { top: 112px; }
+  .device-toast.at-bottom { top: auto; bottom: 104px; }
   .device-toast-subtitle { display: none; }
 }
 

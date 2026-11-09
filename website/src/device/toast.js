@@ -41,14 +41,10 @@ export function createToast(target) {
         </span>
         <span class="device-toast-action"><span class="device-toast-action-text"></span></span>
       </button>
-      <button type="button" class="device-toast-close" aria-label="Dismiss notification">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
-      </button>
     </div>
     <span class="device-toast-live" role="status" aria-live="polite"></span>`;
   pill = el.querySelector('.device-toast-pill');
   el.querySelector('.device-toast-main').addEventListener('click', activate);
-  el.querySelector('.device-toast-close').addEventListener('click', () => current && dismissToast(current.id));
   pill.addEventListener('pointerenter', () => { hovered = true; clearTimeout(holdTimer); });
   pill.addEventListener('pointerleave', () => { hovered = false; scheduleHold(); });
   pill.addEventListener('focusin', () => clearTimeout(holdTimer));
@@ -107,13 +103,19 @@ function scheduleHold() {
   holdTimer = setTimeout(() => dismissToast(current.id, { toButton: true }), current.options.hold ?? HOLD_MS);
 }
 
+// Top of the view, or above the module controls like a console notification
+export function refreshToastPlacement() {
+  el?.classList.toggle('at-bottom', state.popupAtBottom);
+}
+
 function open(id, options) {
   current = { id, options };
   render(options);
+  refreshToastPlacement();
   el.hidden = false;
   el.querySelector('.device-toast-live').textContent = options.title;
   timeline?.kill();
-  const copy = el.querySelectorAll('.device-toast-copy, .device-toast-action, .device-toast-close');
+  const copy = el.querySelectorAll('.device-toast-copy, .device-toast-action');
   const ring = el.querySelector('.device-toast-ring-value');
   playDetectedSound();
   triggerHaptic(8);
@@ -125,12 +127,14 @@ function open(id, options) {
     return;
   }
   const width = naturalWidth();
-  gsap.set(el, { opacity: 1, x: 0, y: 0, scale: 1 });
+  // Rises from below at the bottom, drops in from above at the top
+  gsap.set(el, { opacity: 1, x: 0, y: state.popupAtBottom ? 18 : -18, scale: 1 });
   gsap.set(pill, { width: BADGE_PX, scale: 0.4, opacity: 0 });
   gsap.set(copy, { opacity: 0, x: -10 });
   if (options.progress == null) gsap.set(ring, { strokeDashoffset: 100 });
   timeline = gsap.timeline({ onComplete: () => { pill.style.width = ''; scheduleHold(); } })
     .to(pill, { scale: 1, opacity: 1, duration: 0.42, ease: 'back.out(1.9)' })
+    .to(el, { y: 0, duration: 0.5, ease: 'power3.out' }, 0)
     .to(ring, { strokeDashoffset: options.progress == null ? 0 : 100 - options.progress * 100, duration: 0.7, ease: 'power2.out' }, 0.05)
     .to(pill, { width, duration: 0.55, ease: 'power3.out' }, 0.38)
     .to(copy, { opacity: 1, x: 0, duration: 0.32, stagger: 0.05, ease: 'power2.out' }, 0.55);
@@ -191,7 +195,7 @@ export function dismissToast(id, { toButton = false } = {}) {
     gsap.to(el, { opacity: 0, duration: 0.18, onComplete: next });
     return;
   }
-  const copy = el.querySelectorAll('.device-toast-copy, .device-toast-action, .device-toast-close');
+  const copy = el.querySelectorAll('.device-toast-copy, .device-toast-action');
   timeline = gsap.timeline({ onComplete: next })
     .to(copy, { opacity: 0, x: -6, duration: 0.16, ease: 'power2.in' })
     .to(pill, { width: BADGE_PX, duration: 0.36, ease: 'power3.inOut' }, 0.08);

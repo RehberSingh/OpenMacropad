@@ -39,4 +39,5 @@ export const state = {
   flashMode: false,
   autoFlashMode: false,
   liveInput: true,
+  popupAtBottom: true,
 };

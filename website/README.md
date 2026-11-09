@@ -72,8 +72,10 @@ only starts inside the Tauri shell.
   done. A failure leaves the PCB glowing red with a Retry button.
 - **Live input:** when the board's firmware reports its controls, the model moves
   with them.
-- **Settings → Hardware:** open flash mode straight away instead of the popup, and
-  turn live input on or off.
+- **Settings → Hardware:** open flash mode straight away instead of the popup,
+  show the popup at the bottom (default) or the top, and turn live input on or off.
+  The popup has no close button: it tucks itself into the ⚡ button after a few
+  seconds, and Escape dismisses it.
 - **Debug mode → Hardware simulator** (bottom left): fake ST-Links, boards, Picos,
   flash failures and live input, plus one-click scenarios, so the whole flow can
   be tested without hardware. `npm run test:flasher` drives it end to end.

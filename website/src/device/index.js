@@ -13,7 +13,7 @@ import { setupLiveInput } from './live-input.js';
 import { moduleName, presetForDip } from './presets.js';
 import { createSimPanel } from './sim-panel.js';
 import { createSimulator } from './sim.js';
-import { createToast, dismissToast, showToast, toastShowing, updateToast } from './toast.js';
+import { createToast, dismissToast, refreshToastPlacement, showToast, toastShowing, updateToast } from './toast.js';
 
 const HARDWARE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>';
 
@@ -47,11 +47,16 @@ function buildSettingsSection() {
       <input id="setting-auto-flash-mode" class="settings-switch" type="checkbox" role="switch" data-setting="autoFlashMode" data-help="Skip the popup when a board is connected." />
     </div>
     <div class="settings-row">
+      <label class="settings-row-title" for="setting-popup-at-bottom">Popup at the bottom</label>
+      <input id="setting-popup-at-bottom" class="settings-switch" type="checkbox" role="switch" data-setting="popupAtBottom" data-help="Show the board popup above the module controls instead of at the top." checked />
+    </div>
+    <div class="settings-row">
       <label class="settings-row-title" for="setting-live-input">Live input</label>
       <input id="setting-live-input" class="settings-switch" type="checkbox" role="switch" data-setting="liveInput" data-help="The board's controls move the model." checked />
     </div>`;
   addSettingsSection(tab, panel);
   panel.querySelector('#setting-live-input').addEventListener('change', render);
+  panel.querySelector('#setting-popup-at-bottom').addEventListener('change', refreshToastPlacement);
 }
 
 // A new board session means it was just plugged in (or replugged)

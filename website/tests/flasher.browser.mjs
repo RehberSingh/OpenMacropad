@@ -76,7 +76,21 @@ try {
   await page.waitForFunction(() => !document.querySelector('.device-toast').hidden);
   await page.waitForTimeout(1300);
   assert.equal(await page.locator('.device-toast-title').textContent(), 'Module 2');
+  assert.equal(await page.locator('.device-toast button').count(), 1, 'Only the Flash action, no close button');
+  const bottomBox = await page.locator('.device-toast-pill').boundingBox();
+  assert(bottomBox.y > 600, `Popup sits at the bottom by default, got y=${bottomBox.y}`);
   await shot(page, '1-toast');
+  await page.evaluate(async () => {
+    (await import('/src/ui/settings.js')).setSetting('popupAtBottom', false);
+    (await import('/src/device/toast.js')).refreshToastPlacement();
+  });
+  const topBox = await page.locator('.device-toast-pill').boundingBox();
+  assert(topBox.y < 200, `Popup moves to the top when the setting is off, got y=${topBox.y}`);
+  await page.evaluate(async () => {
+    (await import('/src/ui/settings.js')).setSetting('popupAtBottom', true);
+    (await import('/src/device/toast.js')).refreshToastPlacement();
+  });
+  console.log('PASS the popup has no close button and follows the bottom/top setting');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.body.classList.contains('flash-mode'));
   await page.waitForFunction(() => window.__flasherTest.carousel.currentModelId === 'Macropad 2 Assembly');
