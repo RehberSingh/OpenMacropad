@@ -40,6 +40,8 @@ let selection = 'auto';
 let job = null; // { preset, step, fraction, overall, done, total, started }
 let result = null; // { ok, preset, seconds, firstFlash } | { ok: false, step, message }
 let infoWasOpen = false;
+// A board connected during this visit to flash mode; unplugging it leaves
+let boardSeen = false;
 let showEpoch = 0;
 let shownPresetName = null;
 let renderQueued = false;
@@ -533,6 +535,7 @@ async function startModuleFlash() {
     job = null;
     setLiveInputPaused(false);
     render();
+    if (boardUnplugged()) closeFlashMode();
   }
 }
 
@@ -570,6 +573,7 @@ export async function openFlashMode() {
   if (record?.isExploded || (record?.explodeProgress || 0) > 0.005) setRecordExploded(record, false, true);
 
   state.flashMode = true;
+  boardSeen = board().state === 'ready';
   selection = 'auto';
   shownPresetName = shownTarget()?.preset?.name || null;
   document.body.classList.add('flash-mode');
@@ -620,6 +624,10 @@ export async function closeFlashMode() {
   infoWasOpen = false;
 }
 
+function boardUnplugged() {
+  return state.flashMode && boardSeen && (board().state === 'none' || board().state === 'no-target');
+}
+
 function onKey(event) {
   if (!state.flashMode || event.defaultPrevented || settingsOpen) return;
   if (event.key === 'Escape') {
@@ -642,6 +650,12 @@ export function setupFlashMode(overlay) {
   overlay.append(createSilhouetteFlash(), buildPanel(), buildSilhouetteBadge());
   window.addEventListener('keydown', onKey);
   onDevicesChange(() => {
+    if (state.flashMode && board().state === 'ready') boardSeen = true;
+    // Unplugged: straight back to the viewer (after a running flash has failed)
+    if (boardUnplugged() && !job) {
+      closeFlashMode();
+      return;
+    }
     if (state.flashMode && selection === 'auto') showSelection();
     requestRender();
   });
