@@ -453,25 +453,6 @@
   .flash-mode .flash-silhouette-badge { left: calc((100% - var(--flash-panel-w) - 24px) / 2); }
 }
 
-/* ---- White burst that hides the silhouette swap and the reveal ------------ */
-.silhouette-flash {
-  position: fixed;
-  inset: 0;
-  z-index: 12;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(circle at 50% 50%, #fff 0%, rgb(255 255 255 / 85%) 30%, rgb(255 255 255 / 0%) 70%);
-}
-@media (min-width: 861px) {
-  .flash-mode .silhouette-flash { right: calc(var(--flash-panel-w) + 24px); }
-}
-.silhouette-flash.play { animation: silhouette-flash 480ms ease-out; }
-@keyframes silhouette-flash {
-  0% { opacity: 0; transform: scale(0.6); }
-  35% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1.15); }
-}
-
 /* ---- Progress label pinned above the PCB ---------------------------------- */
 .flash-board-label {
   position: fixed;

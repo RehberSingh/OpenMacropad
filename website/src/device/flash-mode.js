@@ -24,7 +24,7 @@ import { hubImage, hubJob, hubNeedsInstall, onHubJobChange, startHubFlash } from
 import { liveInputStatus, onLiveStatusChange, recentLiveEvents, setLiveInputPaused } from './live-input.js';
 import { CONTROL_TYPES, PRESETS, modelForPreset, moduleName, presetByName, presetForDip } from './presets.js';
 import { playFlashErrorSound, playFlashSuccessSound } from './sounds.js';
-import { createSilhouetteFlash, hideSilhouette, showSilhouette, silhouette } from './silhouette.js';
+import { finishSilhouetteArc, hideSilhouette, showSilhouette, silhouette } from './silhouette.js';
 import { shownTarget } from './target.js';
 
 const WEIGHTS = { connect: 0.05, erase: 0.2, program: 0.5, verify: 0.2, reset: 0.05 };
@@ -469,6 +469,7 @@ async function showSelection() {
   const epoch = ++showEpoch;
   shownPresetName = preset.name;
   endFlashProgress(true);
+  finishSilhouetteArc();
   const model = modelForPreset(preset.name);
   try {
     if (model) {
@@ -647,7 +648,7 @@ function onKey(event) {
 export function setupFlashMode(overlay) {
   const topControls = document.getElementById('top-left-controls');
   topControls?.append(buildToggle());
-  overlay.append(createSilhouetteFlash(), buildPanel(), buildSilhouetteBadge());
+  overlay.append(buildPanel(), buildSilhouetteBadge());
   window.addEventListener('keydown', onKey);
   onDevicesChange(() => {
     if (state.flashMode && board().state === 'ready') boardSeen = true;
