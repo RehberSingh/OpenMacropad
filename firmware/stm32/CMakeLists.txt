@@ -85,6 +85,8 @@ set(FIRMWARE_SOURCES
     drivers/bus_tx.c
     drivers/clock.c
     drivers/dip_input.c
+    drivers/encoder_exti.c
+    drivers/encoder_tim.c
     drivers/error_handler.c
     drivers/gpio_map.c
     drivers/irq_handlers.c

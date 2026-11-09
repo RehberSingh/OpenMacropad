@@ -29,4 +29,9 @@
 #define POT_ENDPOINT_LSB   48u /* at each end of travel, read as 0 or 127 */
 _Static_assert(POT_ENDPOINT_LSB >= POT_HYSTERESIS_LSB, "pot ends would be unreachable");
 
+/* TIM1/TIM3 encoder input filter (ICxF, 0-15): 15 = 8 samples at 16 MHz / 32,
+ * so a pulse shorter than 16 us is ignored. Mechanical bounce is handled by
+ * the quadrature counting itself; this only drops glitches. */
+#define ENC_TIM_INPUT_FILTER 15u
+
 #endif /* APP_CONFIG_H */
