@@ -1,8 +1,9 @@
-/* Module firmware, Phase 4: bus TX held HIGH, lamp test, DIP address, key
- * matrix scanned and debounced every 1 ms, RS-485 link answering polls with
- * the changed keys and pushes, yellow blip per reply, 1 Hz green heartbeat,
- * pressed controls published in LiveState for the desktop app (ADR 0008).
- * No analog inputs, encoders or watchdog yet. */
+/* Module firmware, Phase 5: bus TX held HIGH, lamp test, DIP address, key
+ * matrix scanned and debounced every 1 ms, pots and faders converted by
+ * ADC1 + DMA and filtered every 1 ms, RS-485 link answering polls with the
+ * changed keys, pushes, pots and faders, yellow blip per reply, 1 Hz green
+ * heartbeat, pressed controls and analog values published in LiveState for
+ * the desktop app (ADR 0008). No encoders or watchdog yet. */
 #include <stddef.h>
 #include <stdint.h>
 
@@ -21,6 +22,7 @@
 #include "link_config.h"
 #include "live_state.h"
 #include "matrix.h"
+#include "pot_filter.h"
 #include "reset_cause.h"
 #include "rs485.h"
 #include "slave_link.h"
@@ -37,7 +39,21 @@ __attribute__((section(".live_state"))) volatile LiveState g_live;
 static SlaveLink link;
 static Controls controls;
 
-/* Starts ADC1 on the preset's pots and faders, in its analog[] order. */
+/* Pots and faders in the preset's analog[] order (= control-ID order). The
+ * poll path reads only analog_values (plan §9.4). */
+static PotFilter pot_filters[PRESET_MAX_ANALOG];
+static uint8_t analog_values[PRESET_MAX_ANALOG];
+
+/* One filter step per pot or fader on the latest DMA samples. */
+static void analog_sample(void)
+{
+    for (uint8_t i = 0; i < ACTIVE_PRESET->analog_count; i++) {
+        analog_values[i] = PotFilter_Update(&pot_filters[i], AdcInput_Sample(i));
+    }
+}
+
+/* Starts ADC1 on the preset's pots and faders, in its analog[] order, and
+ * takes the first filter step so the first reply carries real positions. */
 static void analog_init(void)
 {
     const PresetDescriptor *preset = ACTIVE_PRESET;
@@ -47,8 +63,17 @@ static void analog_init(void)
     uint8_t sources[PRESET_MAX_ANALOG];
     for (uint8_t i = 0; i < preset->analog_count; i++) {
         sources[i] = preset->analog[i].source;
+        PotFilter_Init(&pot_filters[i], preset->analog[i].invert != 0u, POT_HYSTERESIS_LSB,
+                       POT_ENDPOINT_LSB);
     }
     AdcInput_Init(sources, preset->analog_count);
+    analog_sample();
+}
+
+static uint8_t analog_value(void *ctx, uint8_t index)
+{
+    (void)ctx;
+    return analog_values[index];
 }
 
 static void lamp_test(void)
@@ -77,11 +102,15 @@ int main(void)
     const uint8_t address = DipInput_ReadAddress();
     g_diag.bus_address = address;
 
-    /* Pots, faders and encoders are not wired yet (Phases 5-6): no hooks. */
+    /* Encoders are not wired yet (Phase 6): no encoder hooks. */
     Matrix_Init();
     analog_init();
-    Controls_Init(&controls, ACTIVE_PRESET, NULL, DEBOUNCE_SAMPLES);
+    const ControlsInputs inputs = {analog_value, NULL, NULL, NULL};
+    Controls_Init(&controls, ACTIVE_PRESET, &inputs, DEBOUNCE_SAMPLES);
     LiveState_Init(&g_live, ACTIVE_PRESET->number);
+    if (ACTIVE_PRESET->analog_count > 0u) {
+        LiveState_SetAnalog(&g_live, analog_values, ACTIVE_PRESET->analog_count);
+    }
 
     const ReqParserTiming timing = {T_RESYNC_IDLE_US, T_QUIET_US, T_IDLE_BEFORE_REQUEST_US};
     SlaveLink_Init(&link, address, &timing, Controls_ReportSource(&controls), &g_diag);
@@ -104,9 +133,10 @@ int main(void)
             SlaveLink_OnByte(&link, byte, byte_us);
         }
 
-        /* Input tick: one scan and one debounce sample per ms. A late tick is
-         * not caught up; it just samples once. The scan waits while a request
-         * sits in its quiet window, so it never delays a reply (§9.11). */
+        /* Input tick: one scan, one debounce sample and one pot filter step
+         * per ms. A late tick is not caught up; it just samples once. The tick
+         * waits while a request sits in its quiet window, so it never delays a
+         * reply (§9.11). */
         if ((uint32_t)(HAL_GetTick() - last_scan_ms) >= INPUT_TICK_MS &&
             !SlaveLink_RequestWaiting(&link)) {
             last_scan_ms = HAL_GetTick();
@@ -120,6 +150,10 @@ int main(void)
                 live_cells = stable_cells;
                 LiveState_SetPressed(&g_live,
                                      LiveState_PressedFromCells(ACTIVE_PRESET, stable_cells));
+            }
+            if (ACTIVE_PRESET->analog_count > 0u) {
+                analog_sample();
+                LiveState_SetAnalog(&g_live, analog_values, ACTIVE_PRESET->analog_count);
             }
         }
 

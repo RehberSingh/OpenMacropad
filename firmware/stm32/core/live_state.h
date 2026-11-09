@@ -66,6 +66,11 @@ void LiveState_Init(volatile LiveState *live, uint8_t preset);
  * it equals the one already published, so seq moves only on a change. */
 void LiveState_SetPressed(volatile LiveState *live, uint16_t pressed);
 
+/* Publishes the pots' and faders' 7-bit values (count of them, in control-ID
+ * order) into analog[] and sets LIVE_STATE_FLAG_ANALOG, under the sequence
+ * lock. Does nothing when they equal what is already published. */
+void LiveState_SetAnalog(volatile LiveState *live, const uint8_t *values, uint8_t count);
+
 /* Matrix cells (bit PRESET_CELL(r, c), 1 = pressed) -> control-ID bitmap
  * (bit n = control ID n), through the preset's cell table. Keys and pushes
  * both set their control ID's bit; unused cells set nothing. */

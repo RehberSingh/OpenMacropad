@@ -257,6 +257,50 @@ static void test_fader_presets_report_fader_type(void)
     }
 }
 
+/* Pots and faders of each preset, written out from plan §4.2 and ADR 0006 §4
+ * rather than from presets.c: first control ID, count and type. */
+static const struct {
+    uint8_t first_id;
+    uint8_t count;
+    uint8_t type;
+} expected_analog[PRESET_COUNT] = {
+    {0u, 0u, PROTO_TYPE_NONE},  /* 1 KEYS16 */
+    {0u, 0u, PROTO_TYPE_NONE},  /* 2 KEYS12_ENC4 */
+    {12u, 4u, PROTO_TYPE_POT},  /* 3 KEYS12_POT4: Pot1..Pot4 -> 12..15 */
+    {8u, 1u, PROTO_TYPE_FADER}, /* 4 KEYS8_FADER1_ENC4: Fader3 -> 8 */
+    {0u, 3u, PROTO_TYPE_FADER}, /* 5 ENC4_FADER3: Fader1..Fader3 -> 0..2 */
+    {8u, 4u, PROTO_TYPE_POT},   /* 6 KEYS8_POT4_ENC4: Pot1..Pot4 -> 8..11 */
+};
+
+static void test_pots_and_faders_report_their_ids_and_types_on_every_preset(void)
+{
+    for (unsigned p = 0; p < PRESET_COUNT; p++) {
+        const unsigned count = expected_analog[p].count;
+        init(g_all_presets[p], &fake_inputs);
+        for (unsigned i = 0; i < PRESET_MAX_ANALOG; i++) {
+            analog[i] = (uint8_t)(10u + 30u * i);
+        }
+
+        /* First poll after boot: every pot or fader, in control-ID order. */
+        TEST_ASSERT_EQUAL_size_t(count, fill_and_ack());
+        for (unsigned i = 0; i < count; i++) {
+            assert_report(&reports[i], (uint8_t)(expected_analog[p].first_id + i),
+                          expected_analog[p].type, (uint8_t)(10u + 30u * i));
+        }
+        TEST_ASSERT_EQUAL_size_t(0u, fill());
+
+        /* Then only the one that moved. */
+        if (count > 0u) {
+            const unsigned last = count - 1u;
+            analog[last] = 127u;
+            TEST_ASSERT_EQUAL_size_t(1u, fill_and_ack());
+            assert_report(&reports[0], (uint8_t)(expected_analog[p].first_id + last),
+                          expected_analog[p].type, 127u);
+            TEST_ASSERT_EQUAL_size_t(0u, fill());
+        }
+    }
+}
+
 static void test_encoder_delta_is_clamped_and_the_rest_carried(void)
 {
     init(&g_preset_keys12_enc4, &fake_inputs);
@@ -337,6 +381,7 @@ int main(void)
     RUN_TEST(test_tap_between_polls_is_press_then_release);
     RUN_TEST(test_analog_reports_on_first_poll_then_only_on_change);
     RUN_TEST(test_fader_presets_report_fader_type);
+    RUN_TEST(test_pots_and_faders_report_their_ids_and_types_on_every_preset);
     RUN_TEST(test_encoder_delta_is_clamped_and_the_rest_carried);
     RUN_TEST(test_reply_too_small_keeps_the_rest_due);
     RUN_TEST(test_keys_and_pushes_share_ids_with_encoders_without_clashing);
