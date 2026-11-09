@@ -69,10 +69,10 @@ pub fn parse_live_state(bytes: &[u8]) -> Option<LiveState> {
     })
 }
 
-/// DIP switch value from GPIOB's input register. DIP bits 0-3 sit on PB9,
-/// PB8, PB7 and PB6, active-low (firmware/stm32/config/board_pins.c, dip.c).
+/// DIP switch value from GPIOB's input register. DIP bits 0-3 (switches 1-4)
+/// sit on PB6, PB7, PB8 and PB9, active-low (firmware/stm32/config/board_pins.c, dip.c).
 pub fn decode_dip(gpiob_idr: u32) -> u8 {
-    let levels = [9, 8, 7, 6]
+    let levels = [6, 7, 8, 9]
         .iter()
         .enumerate()
         .fold(0u8, |acc, (bit, pin)| {
@@ -184,15 +184,15 @@ mod tests {
     }
 
     #[test]
-    fn dip_is_active_low_on_pb9_to_pb6() {
+    fn dip_is_active_low_on_pb6_to_pb9() {
         // All pulled up (off): 0
         assert_eq!(decode_dip(0b11_1100_0000), 0);
-        // DIP0 (PB9) on: 1
-        assert_eq!(decode_dip(0b01_1100_0000), 1);
-        // DIP1 (PB8) on: 2
-        assert_eq!(decode_dip(0b10_1100_0000), 2);
-        // DIP3 (PB6) on: 8; other pins are ignored
-        assert_eq!(decode_dip(0b11_1000_0000 | 0xFFFF_0000), 8);
+        // Switch 1 (PB6) on: 1
+        assert_eq!(decode_dip(0b11_1000_0000), 1);
+        // Switch 2 (PB7) on: 2
+        assert_eq!(decode_dip(0b11_0100_0000), 2);
+        // Switch 4 (PB9) on: 8; other pins are ignored
+        assert_eq!(decode_dip(0b01_1100_0000 | 0xFFFF_0000), 8);
         // All on: 15
         assert_eq!(decode_dip(0), 15);
     }

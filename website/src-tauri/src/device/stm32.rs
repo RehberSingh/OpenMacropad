@@ -34,8 +34,8 @@ const RCC_IOPENR_GPIOBEN: u32 = 1 << 1;
 const GPIOB_MODER: u64 = 0x5000_0400;
 const GPIOB_PUPDR: u64 = 0x5000_040C;
 const GPIOB_IDR: u64 = 0x5000_0410;
-/// DIP switch pins, PB9..PB6 (firmware/stm32/config/board_pins.c)
-const DIP_PINS: [u32; 4] = [9, 8, 7, 6];
+/// DIP switch pins, PB6..PB9 (firmware/stm32/config/board_pins.c)
+const DIP_PINS: [u32; 4] = [6, 7, 8, 9];
 const G030_DEV_ID: u32 = 0x466;
 
 const LIST_EVERY: Duration = Duration::from_millis(400);
