@@ -26,8 +26,9 @@ import { playFlashErrorSound, playFlashSuccessSound } from './sounds.js';
 import { closestModel, finishSilhouetteArc, hideSilhouette, showSilhouette, silhouette } from './silhouette.js';
 import { shownTarget } from './target.js';
 
-const WEIGHTS = { connect: 0.05, erase: 0.2, program: 0.5, verify: 0.2, reset: 0.05 };
-const STEP_ORDER = ['connect', 'erase', 'program', 'verify', 'reset'];
+// Building (from the repository, when the image is stale) has no known length
+const WEIGHTS = { build: 0, connect: 0.05, erase: 0.2, program: 0.5, verify: 0.2, reset: 0.05 };
+const STEP_ORDER = ['build', 'connect', 'erase', 'program', 'verify', 'reset'];
 const HOLD_S = 0.9;
 const LOG_LINES = 200;
 
@@ -69,7 +70,9 @@ function onChipText(onChip) {
   if (onChip === 'blank') return 'Blank';
   if (!onChip || onChip === 'unknown') return 'Unknown';
   const preset = presetByName(onChip.preset);
-  return `${preset ? moduleName(preset) : 'Unknown'} v${onChip.version}`;
+  const name = preset ? moduleName(preset) : 'Unknown';
+  // Firmware that only publishes LiveState says which module it is, not its version
+  return onChip.version ? `${name} v${onChip.version}` : name;
 }
 
 // The engine's messages are "What failed: detail"; the panel shows the first part
@@ -293,7 +296,7 @@ export function requestRender() {
 }
 
 const BOARD_TEXT = { none: 'No ST-Link', 'no-target': 'No board', multiple: 'Too many ST-Links', 'wrong-chip': 'Wrong chip', checking: 'Checking…' };
-const STEP_TEXT = { connect: 'Connecting', erase: 'Erasing', program: 'Writing', verify: 'Verifying', reset: 'Resetting' };
+const STEP_TEXT = { build: 'Building', connect: 'Connecting', erase: 'Erasing', program: 'Writing', verify: 'Verifying', reset: 'Resetting' };
 
 function renderBoard() {
   const current = board();
@@ -342,7 +345,7 @@ function renderImages() {
   const preset = resolvedPreset();
   const image = preset && images()?.modules[preset.name];
   ui.image.textContent = image ? `${moduleName(preset)} v${image.version}` : preset ? moduleName(preset) : '—';
-  ui.image.title = image ? `To flash · ${formatKb(image.size)}` : 'To flash';
+  ui.image.title = image?.size ? `To flash · ${formatKb(image.size)}` : 'To flash';
 }
 
 function renderProgress() {
@@ -466,7 +469,7 @@ async function startModuleFlash() {
   if (preset.name !== shownPresetName) await showSelection();
   const image = images().modules[preset.name];
   clearResult();
-  job = { preset, step: 'connect', fraction: 0, overall: 0, done: 0, total: image.size, started: performance.now() };
+  job = { preset, step: 'connect', fraction: 0, overall: 0, done: 0, total: image.size || 0, started: performance.now() };
   setLiveInputPaused(true);
   triggerHaptic(10);
   playUiClickSound('toggle', true);

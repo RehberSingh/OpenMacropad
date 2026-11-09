@@ -16,6 +16,7 @@ import { setupLiveInput } from './live-input.js';
 import { moduleName, presetForDip } from './presets.js';
 import { createSimPanel } from './sim-panel.js';
 import { createSimulator } from './sim.js';
+import { createHardwareSource } from './hardware.js';
 import { createToast, dismissToast, refreshToastPlacement, showToast, toastShowing, updateToast } from './toast.js';
 
 const HARDWARE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>';
@@ -209,6 +210,10 @@ export function setupDevice() {
 
   sim = createSimulator();
   addDeviceSource(sim.source);
+  // Real boards and Picos; they win over the simulator whenever they report anything
+  createHardwareSource()
+    .then((source) => source && addDeviceSource(source))
+    .catch((error) => console.warn('[OpenMacropad] Hardware unavailable:', error));
   simPanel = createSimPanel(sim, { onScenario: runScenario });
   mountDebugDock(overlay);
   onDebugModeChange(setSimulatorVisible);

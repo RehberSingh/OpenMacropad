@@ -51,6 +51,22 @@ try {
   assert(ids[0].startsWith('Key_'));
   console.log('PASS control IDs map to model parts', JSON.stringify(ids));
 
+  // Real hardware: LiveState records become one event per changed control
+  const converted = await page.evaluate(async () => {
+    const { liveEvents, wrapDelta } = await import('/src/device/hardware.js');
+    const base = { preset: 6, seq: 2, pressed: 0, analogValid: true, encoderValid: true, analog: [10, 20, 30, 40, 255, 255, 255, 255], encoder: [0, 0, 0, 0] };
+    const first = liveEvents(base, null);
+    const next = liveEvents({ ...base, seq: 4, pressed: (1 << 3) | (1 << 12), analog: [10, 25, 30, 40, 255, 255, 255, 255], encoder: [3, 0, -300, 0] }, base);
+    return { first, next, wrap: [wrapDelta(2, 65534), wrapDelta(65534, 2)] };
+  });
+  // Module 6: keys 0-7, pots 8-11, encoders 12-15
+  assert.deepEqual(converted.first.map((e) => [e.controlId, e.type, e.value]), [[8, 2, 10], [9, 2, 20], [10, 2, 30], [11, 2, 40]]);
+  assert.deepEqual(converted.next.map((e) => [e.controlId, e.type, e.value]), [
+    [3, 1, 1], [12, 5, 1], [9, 2, 25], [12, 4, 3], [14, 4, -127], [14, 4, -127], [14, 4, -46],
+  ]);
+  assert.deepEqual(converted.wrap, [4, -4]);
+  console.log('PASS hardware LiveState records turn into per-control events');
+
   const toastVisible = () => page.evaluate(() => !document.querySelector('.device-toast').hidden);
   await page.evaluate(() => window.__macropad.sim.plugProbe({ chip: 'g071' }));
   await page.waitForTimeout(700);
