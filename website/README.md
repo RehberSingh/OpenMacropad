@@ -57,9 +57,10 @@ None of it is in the website: `src/device/` is compiled out of `npm run build` a
 only starts inside the Tauri shell.
 
 - **Detection:** a popup appears only when a single ST-Link is connected and an
-  STM32G030 (64 KB) has answered for 300 ms. Unplugging dismisses it. A Pico in
-  BOOTSEL mode, or a hub with older firmware, gets its own popup with an install
-  button.
+  STM32G030 (64 KB) has answered for 300 ms. Unplugging dismisses it.
+- **Hub (Pico):** the Raspberry Pi pill appears only while a Pico is plugged in.
+  After Connect, a pill under it offers to install or update the hub firmware.
+  Unplugging the Pico leaves the hub view.
 - **Flash mode** (⚡ button, or the popup): a side panel takes the specifications
   pane's place and the model stays beside it. The DIP switch picks the module; the
   Module menu overrides it, and flashing an override needs a press and hold.
@@ -74,8 +75,8 @@ only starts inside the Tauri shell.
   with them.
 - **Settings → Hardware:** open flash mode straight away instead of the popup,
   show the popup at the bottom (default) or the top, and turn live input on or off.
-  The popup has no close button: it tucks itself into the ⚡ button after a few
-  seconds, and Escape dismisses it.
+  The popup has no close button: after a few seconds it sinks away (at the
+  bottom) or tucks into the ⚡ button (at the top), and Escape dismisses it.
 - **Debug mode → Hardware simulator** (bottom left): fake ST-Links, boards, Picos,
   flash failures and live input, plus one-click scenarios, so the whole flow can
   be tested without hardware. `npm run test:flasher` drives it end to end.

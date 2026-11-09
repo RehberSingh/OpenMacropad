@@ -23,6 +23,8 @@ export const state = {
   currentHighlightedLayerKey: null,
   // hub/layout.js
   hubConnected: false,
+  // The desktop app clears this while no Pico is plugged in (device/index.js)
+  hubAvailable: true,
   // hub/layout.js
   hubLayout: null,
   // hub/layout.js

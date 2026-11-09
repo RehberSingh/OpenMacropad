@@ -191,12 +191,30 @@ try {
 
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.body.classList.contains('flash-mode'));
-  await page.evaluate(() => window.__macropad.sim.plugPico('bootsel'));
-  await page.waitForFunction(() => document.querySelector('.device-toast-title').textContent === 'Hub' && !document.querySelector('.device-toast').hidden);
-  await page.waitForTimeout(1200);
-  await page.locator('.device-toast-main').click();
-  await page.waitForFunction(() => document.querySelector('.device-toast-title').textContent === 'Hub installed', null, { timeout: 15000 });
-  console.log('PASS the hub installs from its popup');
+  // No Pico: no hub pill, and the hub view stays shut
+  assert.equal(await page.locator('#hub-toggle').isVisible(), false);
+  await page.keyboard.press('p');
+  assert.equal(await page.evaluate(() => document.body.classList.contains('hub-mode')), false);
+  await page.evaluate(() => window.__macropad.sim.plugPico('running', '0.0.9'));
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#hub-toggle')).visibility === 'visible');
+  assert.equal(await page.locator('.hub-firmware.visible').count(), 0, 'Firmware waits for Connect');
+  await page.locator('#hub-toggle').click();
+  await page.waitForFunction(() => document.querySelector('.hub-firmware.visible'));
+  assert.equal(await page.locator('.hub-firmware-text').textContent(), 'v0.0.9 → v0.1.0');
+  await page.waitForTimeout(600);
+  await shot(page, '8-hub-firmware');
+  await page.locator('.hub-firmware-btn').click();
+  await page.waitForFunction(() => document.querySelector('.hub-firmware[data-state="done"]'), null, { timeout: 15000 });
+  await page.waitForFunction(() => !document.querySelector('.hub-firmware.visible'), null, { timeout: 5000 });
+  console.log('PASS the hub pill needs a Pico, and its firmware updates from the hub view');
+
+  // Unplugging the Pico leaves the hub view and hides its pill
+  await page.evaluate(() => window.__macropad.sim.unplugPico());
+  await page.waitForFunction(() => !document.body.classList.contains('hub-mode'));
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#hub-toggle')).visibility === 'hidden');
+  await page.evaluate(() => window.__macropad.sim.plugPico('running', '0.1.0'));
+  await page.waitForTimeout(600);
+  console.log('PASS unplugging the Pico leaves the hub view');
 
   // Settings > Hardware: auto flash mode skips the popup
   await page.evaluate(async () => (await import('/src/ui/settings.js')).setSetting('autoFlashMode', true));

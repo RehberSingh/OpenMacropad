@@ -8,7 +8,9 @@ import { state } from '../state.js';
 import { addDeviceSource, devices, onDevicesChange } from './devices.js';
 import { closeFlashMode, flashToggleButton, openFlashMode, render, setupFlashMode } from './flash-mode.js';
 import { createProgressLabel } from './flash-progress.js';
-import { hubImage, hubJob, hubNeedsInstall, onHubJobChange, resetHubJob, startHubFlash } from './hub-flash.js';
+import { setHubConnected } from '../hub/connect.js';
+import { createHubFirmware, renderHubFirmware } from './hub-firmware.js';
+import { hubJob, onHubJobChange, resetHubJob } from './hub-flash.js';
 import { setupLiveInput } from './live-input.js';
 import { moduleName, presetForDip } from './presets.js';
 import { createSimPanel } from './sim-panel.js';
@@ -20,7 +22,6 @@ const HARDWARE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y
 let sim = null;
 let simPanel = null;
 let seenModuleSession = 0;
-let hubToastShown = false;
 
 function buildSettingsSection() {
   const tab = document.createElement('button');
@@ -94,38 +95,17 @@ function moduleToast() {
   };
 }
 
-function hubToastOptions() {
-  const image = hubImage();
-  if (hubJob.state === 'running') {
-    return { title: 'Installing hub', tooltip: `Hub v${image?.version ?? ''}`, action: null, progress: hubJob.overall, sticky: true };
-  }
-  if (hubJob.state === 'done') return { title: 'Hub installed', tooltip: `Hub v${image?.version ?? ''}`, action: null, progress: 1, tone: 'success', sticky: false, hold: 3500 };
-  if (hubJob.state === 'failed') return { title: 'Hub install failed', tooltip: hubJob.message, action: 'Retry', progress: null, tone: 'error', sticky: false };
-  const bootsel = devices.hub.state === 'bootsel';
-  return {
-    title: bootsel ? 'Hub' : 'Hub update',
-    tooltip: bootsel ? `Pico in BOOTSEL mode · install v${image.version}` : `v${devices.hub.version} → v${image.version}`,
-    action: bootsel ? 'Install' : 'Update',
-    progress: null,
-    tone: null,
-    sticky: false,
-    onAction: () => startHubFlash(),
-  };
-}
-
+// The hub view needs a Pico: its pill shows only while one is plugged in, and
+// unplugging it leaves the hub view (unless an update is restarting it)
 function onHubChange() {
-  if (devices.hub.state === 'none') {
-    hubToastShown = false;
-    if (hubJob.state !== 'running') {
-      dismissToast('hub');
-      resetHubJob();
-    }
-    return;
+  const present = devices.hub.state !== 'none' || hubJob.state === 'running';
+  state.hubAvailable = present;
+  document.body.classList.toggle('pico-present', present);
+  if (!present) {
+    resetHubJob();
+    if (state.hubConnected) setHubConnected(false);
   }
-  if (!hubToastShown && hubNeedsInstall()) {
-    hubToastShown = true;
-    showToast('hub', hubToastOptions());
-  }
+  renderHubFirmware();
 }
 
 function runScenario(name) {
@@ -144,7 +124,10 @@ function runScenario(name) {
     sim.options.outcome = 'fail-verify';
     sim.plugProbe({ dip: 1, onChip: 'blank' });
   } else if (name === 'flaky') sim.flaky();
-  else if (name === 'hub-update') sim.plugPico('running', '0.0.9');
+  else if (name === 'hub-update') {
+    sim.plugPico('running', '0.0.9');
+    setHubConnected(true);
+  }
   simPanel.sync();
 }
 
@@ -177,7 +160,7 @@ export function setupDevice() {
   document.body.classList.add('desktop-app');
   buildSettingsSection();
   setupFlashMode(overlay);
-  overlay.append(createProgressLabel(), createToast(flashToggleButton()));
+  overlay.append(createProgressLabel(), createToast(flashToggleButton()), createHubFirmware());
   setupLiveInput();
 
   sim = createSimulator();
@@ -192,9 +175,6 @@ export function setupDevice() {
     onHubChange();
     simPanel.sync();
   });
-  onHubJobChange(() => {
-    if (devices.hub.state === 'none' && hubJob.state !== 'running') return;
-    if (toastShowing('hub')) updateToast('hub', hubToastOptions());
-    else if (hubJob.state === 'running' || hubJob.state === 'done' || hubJob.state === 'failed') showToast('hub', { ...hubToastOptions(), onAction: () => startHubFlash() });
-  });
+  onHubJobChange(renderHubFirmware);
+  onHubChange();
 }

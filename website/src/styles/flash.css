@@ -369,38 +369,6 @@
 }
 .flash-live-chip.fresh { opacity: 1; border-color: var(--flash-accent); animation: flash-rise 220ms var(--flash-ease); }
 
-.flash-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  border: 1px solid var(--panel-border);
-  border-radius: 14px;
-}
-.flash-hub-text { display: flex; align-items: baseline; gap: 8px; flex: 1; cursor: default; }
-.flash-hub-title { font-size: 14px; font-weight: 600; }
-.flash-hub-detail { font-size: 12px; opacity: 0.6; }
-.flash-hub-ring { position: relative; flex: none; width: 36px; height: 36px; display: grid; place-items: center; }
-.flash-hub-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); fill: none; stroke-width: 3; }
-.flash-hub-ring-track { stroke: var(--panel-border); }
-.flash-hub-ring-value { stroke: var(--flash-accent); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset 260ms ease-out; }
-.flash-hub-pct svg { width: 15px; height: 15px; fill: none; stroke: var(--flash-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.flash-secondary {
-  height: 32px;
-  padding: 0 14px;
-  border: 1px solid var(--panel-border);
-  border-radius: 10px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-.flash-secondary:hover:not(:disabled) { background: var(--panel-border); }
-.flash-secondary:disabled { opacity: 0.45; cursor: default; }
-
 .flash-log summary { font-size: 12px; font-weight: 600; opacity: 0.5; cursor: pointer; }
 .flash-log-body {
   max-height: 180px;
@@ -415,6 +383,83 @@
   -webkit-user-select: text;
 }
 [data-theme="dark"] .flash-log-body { background: rgb(255 255 255 / 5%); }
+
+/* ---- Hub: the pill needs a Pico; firmware updates live in the hub view ----- */
+.desktop-app #hub-toggle {
+  transition:
+    left 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms ease,
+    background-color 160ms ease,
+    opacity 260ms ease,
+    visibility 0s;
+}
+.desktop-app:not(.pico-present) #hub-toggle {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 260ms ease, visibility 0s linear 260ms;
+}
+.hub-firmware {
+  position: absolute;
+  top: 74px;
+  left: 50%;
+  z-index: 15;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 5px 0 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: var(--panel);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.03);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: default;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, -8px);
+  transition: opacity 260ms ease, transform 420ms var(--flash-ease), visibility 0s linear 420ms;
+}
+.hub-firmware.visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+  transition: opacity 260ms ease, transform 420ms var(--flash-ease), visibility 0s;
+}
+.hub-firmware[data-state="idle"], .hub-firmware[data-state="failed"] { padding-left: 14px; }
+.hub-firmware-ring { position: relative; display: grid; place-items: center; width: 22px; height: 22px; }
+.hub-firmware[data-state="idle"] .hub-firmware-ring, .hub-firmware[data-state="failed"] .hub-firmware-ring { display: none; }
+.hub-firmware-ring > * { grid-area: 1 / 1; }
+.hub-firmware-ring > svg { width: 22px; height: 22px; transform: rotate(-90deg); fill: none; stroke-width: 2.5; }
+.hub-firmware-ring-track { stroke: var(--panel-border); }
+.hub-firmware-ring-value { stroke: var(--flash-accent); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset 260ms ease-out; }
+.hub-firmware-mark svg { width: 12px; height: 12px; fill: none; stroke: var(--flash-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.hub-firmware[data-state="failed"] .hub-firmware-text { color: var(--flash-error); }
+.hub-firmware[data-state="done"] { padding-right: 14px; }
+.hub-firmware-btn {
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg-center);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.hub-firmware-btn[hidden] { display: none; }
+@media (max-width: 760px) {
+  .hub-firmware { top: 120px; left: 24px; transform: translateY(-8px); }
+  .hub-firmware.visible { transform: none; }
+}
 
 /* ---- "Who's that module?" badge over a silhouette -------------------------- */
 .flash-silhouette-badge {

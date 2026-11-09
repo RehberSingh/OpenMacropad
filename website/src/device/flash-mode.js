@@ -20,7 +20,6 @@ import {
   finishFlashProgress,
   updateFlashProgress,
 } from './flash-progress.js';
-import { hubImage, hubJob, hubNeedsInstall, onHubJobChange, startHubFlash } from './hub-flash.js';
 import { liveInputStatus, onLiveStatusChange, recentLiveEvents, setLiveInputPaused } from './live-input.js';
 import { CONTROL_TYPES, PRESETS, modelForPreset, moduleName, presetByName, presetForDip } from './presets.js';
 import { playFlashErrorSound, playFlashSuccessSound } from './sounds.js';
@@ -159,18 +158,6 @@ function buildPanel() {
         <div class="flash-live-events" aria-live="off" hidden></div>
       </section>
 
-      <section class="flash-card flash-hub" hidden>
-        <div class="flash-hub-ring">
-          <svg viewBox="0 0 40 40" aria-hidden="true"><circle class="flash-hub-ring-track" cx="20" cy="20" r="17"/><circle class="flash-hub-ring-value" cx="20" cy="20" r="17" pathLength="100"/></svg>
-          <span class="flash-hub-pct"></span>
-        </div>
-        <div class="flash-hub-text">
-          <span class="flash-hub-title">Hub</span>
-          <span class="flash-hub-detail"></span>
-        </div>
-        <button class="flash-secondary flash-hub-btn" type="button"></button>
-      </section>
-
       <details class="flash-log">
         <summary>Log</summary>
         <pre class="flash-log-body"></pre>
@@ -195,11 +182,6 @@ function buildPanel() {
     result: panel.querySelector('.flash-result'),
     live: panel.querySelector('.flash-live-state'),
     liveEvents: panel.querySelector('.flash-live-events'),
-    hub: panel.querySelector('.flash-hub'),
-    hubDetail: panel.querySelector('.flash-hub-detail'),
-    hubBtn: panel.querySelector('.flash-hub-btn'),
-    hubRing: panel.querySelector('.flash-hub-ring-value'),
-    hubPct: panel.querySelector('.flash-hub-pct'),
     log: panel.querySelector('.flash-log-body'),
   };
   ui.dip.innerHTML = [1, 2, 3, 4].map((n) => `<span class="flash-dip-switch" data-bit="${n - 1}"><span class="flash-dip-knob"></span></span>`).join('');
@@ -213,7 +195,6 @@ function buildPanel() {
     showSelection();
     render();
   });
-  ui.hubBtn.addEventListener('click', () => startHubFlash(appendLog));
   wirePrimary();
   return panel;
 }
@@ -427,24 +408,6 @@ function renderLive() {
   ui.liveEvents.hidden = !events.length;
 }
 
-function renderHub() {
-  const hub = devices.hub;
-  const image = hubImage();
-  ui.hub.hidden = hub.state === 'none' && hubJob.state !== 'running';
-  if (ui.hub.hidden) return;
-  const running = hubJob.state === 'running';
-  ui.hubDetail.textContent = hub.state === 'bootsel' ? 'BOOTSEL' : `v${hub.version ?? '?'}`;
-  ui.hub.title = hub.state === 'bootsel' ? 'Pico in BOOTSEL mode' : `Hub firmware v${hub.version ?? '?'}`;
-  if (running) ui.hubBtn.textContent = `${Math.round(hubJob.overall * 100)}%`;
-  else if (hubJob.state === 'failed') ui.hubBtn.textContent = 'Retry';
-  else ui.hubBtn.textContent = hub.state === 'bootsel' ? 'Install' : hubNeedsInstall() ? 'Update' : 'Up to date';
-  ui.hubBtn.title = hubJob.state === 'failed' ? hubJob.message : image && hubNeedsInstall() ? `Install hub v${image.version}` : '';
-  ui.hubBtn.disabled = running || !hubNeedsInstall();
-  ui.hub.dataset.state = hubJob.state;
-  ui.hubRing.style.strokeDashoffset = String(100 - Math.round((running || hubJob.state === 'done' ? hubJob.overall : 0) * 100));
-  ui.hubPct.innerHTML = hubJob.state === 'done' ? ICONS.check : '';
-}
-
 export function render() {
   if (!panel) return;
   renderBoard();
@@ -453,7 +416,6 @@ export function render() {
   renderProgress();
   renderPrimary();
   renderLive();
-  renderHub();
   const shadow = state.flashMode ? silhouette() : null;
   silhouetteBadge.classList.toggle('visible', Boolean(shadow));
   silhouetteBadge.title = shadow ? `${moduleName(shadow.preset)} has no 3D model yet` : '';
@@ -596,7 +558,7 @@ export async function openFlashMode() {
   playUiClickSound('drawer', true);
   render();
   (ui.primary.disabled ? ui.select : ui.primary).focus({ preventScroll: true });
-  if (fromHub) await waitForHubIdle();
+  if (state.hubTimeline) await waitForHubIdle();
   await showSelection();
 }
 
@@ -670,7 +632,6 @@ export function setupFlashMode(overlay) {
     requestRender();
   });
   onLiveStatusChange(requestRender);
-  onHubJobChange(requestRender);
   render();
 }
 
