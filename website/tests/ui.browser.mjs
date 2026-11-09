@@ -173,7 +173,7 @@ try {
   await normal.locator('#setting-debug-mode').check();
   await normal.keyboard.press('Escape');
   assert(await normal.locator('#accessible-controls').isVisible());
-  assert(await normal.evaluate(() => window.__macropad.scene.children.some((node) => node.name === 'debug-axes')));
+  assert(await normal.evaluate(() => !window.__macropad.scene.children.some((node) => node.name.startsWith('debug-'))), 'Debug mode adds no scene guides');
   await normal.mouse.move(keyPoint.x, keyPoint.y);
   await normal.waitForFunction(() => !document.querySelector('#tooltip').hidden);
   await normal.evaluate(async () => (await import('/src/ui/settings.js')).setSetting('debugMode', false));
@@ -190,7 +190,7 @@ try {
   assert.equal(await normal.locator('#accessible-control-list').evaluate((el) => el.childElementCount), 0);
   assert.equal(await normal.evaluate(() => window.__macropad), undefined);
   assert(await normal.evaluate(async () => !(await import('/src/core/scene.js')).scene.children.some((node) => node.name.startsWith('debug-'))));
-  console.log('PASS Debug mode gates model tooltips and removes controls, guides and diagnostics when disabled');
+  console.log('PASS Debug mode gates model tooltips and removes controls and diagnostics when disabled');
   await normal.goto(`${url}/?debug`);
   await waitForViewer();
   assert.equal(await normal.locator('#setting-debug-mode').isChecked(), false);

@@ -23,7 +23,7 @@ A static website showcasing the OpenMacropad assemblies as interactive 3D models
 - **Settings** (gear button): an Animation tab to turn the Thanos snap off separately for connecting and disconnecting, so modules slide in and snap on, or pull away, instead
   - Only modules the Pi reports join the assembly: if the module on screen isn't one of them it crumbles away and an attached module takes its place; with none attached the hub still shows as connected, with an empty bay waiting for a module
 - **Component glow**: Settings → Animation → Component glow controls hover and press highlights for keys, knobs and faders. Saved preferences and the `H` shortcut stay synchronized. Use the info icon beside each setting for a short explanation on hover, keyboard focus or tap.
-- **Developer tools**: Settings → Developer → Debug mode enables model tooltips, the model control panel, scene guides and performance diagnostics. It defaults to off; disabling it dismisses tooltips, hides and closes the panel, and releases the guides. The saved choice survives reloads. The legacy `?debug` URL remains an explicit opt-in when no preference has been saved.
+- **Developer tools**: Settings → Developer → Debug mode enables model tooltips, the model control panel and performance diagnostics. It defaults to off; disabling it dismisses tooltips and hides and closes the panel. The saved choice survives reloads. The legacy `?debug` URL remains an explicit opt-in when no preference has been saved.
 - **Real-Time Filament Color Customizer**:
   - Customize case and faceplate with Bambu Lab PLA Matte finishes
 - **Controls**:
