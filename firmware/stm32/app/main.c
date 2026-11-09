@@ -9,6 +9,7 @@
 #include "stm32g0xx_hal.h"
 
 #include "active_preset.h" /* fails the build for an unknown MODULE_PRESET */
+#include "adc_input.h"
 #include "app_config.h"
 #include "bus_tx.h"
 #include "clock.h"
@@ -35,6 +36,20 @@ __attribute__((section(".live_state"))) volatile LiveState g_live;
 
 static SlaveLink link;
 static Controls controls;
+
+/* Starts ADC1 on the preset's pots and faders, in its analog[] order. */
+static void analog_init(void)
+{
+    const PresetDescriptor *preset = ACTIVE_PRESET;
+    if (preset->analog_count == 0u) {
+        return;
+    }
+    uint8_t sources[PRESET_MAX_ANALOG];
+    for (uint8_t i = 0; i < preset->analog_count; i++) {
+        sources[i] = preset->analog[i].source;
+    }
+    AdcInput_Init(sources, preset->analog_count);
+}
 
 static void lamp_test(void)
 {
@@ -64,6 +79,7 @@ int main(void)
 
     /* Pots, faders and encoders are not wired yet (Phases 5-6): no hooks. */
     Matrix_Init();
+    analog_init();
     Controls_Init(&controls, ACTIVE_PRESET, NULL, DEBOUNCE_SAMPLES);
     LiveState_Init(&g_live, ACTIVE_PRESET->number);
 

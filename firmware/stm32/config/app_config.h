@@ -13,4 +13,15 @@
 #define DEBOUNCE_SAMPLES 5u /* consecutive opposite samples before a key changes state (§9.3) */
 #define MATRIX_SETTLE_US 5u /* us between driving a row LOW and reading the columns (§9.3) */
 
+/* ADC1 for pots and faders (§9.4). It runs from SYSCLK (HSI16, Clock_Init) undivided. */
+#define ADC_CLOCK_MHZ 16u
+/* ADC cycles x2 each channel is sampled for: 160.5, the longest the G0 offers. */
+#define ADC_SAMPLE_CYCLES_X2 321u
+/* Hardware oversampling ratio: 16 (averaged back to 12 bits) or 1 (off). */
+#define ADC_OVERSAMPLING 16u
+/* us: every channel must be refreshed within one input tick. */
+#define ADC_REFRESH_MAX_US 1000u
+/* ms: boot waits this long at most for the first full conversion sequence. */
+#define ADC_FIRST_SEQUENCE_TIMEOUT_MS 5u
+
 #endif /* APP_CONFIG_H */

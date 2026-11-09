@@ -78,6 +78,7 @@ set(FIRMWARE_SOURCES
     core/dip.c
     core/live_state.c
     core/slave_link.c
+    drivers/adc_input.c
     drivers/bus_tx.c
     drivers/clock.c
     drivers/dip_input.c
