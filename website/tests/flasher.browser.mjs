@@ -1,0 +1,187 @@
+// Desktop flashing UI driven through the Debug-mode hardware simulator.
+// Pretends to be the Tauri shell: the desktop build flag plus __TAURI_INTERNALS__.
+import assert from 'node:assert/strict';
+import { createServer } from 'vite';
+import { chromium } from 'playwright';
+
+process.env.TAURI_ENV_PLATFORM ||= 'test';
+const server = await createServer({ server: { host: '127.0.0.1', port: 0, strictPort: false, open: false, hmr: false }, logLevel: 'error' });
+await server.listen();
+const url = `http://127.0.0.1:${server.httpServer.address().port}`;
+const browser = await chromium.launch({ headless: true, channel: 'chromium' });
+const errors = [];
+const capture = process.env.UI_CAPTURE_DIR;
+if (capture) await (await import('node:fs/promises')).mkdir(capture, { recursive: true });
+const shot = async (page, name) => capture && page.screenshot({ path: `${capture}/${name}.png` });
+
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  await page.addInitScript(() => {
+    window.__TAURI_INTERNALS__ = {};
+    localStorage.setItem('macropad-debug-mode', 'true');
+  });
+  await page.goto(url);
+  await page.waitForFunction(() => document.querySelector('#loading.hidden') && window.__macropad?.sim, null, { timeout: 90000 });
+  await page.waitForFunction(async () => {
+    const { MODELS } = await import('/src/models/manifest.js');
+    const { loadedModels } = await import('/src/models/carousel.js');
+    return MODELS.every((model) => loadedModels.has(model.id));
+  }, null, { timeout: 90000 });
+  assert(await page.locator('#flash-toggle').isVisible(), 'Flash button in the top-left controls');
+  assert(await page.locator('#settings-tab-hardware').count(), 'Hardware tab in Settings');
+  console.log('PASS desktop features load with the Tauri shell present');
+
+  // Firmware control IDs follow physical position: Macropad 2's encoders are the top row, IDs 12-15
+  const ids = await page.evaluate(async () => {
+    const { loadedModels } = await import('/src/models/carousel.js');
+    const { controlMapForRecord } = await import('/src/device/target.js');
+    const map = controlMapForRecord(loadedModels.get('Macropad 2 Assembly'));
+    return Object.fromEntries([...map].map(([id, node]) => [id, node.name]));
+  });
+  assert.deepEqual([12, 13, 14, 15].map((id) => ids[id].slice(0, 4)), ['Enc_', 'Enc_', 'Enc_', 'Enc_']);
+  assert(ids[0].startsWith('Key_'));
+  console.log('PASS control IDs map to model parts', JSON.stringify(ids));
+
+  const toastVisible = () => page.evaluate(() => !document.querySelector('.device-toast').hidden);
+  await page.evaluate(() => window.__macropad.sim.plugProbe({ chip: 'g071' }));
+  await page.waitForTimeout(700);
+  assert.equal(await toastVisible(), false, 'No popup for a wrong chip');
+  await page.evaluate(() => window.__macropad.sim.plugProbe({ target: false }));
+  await page.waitForTimeout(700);
+  assert.equal(await toastVisible(), false, 'No popup without a target');
+  console.log('PASS no popup unless an STM32G030 answers');
+
+  await page.evaluate(() => window.__macropad.sim.flaky(900));
+  await page.waitForTimeout(1600);
+  const toastCount = await page.evaluate(() => document.querySelectorAll('.device-toast:not([hidden])').length);
+  assert.equal(toastCount, 1);
+  await page.evaluate(() => window.__macropad.sim.unplugProbe());
+  await page.waitForFunction(() => document.querySelector('.device-toast').hidden, null, { timeout: 4000 });
+  console.log('PASS flaky contact settles into one popup, unplugging dismisses it');
+
+  await page.evaluate(() => {
+    const { sim } = window.__macropad;
+    sim.options.speed = 4;
+    sim.plugProbe({ dip: 2, onChip: { preset: 'keys16', version: '0.1.0' } });
+  });
+  await page.waitForFunction(() => !document.querySelector('.device-toast').hidden);
+  await page.waitForTimeout(1300);
+  assert.match(await page.locator('.device-toast-title').textContent(), /Macropad 2 detected/);
+  await shot(page, '1-toast');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.body.classList.contains('flash-mode'));
+  await page.waitForFunction(async () => (await import('/src/models/carousel.js')).currentModelId === 'Macropad 2 Assembly');
+  await page.waitForTimeout(900);
+  assert.match(await page.locator('#flash-module-select option').first().textContent(), /Auto · Macropad 2 \(DIP 2\)/);
+  assert.equal(await page.locator('.flash-onchip').textContent(), 'KEYS16 v0.1.0');
+  await shot(page, '2-flash-mode');
+  console.log('PASS Enter on the popup opens flash mode on the DIP-selected model');
+
+  await page.locator('.flash-primary').click();
+  await page.waitForFunction(() => document.querySelector('.flash-board-label.visible'));
+  await page.waitForTimeout(1300);
+  await shot(page, '3-flashing');
+  await page.waitForFunction(() => !document.querySelector('.flash-result').hidden, null, { timeout: 15000 });
+  assert.match(await page.locator('.flash-result').textContent(), /Flashed KEYS12_ENC4 v0\.1\.0/);
+  assert.equal(await page.locator('.flash-onchip').textContent(), 'KEYS12_ENC4 v0.1.0');
+  await page.waitForTimeout(1600);
+  await shot(page, '4-done');
+  console.log('PASS flashing shows progress on the model and updates the chip');
+
+  const pressed = await page.evaluate(async () => {
+    const { sim } = window.__macropad;
+    sim.sendLive(0, 1, 1);
+    sim.sendLive(12, 4, 3);
+    sim.sendLive(13, 5, 1);
+    const { shownTarget } = await import('/src/device/target.js');
+    const { partStates } = await import('/src/models/interactive-parts.js');
+    const target = shownTarget();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const key = partStates.get(target.controlNodes.get(0)).isPressed;
+    const enc = partStates.get(target.controlNodes.get(12)).controlOffset;
+    sim.sendLive(0, 1, 0);
+    sim.sendLive(13, 5, 0);
+    return { key, enc };
+  });
+  assert.equal(pressed.key, true);
+  assert(Math.abs(pressed.enc + 30 * Math.PI / 180) < 1e-6, `Encoder turned 3 detents clockwise, got ${pressed.enc}`);
+  await page.waitForTimeout(300);
+  assert(await page.locator('.flash-live-chip').count() >= 3);
+  console.log('PASS live input moves the model and lists events');
+
+  await page.locator('#flash-module-select').selectOption('keys8_pot4_enc4');
+  await page.waitForFunction(async () => (await import('/src/device/standin.js')).standInModel()?.preset.name === 'keys8_pot4_enc4');
+  await page.waitForTimeout(900);
+  assert(await page.locator('.flash-standin-badge.visible').count());
+  assert.match(await page.locator('.flash-primary-text').textContent(), /Hold to flash KEYS8_POT4_ENC4/);
+  await shot(page, '5-standin-override');
+  const box = await page.locator('.flash-primary').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  assert.equal(await page.locator('.flash-result').isHidden(), true, 'A short press does not flash an override');
+  await page.mouse.down();
+  await page.waitForTimeout(1100);
+  await page.mouse.up();
+  await page.waitForFunction(() => !document.querySelector('.flash-result').hidden, null, { timeout: 15000 });
+  assert.match(await page.locator('.flash-result').textContent(), /KEYS8_POT4_ENC4/);
+  console.log('PASS override needs a hold and flashes a preset without a 3D model');
+
+  await page.evaluate(() => { window.__macropad.sim.options.outcome = 'fail-verify'; });
+  await page.locator('#flash-module-select').selectOption('auto');
+  await page.waitForFunction(async () => !(await import('/src/device/standin.js')).standInModel());
+  await page.locator('.flash-primary').click();
+  await page.waitForFunction(() => document.querySelector('.flash-result[data-tone="error"]'), null, { timeout: 15000 });
+  await page.waitForTimeout(500);
+  await shot(page, '6-error');
+  assert.match(await page.locator('.flash-result').textContent(), /Verify failed/);
+  assert.equal(await page.locator('.flash-steps li[data-step="verify"]').getAttribute('data-status'), 'failed');
+  console.log('PASS a failed verify marks the step and offers a retry');
+
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.body.classList.contains('flash-mode'));
+  await page.evaluate(() => window.__macropad.sim.plugPico('bootsel'));
+  await page.waitForFunction(() => /BOOTSEL/.test(document.querySelector('.device-toast-title').textContent) && !document.querySelector('.device-toast').hidden);
+  await page.waitForTimeout(1200);
+  await page.locator('.device-toast-main').click();
+  await page.waitForFunction(() => /installed/.test(document.querySelector('.device-toast-title').textContent), null, { timeout: 15000 });
+  console.log('PASS the hub installs from its popup');
+
+  // Settings > Hardware: auto flash mode skips the popup
+  await page.evaluate(async () => (await import('/src/ui/settings.js')).setSetting('autoFlashMode', true));
+  await page.evaluate(() => window.__macropad.sim.plugProbe({ dip: 5 }));
+  await page.waitForFunction(() => document.body.classList.contains('flash-mode'), null, { timeout: 4000 });
+  await page.waitForFunction(async () => (await import('/src/models/carousel.js')).currentModelId === 'Macropad 5 Assembly');
+  console.log('PASS auto flash mode opens straight onto the detected module');
+
+  await page.setViewportSize({ width: 760, height: 900 });
+  await page.waitForTimeout(700);
+  await shot(page, '7-narrow');
+  const sheet = await page.locator('.flash-panel').boundingBox();
+  assert(sheet.y > 400 && sheet.x >= 0 && sheet.x + sheet.width <= 760, 'Bottom sheet on narrow windows');
+  console.log('PASS narrow windows use a bottom sheet');
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(async () => (await import('/src/ui/settings.js')).setSetting('debugMode', false));
+  await page.waitForFunction(() => !document.body.classList.contains('flash-mode'));
+  assert(await page.locator('#sim-panel').isHidden());
+  console.log('PASS turning Debug mode off removes simulated boards and the simulator');
+
+  // The website (no Tauri shell) never loads the feature
+  const web = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  web.on('pageerror', (error) => errors.push(error.message));
+  await web.goto(url);
+  await web.waitForFunction(() => document.querySelector('#loading.hidden'), null, { timeout: 90000 });
+  assert.equal(await web.locator('#flash-toggle').count(), 0);
+  assert.equal(await web.locator('#settings-tab-hardware').count(), 0);
+  console.log('PASS the browser version has no flashing UI');
+
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+  await server.close();
+}
