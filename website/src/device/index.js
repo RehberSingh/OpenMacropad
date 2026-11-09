@@ -2,7 +2,6 @@
 // flash mode, live input, Settings > Hardware and the Debug-mode simulator.
 // Loaded only inside the Tauri shell (platform.js).
 import '../styles/flash.css';
-import { gsap } from 'gsap';
 import { onDebugModeChange } from '../ui/debug.js';
 import { addSettingsSection } from '../ui/settings.js';
 import { state } from '../state.js';
@@ -13,7 +12,7 @@ import { createProgressLabel } from './flash-progress.js';
 import { updateHubToggleUI } from '../hub/hud.js';
 import { setHubConnected } from '../hub/connect.js';
 import { createHubFirmware, renderHubFirmware } from './hub-firmware.js';
-import { hubJob, onHubJobChange, resetHubJob } from './hub-flash.js';
+import { hubJob, onHubJobChange, startHubFlash } from './hub-flash.js';
 import { setupLiveInput } from './live-input.js';
 import { moduleName, presetForDip } from './presets.js';
 import { createSimPanel } from './sim-panel.js';
@@ -27,6 +26,8 @@ let sim = null;
 let simPanel = null;
 let seenModuleSession = 0;
 let picoSeen = false;
+let connectionPanel = null;
+let hubRetry = null;
 
 function buildSettingsSection() {
   const tab = document.createElement('button');
@@ -92,10 +93,10 @@ function onModuleChange() {
 function moduleToast() {
   const { target, source } = devices.module;
   const preset = presetForDip(target.dip);
-  const image = preset && source.images().modules[preset.name];
+  const version = target.onChip?.version;
   return {
     title: preset ? moduleName(preset) : 'Unknown module',
-    tooltip: preset ? `${preset.detail} · DIP ${target.dip}${image ? ` · v${image.version}` : ''}` : `DIP ${target.dip} isn’t a module`,
+    tooltip: preset ? `${preset.detail} · DIP ${target.dip}${version ? ` · installed v${version}` : ''}` : `DIP ${target.dip} isn’t a module`,
     action: 'Flash',
     onAction: () => {
       dismissToast('module');
@@ -117,21 +118,23 @@ function onHubChange() {
   if (present && !picoSeen) {
     // A Pico restarting during an update stays "present", so this is a new plug
     picoSeen = true;
-    onPicoPlugged();
+    if (hubJob.state !== 'running') onPicoPlugged();
   } else if (!present) {
     picoSeen = false;
     dismissToast('hub');
-    resetHubJob();
+    clearTimeout(hubRetry);
     if (state.hubConnected) setHubConnected(false);
   }
+  if (toastShowing('hub')) updateToast('hub', hubToast());
   renderHubFirmware();
 }
 
 // The hub view needs every model loaded; a Pico plugged in at startup waits
 function connectHub() {
-  if (!state.hubAvailable || state.hubConnected) return;
+  clearTimeout(hubRetry);
+  if (devices.hub.state !== 'running' || hubJob.state === 'running' || state.hubConnected) return;
   if (!state.modelsReady || state.hubTimeline) {
-    gsap.delayedCall(0.25, connectHub);
+    hubRetry = setTimeout(connectHub, 250);
     return;
   }
   setHubConnected(true);
@@ -143,20 +146,30 @@ async function connectHubFromPopup() {
   if (!state.flashMode) connectHub();
 }
 
-// Same popup as a board: straight into the hub view when that is turned on,
-// unless flash mode is open, where it only offers to connect.
-// TODO(design): improve the design and UX of the Pico flow: this popup, auto
-// connect, and the hub firmware pill (hub-firmware.js). It reuses the board
-// popup as a first pass; the hub deserves its own look and a clearer story for
-// BOOTSEL, updates and what "connected" means.
+function hubToast() {
+  if (hubJob.state === 'running') return {
+    title: 'Updating Pico hub', subtitle: hubJob.step === 'verify' ? 'Reconnecting…' : 'Keep the Pico plugged in',
+    tooltip: 'The hub restarts during installation', action: 'Details',
+    onAction: () => connectionPanel.open(), sticky: true, progress: hubJob.overall,
+  };
+  if (devices.hub.state === 'bootsel') return {
+    title: 'Pico bootloader', subtitle: 'Ready to install hub firmware',
+    tooltip: 'BOOTSEL mode', action: 'Install firmware', sticky: false, progress: null,
+    onAction: () => { startHubFlash(); connectionPanel.open(); },
+  };
+  return {
+    title: 'Hub connected', subtitle: `Firmware v${devices.hub.version || 'unknown'}`,
+    tooltip: 'Open the preview layout', action: 'Open hub', sticky: false, progress: null,
+    onAction: connectHubFromPopup,
+  };
+}
+
 function onPicoPlugged() {
-  const tooltip = devices.hub.state === 'bootsel' ? 'Pico in BOOTSEL mode' : `Hub firmware v${devices.hub.version}`;
   if (state.autoConnectHub && !state.flashMode) {
-    connectHub();
-    showToast('hub', { title: 'Hub connected', tooltip, action: null, hold: 3000 });
-    return;
+    if (devices.hub.state === 'running') connectHub();
+    else connectionPanel.open();
   }
-  showToast('hub', { title: 'Hub', tooltip, action: 'Connect', onAction: connectHubFromPopup });
+  showToast('hub', hubToast());
 }
 
 function runScenario(name) {
@@ -213,7 +226,7 @@ export function setupDevice() {
   setupFlashMode(overlay);
   overlay.append(createProgressLabel(), createToast(flashToggleButton()), createHubFirmware());
   setupLiveInput();
-  createConnectionPanel(overlay, connectHubFromPopup);
+  connectionPanel = createConnectionPanel(overlay, connectHubFromPopup);
 
   sim = createSimulator();
   addDeviceSource(sim.source);
@@ -231,6 +244,17 @@ export function setupDevice() {
     onHubChange();
     simPanel.sync();
   });
-  onHubJobChange(renderHubFirmware);
+  onHubJobChange(() => {
+    onHubChange();
+    if (hubJob.state === 'running') showToast('hub', hubToast());
+    else if (hubJob.state === 'done' || hubJob.state === 'failed') {
+      showToast('hub', {
+        title: hubJob.state === 'done' ? 'Hub updated' : 'Hub update failed',
+        subtitle: hubJob.message, tooltip: hubJob.message, action: 'Details',
+        onAction: () => connectionPanel.open(), sticky: false, progress: null,
+        tone: hubJob.state === 'done' ? 'success' : 'error',
+      });
+    }
+  });
   onHubChange();
 }

@@ -30,6 +30,7 @@ export function hubNeedsInstall() {
 export async function startHubFlash(onLog = () => {}) {
   const { source } = devices.hub;
   if (!source || hubJob.state === 'running') return;
+  const version = hubImage()?.version;
   const steps = devices.hub.state === 'bootsel' ? ['program', 'verify', 'reset'] : ['reboot', 'program', 'verify', 'reset'];
   const total = steps.reduce((sum, step) => sum + WEIGHTS[step], 0);
   Object.assign(hubJob, { state: 'running', step: steps[0], overall: 0, message: '' });
@@ -43,7 +44,7 @@ export async function startHubFlash(onLog = () => {}) {
       },
       onLog,
     });
-    Object.assign(hubJob, { state: 'done', overall: 1, message: `Hub v${hubImage()?.version ?? ''} installed` });
+    Object.assign(hubJob, { state: 'done', overall: 1, message: `Hub v${version ?? 'unknown'} installed` });
   } catch (error) {
     Object.assign(hubJob, { state: 'failed', message: error.message });
   }
