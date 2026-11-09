@@ -76,8 +76,10 @@ set(FIRMWARE_SOURCES
     core/debounce.c
     core/diag.c
     core/dip.c
+    core/encoder_accum.c
     core/live_state.c
     core/pot_filter.c
+    core/quadrature.c
     core/slave_link.c
     drivers/adc_input.c
     drivers/bus_tx.c
