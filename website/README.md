@@ -85,9 +85,34 @@ only starts inside the Tauri shell.
   flash failures and live input, plus one-click scenarios, so the whole flow can
   be tested without hardware. `npm run test:flasher` drives it end to end.
 
-The real hardware engine (probe-rs for the ST-Link, UF2 copy for the Pico) is the
-next step. It plugs in as a second device source next to the simulator
-(`src/device/devices.js` documents the interface).
+#### Real hardware
+
+`src-tauri/src/device/` talks to the hardware; `src/device/hardware.js` is its
+end in the webview. Real devices take over from the simulator whenever they
+report anything.
+
+- **ST-Link (probe-rs):** with exactly one probe connected, the app attaches as an
+  STM32G030C8, reads the chip ID, flash size and UID, and reads the DIP switch.
+  When the firmware has set the DIP pins up it only reads them; on a blank chip
+  it halts the core for a moment, reads them and restores every register.
+  Flashing erases, programs and verifies at `0x08000000`, then resets the module.
+- **Live input:** firmware that keeps the LiveState record at `0x20000000`
+  (ADR 0008) is polled every 16 ms over SWD while it runs. Firmware without
+  it is shown as not supporting live input.
+- **Pico:** found over USB in BOOTSEL (`2E8A:0003`) or running the hub firmware
+  (`1209:0001`, version from bcdDevice). Installing copies the UF2 to the
+  `RPI-RP2` drive and waits for the hub to come back with the new version. A
+  running hub is asked to restart into BOOTSEL with a 1200-baud touch; until
+  the hub firmware supports that, hold BOOTSEL while plugging it in.
+- **Firmware images:** `tauri dev` builds the needed preset from `../firmware`
+  with the CMake presets when the image is missing or older than its sources
+  (tools from PATH, `~/.pico-sdk` or Homebrew). `npm run desktop:build` first
+  runs `npm run firmware:dist`, which builds every preset and the hub into
+  `src-tauri/resources/firmware/` for the release app.
+- **Per OS:** Windows needs ST's ST-Link driver (STSW-LINK009). Linux needs udev
+  rules for the ST-Link and the Pico (probe-rs and picotool ship them).
+
+Rust unit tests: `cargo test` in `src-tauri/`.
 
 Install Node.js 20.19+ (or a supported newer LTS), the stable Rust toolchain, and
 the [Tauri prerequisites for your OS](https://v2.tauri.app/start/prerequisites/).
