@@ -66,7 +66,7 @@ export function activateModelRecord(record, direction = 0, duration = 0) {
   updateAccessibleControls();
 }
 
-function computeArcMetrics(maxDim) {
+export function computeArcMetrics(maxDim) {
   const camDist = Math.max(camera.position.distanceTo(controls.target), maxDim * 2);
   const halfH = camDist * Math.tan((camera.fov * DEG2RAD) / 2);
   const halfW = halfH * camera.aspect;
@@ -91,7 +91,7 @@ function computeArcMetrics(maxDim) {
   };
 }
 
-function applyArcTransform(holder, u, metrics) {
+export function applyArcTransform(holder, u, metrics) {
   const curve = u * u;
   const offsetRight = u * metrics.spanX;
   const offsetY = -curve * metrics.arcY;

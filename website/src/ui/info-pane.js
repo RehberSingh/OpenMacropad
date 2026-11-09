@@ -25,25 +25,47 @@ import { infoTabBtns } from './nav.js';
 export let infoPaneOpen = false;
 let viewOffsetTween = null;
 const viewOffsetState = { progress: 0 };
+// The desktop flash panel takes the same right-hand slot; on narrow windows it
+// becomes a bottom sheet of this fraction of the height instead
+export const FLASH_SHEET_FRACTION = 0.46;
+let flashOffsetTween = null;
+const flashOffsetState = { progress: 0 };
 
 export function updateCameraViewOffset() {
   const paneW = infoPaneEl ? infoPaneEl.offsetWidth : 520;
+  const wide = window.innerWidth >= 861;
   // On desktop/tablet, shift model to the left by half the floating pane width + inset
-  const maxOffset = window.innerWidth >= 861 ? (paneW + 24) / 2 : 0;
-  const currentOffset = maxOffset * viewOffsetState.progress;
+  const maxOffset = wide ? (paneW + 24) / 2 : 0;
+  const currentOffset = maxOffset * Math.max(viewOffsetState.progress, flashOffsetState.progress);
+  // Below that, lift the model above the flash panel's bottom sheet
+  const liftOffset = wide ? 0 : (window.innerHeight * FLASH_SHEET_FRACTION * flashOffsetState.progress) / 2;
 
-  if (currentOffset > 0.5) {
+  if (currentOffset > 0.5 || liftOffset > 0.5) {
     camera.setViewOffset(
       window.innerWidth,
       window.innerHeight,
       currentOffset,
-      0,
+      liftOffset,
       window.innerWidth,
       window.innerHeight,
     );
   } else {
     camera.clearViewOffset();
   }
+}
+
+export function setFlashPanelViewOffset(open) {
+  if (flashOffsetTween) flashOffsetTween.kill();
+  flashOffsetTween = gsap.to(flashOffsetState, {
+    progress: open ? 1 : 0,
+    duration: 0.48,
+    ease: 'power3.out',
+    onUpdate: updateCameraViewOffset,
+    onComplete: () => {
+      updateCameraViewOffset();
+      flashOffsetTween = null;
+    },
+  });
 }
 
 let activeInfoTextTween = null;
