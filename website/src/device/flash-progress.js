@@ -19,7 +19,6 @@ const COLORS = {
   error: 0xef4444,
   ripple: 0x2dd4bf,
 };
-const LABELS = { connect: 'Connecting', erase: 'Erasing', program: 'Writing', verify: 'Verifying', reset: 'Resetting' };
 
 let fx = null;
 let labelEl = null;
@@ -58,14 +57,12 @@ export function createProgressLabel() {
   labelEl = document.createElement('div');
   labelEl.className = 'flash-board-label';
   labelEl.setAttribute('aria-hidden', 'true');
-  labelEl.innerHTML = '<span class="flash-board-label-step"></span><span class="flash-board-label-value"></span>';
+  labelEl.innerHTML = '<span class="flash-board-label-value"></span>';
   return labelEl;
 }
 
-function setLabel(step, value) {
-  if (!labelEl) return;
-  labelEl.querySelector('.flash-board-label-step').textContent = step;
-  labelEl.querySelector('.flash-board-label-value').textContent = value;
+function setLabel(value) {
+  if (labelEl) labelEl.querySelector('.flash-board-label-value').textContent = value;
 }
 
 function placeLabel() {
@@ -183,7 +180,7 @@ export function beginFlashProgress(target) {
   gsap.ticker.add(tick);
   zoomCamera(true, 0.75);
   labelEl?.classList.add('visible');
-  setLabel(LABELS.connect, '');
+  setLabel('0%');
   // Lift the board out of the case
   gsap.to(fx.lift, {
     value: LIFT,
@@ -197,7 +194,7 @@ export function beginFlashProgress(target) {
 export function updateFlashProgress({ step, fraction, overall }) {
   if (!fx) return;
   const pct = Math.round(overall * 100);
-  setLabel(LABELS[step] || step, `${pct}%`);
+  setLabel(`${pct}%`);
   if (step !== fx.step) {
     fx.step = step;
     if (step === 'erase') {
@@ -263,7 +260,7 @@ export function finishFlashProgress(ok) {
   Object.values(fx.materials).forEach((material) => gsap.killTweensOf(material));
   if (ok) {
     zoomCamera(false, 0.9);
-    setLabel('Done', '✓');
+    setLabel('✓');
     fx.fillFull = true;
     fx.sweep.target = fx.sweep.value = 1.2;
     gsap.to(fx.materials.fill, { opacity: 0.7, duration: 0.15 });
@@ -281,7 +278,7 @@ export function finishFlashProgress(ok) {
     });
     return;
   }
-  setLabel('Failed', '!');
+  setLabel('!');
   fx.fillFull = true;
   fx.sweep.target = fx.sweep.value = 1.2;
   fx.materials.edge.opacity = 0;

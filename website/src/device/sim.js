@@ -130,7 +130,7 @@ export function createSimulator() {
       if (job) throw Object.assign(new Error('Already flashing'), { step: 'connect' });
       const firstFlash = probe.target.onChip === 'blank';
       const total = IMAGE_SIZES[presetName];
-      cb.onLog(`Flashing macropad_${presetName}_v${IMAGE_VERSION}.bin (${total} bytes) [simulated]`);
+      cb.onLog(`Writing Module ${presetByName(presetName).number} v${IMAGE_VERSION}, ${total} bytes [simulated]`);
       await runSteps('module', STEPS, STEP_SECONDS, total, cb, failureFor(options.outcome));
       probe.target = { ...probe.target, onChip: { preset: presetName, version: IMAGE_VERSION } };
       cb.onLog('Verified. Target reset.');
@@ -141,7 +141,7 @@ export function createSimulator() {
       if (!pico) throw Object.assign(new Error('No Pico connected'), { step: 'reboot' });
       if (job) throw Object.assign(new Error('Already flashing'), { step: 'reboot' });
       const steps = pico.mode === 'bootsel' ? HUB_STEPS.slice(1) : HUB_STEPS;
-      cb.onLog(`Installing macropad_hub_v${IMAGE_VERSION}.uf2 [simulated]`);
+      cb.onLog(`Installing hub v${IMAGE_VERSION} [simulated]`);
       await runSteps('hub', steps, HUB_SECONDS, HUB_SIZE, cb, null);
       pico = { mode: 'running', version: IMAGE_VERSION };
       emit();

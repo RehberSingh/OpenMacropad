@@ -4,16 +4,21 @@ import { MODELS } from '../models/manifest.js';
 // Physical rows top to bottom, as seen from the front. Each row holds four
 // keys, four encoders, four pots, or one fader.
 export const PRESETS = [
-  { number: 1, name: 'keys16', label: 'KEYS16', detail: '16 keys', rows: ['keys', 'keys', 'keys', 'keys'] },
-  { number: 2, name: 'keys12_enc4', label: 'KEYS12_ENC4', detail: '12 keys · 4 encoders', rows: ['encoders', 'keys', 'keys', 'keys'] },
-  { number: 3, name: 'keys12_pot4', label: 'KEYS12_POT4', detail: '12 keys · 4 pots', rows: ['keys', 'keys', 'keys', 'pots'] },
-  { number: 4, name: 'keys8_fader1_enc4', label: 'KEYS8_FADER1_ENC4', detail: '8 keys · 4 encoders · 1 fader', rows: ['encoders', 'keys', 'keys', 'fader'] },
-  { number: 5, name: 'enc4_fader3', label: 'ENC4_FADER3', detail: '4 encoders · 3 faders', rows: ['encoders', 'fader', 'fader', 'fader'] },
-  { number: 6, name: 'keys8_pot4_enc4', label: 'KEYS8_POT4_ENC4', detail: '8 keys · 4 encoders · 4 pots', rows: ['encoders', 'keys', 'keys', 'pots'] },
+  { number: 1, name: 'keys16', detail: '16 keys', rows: ['keys', 'keys', 'keys', 'keys'] },
+  { number: 2, name: 'keys12_enc4', detail: '12 keys · 4 encoders', rows: ['encoders', 'keys', 'keys', 'keys'] },
+  { number: 3, name: 'keys12_pot4', detail: '12 keys · 4 pots', rows: ['keys', 'keys', 'keys', 'pots'] },
+  { number: 4, name: 'keys8_fader1_enc4', detail: '8 keys · 4 encoders · 1 fader', rows: ['encoders', 'keys', 'keys', 'fader'] },
+  { number: 5, name: 'enc4_fader3', detail: '4 encoders · 3 faders', rows: ['encoders', 'fader', 'fader', 'fader'] },
+  { number: 6, name: 'keys8_pot4_enc4', detail: '8 keys · 4 encoders · 4 pots', rows: ['encoders', 'keys', 'keys', 'pots'] },
 ];
 
 // Wire control types (plan §8.4)
 export const CONTROL_TYPES = { KEY: 1, POT: 2, FADER: 3, ENC: 4, ENC_PUSH: 5 };
+
+// What the UI calls a preset, for now
+export function moduleName(preset) {
+  return `Module ${preset.number}`;
+}
 
 export function presetByName(name) {
   return PRESETS.find((preset) => preset.name === name) || null;

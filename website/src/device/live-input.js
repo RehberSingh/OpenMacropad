@@ -10,7 +10,7 @@ import { pressKey, releaseKey } from '../interaction/gestures.js';
 import { partStates } from '../models/interactive-parts.js';
 import { state } from '../state.js';
 import { devices, onLiveInput } from './devices.js';
-import { CONTROL_TYPES, presetByName } from './presets.js';
+import { CONTROL_TYPES, moduleName, presetByName } from './presets.js';
 import { shownTarget } from './target.js';
 
 // EC11E18244AU: 36 detents per turn (ADR 0002)
@@ -26,18 +26,19 @@ let paused = false;
 // What the panel shows: 'on' | 'off' | 'unsupported' | 'mismatch' | 'paused' | 'none'
 export function liveInputStatus() {
   const board = devices.module;
-  if (!state.liveInput) return { state: 'off', text: 'Turned off in Settings' };
+  if (!state.liveInput) return { state: 'off', text: 'Off in Settings' };
   if (board.state !== 'ready') return { state: 'none', text: 'Connect a board' };
-  if (!board.target.liveState) return { state: 'unsupported', text: 'Not supported by the firmware on this board' };
+  if (!board.target.liveState) return { state: 'unsupported', text: 'Not supported by this firmware' };
   if (paused) return { state: 'paused', text: 'Paused while flashing' };
-  if (shownTarget()?.kind === 'silhouette') return { state: 'unsupported', text: 'No 3D model of this module to move yet' };
+  if (shownTarget()?.kind === 'silhouette') return { state: 'unsupported', text: 'No 3D model to move' };
   const running = board.target.onChip?.preset;
-  if (!running) return { state: 'unsupported', text: 'No module firmware on the board yet' };
+  if (!running) return { state: 'unsupported', text: 'No module firmware yet' };
   const shown = shownTarget()?.preset;
   if (shown?.name !== running) {
-    return { state: 'mismatch', text: `Board runs ${presetByName(running)?.label || running}: showing a different module` };
+    const preset = presetByName(running);
+    return { state: 'mismatch', text: `The board runs ${preset ? moduleName(preset) : 'other firmware'}` };
   }
-  return { state: 'on', text: 'Move a control on the board' };
+  return { state: 'on', text: 'On' };
 }
 
 export function recentLiveEvents() {

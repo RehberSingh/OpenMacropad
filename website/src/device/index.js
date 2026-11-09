@@ -10,7 +10,7 @@ import { closeFlashMode, flashToggleButton, openFlashMode, render, setupFlashMod
 import { createProgressLabel } from './flash-progress.js';
 import { hubImage, hubJob, hubNeedsInstall, onHubJobChange, resetHubJob, startHubFlash } from './hub-flash.js';
 import { setupLiveInput } from './live-input.js';
-import { modelForPreset, presetForDip } from './presets.js';
+import { moduleName, presetForDip } from './presets.js';
 import { createSimPanel } from './sim-panel.js';
 import { createSimulator } from './sim.js';
 import { createToast, dismissToast, showToast, toastShowing, updateToast } from './toast.js';
@@ -43,12 +43,12 @@ function buildSettingsSection() {
   panel.innerHTML = `
     <h3 class="settings-panel-title">Hardware</h3>
     <div class="settings-row">
-      <label class="settings-row-title" for="setting-auto-flash-mode">Open flash mode when a board is detected</label>
-      <input id="setting-auto-flash-mode" class="settings-switch" type="checkbox" role="switch" data-setting="autoFlashMode" data-help="On: go straight to flash mode. Off: show a small notification first." />
+      <label class="settings-row-title" for="setting-auto-flash-mode">Open flash mode automatically</label>
+      <input id="setting-auto-flash-mode" class="settings-switch" type="checkbox" role="switch" data-setting="autoFlashMode" data-help="Skip the popup when a board is connected." />
     </div>
     <div class="settings-row">
-      <label class="settings-row-title" for="setting-live-input">Mirror the connected board on the model</label>
-      <input id="setting-live-input" class="settings-switch" type="checkbox" role="switch" data-setting="liveInput" data-help="Keys, encoders, pots and faders on the board move the 3D model." checked />
+      <label class="settings-row-title" for="setting-live-input">Live input</label>
+      <input id="setting-live-input" class="settings-switch" type="checkbox" role="switch" data-setting="liveInput" data-help="The board's controls move the model." checked />
     </div>`;
   addSettingsSection(tab, panel);
   panel.querySelector('#setting-live-input').addEventListener('change', render);
@@ -78,13 +78,9 @@ function moduleToast() {
   const { target, source } = devices.module;
   const preset = presetForDip(target.dip);
   const image = preset && source.images().modules[preset.name];
-  const title = preset ? `${modelForPreset(preset.name)?.name || preset.label} detected` : 'Module detected';
-  const subtitle = preset
-    ? `DIP ${target.dip} · ${preset.label}${image ? ` v${image.version}` : ''} ready`
-    : `DIP ${target.dip} is not a preset: pick one in flash mode`;
   return {
-    title,
-    subtitle,
+    title: preset ? moduleName(preset) : 'Unknown module',
+    tooltip: preset ? `${preset.detail} · DIP ${target.dip}${image ? ` · v${image.version}` : ''}` : `DIP ${target.dip} isn’t a module`,
     action: 'Flash',
     simulated: source.simulated,
     onAction: () => {
@@ -97,14 +93,14 @@ function moduleToast() {
 function hubToastOptions() {
   const image = hubImage();
   if (hubJob.state === 'running') {
-    return { title: 'Installing hub firmware', subtitle: `${Math.round(hubJob.overall * 100)}%`, action: null, progress: hubJob.overall, sticky: true };
+    return { title: 'Installing hub', tooltip: `Hub v${image?.version ?? ''}`, action: null, progress: hubJob.overall, sticky: true };
   }
-  if (hubJob.state === 'done') return { title: hubJob.message, subtitle: 'The hub restarted', action: null, progress: 1, tone: 'success', sticky: false, hold: 3500 };
-  if (hubJob.state === 'failed') return { title: 'Hub install failed', subtitle: hubJob.message, action: 'Retry', progress: null, tone: 'error', sticky: false };
+  if (hubJob.state === 'done') return { title: 'Hub installed', tooltip: `Hub v${image?.version ?? ''}`, action: null, progress: 1, tone: 'success', sticky: false, hold: 3500 };
+  if (hubJob.state === 'failed') return { title: 'Hub install failed', tooltip: hubJob.message, action: 'Retry', progress: null, tone: 'error', sticky: false };
   const bootsel = devices.hub.state === 'bootsel';
   return {
-    title: bootsel ? 'Pico in BOOTSEL mode' : `Hub v${devices.hub.version} → v${image.version}`,
-    subtitle: bootsel ? `Install hub v${image.version}` : 'Update available',
+    title: bootsel ? 'Hub' : 'Hub update',
+    tooltip: bootsel ? `Pico in BOOTSEL mode · install v${image.version}` : `v${devices.hub.version} → v${image.version}`,
     action: bootsel ? 'Install' : 'Update',
     simulated: devices.hub.source?.simulated,
     progress: null,

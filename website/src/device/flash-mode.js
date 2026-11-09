@@ -22,17 +22,11 @@ import {
 } from './flash-progress.js';
 import { hubImage, hubJob, hubNeedsInstall, onHubJobChange, startHubFlash } from './hub-flash.js';
 import { liveInputStatus, onLiveStatusChange, recentLiveEvents, setLiveInputPaused } from './live-input.js';
-import { CONTROL_TYPES, PRESETS, modelForPreset, presetByName, presetForDip } from './presets.js';
+import { CONTROL_TYPES, PRESETS, modelForPreset, moduleName, presetByName, presetForDip } from './presets.js';
 import { playFlashErrorSound, playFlashSuccessSound } from './sounds.js';
 import { createSilhouetteFlash, hideSilhouette, showSilhouette, silhouette } from './silhouette.js';
 import { shownTarget } from './target.js';
 
-const STEPS = [
-  { id: 'connect', label: 'Connect' },
-  { id: 'erase', label: 'Erase' },
-  { id: 'program', label: 'Program' },
-  { id: 'verify', label: 'Verify' },
-];
 const WEIGHTS = { connect: 0.05, erase: 0.2, program: 0.5, verify: 0.2, reset: 0.05 };
 const STEP_ORDER = ['connect', 'erase', 'program', 'verify', 'reset'];
 const HOLD_S = 0.9;
@@ -41,7 +35,6 @@ const LOG_LINES = 200;
 let panel = null;
 let ui = {};
 let toggleBtn = null;
-let statusPill = null;
 let silhouetteBadge = null;
 let selection = 'auto';
 let job = null; // { preset, step, fraction, overall, done, total, started }
@@ -71,19 +64,16 @@ function formatKb(bytes) {
   return `${(bytes / 1024).toFixed(1)} KB`;
 }
 
-function modelName(preset) {
-  return modelForPreset(preset.name)?.name || null;
-}
-
-function presetTitle(preset) {
-  return modelName(preset) || preset.label;
-}
-
 function onChipText(onChip) {
-  if (onChip === 'blank') return 'Blank chip';
-  if (!onChip || onChip === 'unknown') return 'Unknown firmware';
+  if (onChip === 'blank') return 'Blank';
+  if (!onChip || onChip === 'unknown') return 'Unknown';
   const preset = presetByName(onChip.preset);
-  return `${preset ? preset.label : onChip.preset} v${onChip.version}`;
+  return `${preset ? moduleName(preset) : 'Unknown'} v${onChip.version}`;
+}
+
+// The engine's messages are "What failed: detail"; the panel shows the first part
+function shortMessage(message) {
+  return message.split(':')[0];
 }
 
 function board() {
@@ -131,60 +121,41 @@ function buildPanel() {
   panel.inert = true;
   panel.innerHTML = `
     <header class="flash-header">
-      <div class="flash-header-meta">
-        <span class="flash-eyebrow">Firmware · STM32G030</span>
-        <h2 class="flash-title">Flash module</h2>
-      </div>
-      <span class="flash-sim-badge" hidden>SIM</span>
+      <h2 class="flash-title">Flash</h2>
+      <span class="flash-sim-badge" title="Simulated hardware" hidden>SIM</span>
+      <span class="flash-board" role="status"><span class="flash-dot"></span><span class="flash-board-text"></span></span>
       <button class="flash-close" type="button" aria-label="Exit flash mode" title="Exit (Esc)">${ICONS.close}</button>
     </header>
     <div class="flash-scroll">
-      <section class="flash-card flash-board-card" aria-live="polite">
-        <span class="flash-dot"></span>
-        <div class="flash-board-text">
-          <span class="flash-board-title"></span>
-          <span class="flash-board-detail"></span>
-        </div>
-      </section>
-
-      <section class="flash-section">
-        <label class="flash-label" for="flash-module-select">Module</label>
+      <div class="flash-module-row">
         <div class="flash-select-wrap">
-          <select id="flash-module-select" class="flash-select"></select>
+          <select id="flash-module-select" class="flash-select" aria-label="Module"></select>
         </div>
-        <p class="flash-note" hidden></p>
-      </section>
+        <div class="flash-dip" role="img" hidden></div>
+      </div>
+      <p class="flash-note" hidden></p>
 
-      <section class="flash-section flash-dip-row" hidden>
-        <span class="flash-label">DIP switch</span>
-        <div class="flash-dip" role="img"></div>
-        <span class="flash-dip-value"></span>
-      </section>
+      <div class="flash-images">
+        <span class="flash-onchip" title="On the chip now">—</span>
+        <svg class="flash-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        <span class="flash-new">—</span>
+      </div>
 
-      <dl class="flash-images">
-        <div><dt>On chip</dt><dd class="flash-onchip">—</dd></div>
-        <div><dt>New</dt><dd class="flash-new">—</dd></div>
-      </dl>
-
-      <section class="flash-progress" aria-label="Flash progress">
-        <ol class="flash-steps">${STEPS.map((step) => `<li data-step="${step.id}"><span class="flash-step-dot"></span>${step.label}</li>`).join('')}</ol>
+      <div class="flash-progress">
         <div class="flash-bar"><span class="flash-bar-fill"></span></div>
-        <div class="flash-bar-meta"><span class="flash-bar-step">Ready</span><span class="flash-bar-bytes"></span></div>
-      </section>
+        <div class="flash-bar-meta" hidden><span class="flash-bar-step"></span><span class="flash-bar-bytes"></span></div>
+      </div>
 
       <button class="flash-primary" type="button">
         <span class="flash-primary-hold" aria-hidden="true"></span>
         <span class="flash-primary-text">Flash</span>
-        <kbd class="flash-primary-kbd" aria-hidden="true">⏎</kbd>
       </button>
       <p class="flash-result" role="status" hidden></p>
 
-      <section class="flash-section flash-live">
-        <div class="flash-live-head">
-          <span class="flash-label">Live input</span>
-          <span class="flash-live-state"><span class="flash-dot"></span><span class="flash-live-text"></span></span>
-        </div>
-        <div class="flash-live-events" aria-live="off"></div>
+      <section class="flash-live">
+        <span class="flash-label">Live input</span>
+        <span class="flash-live-state"><span class="flash-dot"></span></span>
+        <div class="flash-live-events" aria-live="off" hidden></div>
       </section>
 
       <section class="flash-card flash-hub" hidden>
@@ -192,9 +163,9 @@ function buildPanel() {
           <svg viewBox="0 0 40 40" aria-hidden="true"><circle class="flash-hub-ring-track" cx="20" cy="20" r="17"/><circle class="flash-hub-ring-value" cx="20" cy="20" r="17" pathLength="100"/></svg>
           <span class="flash-hub-pct"></span>
         </div>
-        <div class="flash-board-text">
-          <span class="flash-board-title flash-hub-title"></span>
-          <span class="flash-board-detail flash-hub-detail"></span>
+        <div class="flash-hub-text">
+          <span class="flash-hub-title">Hub</span>
+          <span class="flash-hub-detail"></span>
         </div>
         <button class="flash-secondary flash-hub-btn" type="button"></button>
       </section>
@@ -207,36 +178,31 @@ function buildPanel() {
   ui = {
     sim: panel.querySelector('.flash-sim-badge'),
     close: panel.querySelector('.flash-close'),
-    boardCard: panel.querySelector('.flash-board-card'),
-    boardTitle: panel.querySelector('.flash-board-card .flash-board-title'),
-    boardDetail: panel.querySelector('.flash-board-card .flash-board-detail'),
+    board: panel.querySelector('.flash-board'),
+    boardText: panel.querySelector('.flash-board-text'),
     select: panel.querySelector('#flash-module-select'),
     note: panel.querySelector('.flash-note'),
-    dipRow: panel.querySelector('.flash-dip-row'),
     dip: panel.querySelector('.flash-dip'),
-    dipValue: panel.querySelector('.flash-dip-value'),
     onChip: panel.querySelector('.flash-onchip'),
     image: panel.querySelector('.flash-new'),
-    steps: [...panel.querySelectorAll('.flash-steps li')],
+    bar: panel.querySelector('.flash-bar'),
     barFill: panel.querySelector('.flash-bar-fill'),
+    barMeta: panel.querySelector('.flash-bar-meta'),
     barStep: panel.querySelector('.flash-bar-step'),
     barBytes: panel.querySelector('.flash-bar-bytes'),
     primary: panel.querySelector('.flash-primary'),
     primaryText: panel.querySelector('.flash-primary-text'),
-    primaryKbd: panel.querySelector('.flash-primary-kbd'),
     result: panel.querySelector('.flash-result'),
     live: panel.querySelector('.flash-live-state'),
-    liveText: panel.querySelector('.flash-live-text'),
     liveEvents: panel.querySelector('.flash-live-events'),
     hub: panel.querySelector('.flash-hub'),
-    hubTitle: panel.querySelector('.flash-hub-title'),
     hubDetail: panel.querySelector('.flash-hub-detail'),
     hubBtn: panel.querySelector('.flash-hub-btn'),
     hubRing: panel.querySelector('.flash-hub-ring-value'),
     hubPct: panel.querySelector('.flash-hub-pct'),
     log: panel.querySelector('.flash-log-body'),
   };
-  ui.dip.innerHTML = [1, 2, 3, 4].map((n) => `<span class="flash-dip-switch" data-bit="${n - 1}"><span class="flash-dip-knob"></span><span class="flash-dip-num">${n}</span></span>`).join('');
+  ui.dip.innerHTML = [1, 2, 3, 4].map((n) => `<span class="flash-dip-switch" data-bit="${n - 1}"><span class="flash-dip-knob"></span></span>`).join('');
 
   ui.close.addEventListener('click', () => closeFlashMode());
   ui.select.addEventListener('change', () => {
@@ -269,12 +235,10 @@ function buildToggle() {
   return toggleBtn;
 }
 
-function buildStatusPill() {
-  statusPill = el('div', 'flash-status-pill', '<span class="flash-dot"></span><span class="flash-status-text"></span><span class="flash-sim-badge" hidden>SIM</span>');
-  statusPill.setAttribute('role', 'status');
-  silhouetteBadge = el('div', 'flash-silhouette-badge', '<strong>Who’s that module?</strong><span></span>');
+function buildSilhouetteBadge() {
+  silhouetteBadge = el('div', 'flash-silhouette-badge', 'Who’s that module?');
   silhouetteBadge.setAttribute('role', 'status');
-  return [statusPill, silhouetteBadge];
+  return silhouetteBadge;
 }
 
 // ---------------------------------------------------------------------------
@@ -347,75 +311,48 @@ export function requestRender() {
   });
 }
 
+const BOARD_TEXT = { none: 'No ST-Link', 'no-target': 'No board', multiple: 'Too many ST-Links', 'wrong-chip': 'Wrong chip', checking: 'Checking…' };
+const STEP_TEXT = { connect: 'Connecting', erase: 'Erasing', program: 'Writing', verify: 'Verifying', reset: 'Resetting' };
+
 function renderBoard() {
   const current = board();
-  const simulated = Boolean(current.source?.simulated);
-  const tone = { ready: 'ok', checking: 'busy', none: 'off' }[current.state] || 'warn';
-  let title;
-  let detail;
-  if (current.state === 'ready') {
-    title = `ST-Link · ${current.target.chipName || 'STM32G030'}`;
-    detail = `UID …${current.target.uid.slice(-6)} · ${current.target.flashKb} KB flash`;
-  } else if (current.state === 'none') {
-    title = 'No ST-Link connected';
-    detail = 'Plug in an ST-Link with a module on it';
-  } else {
-    title = current.state === 'checking' ? 'Checking the board…' : 'Board not ready';
-    detail = current.reason;
-  }
-  ui.boardCard.dataset.tone = tone;
-  ui.boardTitle.textContent = title;
-  ui.boardDetail.textContent = detail;
-  ui.sim.hidden = !simulated;
-
-  statusPill.dataset.tone = tone;
-  statusPill.querySelector('.flash-status-text').textContent = current.state === 'ready'
-    ? `${title} · UID …${current.target.uid.slice(-4)}`
-    : current.state === 'none' ? title : current.reason || title;
-  statusPill.querySelector('.flash-sim-badge').hidden = !simulated;
-  toggleBtn.classList.toggle('has-board', current.state === 'ready');
+  const ready = current.state === 'ready';
+  ui.board.dataset.tone = { ready: 'ok', checking: 'busy', none: 'off' }[current.state] || 'warn';
+  ui.boardText.textContent = ready ? current.target.chipName : BOARD_TEXT[current.state];
+  ui.board.title = ready
+    ? `ST-Link · UID ${current.target.uid} · ${current.target.flashKb} KB flash`
+    : current.reason;
+  ui.sim.hidden = !current.source?.simulated;
+  toggleBtn.classList.toggle('has-board', ready);
 }
 
 function renderSelect() {
   const dip = board().state === 'ready' ? board().target.dip : null;
   const auto = dipPreset();
-  let autoText = 'Auto · from the DIP switch';
-  if (auto) autoText = `Auto · ${presetTitle(auto)} (DIP ${dip})`;
-  else if (dip !== null) autoText = `Auto · DIP ${dip} is not a preset`;
-  const options = [['auto', autoText], ...PRESETS.map((preset) => [
-    preset.name,
-    `${preset.number} · ${preset.label} — ${modelName(preset) || 'no 3D model'}`,
-  ])];
+  const options = [['auto', auto ? `Auto · ${moduleName(auto)}` : 'Auto'], ...PRESETS.map((preset) => [preset.name, moduleName(preset)])];
   if (ui.select.options.length !== options.length) {
     ui.select.replaceChildren(...options.map(([value]) => new Option('', value)));
   }
-  options.forEach(([value, text], index) => {
+  options.forEach(([, text], index) => {
     if (ui.select.options[index].textContent !== text) ui.select.options[index].textContent = text;
   });
   ui.select.value = selection;
   ui.select.disabled = Boolean(job);
-
   const preset = resolvedPreset();
+  ui.select.title = preset ? preset.detail : 'Picked from the DIP switch';
+
   let note = '';
-  let tone = 'info';
-  if (overriding()) {
-    note = `The DIP says ${auto ? `${dip} (${auto.label})` : dip}. Hold Flash to put ${preset.label} on this board anyway.`;
-    tone = 'warn';
-  } else if (selection === 'auto' && dip !== null && !auto) {
-    note = 'Set the DIP switch to 1–6, or pick a module above.';
-    tone = 'warn';
-  } else if (preset && !modelForPreset(preset.name)) {
-    note = `${preset.label} has no 3D model yet, so the closest module stands in as a silhouette.`;
-  }
+  if (overriding()) note = auto ? `DIP says ${moduleName(auto)}` : `DIP says ${dip}`;
+  else if (selection === 'auto' && dip !== null && !auto) note = `DIP ${dip} isn’t a module`;
   ui.note.hidden = !note;
   ui.note.textContent = note;
-  ui.note.dataset.tone = tone;
+  ui.note.dataset.tone = 'warn';
 
-  ui.dipRow.hidden = dip === null;
+  ui.dip.hidden = dip === null;
   if (dip !== null) {
     ui.dip.querySelectorAll('.flash-dip-switch').forEach((sw) => sw.classList.toggle('on', Boolean(dip & (1 << Number(sw.dataset.bit)))));
-    ui.dip.setAttribute('aria-label', `DIP switch reads ${dip}`);
-    ui.dipValue.textContent = auto ? `= ${dip} → Preset ${auto.number}` : `= ${dip} · not a preset`;
+    ui.dip.title = `DIP switch: ${dip}`;
+    ui.dip.setAttribute('aria-label', ui.dip.title);
   }
 }
 
@@ -424,70 +361,56 @@ function renderImages() {
   ui.onChip.textContent = current.state === 'ready' ? onChipText(current.target.onChip) : '—';
   const preset = resolvedPreset();
   const image = preset && images()?.modules[preset.name];
-  ui.image.textContent = image ? `${preset.label} v${image.version} · ${formatKb(image.size)}` : preset ? preset.label : '—';
+  ui.image.textContent = image ? `${moduleName(preset)} v${image.version}` : preset ? moduleName(preset) : '—';
+  ui.image.title = image ? `To flash · ${formatKb(image.size)}` : 'To flash';
 }
 
 function renderProgress() {
-  const activeIndex = job ? STEP_ORDER.indexOf(job.step) : -1;
-  const failedIndex = result && !result.ok ? STEP_ORDER.indexOf(result.step) : -1;
-  ui.steps.forEach((item, index) => {
-    let status = 'pending';
-    if (job) status = index < activeIndex || (job.step === 'reset' && index <= 3) ? 'done' : index === activeIndex ? 'active' : 'pending';
-    else if (result?.ok) status = 'done';
-    else if (failedIndex >= 0) status = index < failedIndex ? 'done' : index === Math.min(failedIndex, 3) ? 'failed' : 'pending';
-    item.dataset.status = status;
-  });
   const overall = job ? job.overall : result?.ok ? 1 : result ? result.overall ?? 0 : 0;
   ui.barFill.style.transform = `scaleX(${overall.toFixed(4)})`;
-  ui.barFill.parentElement.dataset.tone = result && !result.ok ? 'error' : result?.ok ? 'ok' : '';
+  ui.bar.dataset.tone = result && !result.ok ? 'error' : result?.ok ? 'ok' : '';
+  ui.bar.parentElement.hidden = !job && !result;
+  ui.barMeta.hidden = !job;
   if (job) {
-    const label = { connect: 'Connecting', erase: 'Erasing', program: 'Writing', verify: 'Verifying', reset: 'Resetting' }[job.step];
-    ui.barStep.textContent = `${label} · ${Math.round(job.overall * 100)}%`;
+    ui.barStep.textContent = `${STEP_TEXT[job.step]} ${Math.round(job.overall * 100)}%`;
     ui.barBytes.textContent = job.done ? `${formatKb(job.done)} / ${formatKb(job.total)}` : '';
-  } else if (result) {
-    ui.barStep.textContent = result.ok ? 'Done' : `Failed while ${({ connect: 'connecting', erase: 'erasing', program: 'writing', verify: 'verifying', reset: 'resetting' })[result.step] || 'flashing'}`;
-    ui.barBytes.textContent = result.ok ? `${result.seconds.toFixed(1)} s` : '';
-  } else {
-    ui.barStep.textContent = 'Ready';
-    ui.barBytes.textContent = '';
   }
 }
 
-function renderPrimary() {
+// Why Flash is unavailable, for its tooltip
+function primaryReason() {
   const current = board();
-  const preset = resolvedPreset();
-  let text;
-  if (job) text = `Flashing… ${Math.round(job.overall * 100)}%`;
-  else if (current.state === 'none') text = 'Connect a board';
-  else if (current.state !== 'ready') text = current.state === 'checking' ? 'Checking…' : 'Board not ready';
-  else if (!preset) text = 'Pick a module';
-  else if (overriding()) text = `Hold to flash ${preset.label}`;
+  if (current.state === 'none') return 'Connect an ST-Link with a module on it';
+  if (current.state !== 'ready') return current.reason;
+  if (!resolvedPreset()) return 'Choose a module';
+  return '';
+}
+
+function renderPrimary() {
+  let text = 'Flash';
+  if (job) text = `${Math.round(job.overall * 100)}%`;
+  else if (overriding()) text = 'Hold to flash';
   else if (result && !result.ok) text = 'Retry';
-  else if (result?.ok) text = 'Flash again';
-  else text = `Flash ${presetTitle(preset)}`;
   ui.primaryText.textContent = text;
   const enabled = primaryEnabled();
   ui.primary.disabled = !enabled;
+  ui.primary.title = enabled ? (overriding() ? 'Press and hold to flash' : 'Flash (Enter)') : primaryReason();
   ui.primary.classList.toggle('is-hold', enabled && overriding());
   ui.primary.classList.toggle('is-busy', Boolean(job));
-  ui.primaryKbd.hidden = !enabled;
   ui.close.disabled = Boolean(job);
   ui.close.title = job ? 'Wait for flashing to finish' : 'Exit (Esc)';
 
-  ui.result.hidden = !result;
+  ui.result.hidden = !result || (result.ok && !result.firstFlash);
   if (result) {
     ui.result.dataset.tone = result.ok ? 'ok' : 'error';
-    ui.result.textContent = result.ok
-      ? `Flashed ${result.preset.label} v${result.version}.${result.firstFlash ? ' First flash of a blank chip: power-cycle the module once so it leaves the bootloader.' : ''}`
-      : result.message;
+    ui.result.textContent = result.ok ? 'Power-cycle the module' : shortMessage(result.message);
+    ui.result.title = result.ok ? 'A blank chip stays in its bootloader until it is power-cycled once' : result.message;
   }
 }
 
 function eventText(event) {
   const name = { key: 'Key', encoder: 'Enc', pot: 'Pot', fader: 'Fader', button: 'Key' }[event.kind] || 'Control';
-  if (event.type === CONTROL_TYPES.KEY || event.type === CONTROL_TYPES.ENC_PUSH) {
-    return `${name} ${event.controlId}${event.type === CONTROL_TYPES.ENC_PUSH ? ' push' : ''} ${event.value ? '↓' : '↑'}`;
-  }
+  if (event.type === CONTROL_TYPES.KEY || event.type === CONTROL_TYPES.ENC_PUSH) return `${name} ${event.controlId} ${event.value ? '↓' : '↑'}`;
   if (event.type === CONTROL_TYPES.ENC) return `${name} ${event.controlId} ${event.value > 0 ? '+' : ''}${event.value}`;
   return `${name} ${event.controlId} = ${event.value}`;
 }
@@ -495,7 +418,7 @@ function eventText(event) {
 function renderLive() {
   const status = liveInputStatus();
   ui.live.dataset.tone = { on: 'ok', paused: 'busy', off: 'off', none: 'off' }[status.state] || 'warn';
-  ui.liveText.textContent = status.text;
+  ui.live.title = status.text;
   const events = status.state === 'on' ? recentLiveEvents() : [];
   ui.liveEvents.replaceChildren(...events.map((event, index) => {
     const chip = el('span', `flash-live-chip${index === 0 ? ' fresh' : ''}`);
@@ -511,12 +434,12 @@ function renderHub() {
   ui.hub.hidden = hub.state === 'none' && hubJob.state !== 'running';
   if (ui.hub.hidden) return;
   const running = hubJob.state === 'running';
-  ui.hubTitle.textContent = hub.state === 'bootsel' ? 'Pico · BOOTSEL mode' : `Hub v${hub.version ?? '?'} running`;
-  if (running) ui.hubDetail.textContent = `${{ reboot: 'Rebooting into BOOTSEL', program: 'Writing', verify: 'Verifying', reset: 'Restarting' }[hubJob.step] || 'Installing'}…`;
-  else if (hubJob.state === 'failed') ui.hubDetail.textContent = hubJob.message;
-  else if (image) ui.hubDetail.textContent = hubNeedsInstall() ? `Hub v${image.version} ready to install` : 'Up to date';
-  else ui.hubDetail.textContent = '';
-  ui.hubBtn.textContent = running ? `${Math.round(hubJob.overall * 100)}%` : hub.state === 'bootsel' ? 'Install' : hubNeedsInstall() ? 'Update' : 'Up to date';
+  ui.hubDetail.textContent = hub.state === 'bootsel' ? 'BOOTSEL' : `v${hub.version ?? '?'}`;
+  ui.hub.title = hub.state === 'bootsel' ? 'Pico in BOOTSEL mode' : `Hub firmware v${hub.version ?? '?'}`;
+  if (running) ui.hubBtn.textContent = `${Math.round(hubJob.overall * 100)}%`;
+  else if (hubJob.state === 'failed') ui.hubBtn.textContent = 'Retry';
+  else ui.hubBtn.textContent = hub.state === 'bootsel' ? 'Install' : hubNeedsInstall() ? 'Update' : 'Up to date';
+  ui.hubBtn.title = hubJob.state === 'failed' ? hubJob.message : image && hubNeedsInstall() ? `Install hub v${image.version}` : '';
   ui.hubBtn.disabled = running || !hubNeedsInstall();
   ui.hub.dataset.state = hubJob.state;
   ui.hubRing.style.strokeDashoffset = String(100 - Math.round((running || hubJob.state === 'done' ? hubJob.overall : 0) * 100));
@@ -534,7 +457,7 @@ export function render() {
   renderHub();
   const shadow = state.flashMode ? silhouette() : null;
   silhouetteBadge.classList.toggle('visible', Boolean(shadow));
-  if (shadow) silhouetteBadge.querySelector('span').textContent = `${shadow.preset.label} has no 3D model yet`;
+  silhouetteBadge.title = shadow ? `${moduleName(shadow.preset)} has no 3D model yet` : '';
 }
 
 // ---------------------------------------------------------------------------
@@ -584,7 +507,7 @@ async function startModuleFlash() {
   setLiveInputPaused(true);
   triggerHaptic(10);
   playUiClickSound('toggle', true);
-  appendLog(`Flash ${preset.name} v${image.version} → ${current.target.chipName} UID ${current.target.uid}`);
+  appendLog(`Flash ${moduleName(preset)} v${image.version} → ${current.target.chipName} UID ${current.target.uid}`);
   beginFlashProgress(shownTarget());
   render();
   try {
@@ -719,7 +642,7 @@ function onKey(event) {
 export function setupFlashMode(overlay) {
   const topControls = document.getElementById('top-left-controls');
   topControls?.append(buildToggle());
-  overlay.append(createSilhouetteFlash(), buildPanel(), ...buildStatusPill());
+  overlay.append(createSilhouetteFlash(), buildPanel(), buildSilhouetteBadge());
   window.addEventListener('keydown', onKey);
   onDevicesChange(() => {
     if (state.flashMode && selection === 'auto') showSelection();

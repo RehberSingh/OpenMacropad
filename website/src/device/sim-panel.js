@@ -5,7 +5,7 @@ import { CONTROL_TYPES, PRESETS } from './presets.js';
 const SCENARIOS = [
   ['happy', 'Happy path'],
   ['wrong-chip', 'Wrong chip'],
-  ['override', 'Override → preset 6'],
+  ['override', 'Override → Module 6'],
   ['fail-verify', 'Fail at verify'],
   ['flaky', 'Flaky contact'],
   ['hub-update', 'Hub update'],
@@ -24,12 +24,12 @@ export function createSimPanel(sim, { onScenario }) {
   card.className = 'sim-panel';
   card.id = 'sim-panel';
   card.hidden = true;
-  const dipOptions = Array.from({ length: 16 }, (_, dip) => [dip, `${dip}${PRESETS.find((p) => p.number === dip) ? ` · ${PRESETS.find((p) => p.number === dip).name}` : ''}`]);
-  const onChipOptions = [['blank', 'Blank chip'], ['unknown', 'Unknown firmware'], ...PRESETS.map((p) => [p.name, `${p.name} v0.1.0`])];
+  const dipOptions = Array.from({ length: 16 }, (_, dip) => [dip, dip >= 1 && dip <= PRESETS.length ? `${dip} · Module ${dip}` : String(dip)]);
+  const onChipOptions = [['blank', 'Blank'], ['unknown', 'Unknown'], ...PRESETS.map((p) => [p.name, `Module ${p.number}`])];
   card.innerHTML = `
     <summary>
       <span class="control-panel-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></span>
-      <span class="control-panel-title">Hardware simulator<small>Fake boards for testing</small></span>
+      <span class="control-panel-title">Hardware simulator</span>
       <span class="sim-badge">SIM</span>
       <svg class="control-panel-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </summary>

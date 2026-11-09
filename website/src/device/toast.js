@@ -38,7 +38,7 @@ export function createToast(target) {
           <span class="device-toast-title"></span>
           <span class="device-toast-subtitle"></span>
         </span>
-        <span class="device-toast-action"><span class="device-toast-action-text"></span><kbd>⏎</kbd></span>
+        <span class="device-toast-action"><span class="device-toast-action-text"></span></span>
       </button>
       <span class="device-toast-sim" hidden>SIM</span>
       <button type="button" class="device-toast-close" aria-label="Dismiss notification">
@@ -79,7 +79,10 @@ function activate() {
 
 function render(options) {
   el.querySelector('.device-toast-title').textContent = options.title;
-  el.querySelector('.device-toast-subtitle').textContent = options.subtitle || '';
+  const subtitle = el.querySelector('.device-toast-subtitle');
+  subtitle.textContent = options.subtitle || '';
+  subtitle.hidden = !options.subtitle;
+  el.querySelector('.device-toast-main').title = [options.tooltip, options.action && 'Enter'].filter(Boolean).join(' · ');
   el.querySelector('.device-toast-action').hidden = !options.action;
   el.querySelector('.device-toast-action-text').textContent = options.action || '';
   el.querySelector('.device-toast-sim').hidden = !options.simulated;
@@ -88,7 +91,7 @@ function render(options) {
   el.classList.toggle('is-error', options.tone === 'error');
   const ring = el.querySelector('.device-toast-ring-value');
   if (options.progress != null) ring.style.strokeDashoffset = String(100 - Math.round(options.progress * 100));
-  el.querySelector('.device-toast-main').setAttribute('aria-label', `${options.title}. ${options.subtitle || ''}${options.action ? `. ${options.action}` : ''}`);
+  el.querySelector('.device-toast-main').setAttribute('aria-label', [options.title, options.tooltip, options.action].filter(Boolean).join('. '));
 }
 
 function naturalWidth() {
@@ -109,7 +112,7 @@ function open(id, options) {
   current = { id, options };
   render(options);
   el.hidden = false;
-  el.querySelector('.device-toast-live').textContent = `${options.title}. ${options.subtitle || ''}`;
+  el.querySelector('.device-toast-live').textContent = options.title;
   timeline?.kill();
   const copy = el.querySelectorAll('.device-toast-copy, .device-toast-action, .device-toast-close, .device-toast-sim');
   const ring = el.querySelector('.device-toast-ring-value');

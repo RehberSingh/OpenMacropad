@@ -68,14 +68,14 @@ try {
   });
   await page.waitForFunction(() => !document.querySelector('.device-toast').hidden);
   await page.waitForTimeout(1300);
-  assert.match(await page.locator('.device-toast-title').textContent(), /Macropad 2 detected/);
+  assert.equal(await page.locator('.device-toast-title').textContent(), 'Module 2');
   await shot(page, '1-toast');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.body.classList.contains('flash-mode'));
   await page.waitForFunction(async () => (await import('/src/models/carousel.js')).currentModelId === 'Macropad 2 Assembly');
   await page.waitForTimeout(900);
-  assert.match(await page.locator('#flash-module-select option').first().textContent(), /Auto · Macropad 2 \(DIP 2\)/);
-  assert.equal(await page.locator('.flash-onchip').textContent(), 'KEYS16 v0.1.0');
+  assert.equal(await page.locator('#flash-module-select option').first().textContent(), 'Auto · Module 2');
+  assert.equal(await page.locator('.flash-onchip').textContent(), 'Module 1 v0.1.0');
   await shot(page, '2-flash-mode');
   console.log('PASS Enter on the popup opens flash mode on the DIP-selected model');
 
@@ -83,9 +83,8 @@ try {
   await page.waitForFunction(() => document.querySelector('.flash-board-label.visible'));
   await page.waitForTimeout(1300);
   await shot(page, '3-flashing');
-  await page.waitForFunction(() => !document.querySelector('.flash-result').hidden, null, { timeout: 15000 });
-  assert.match(await page.locator('.flash-result').textContent(), /Flashed KEYS12_ENC4 v0\.1\.0/);
-  assert.equal(await page.locator('.flash-onchip').textContent(), 'KEYS12_ENC4 v0.1.0');
+  await page.waitForFunction(() => document.querySelector('.flash-bar[data-tone="ok"]'), null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector('.flash-onchip').textContent === 'Module 2 v0.1.0');
   await page.waitForTimeout(1600);
   await shot(page, '4-done');
   console.log('PASS flashing shows progress on the model and updates the chip');
@@ -127,7 +126,8 @@ try {
     });
     return currentModelId === 'Macropad 2 Assembly' && meshes === dark;
   }));
-  assert.match(await page.locator('.flash-primary-text').textContent(), /Hold to flash KEYS8_POT4_ENC4/);
+  assert.equal(await page.locator('.flash-primary-text').textContent(), 'Hold to flash');
+  assert.equal(await page.locator('.flash-note').textContent(), 'DIP says Module 2');
   await shot(page, '5-silhouette-override');
   const box = await page.locator('.flash-primary').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -135,12 +135,11 @@ try {
   await page.waitForTimeout(300);
   await page.mouse.up();
   await page.waitForTimeout(200);
-  assert.equal(await page.locator('.flash-result').isHidden(), true, 'A short press does not flash an override');
+  assert.equal(await page.locator('.flash-onchip').textContent(), 'Module 2 v0.1.0', 'A short press does not flash an override');
   await page.mouse.down();
   await page.waitForTimeout(1100);
   await page.mouse.up();
-  await page.waitForFunction(() => !document.querySelector('.flash-result').hidden, null, { timeout: 15000 });
-  assert.match(await page.locator('.flash-result').textContent(), /KEYS8_POT4_ENC4/);
+  await page.waitForFunction(() => document.querySelector('.flash-onchip').textContent === 'Module 6 v0.1.0', null, { timeout: 15000 });
   console.log('PASS override needs a hold and flashes a preset shown as a silhouette');
 
   await page.evaluate(() => { window.__macropad.sim.options.outcome = 'fail-verify'; });
@@ -159,17 +158,21 @@ try {
   await page.waitForFunction(() => document.querySelector('.flash-result[data-tone="error"]'), null, { timeout: 15000 });
   await page.waitForTimeout(500);
   await shot(page, '6-error');
-  assert.match(await page.locator('.flash-result').textContent(), /Verify failed/);
-  assert.equal(await page.locator('.flash-steps li[data-step="verify"]').getAttribute('data-status'), 'failed');
+  assert.equal(await page.locator('.flash-result').textContent(), 'Verify failed');
+  assert.match(await page.locator('.flash-result').getAttribute('title'), /3 bytes differ/);
+  assert.equal(await page.locator('.flash-bar').getAttribute('data-tone'), 'error');
+  assert.equal(await page.locator('.flash-primary-text').textContent(), 'Retry');
+  const visible = await page.evaluate(() => [document.querySelector('#flash-panel'), document.querySelector('.device-toast')].map((el) => el.innerText).join(' '));
+  assert(!/[A-Z0-9]+_[A-Z0-9]/.test(visible), `No preset code names in the UI: ${visible}`);
   console.log('PASS a failed verify marks the step and offers a retry');
 
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.body.classList.contains('flash-mode'));
   await page.evaluate(() => window.__macropad.sim.plugPico('bootsel'));
-  await page.waitForFunction(() => /BOOTSEL/.test(document.querySelector('.device-toast-title').textContent) && !document.querySelector('.device-toast').hidden);
+  await page.waitForFunction(() => document.querySelector('.device-toast-title').textContent === 'Hub' && !document.querySelector('.device-toast').hidden);
   await page.waitForTimeout(1200);
   await page.locator('.device-toast-main').click();
-  await page.waitForFunction(() => /installed/.test(document.querySelector('.device-toast-title').textContent), null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector('.device-toast-title').textContent === 'Hub installed', null, { timeout: 15000 });
   console.log('PASS the hub installs from its popup');
 
   // Settings > Hardware: auto flash mode skips the popup
