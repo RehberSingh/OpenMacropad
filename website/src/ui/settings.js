@@ -14,7 +14,7 @@ import { triggerHaptic } from '../core/util.js';
 import { applyMotionPreference } from '../core/motion.js';
 import { setHighlightsEnabled } from './hover.js';
 import { setDebugMode } from './debug.js';
-import { hideSettingsHelp, setupSettingsHelp } from './settings-help.js';
+import { attachSettingsHelp, hideSettingsHelp, setupSettingsHelp } from './settings-help.js';
 import { state } from '../state.js';
 
 export let settingsOpen = false;
@@ -99,6 +99,61 @@ export function setSetting(key, enabled) {
   }
 }
 
+// Loads the saved choice into `state` and keeps the switch and `state` in step
+function wireSettingSwitch(input) {
+  const key = input.dataset.setting;
+  // The legacy query is an explicit opt-in; a saved toggle choice wins.
+  if (key === 'debugMode') state.debugMode = new URLSearchParams(window.location.search).has('debug');
+  try {
+    let saved = localStorage.getItem(settingStorageKey(key));
+    if (key === 'highlightsEnabled' && saved === null) saved = localStorage.getItem('macropad_highlights');
+    if (saved !== null) state[key] = saved === 'true';
+  } catch {
+    // Ignore
+  }
+  input.checked = Boolean(state[key]);
+  input.addEventListener('change', () => {
+    triggerHaptic(5);
+    playUiClickSound('toggle', input.checked);
+    setSetting(key, input.checked);
+  });
+}
+
+function wireSettingsTab(btn) {
+  btn.addEventListener('click', () => {
+    if (btn.classList.contains('active')) return;
+    triggerHaptic(4);
+    playUiClickSound('toggle', true);
+    selectSettingsSection(btn.dataset.section);
+  });
+  // Arrow keys move between sections, like the info pane tabs
+  btn.addEventListener('keydown', (event) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const idx = settingsTabBtns.indexOf(btn);
+    const next = settingsTabBtns[(idx + step + settingsTabBtns.length) % settingsTabBtns.length];
+    selectSettingsSection(next.dataset.section);
+    next.focus({ preventScroll: true });
+  });
+}
+
+// Adds a section after startup (the desktop app's Hardware tab). The tab and
+// panel use the same markup as index.html; switches load their saved state.
+export function addSettingsSection(tabBtn, panelEl) {
+  settingsEl.querySelector('.settings-tabs').append(tabBtn);
+  settingsEl.querySelector('.settings-content').append(panelEl);
+  settingsTabBtns.push(tabBtn);
+  settingsPanelEls.push(panelEl);
+  wireSettingsTab(tabBtn);
+  panelEl.querySelectorAll('.settings-switch[data-setting]').forEach((input) => {
+    settingSwitchInputs.push(input);
+    wireSettingSwitch(input);
+    attachSettingsHelp(input);
+  });
+}
+
 // Runs once from main.js, in the original load order
 export function setupSettings() {
   setupSettingsHelp();
@@ -121,24 +176,7 @@ export function setupSettings() {
       }
     }
   });
-  settingSwitchInputs.forEach((input) => {
-    const key = input.dataset.setting;
-    // The legacy query is an explicit opt-in; a saved toggle choice wins.
-    if (key === 'debugMode') state.debugMode = new URLSearchParams(window.location.search).has('debug');
-    try {
-      let saved = localStorage.getItem(settingStorageKey(key));
-      if (key === 'highlightsEnabled' && saved === null) saved = localStorage.getItem('macropad_highlights');
-      if (saved !== null) state[key] = saved === 'true';
-    } catch {
-      // Ignore
-    }
-    input.checked = Boolean(state[key]);
-    input.addEventListener('change', () => {
-      triggerHaptic(5);
-      playUiClickSound('toggle', input.checked);
-      setSetting(key, input.checked);
-    });
-  });
+  settingSwitchInputs.forEach(wireSettingSwitch);
 
   setDebugMode(state.debugMode);
   setHighlightsEnabled(state.highlightsEnabled);
@@ -157,24 +195,7 @@ export function setupSettings() {
   settingsCloseBtn?.addEventListener('click', close);
   settingsEl?.querySelector('.settings-backdrop')?.addEventListener('click', close);
 
-  settingsTabBtns.forEach((btn, idx) => {
-    btn.addEventListener('click', () => {
-      if (btn.classList.contains('active')) return;
-      triggerHaptic(4);
-      playUiClickSound('toggle', true);
-      selectSettingsSection(btn.dataset.section);
-    });
-    // Arrow keys move between sections, like the info pane tabs
-    btn.addEventListener('keydown', (event) => {
-      const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
-      if (!step) return;
-      event.preventDefault();
-      event.stopPropagation();
-      const next = settingsTabBtns[(idx + step + settingsTabBtns.length) % settingsTabBtns.length];
-      selectSettingsSection(next.dataset.section);
-      next.focus({ preventScroll: true });
-    });
-  });
+  settingsTabBtns.forEach(wireSettingsTab);
   const active = settingsTabBtns.find((btn) => btn.classList.contains('active'));
   if (active) selectSettingsSection(active.dataset.section);
 }
