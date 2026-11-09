@@ -173,7 +173,8 @@ export function toastShowing(id) {
   return current?.id === id || queue.some((entry) => entry.id === id);
 }
 
-// Collapses back to the badge, then flies into the flash button or fades away
+// Collapses back to the badge, then sinks away at the bottom, flies up into the
+// flash button at the top, or just fades
 export function dismissToast(id, { toButton = false } = {}) {
   const index = queue.findIndex((entry) => entry.id === id);
   if (index >= 0) queue.splice(index, 1);
@@ -199,8 +200,12 @@ export function dismissToast(id, { toButton = false } = {}) {
   timeline = gsap.timeline({ onComplete: next })
     .to(copy, { opacity: 0, x: -6, duration: 0.16, ease: 'power2.in' })
     .to(pill, { width: BADGE_PX, duration: 0.36, ease: 'power3.inOut' }, 0.08);
-  const button = toButton && flyTarget?.getBoundingClientRect();
-  if (button?.width) {
+  const button = toButton && !state.popupAtBottom && flyTarget?.getBoundingClientRect();
+  if (toButton && state.popupAtBottom) {
+    timeline
+      .to(el, { y: 70, scale: 0.7, duration: 0.5, ease: 'power3.in' }, 0.42)
+      .to(el, { opacity: 0, duration: 0.2 }, 0.72);
+  } else if (button?.width) {
     const from = pill.getBoundingClientRect();
     // The pill stays centred as it narrows, so its centre is where the badge ends up
     const dx = button.left + button.width / 2 - (from.left + from.width / 2);
