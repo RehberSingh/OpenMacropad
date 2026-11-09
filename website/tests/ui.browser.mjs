@@ -92,7 +92,7 @@ try {
     const tip = document.querySelector('#setting-reduce-motion-help');
     return !tip.hidden && tip.classList.contains('is-visible') && getComputedStyle(tip).opacity === '1';
   });
-  assert.equal(await normal.locator('.settings-help-trigger').count(), 6);
+  assert.equal(await normal.locator('.settings-help-trigger').count(), 7);
   assert.equal(await normal.locator('.settings-row-description').count(), 0);
   await normal.evaluate(() => {
     window.__helpFlicker = false;
@@ -135,6 +135,12 @@ try {
   assert.equal(await normal.locator('#setting-highlights').isChecked(), true);
   await normal.locator('#setting-highlights').uncheck();
   await normal.locator('#setting-highlights').check();
+  await normal.locator('#setting-sound').uncheck();
+  assert.equal(await normal.evaluate(async () => (await import('/src/audio/engine.js')).ensureAudioContext()), null);
+  assert.equal(await normal.evaluate(() => localStorage.getItem('macropad-sound-enabled')), 'false');
+  await normal.locator('#setting-sound').check();
+  console.log('PASS sound can be muted and the preference is saved');
+
   await normal.keyboard.press('Escape');
   const keyPoint = await normal.evaluate(async () => {
     const c = await import('/src/models/carousel.js');
