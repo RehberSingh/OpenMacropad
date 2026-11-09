@@ -1,201 +1,302 @@
 // Debug mode's Hardware simulator card: buttons that fake every device event
-// the flashing UI reacts to. It stacks above the model control panel.
+// the flashing UI reacts to. It uses the model control panel's look (cards,
+// key grids, steppers, sliders) and stacks above it.
+import { CHIPS } from './sim.js';
 import { CONTROL_TYPES, PRESETS } from './presets.js';
 
-const SCENARIOS = [
-  ['happy', 'Happy path'],
-  ['wrong-chip', 'Wrong chip'],
-  ['override', 'Override → Module 6'],
-  ['fail-verify', 'Fail at verify'],
-  ['flaky', 'Flaky contact'],
-  ['hub-update', 'Hub update'],
-];
+const ICON = '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>';
+const CHEVRON = '<svg class="control-panel-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 14 4-4 4 4" /></svg>';
 
-function field(label, control) {
-  return `<label class="sim-field"><span>${label}</span>${control}</label>`;
+const TARGETS = [['g030', 'G030'], ['g071', 'Wrong chip'], ['', 'None']];
+const ON_CHIP = [['blank', 'Blank'], ['unknown', 'Unknown'], ...PRESETS.map((p) => [p.name, `Module ${p.number}`])];
+const OUTCOMES = [
+  ['success', 'Success'], ['fail-connect', 'Fail connect'], ['fail-erase', 'Fail erase'],
+  ['fail-program', 'Fail program'], ['fail-verify', 'Fail verify'], ['timeout', 'Timeout'],
+];
+const SCENARIOS = [
+  ['happy', 'Happy path'], ['wrong-chip', 'Wrong chip'], ['override', 'Override'],
+  ['fail-verify', 'Fail verify'], ['flaky', 'Flaky contact'], ['hub-update', 'Hub update'],
+];
+const TYPE_NAMES = { key: 'Key', encoder: 'Encoder', pot: 'Pot', fader: 'Fader' };
+
+function el(tag, className, html) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (html !== undefined) node.innerHTML = html;
+  return node;
 }
 
-function select(name, options, value) {
-  return `<select data-sim="${name}">${options.map(([v, text]) => `<option value="${v}"${String(v) === String(value) ? ' selected' : ''}>${text}</option>`).join('')}</select>`;
+function keyButton(text, onClick) {
+  const button = el('button', 'control-key');
+  button.type = 'button';
+  button.textContent = text;
+  if (onClick) button.addEventListener('click', onClick);
+  return button;
+}
+
+function plainButton(text, label, onClick) {
+  const button = el('button', '', text);
+  button.type = 'button';
+  if (label) button.setAttribute('aria-label', label);
+  if (onClick) button.addEventListener('click', onClick);
+  return button;
+}
+
+function row(label, control, reading = null) {
+  const wrap = el('div', 'control-row');
+  const heading = el('div', 'control-row-heading');
+  heading.append(el('label', '', label));
+  if (reading) heading.append(reading);
+  wrap.append(heading, control);
+  return wrap;
+}
+
+// − value + over a fixed list, like the model panel's encoder stepper
+function stepper(options, label, onChange) {
+  const box = el('div', 'control-stepper');
+  const value = el('span', 'sim-stepper-value');
+  let index = 0;
+  const show = () => { value.textContent = options[index][1]; };
+  const step = (delta) => {
+    index = (index + delta + options.length) % options.length;
+    show();
+    onChange(options[index][0]);
+  };
+  box.append(plainButton('−', `Previous ${label}`, () => step(-1)), value, plainButton('+', `Next ${label}`, () => step(1)));
+  show();
+  return {
+    el: box,
+    set(key) {
+      const found = options.findIndex(([option]) => String(option) === String(key));
+      if (found >= 0) index = found;
+      show();
+    },
+  };
+}
+
+// A row of buttons where one is chosen
+function segmented(options, onChange) {
+  const box = el('div', 'control-key-grid sim-grid-3');
+  const buttons = options.map(([key, text]) => {
+    const button = keyButton(text, () => {
+      onChange(key);
+      set(key);
+    });
+    button.dataset.key = key;
+    return button;
+  });
+  const set = (key) => buttons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.key === String(key))));
+  box.append(...buttons);
+  return { el: box, set };
+}
+
+function toggle(text, onChange) {
+  const button = keyButton(text);
+  button.setAttribute('aria-pressed', 'false');
+  button.addEventListener('click', () => {
+    const on = button.getAttribute('aria-pressed') !== 'true';
+    button.setAttribute('aria-pressed', String(on));
+    onChange(on);
+  });
+  return { el: button, set: (on) => button.setAttribute('aria-pressed', String(Boolean(on))) };
+}
+
+// Press while held, release on let go, like a real switch
+function holdable(button, press, release) {
+  let down = false;
+  const start = () => { if (!down) { down = true; press(); } };
+  const end = () => { if (down) { down = false; release(); } };
+  button.addEventListener('pointerdown', start);
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((type) => button.addEventListener(type, end));
+  button.addEventListener('keydown', (event) => {
+    if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) { event.preventDefault(); start(); }
+  });
+  button.addEventListener('keyup', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') end();
+  });
+}
+
+function section(title) {
+  const group = el('section', 'control-module');
+  const heading = el('h3', '', title);
+  const chip = el('span', 'control-count');
+  heading.append(chip);
+  group.append(heading);
+  return { group, chip };
+}
+
+function chipKey(target) {
+  return Object.keys(CHIPS).find((key) => CHIPS[key].chipId === target.chipId);
 }
 
 export function createSimPanel(sim, { onScenario }) {
-  const card = document.createElement('details');
-  card.className = 'sim-panel';
+  const card = el('details', 'accessible-controls sim-panel');
   card.id = 'sim-panel';
   card.hidden = true;
-  const dipOptions = Array.from({ length: 16 }, (_, dip) => [dip, dip >= 1 && dip <= PRESETS.length ? `${dip} · Module ${dip}` : String(dip)]);
-  const onChipOptions = [['blank', 'Blank'], ['unknown', 'Unknown'], ...PRESETS.map((p) => [p.name, `Module ${p.number}`])];
   card.innerHTML = `
-    <summary>
-      <span class="control-panel-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></span>
-      <span class="control-panel-title">Hardware simulator</span>
-      <svg class="control-panel-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    <summary aria-label="Hardware simulator">
+      <span class="control-panel-icon" aria-hidden="true">${ICON}</span>
+      <span class="control-panel-title"><span>Hardware simulator</span><small>Boards, Pico &amp; flash results</small></span>
+      ${CHEVRON}
     </summary>
-    <div class="sim-body">
-      <section class="sim-group">
-        <h3>ST-Link</h3>
-        <div class="sim-row">
-          <button type="button" data-act="plug">Plug probe</button>
-          <button type="button" data-act="unplug">Unplug</button>
-          <button type="button" data-act="flaky">Flaky contact</button>
-        </div>
-        <div class="sim-grid">
-          ${field('Target', select('target', [['g030', 'STM32G030'], ['g071', 'STM32G071 (wrong)'], ['', 'None']], 'g030'))}
-          ${field('DIP', select('dip', dipOptions, 2))}
-          ${field('On chip', select('onChip', onChipOptions, 'blank'))}
-          <label class="sim-check"><input type="checkbox" data-sim="extra"> Second probe</label>
-        </div>
-      </section>
-      <section class="sim-group">
-        <h3>Pico</h3>
-        <div class="sim-row">
-          <button type="button" data-act="bootsel">BOOTSEL</button>
-          <button type="button" data-act="hub-old">Hub v0.0.9</button>
-          <button type="button" data-act="unplug-pico">Unplug</button>
-        </div>
-      </section>
-      <section class="sim-group">
-        <h3>Flash</h3>
-        <div class="sim-grid">
-          ${field('Outcome', select('outcome', [['success', 'Success'], ['fail-connect', 'Fail at connect'], ['fail-erase', 'Fail at erase'], ['fail-program', 'Fail at program'], ['fail-verify', 'Fail at verify'], ['timeout', 'Timeout']], 'success'))}
-          ${field('Speed', '<input type="range" data-sim="speed" min="0.25" max="4" step="0.25" value="1"><output data-sim-out="speed">1×</output>')}
-          <label class="sim-check"><input type="checkbox" data-sim="chunky"> Chunky progress</label>
-        </div>
-      </section>
-      <section class="sim-group">
-        <h3>Live input</h3>
-        <label class="sim-check"><input type="checkbox" data-sim="noLive"> Firmware without live input</label>
-        <div class="sim-row">
-          ${select('key', [], '')}
-          <button type="button" data-act="tap">Press</button>
-          <button type="button" data-act="hold" aria-pressed="false">Hold</button>
-        </div>
-        <div class="sim-row">
-          ${select('enc', [], '')}
-          <button type="button" data-act="enc-down" aria-label="Turn anticlockwise">−</button>
-          <button type="button" data-act="enc-up" aria-label="Turn clockwise">+</button>
-          <button type="button" data-act="spin">Spin</button>
-        </div>
-        <div class="sim-row">
-          ${select('analog', [], '')}
-          <input type="range" data-sim="analogValue" min="0" max="127" value="64" aria-label="Value">
-          <output data-sim-out="analogValue">64</output>
-        </div>
-        <label class="sim-check"><input type="checkbox" data-sim="random"> Random activity</label>
-      </section>
-      <section class="sim-group">
-        <h3>Scenarios</h3>
-        <div class="sim-scenarios">${SCENARIOS.map(([id, text]) => `<button type="button" data-scenario="${id}">${text}</button>`).join('')}</div>
-      </section>
-    </div>`;
+    <div class="control-panel-body"></div>`;
+  const body = card.querySelector('.control-panel-body');
+  // Keep single-key viewer shortcuts out of the panel's buttons
+  body.addEventListener('keydown', (event) => event.stopPropagation());
 
-  const q = (selector) => card.querySelector(selector);
-  const value = (name) => q(`[data-sim="${name}"]`);
-  let holding = null;
-
+  // What the next plugged board looks like, kept in step with the simulator
+  const next = { target: 'g030', dip: 2, onChip: 'blank', noLive: false };
   const probeOptions = () => ({
-    chip: value('target').value || 'g030',
-    target: Boolean(value('target').value),
-    dip: Number(value('dip').value),
-    onChip: ['blank', 'unknown'].includes(value('onChip').value) ? value('onChip').value : { preset: value('onChip').value, version: '0.1.0' },
-    liveState: !value('noLive').checked,
+    chip: next.target || 'g030',
+    target: Boolean(next.target),
+    dip: next.dip,
+    onChip: ['blank', 'unknown'].includes(next.onChip) ? next.onChip : { preset: next.onChip, version: '0.1.0' },
+    liveState: !next.noLive,
   });
 
-  // Control pickers follow the firmware the simulated board is running
-  function refreshControls() {
+  // ---- ST-Link
+  const probe = section('ST-Link');
+  const probeButtons = el('div', 'control-key-grid sim-grid-3');
+  probeButtons.append(
+    keyButton('Plug', () => { sim.plugProbe(probeOptions()); sync(); }),
+    keyButton('Unplug', () => { sim.unplugProbe(); sync(); }),
+    keyButton('Flaky', () => { sim.flaky(); sync(); }),
+  );
+  const targetPick = segmented(TARGETS, (key) => { next.target = key; sim.setTarget(key || null); sync(); });
+  const dipOptions = Array.from({ length: 16 }, (_, n) => [n, n >= 1 && n <= PRESETS.length ? `${n} · Module ${n}` : String(n)]);
+  const dipStep = stepper(dipOptions, 'DIP', (n) => { next.dip = n; sim.setDip(n); sync(); });
+  const chipStep = stepper(ON_CHIP, 'firmware on chip', (key) => { next.onChip = key; sim.setOnChip(probeOptions().onChip); sync(); });
+  const extra = toggle('Second probe', (on) => { sim.setExtraProbe(on); sync(); });
+  const probeRows = el('div', 'control-value-list');
+  probeRows.append(row('Target', targetPick.el), row('DIP switch', dipStep.el), row('On chip', chipStep.el));
+  const probeToggles = el('div', 'control-key-grid sim-grid-2');
+  probeToggles.append(extra.el);
+  probe.group.append(probeButtons, probeRows, probeToggles);
+
+  // ---- Pico
+  const pico = section('Pico');
+  const picoButtons = el('div', 'control-key-grid sim-grid-3');
+  picoButtons.append(
+    keyButton('BOOTSEL', () => { sim.plugPico('bootsel'); sync(); }),
+    keyButton('Old hub', () => { sim.plugPico('running', '0.0.9'); sync(); }),
+    keyButton('Unplug', () => { sim.unplugPico(); sync(); }),
+  );
+  pico.group.append(picoButtons);
+
+  // ---- Flashing
+  const flashing = section('Flashing');
+  const outcomeStep = stepper(OUTCOMES, 'outcome', (key) => { sim.options.outcome = key; sync(); });
+  const speedOut = el('output', 'control-reading');
+  const speed = el('input');
+  Object.assign(speed, { type: 'range', min: '0.25', max: '4', step: '0.25', value: '1' });
+  speed.setAttribute('aria-label', 'Flash speed');
+  speed.addEventListener('input', () => {
+    sim.options.speed = Number(speed.value);
+    speedOut.textContent = `${sim.options.speed}×`;
+  });
+  const speedRow = row('Speed', speed, speedOut);
+  speedRow.append(el('div', 'control-limits', '<span>0.25×</span><span>4×</span>'));
+  const chunky = toggle('Chunky progress', (on) => { sim.options.chunky = on; });
+  const flashRows = el('div', 'control-value-list');
+  flashRows.append(row('Outcome', outcomeStep.el), speedRow);
+  const flashToggles = el('div', 'control-key-grid sim-grid-2');
+  flashToggles.append(chunky.el);
+  flashing.group.append(flashRows, flashToggles);
+
+  // ---- Live input: the controls of the firmware on the board
+  const live = section('Live input');
+  const noLiveToggle = toggle('No live input', (on) => { next.noLive = on; sim.setLiveState(!on); sync(); });
+  const random = toggle('Random', (on) => { if (on) sim.startRandom(); else sim.stopRandom(); });
+  const liveToggles = el('div', 'control-key-grid sim-grid-2');
+  liveToggles.append(noLiveToggle.el, random.el);
+  const liveControls = el('div', 'sim-live-controls');
+  live.group.append(liveToggles, liveControls);
+  let liveLayout = null;
+
+  function buildLiveControls() {
     const controls = sim.controls();
-    const fill = (name, list) => {
-      const el = value(name);
-      const previous = el.value;
-      el.replaceChildren(...list.map((control) => new Option(`${control.type} ${control.id}`, String(control.id))));
-      if (list.some((control) => String(control.id) === previous)) el.value = previous;
-      el.disabled = !list.length;
-    };
-    fill('key', controls.filter((c) => c.type === 'key' || c.type === 'encoder'));
-    fill('enc', controls.filter((c) => c.type === 'encoder'));
-    fill('analog', controls.filter((c) => c.type === 'pot' || c.type === 'fader'));
+    const layout = controls.map((c) => `${c.id}${c.type}`).join();
+    if (layout === liveLayout) return;
+    liveLayout = layout;
+    liveControls.replaceChildren();
+    if (!controls.length) {
+      liveControls.append(el('p', 'control-panel-hint', 'Flash a module to try its controls.'));
+      return;
+    }
+    const keys = el('div', 'control-key-grid');
+    const values = el('div', 'control-value-list');
+    controls.forEach((control) => {
+      const name = `${TYPE_NAMES[control.type]} ${control.id}`;
+      if (control.type === 'key') {
+        const button = keyButton(name);
+        holdable(button, () => sim.sendLive(control.id, CONTROL_TYPES.KEY, 1), () => sim.sendLive(control.id, CONTROL_TYPES.KEY, 0));
+        keys.append(button);
+      } else if (control.type === 'encoder') {
+        const reading = el('output', 'control-reading', '0');
+        let total = 0;
+        const turn = (delta) => {
+          total += delta;
+          reading.textContent = String(total);
+          sim.sendLive(control.id, CONTROL_TYPES.ENC, delta);
+        };
+        const push = plainButton('Push', `Push ${name}`);
+        push.className = 'sim-push';
+        holdable(push, () => sim.sendLive(control.id, CONTROL_TYPES.ENC_PUSH, 1), () => sim.sendLive(control.id, CONTROL_TYPES.ENC_PUSH, 0));
+        const box = el('div', 'control-stepper');
+        box.append(plainButton('−', `Turn ${name} anticlockwise`, () => turn(-1)), push, plainButton('+', `Turn ${name} clockwise`, () => turn(1)));
+        values.append(row(name, box, reading));
+      } else {
+        const reading = el('output', 'control-reading', '64');
+        const input = el('input');
+        Object.assign(input, { type: 'range', min: '0', max: '127', value: '64' });
+        input.setAttribute('aria-label', name);
+        input.addEventListener('input', () => {
+          reading.textContent = input.value;
+          sim.sendLive(control.id, control.type === 'pot' ? CONTROL_TYPES.POT : CONTROL_TYPES.FADER, Number(input.value));
+        });
+        const valueRow = row(name, input, reading);
+        valueRow.append(el('div', 'control-limits', '<span>0</span><span>127</span>'));
+        values.append(valueRow);
+      }
+    });
+    if (keys.childElementCount) liveControls.append(keys);
+    if (values.childElementCount) liveControls.append(values);
   }
+
+  // ---- Scenarios
+  const scenarios = section('Scenarios');
+  const scenarioButtons = el('div', 'control-key-grid sim-grid-2');
+  SCENARIOS.forEach(([id, text]) => scenarioButtons.append(keyButton(text, () => onScenario(id))));
+  scenarios.group.append(scenarioButtons);
+  scenarios.chip.remove();
+
+  body.append(probe.group, pico.group, flashing.group, live.group, scenarios.group);
 
   function sync() {
-    const { probe, extraProbe, random } = sim.state;
-    q('[data-act="plug"]').textContent = probe ? 'Replug probe' : 'Plug probe';
-    value('extra').checked = extraProbe;
-    value('random').checked = random;
-    if (probe?.target) {
-      value('dip').value = String(probe.target.dip);
-      const onChip = probe.target.onChip;
-      value('onChip').value = typeof onChip === 'object' ? onChip.preset : onChip;
-      value('noLive').checked = !probe.target.liveState;
+    const { probe: current, pico: picoState, extraProbe, random: randomOn } = sim.state;
+    if (current) next.target = current.target ? chipKey(current.target) : '';
+    if (current?.target) {
+      next.dip = current.target.dip;
+      next.onChip = typeof current.target.onChip === 'object' ? current.target.onChip.preset : current.target.onChip;
+      next.noLive = !current.target.liveState;
     }
-    value('outcome').value = sim.options.outcome;
-    value('speed').value = String(sim.options.speed);
-    q('[data-sim-out="speed"]').textContent = `${sim.options.speed}×`;
-    value('chunky').checked = sim.options.chunky;
-    refreshControls();
+    probe.chip.textContent = !current ? 'Unplugged' : current.target ? CHIPS[next.target].chipName : 'No board';
+    targetPick.set(next.target);
+    dipStep.set(next.dip);
+    chipStep.set(next.onChip);
+    extra.set(extraProbe);
+    pico.chip.textContent = !picoState ? 'Unplugged' : picoState.mode === 'bootsel' ? 'BOOTSEL' : `v${picoState.version}`;
+    outcomeStep.set(sim.options.outcome);
+    flashing.chip.textContent = OUTCOMES.find(([key]) => key === sim.options.outcome)[1];
+    speed.value = String(sim.options.speed);
+    speedOut.textContent = `${sim.options.speed}×`;
+    chunky.set(sim.options.chunky);
+    noLiveToggle.set(next.noLive);
+    random.set(randomOn);
+    const running = current?.target?.onChip?.preset;
+    live.chip.textContent = running ? `Module ${PRESETS.find((p) => p.name === running).number}` : 'None';
+    buildLiveControls();
   }
-
-  card.addEventListener('click', (event) => {
-    const act = event.target.closest('[data-act]')?.dataset.act;
-    const scenario = event.target.closest('[data-scenario]')?.dataset.scenario;
-    if (scenario) onScenario(scenario);
-    if (!act) return;
-    const keyId = Number(value('key').value);
-    const encId = Number(value('enc').value);
-    if (act === 'plug') sim.plugProbe(probeOptions());
-    else if (act === 'unplug') sim.unplugProbe();
-    else if (act === 'flaky') sim.flaky();
-    else if (act === 'bootsel') sim.plugPico('bootsel');
-    else if (act === 'hub-old') sim.plugPico('running', '0.0.9');
-    else if (act === 'unplug-pico') sim.unplugPico();
-    else if (act === 'tap') sim.tapKey(keyId);
-    else if (act === 'hold') {
-      const button = event.target.closest('button');
-      const type = sim.controlType(keyId) === 'encoder' ? CONTROL_TYPES.ENC_PUSH : CONTROL_TYPES.KEY;
-      if (holding === null) {
-        holding = { id: keyId, type };
-        sim.sendLive(keyId, type, 1);
-        button.setAttribute('aria-pressed', 'true');
-      } else {
-        sim.sendLive(holding.id, holding.type, 0);
-        holding = null;
-        button.setAttribute('aria-pressed', 'false');
-      }
-    } else if (act === 'enc-down') sim.sendLive(encId, CONTROL_TYPES.ENC, -1);
-    else if (act === 'enc-up') sim.sendLive(encId, CONTROL_TYPES.ENC, 1);
-    else if (act === 'spin') sim.sendLive(encId, CONTROL_TYPES.ENC, 36);
-    sync();
-  });
-
-  card.addEventListener('change', (event) => {
-    const name = event.target.dataset.sim;
-    if (!name) return;
-    if (name === 'target') sim.setTarget(event.target.value || null);
-    else if (name === 'dip') sim.setDip(Number(event.target.value));
-    else if (name === 'onChip') sim.setOnChip(probeOptions().onChip);
-    else if (name === 'noLive') sim.setLiveState(!event.target.checked);
-    else if (name === 'extra') sim.setExtraProbe(event.target.checked);
-    else if (name === 'outcome') sim.options.outcome = event.target.value;
-    else if (name === 'chunky') sim.options.chunky = event.target.checked;
-    else if (name === 'random') {
-      if (event.target.checked) sim.startRandom();
-      else sim.stopRandom();
-    }
-    sync();
-  });
-
-  card.addEventListener('input', (event) => {
-    const name = event.target.dataset.sim;
-    if (name === 'speed') {
-      sim.options.speed = Number(event.target.value);
-      q('[data-sim-out="speed"]').textContent = `${sim.options.speed}×`;
-    } else if (name === 'analogValue') {
-      const id = Number(value('analog').value);
-      const type = sim.controlType(id) === 'pot' ? CONTROL_TYPES.POT : CONTROL_TYPES.FADER;
-      q('[data-sim-out="analogValue"]').textContent = event.target.value;
-      sim.sendLive(id, type, Number(event.target.value));
-    }
-  });
 
   sync();
   return { card, sync };

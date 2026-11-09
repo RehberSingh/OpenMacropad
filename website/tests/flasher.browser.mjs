@@ -131,6 +131,18 @@ try {
   assert(await page.locator('.flash-live-chip').count() >= 3);
   console.log('PASS live input moves the model and lists events');
 
+  // The simulator offers the flashed module's own controls, with no native dropdowns
+  await page.locator('#sim-panel summary').click();
+  assert.equal(await page.locator('#sim-panel select').count(), 0);
+  assert.equal(await page.locator('#sim-panel .control-key-grid .control-key', { hasText: /^Key \d+$/ }).count(), 12);
+  await page.locator('#sim-panel .control-key', { hasText: 'Key 3' }).dispatchEvent('pointerdown');
+  await page.waitForFunction(() => document.querySelector('.flash-live-chip.fresh')?.textContent.startsWith('Key 3 ↓'), null, { timeout: 2000 });
+  await page.locator('#sim-panel .control-key', { hasText: 'Key 3' }).dispatchEvent('pointerup');
+  await page.locator('#sim-panel').evaluate((panel) => { panel.querySelector('.control-panel-body').scrollTop = 0; });
+  await shot(page, '9-simulator');
+  await page.locator('#sim-panel summary').click();
+  console.log('PASS the simulator panel uses model-panel controls for the board\'s keys');
+
   await page.locator('#flash-module-select').selectOption('keys8_pot4_enc4');
   // The silhouette arcs in: a copy of the lit model leaves while the dark one arrives
   await page.waitForFunction(() => window.__macropad.scene.children.filter((node) => node.name === 'Macropad 2 Assembly_holder').length === 2, null, { timeout: 1000 });

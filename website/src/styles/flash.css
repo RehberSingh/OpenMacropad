@@ -350,15 +350,15 @@
 @keyframes flash-rise { from { opacity: 0; transform: translateY(4px); } }
 
 .flash-live {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto 1fr;
   align-items: center;
   gap: 10px;
   padding-top: 16px;
   border-top: 1px solid var(--panel-border);
 }
 .flash-live-state { display: inline-flex; padding: 4px; cursor: default; }
-.flash-live-events { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.flash-live-events { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
 .flash-live-chip {
   padding: 4px 9px;
   border: 1px solid var(--panel-border);
@@ -630,71 +630,31 @@
 .debug-dock > * { pointer-events: auto; }
 .debug-dock .accessible-controls { position: static; width: auto; }
 .flash-mode .debug-dock { bottom: 24px; }
-.sim-panel {
-  flex: 0 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--panel-border);
-  border-radius: 18px;
-  background: var(--panel);
-  color: var(--text);
-  box-shadow: 0 12px 40px rgb(0 0 0 / 10%);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  font-size: 12px;
+/* The simulator reuses the model control panel's styles (model-controls.css) */
+.sim-panel .control-panel-body { padding-top: 16px; }
+.sim-panel .control-module + .control-module { margin-top: 18px; padding-top: 16px; }
+.sim-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sim-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sim-panel .control-key-grid + .control-value-list,
+.sim-panel .control-value-list + .control-key-grid,
+.sim-panel .control-key-grid + .control-key-grid,
+.sim-panel .control-key-grid + .sim-live-controls { margin-top: 14px; }
+.sim-panel .control-key[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--bg-center);
+  border-color: var(--text);
+  box-shadow: none;
 }
-.sim-panel[hidden] { display: none; }
-.sim-panel summary {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  list-style: none;
-  cursor: pointer;
-}
-.sim-panel summary::-webkit-details-marker { display: none; }
-.sim-panel svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.sim-panel[open] .control-panel-chevron { transform: rotate(180deg); }
-.sim-body {
+.sim-stepper-value {
   display: grid;
-  gap: 14px;
-  max-height: min(430px, calc(100dvh - 300px));
-  padding: 4px 16px 16px;
-  border-top: 1px solid var(--panel-border);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
-.sim-group { display: grid; gap: 8px; padding-top: 10px; }
-.sim-group + .sim-group { border-top: 1px solid var(--panel-border); }
-.sim-group h3 { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.6; }
-.sim-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.sim-row select { flex: 1; min-width: 0; }
-.sim-row input[type="range"] { flex: 1; }
-.sim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.sim-field { display: grid; gap: 4px; font-size: 10px; opacity: 0.9; }
-.sim-field > span { opacity: 0.6; }
-.sim-field:has(input[type="range"]) { grid-template-columns: 1fr auto; align-items: center; }
-.sim-field:has(input[type="range"]) > span { grid-column: 1 / -1; }
-.sim-check { display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer; }
-.sim-panel button, .sim-panel select {
-  min-height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--panel-border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
+  place-items: center;
+  border-inline: 1px solid var(--panel-border);
   font-size: 11px;
-  cursor: pointer;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
-.sim-panel button:hover { background: var(--panel-border); }
-.sim-panel button[aria-pressed="true"] { background: var(--text); color: var(--bg-center); }
-.sim-panel select:disabled { opacity: 0.45; }
-.sim-panel output { min-width: 28px; font-variant-numeric: tabular-nums; text-align: right; opacity: 0.7; }
-.sim-panel input[type="range"], .sim-panel input[type="checkbox"] { accent-color: var(--text); }
-.sim-scenarios { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.control-stepper .sim-push { border-inline: 1px solid var(--panel-border); font-size: 11px; font-weight: 500; }
+.sim-panel .control-panel-hint { margin: 0; }
 
 /* ---- Narrow windows: the panel becomes a bottom sheet --------------------- */
 @media (max-width: 860px) {
