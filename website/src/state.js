@@ -42,4 +42,5 @@ export const state = {
   autoFlashMode: false,
   liveInput: true,
   popupAtBottom: true,
+  autoConnectHub: true,
 };

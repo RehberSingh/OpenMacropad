@@ -207,10 +207,16 @@ try {
   assert.equal(await page.locator('#hub-toggle').isVisible(), false);
   await page.keyboard.press('p');
   assert.equal(await page.evaluate(() => document.body.classList.contains('hub-mode')), false);
+  // Auto connect off: the Pico gets the board popup, offering to connect
+  await page.evaluate(async () => (await import('/src/ui/settings.js')).setSetting('autoConnectHub', false));
   await page.evaluate(() => window.__macropad.sim.plugPico('running', '0.0.9'));
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#hub-toggle')).visibility === 'visible');
+  await page.waitForFunction(() => !document.querySelector('.device-toast').hidden && document.querySelector('.device-toast-title').textContent === 'Hub');
+  assert.equal(await page.locator('.device-toast-action-text').textContent(), 'Connect');
   assert.equal(await page.locator('.hub-firmware.visible').count(), 0, 'Firmware waits for Connect');
-  await page.locator('#hub-toggle').click();
+  await page.waitForTimeout(1000);
+  await page.locator('.device-toast-main').click();
+  await page.waitForFunction(() => document.body.classList.contains('hub-mode'));
   await page.waitForFunction(() => document.querySelector('.hub-firmware.visible'));
   assert.equal(await page.locator('.hub-firmware-text').textContent(), 'v0.0.9 → v0.1.0');
   await page.waitForTimeout(600);
@@ -224,9 +230,18 @@ try {
   await page.evaluate(() => window.__macropad.sim.unplugPico());
   await page.waitForFunction(() => !document.body.classList.contains('hub-mode'));
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#hub-toggle')).visibility === 'hidden');
-  await page.evaluate(() => window.__macropad.sim.plugPico('running', '0.1.0'));
-  await page.waitForTimeout(600);
   console.log('PASS unplugging the Pico leaves the hub view');
+
+  // Auto connect on (the default): plugging a Pico opens the hub view by itself
+  await page.evaluate(async () => (await import('/src/ui/settings.js')).setSetting('autoConnectHub', true));
+  await page.evaluate(() => window.__macropad.sim.plugPico('running', '0.1.0'));
+  await page.waitForFunction(() => document.body.classList.contains('hub-mode'), null, { timeout: 4000 });
+  await page.waitForFunction(() => document.querySelector('.device-toast-title').textContent === 'Hub connected');
+  await page.waitForTimeout(1500);
+  await page.evaluate(async () => (await import('/src/hub/connect.js')).setHubConnected(false));
+  await page.waitForFunction(() => !document.body.classList.contains('hub-mode'));
+  await page.waitForTimeout(1500);
+  console.log('PASS a Pico connects to the hub view automatically by default');
 
   // Settings > Hardware: auto flash mode skips the popup
   await page.evaluate(async () => (await import('/src/ui/settings.js')).setSetting('autoFlashMode', true));

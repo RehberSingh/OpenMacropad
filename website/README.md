@@ -58,9 +58,12 @@ only starts inside the Tauri shell.
 
 - **Detection:** a popup appears only when a single ST-Link is connected and an
   STM32G030 (64 KB) has answered for 300 ms. Unplugging dismisses it.
-- **Hub (Pico):** the Raspberry Pi pill appears only while a Pico is plugged in.
-  After Connect, a pill under it offers to install or update the hub firmware.
-  Unplugging the Pico leaves the hub view.
+- **Hub (Pico):** plugging in a Pico shows the same popup as a board. With
+  Settings → Hardware → Connect to the hub automatically (on by default) the hub
+  view opens by itself; otherwise the popup offers Connect. The Raspberry Pi pill
+  appears only while a Pico is plugged in, and after connecting, a pill under it
+  offers to install or update the hub firmware. Unplugging the Pico leaves the
+  hub view.
 - **Flash mode** (⚡ button, or the popup): a side panel takes the specifications
   pane's place and the model stays beside it. The DIP switch picks the module; the
   Module menu overrides it, and flashing an override needs a press and hold.
