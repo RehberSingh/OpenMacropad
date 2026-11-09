@@ -30,6 +30,7 @@ export function liveInputStatus() {
   if (board.state !== 'ready') return { state: 'none', text: 'Connect a board' };
   if (!board.target.liveState) return { state: 'unsupported', text: 'Not supported by the firmware on this board' };
   if (paused) return { state: 'paused', text: 'Paused while flashing' };
+  if (shownTarget()?.kind === 'silhouette') return { state: 'unsupported', text: 'No 3D model of this module to move yet' };
   const running = board.target.onChip?.preset;
   if (!running) return { state: 'unsupported', text: 'No module firmware on the board yet' };
   const shown = shownTarget()?.preset;

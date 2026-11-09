@@ -1,11 +1,12 @@
-// The module on screen as flashing and live input see it: a real model record
-// or the stand-in, with its PCB and its controls keyed by firmware control ID.
+// The module on screen as flashing and live input see it, with its PCB and its
+// controls keyed by firmware control ID. A silhouette stands for a preset with
+// no model: it can show flash progress, but its controls are not that preset's.
 import * as THREE from 'three';
 import { currentModelId, loadedModels } from '../models/carousel.js';
 import { applyRecordExplodeProgress } from '../models/explode.js';
 import { partStates } from '../models/interactive-parts.js';
 import { presetForModel } from './presets.js';
-import { standInModel } from './standin.js';
+import { silhouette } from './silhouette.js';
 
 const ROW_TOLERANCE_M = 0.008;
 const cache = new WeakMap();
@@ -41,20 +42,20 @@ export function controlMapForRecord(record) {
 }
 
 export function shownTarget() {
-  const standIn = standInModel();
-  if (standIn) {
-    return {
-      kind: 'standin',
-      id: `standin:${standIn.preset.name}`,
-      preset: standIn.preset,
-      pcbGroup: standIn.pcbGroup,
-      pcbMeshes: standIn.pcbMeshes,
-      setExplode: standIn.setExplode,
-      controlNodes: standIn.controlNodes,
-    };
-  }
   const record = loadedModels.get(currentModelId);
   if (!record) return null;
+  const shadow = silhouette();
+  if (shadow?.record === record) {
+    return {
+      kind: 'silhouette',
+      id: `silhouette:${record.id}`,
+      preset: shadow.preset,
+      pcbGroup: record.explodeGroups?.pcb || null,
+      pcbMeshes: (record.layerEntries?.pcb || []).map((entry) => entry.mesh),
+      setExplode: (progress) => applyRecordExplodeProgress(record, progress),
+      controlNodes: new Map(),
+    };
+  }
   if (!cache.has(record)) {
     cache.set(record, {
       kind: 'model',

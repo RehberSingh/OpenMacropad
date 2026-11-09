@@ -446,7 +446,7 @@
 [data-theme="dark"] .flash-log-body { background: rgb(255 255 255 / 5%); }
 
 /* ---- Board status pill and preview badge, centred over the model ---------- */
-.flash-status-pill, .flash-standin-badge {
+.flash-status-pill, .flash-silhouette-badge {
   position: absolute;
   left: 50%;
   z-index: 15;
@@ -471,10 +471,11 @@
 }
 .flash-status-pill { top: 24px; height: 40px; padding: 0 16px; }
 .flash-status-text { overflow: hidden; text-overflow: ellipsis; }
-.flash-standin-badge { top: 74px; height: 28px; padding: 0 12px; font-size: 11px; color: #b45309; }
-[data-theme="dark"] .flash-standin-badge { color: #fbbf24; }
+.flash-silhouette-badge { top: 74px; height: 30px; padding: 0 14px; gap: 8px; font-size: 11px; }
+.flash-silhouette-badge strong { font-weight: 700; }
+.flash-silhouette-badge span { opacity: 0.6; }
 .flash-mode .flash-status-pill,
-.flash-mode .flash-standin-badge.visible {
+.flash-mode .flash-silhouette-badge.visible {
   opacity: 1;
   visibility: visible;
   transform: translate(-50%, 0);
@@ -482,7 +483,26 @@
 }
 @media (min-width: 861px) {
   .flash-mode .flash-status-pill,
-  .flash-mode .flash-standin-badge { left: calc((100% - var(--flash-panel-w) - 24px) / 2); }
+  .flash-mode .flash-silhouette-badge { left: calc((100% - var(--flash-panel-w) - 24px) / 2); }
+}
+
+/* ---- White burst that hides the silhouette swap and the reveal ------------ */
+.silhouette-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 50%, #fff 0%, rgb(255 255 255 / 85%) 30%, rgb(255 255 255 / 0%) 70%);
+}
+@media (min-width: 861px) {
+  .flash-mode .silhouette-flash { right: calc(var(--flash-panel-w) + 24px); }
+}
+.silhouette-flash.play { animation: silhouette-flash 480ms ease-out; }
+@keyframes silhouette-flash {
+  0% { opacity: 0; transform: scale(0.6); }
+  35% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.15); }
 }
 
 /* ---- Progress label pinned above the PCB ---------------------------------- */
@@ -704,11 +724,11 @@
   .flash-title { font-size: 19px; }
   .flash-scroll { padding: 14px 20px 20px; gap: 14px; }
   .flash-mode .debug-dock { bottom: calc(46vh + 12px); max-height: calc(54vh - 90px); }
-  .flash-standin-badge { top: 70px; }
+  .flash-silhouette-badge { top: 70px; }
 }
 @media (max-width: 640px) {
   .flash-status-pill { top: 64px; }
-  .flash-standin-badge { top: 112px; }
+  .flash-silhouette-badge { top: 112px; }
   .device-toast { top: 112px; }
   .device-toast-subtitle { display: none; }
 }

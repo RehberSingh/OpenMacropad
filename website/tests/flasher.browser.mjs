@@ -112,11 +112,23 @@ try {
   console.log('PASS live input moves the model and lists events');
 
   await page.locator('#flash-module-select').selectOption('keys8_pot4_enc4');
-  await page.waitForFunction(async () => (await import('/src/device/standin.js')).standInModel()?.preset.name === 'keys8_pot4_enc4');
+  await page.waitForFunction(async () => (await import('/src/device/silhouette.js')).silhouette()?.preset.name === 'keys8_pot4_enc4');
   await page.waitForTimeout(900);
-  assert(await page.locator('.flash-standin-badge.visible').count());
+  assert(await page.locator('.flash-silhouette-badge.visible').count());
+  // The closest real module stands in, all its materials swapped for the silhouette
+  assert(await page.evaluate(async () => {
+    const { currentModelId, loadedModels } = await import('/src/models/carousel.js');
+    let meshes = 0;
+    let dark = 0;
+    loadedModels.get(currentModelId).root.traverse((object) => {
+      if (!object.isMesh) return;
+      meshes++;
+      if (object.material.isShaderMaterial) dark++;
+    });
+    return currentModelId === 'Macropad 2 Assembly' && meshes === dark;
+  }));
   assert.match(await page.locator('.flash-primary-text').textContent(), /Hold to flash KEYS8_POT4_ENC4/);
-  await shot(page, '5-standin-override');
+  await shot(page, '5-silhouette-override');
   const box = await page.locator('.flash-primary').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
@@ -129,11 +141,20 @@ try {
   await page.mouse.up();
   await page.waitForFunction(() => !document.querySelector('.flash-result').hidden, null, { timeout: 15000 });
   assert.match(await page.locator('.flash-result').textContent(), /KEYS8_POT4_ENC4/);
-  console.log('PASS override needs a hold and flashes a preset without a 3D model');
+  console.log('PASS override needs a hold and flashes a preset shown as a silhouette');
 
   await page.evaluate(() => { window.__macropad.sim.options.outcome = 'fail-verify'; });
   await page.locator('#flash-module-select').selectOption('auto');
-  await page.waitForFunction(async () => !(await import('/src/device/standin.js')).standInModel());
+  await page.waitForFunction(async () => !(await import('/src/device/silhouette.js')).silhouette());
+  // The reveal restores the real materials under the flash
+  await page.waitForFunction(async () => {
+    const { currentModelId, loadedModels } = await import('/src/models/carousel.js');
+    let restored = true;
+    loadedModels.get(currentModelId).root.traverse((object) => {
+      if (object.isMesh && !object.name.startsWith('flash-') && object.material.isShaderMaterial) restored = false;
+    });
+    return restored;
+  }, null, { timeout: 2000 });
   await page.locator('.flash-primary').click();
   await page.waitForFunction(() => document.querySelector('.flash-result[data-tone="error"]'), null, { timeout: 15000 });
   await page.waitForTimeout(500);

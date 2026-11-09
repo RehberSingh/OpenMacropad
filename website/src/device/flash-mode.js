@@ -24,7 +24,7 @@ import { hubImage, hubJob, hubNeedsInstall, onHubJobChange, startHubFlash } from
 import { liveInputStatus, onLiveStatusChange, recentLiveEvents, setLiveInputPaused } from './live-input.js';
 import { CONTROL_TYPES, PRESETS, modelForPreset, presetByName, presetForDip } from './presets.js';
 import { playFlashErrorSound, playFlashSuccessSound } from './sounds.js';
-import { hideStandIn, showStandIn, standInModel } from './standin.js';
+import { createSilhouetteFlash, hideSilhouette, showSilhouette, silhouette } from './silhouette.js';
 import { shownTarget } from './target.js';
 
 const STEPS = [
@@ -42,7 +42,7 @@ let panel = null;
 let ui = {};
 let toggleBtn = null;
 let statusPill = null;
-let standInBadge = null;
+let silhouetteBadge = null;
 let selection = 'auto';
 let job = null; // { preset, step, fraction, overall, done, total, started }
 let result = null; // { ok, preset, seconds, firstFlash } | { ok: false, step, message }
@@ -272,9 +272,9 @@ function buildToggle() {
 function buildStatusPill() {
   statusPill = el('div', 'flash-status-pill', '<span class="flash-dot"></span><span class="flash-status-text"></span><span class="flash-sim-badge" hidden>SIM</span>');
   statusPill.setAttribute('role', 'status');
-  standInBadge = el('div', 'flash-standin-badge', 'Preview · no 3D model yet');
-  standInBadge.setAttribute('aria-hidden', 'true');
-  return [statusPill, standInBadge];
+  silhouetteBadge = el('div', 'flash-silhouette-badge', '<strong>Who’s that module?</strong><span></span>');
+  silhouetteBadge.setAttribute('role', 'status');
+  return [statusPill, silhouetteBadge];
 }
 
 // ---------------------------------------------------------------------------
@@ -405,7 +405,7 @@ function renderSelect() {
     note = 'Set the DIP switch to 1–6, or pick a module above.';
     tone = 'warn';
   } else if (preset && !modelForPreset(preset.name)) {
-    note = `${preset.label} has no 3D model yet, so a preview stands in for it.`;
+    note = `${preset.label} has no 3D model yet, so the closest module stands in as a silhouette.`;
   }
   ui.note.hidden = !note;
   ui.note.textContent = note;
@@ -532,8 +532,9 @@ export function render() {
   renderPrimary();
   renderLive();
   renderHub();
-  const standIn = state.flashMode && Boolean(standInModel());
-  standInBadge.classList.toggle('visible', standIn);
+  const shadow = state.flashMode ? silhouette() : null;
+  silhouetteBadge.classList.toggle('visible', Boolean(shadow));
+  if (shadow) silhouetteBadge.querySelector('span').textContent = `${shadow.preset.label} has no 3D model yet`;
 }
 
 // ---------------------------------------------------------------------------
@@ -549,10 +550,12 @@ async function showSelection() {
   const model = modelForPreset(preset.name);
   try {
     if (model) {
-      if (standInModel()) await hideStandIn(model.id);
+      // Moving off a silhouette reveals it: in place when it was this model
+      if (silhouette() && silhouette().record.id !== model.id) await loadModel(model.id);
+      if (silhouette()) await hideSilhouette();
       else await loadModel(model.id);
     } else {
-      await showStandIn(preset);
+      await showSilhouette(preset);
     }
   } catch (error) {
     showError(error);
@@ -691,8 +694,8 @@ export async function closeFlashMode() {
   toggleBtn.setAttribute('aria-expanded', 'false');
   setFlashPanelViewOffset(false);
   playUiClickSound('drawer', false);
-  standInBadge.classList.remove('visible');
-  if (standInModel()) await hideStandIn(currentModelId);
+  silhouetteBadge.classList.remove('visible');
+  await hideSilhouette();
   if (infoWasOpen && !state.flashMode) setInfoPaneOpen(true);
   infoWasOpen = false;
 }
@@ -716,7 +719,7 @@ function onKey(event) {
 export function setupFlashMode(overlay) {
   const topControls = document.getElementById('top-left-controls');
   topControls?.append(buildToggle());
-  overlay.append(buildPanel(), ...buildStatusPill());
+  overlay.append(createSilhouetteFlash(), buildPanel(), ...buildStatusPill());
   window.addEventListener('keydown', onKey);
   onDevicesChange(() => {
     if (state.flashMode && selection === 'auto') showSelection();
