@@ -87,6 +87,7 @@ function selectSettingsSection(section) {
 
 export function setSetting(key, enabled) {
   state[key] = Boolean(enabled);
+  window.dispatchEvent(new CustomEvent('macropad:setting-change', { detail: key }));
   if (key === 'soundEnabled') applySoundPreference();
   if (key === 'reduceMotion') applyMotionPreference();
   if (key === 'debugMode') setDebugMode(state.debugMode);

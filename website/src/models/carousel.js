@@ -62,6 +62,7 @@ export function activateModelRecord(record, direction = 0, duration = 0) {
   colorArcs.forEach((arc) => revertArcPreview(arc, false));
   updateColorPickerUI();
   updateAccessibleControls();
+  window.dispatchEvent(new Event('macropad:model-change'));
 }
 
 export function computeArcMetrics(maxDim) {

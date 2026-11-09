@@ -9,7 +9,7 @@ import { controlRange, setControlOffset } from '../interaction/control-values.js
 import { pressKey, releaseKey } from '../interaction/gestures.js';
 import { partStates } from '../models/interactive-parts.js';
 import { state } from '../state.js';
-import { devices, onLiveInput } from './devices.js';
+import { devices, onDevicesChange, onLiveInput } from './devices.js';
 import { CONTROL_TYPES, moduleName, presetByName } from './presets.js';
 import { shownTarget } from './target.js';
 
@@ -22,6 +22,30 @@ const listeners = new Set();
 const recent = [];
 const tweens = new WeakMap();
 let paused = false;
+const drivenNodes = new Set();
+const pendingSounds = new Set();
+
+// A lost connection must never leave a key held down on screen.
+function clearLiveInput() {
+  for (const node of drivenNodes) {
+    const part = partStates.get(node);
+    tweens.get(node)?.kill();
+    if (!part) continue;
+    if (part.isPressed) releaseKey(node, part);
+    if (part.definition.type === 'encoder') {
+      gsap.killTweensOf(node.position, 'y');
+      node.position.y = part.basePosition.y;
+    }
+  }
+  drivenNodes.clear();
+  pendingSounds.forEach((tween) => tween.kill());
+  pendingSounds.clear();
+  recent.length = 0;
+}
+function refreshLiveInput() {
+  if (liveInputStatus().state !== 'on') clearLiveInput();
+  notify();
+}
 
 // What the panel shows: 'on' | 'off' | 'unsupported' | 'mismatch' | 'paused' | 'none'
 export function liveInputStatus() {
@@ -56,7 +80,7 @@ function notify() {
 // Flashing resets the board; reports start again once it is back
 export function setLiveInputPaused(value) {
   paused = Boolean(value);
-  notify();
+  refreshLiveInput();
 }
 
 function tweenOffset(node, part, to, duration) {
@@ -94,6 +118,7 @@ function apply(event) {
   const node = shownTarget().controlNodes.get(event.controlId);
   const part = node && partStates.get(node);
   if (!part) return;
+  drivenNodes.add(node);
   const type = part.definition.type;
 
   if (event.type === CONTROL_TYPES.KEY && (type === 'key' || type === 'button')) {
@@ -105,7 +130,11 @@ function apply(event) {
     const delta = Math.max(-127, Math.min(127, event.value | 0));
     const steps = Math.min(Math.abs(delta), 4);
     for (let i = 0; i < steps; i++) {
-      gsap.delayedCall(i * 0.03, () => playEncoderDetentSound(part.definition, Math.sign(delta), node));
+      const sound = gsap.delayedCall(i * 0.03, () => {
+        pendingSounds.delete(sound);
+        playEncoderDetentSound(part.definition, Math.sign(delta), node);
+      });
+      pendingSounds.add(sound);
     }
     tweenOffset(node, part, (part.controlOffset || 0) - delta * ENCODER_DETENT, Math.min(0.08 * Math.abs(delta), 0.35));
   } else if ((event.type === CONTROL_TYPES.POT && type === 'pot') || (event.type === CONTROL_TYPES.FADER && type === 'fader')) {
@@ -126,4 +155,9 @@ function apply(event) {
 // Runs once from device/index.js
 export function setupLiveInput() {
   onLiveInput(apply);
+  onDevicesChange(refreshLiveInput);
+  window.addEventListener('macropad:model-change', () => { clearLiveInput(); notify(); });
+  window.addEventListener('macropad:setting-change', (event) => {
+    if (event.detail === 'liveInput') refreshLiveInput();
+  });
 }
