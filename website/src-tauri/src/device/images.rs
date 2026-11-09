@@ -54,15 +54,20 @@ struct Manifest {
 }
 
 impl Source {
-    /// Bundled images win in a release build; `tauri dev` uses the repository
+    /// A debug build (`tauri dev`) uses the repository, so code changes get
+    /// built; a release build uses the images bundled with it
     pub fn locate(resource_dir: Option<PathBuf>) -> Option<Source> {
-        if let Some(bundled) = resource_dir.map(|dir| dir.join("firmware")) {
-            if bundled.join("manifest.json").is_file() {
-                return Some(Source::Bundled(bundled));
-            }
-        }
         let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../firmware");
-        repo.join("VERSION").is_file().then(|| Source::Repo(repo.canonicalize().unwrap_or(repo)))
+        let repo = repo.join("VERSION").is_file().then(|| Source::Repo(repo.canonicalize().unwrap_or(repo)));
+        let bundled = resource_dir
+            .map(|dir| dir.join("firmware"))
+            .filter(|dir| dir.join("manifest.json").is_file())
+            .map(Source::Bundled);
+        if cfg!(debug_assertions) {
+            repo.or(bundled)
+        } else {
+            bundled.or(repo)
+        }
     }
 
     pub fn version(&self) -> Result<String, String> {
