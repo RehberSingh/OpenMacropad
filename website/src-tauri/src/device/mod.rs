@@ -30,8 +30,15 @@ pub enum DeviceEvent {
 #[derive(Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum FlashEvent {
-    Progress { step: &'static str, fraction: f64, done: u64, total: u64 },
-    Log { line: String },
+    Progress {
+        step: &'static str,
+        fraction: f64,
+        done: u64,
+        total: u64,
+    },
+    Log {
+        line: String,
+    },
 }
 
 /// Why a flash failed, in the step where it happened; `message` reads
@@ -44,7 +51,10 @@ pub struct FlashError {
 
 impl FlashError {
     pub fn new(step: &'static str, message: impl Into<String>) -> Self {
-        Self { step, message: message.into() }
+        Self {
+            step,
+            message: message.into(),
+        }
     }
 }
 
@@ -60,7 +70,11 @@ pub struct Events(Arc<Mutex<EventsInner>>);
 
 impl Events {
     fn new() -> Self {
-        Self(Arc::new(Mutex::new(EventsInner { channel: None, probes: json!([]), pico: Value::Null })))
+        Self(Arc::new(Mutex::new(EventsInner {
+            channel: None,
+            probes: json!([]),
+            pico: Value::Null,
+        })))
     }
 
     fn send(inner: &EventsInner, event: DeviceEvent) {
@@ -72,8 +86,18 @@ impl Events {
     fn watch(&self, channel: Channel<DeviceEvent>) {
         let mut inner = self.0.lock().unwrap();
         inner.channel = Some(channel);
-        Self::send(&inner, DeviceEvent::Probes { probes: inner.probes.clone() });
-        Self::send(&inner, DeviceEvent::Pico { pico: inner.pico.clone() });
+        Self::send(
+            &inner,
+            DeviceEvent::Probes {
+                probes: inner.probes.clone(),
+            },
+        );
+        Self::send(
+            &inner,
+            DeviceEvent::Pico {
+                pico: inner.pico.clone(),
+            },
+        );
     }
 
     pub fn probes(&self, probes: Value) {
@@ -113,7 +137,11 @@ impl DeviceState {
         let firmware = images::Source::locate(resource_dir);
         let stm32 = stm32::spawn(events.clone(), firmware.clone());
         pico::spawn(events.clone());
-        Self { events, firmware, stm32 }
+        Self {
+            events,
+            firmware,
+            stm32,
+        }
     }
 }
 
@@ -132,7 +160,10 @@ pub async fn flash_module(
 }
 
 #[tauri::command]
-pub async fn flash_hub(state: State<'_, DeviceState>, progress: Channel<FlashEvent>) -> Result<(), FlashError> {
+pub async fn flash_hub(
+    state: State<'_, DeviceState>,
+    progress: Channel<FlashEvent>,
+) -> Result<(), FlashError> {
     let firmware = state.firmware.clone();
     tauri::async_runtime::spawn_blocking(move || pico::install(firmware.as_ref(), &progress))
         .await

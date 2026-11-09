@@ -8,7 +8,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use probe_rs::flashing::{
-    download_file_with_options, BinOptions, DownloadOptions, FlashProgress, Format, ProgressEvent, ProgressOperation,
+    download_file_with_options, BinOptions, DownloadOptions, FlashProgress, Format, ProgressEvent,
+    ProgressOperation,
 };
 use probe_rs::probe::list::Lister;
 use probe_rs::probe::DebugProbeInfo;
@@ -111,10 +112,18 @@ pub struct Handle {
 
 impl Handle {
     /// Flashes the module on the ST-Link; waits off the async runtime
-    pub async fn flash(&self, preset: String, progress: Channel<FlashEvent>) -> Result<FlashOutcome, FlashError> {
+    pub async fn flash(
+        &self,
+        preset: String,
+        progress: Channel<FlashEvent>,
+    ) -> Result<FlashOutcome, FlashError> {
         let (reply, answer) = mpsc::channel();
         self.tx
-            .send(Cmd::Flash { preset, progress, reply })
+            .send(Cmd::Flash {
+                preset,
+                progress,
+                reply,
+            })
             .map_err(|_| FlashError::new("connect", "ST-Link worker stopped"))?;
         tauri::async_runtime::spawn_blocking(move || answer.recv())
             .await
@@ -144,7 +153,12 @@ fn step_title(step: &str) -> &'static str {
 }
 
 fn probe_id(info: &DebugProbeInfo) -> String {
-    format!("{:04x}:{:04x}:{}", info.vendor_id, info.product_id, info.serial_number.as_deref().unwrap_or(""))
+    format!(
+        "{:04x}:{:04x}:{}",
+        info.vendor_id,
+        info.product_id,
+        info.serial_number.as_deref().unwrap_or("")
+    )
 }
 
 fn read_u32(core: &mut Core, address: u64) -> Option<u32> {
@@ -173,8 +187,10 @@ fn read_dip(core: &mut Core, invasive: bool) -> Option<u8> {
         core.halt(Duration::from_millis(100)).ok()?;
     }
     let mut configure = || -> Option<u8> {
-        core.write_word_32(RCC_IOPENR, iopenr | RCC_IOPENR_GPIOBEN).ok()?;
-        core.write_word_32(GPIOB_PUPDR, (pupdr & !mask) | pull_ups).ok()?;
+        core.write_word_32(RCC_IOPENR, iopenr | RCC_IOPENR_GPIOBEN)
+            .ok()?;
+        core.write_word_32(GPIOB_PUPDR, (pupdr & !mask) | pull_ups)
+            .ok()?;
         core.write_word_32(GPIOB_MODER, moder & !mask).ok()?;
         thread::sleep(Duration::from_millis(2));
         let idr = read_u32(core, GPIOB_IDR);
@@ -201,11 +217,22 @@ fn read_live(core: &mut Core) -> Option<parse::LiveState> {
 
 fn identify(session: &mut Session) -> Result<Target, String> {
     let mut core = session.core(0).map_err(|err| err.to_string())?;
-    let chip_id = read_u32(&mut core, DBGMCU_IDCODE).map(|id| id & 0xFFF).unwrap_or(0);
+    let chip_id = read_u32(&mut core, DBGMCU_IDCODE)
+        .map(|id| id & 0xFFF)
+        .unwrap_or(0);
     if chip_id != G030_DEV_ID {
-        return Ok(Target { chip_id, flash_kb: 0, uid: String::new(), dip: None, on_chip: OnChip::Unknown, live: false });
+        return Ok(Target {
+            chip_id,
+            flash_kb: 0,
+            uid: String::new(),
+            dip: None,
+            on_chip: OnChip::Unknown,
+            live: false,
+        });
     }
-    let flash_kb = read_u32(&mut core, FLASH_SIZE).map(|value| value & 0xFFFF).unwrap_or(0);
+    let flash_kb = read_u32(&mut core, FLASH_SIZE)
+        .map(|value| value & 0xFFFF)
+        .unwrap_or(0);
     let uid = (0..3)
         .rev()
         .filter_map(|i| read_u32(&mut core, UID_BASE + i * 4))
@@ -219,7 +246,14 @@ fn identify(session: &mut Session) -> Result<Target, String> {
         _ => OnChip::Unknown,
     };
     let dip = read_dip(&mut core, true);
-    Ok(Target { chip_id, flash_kb, uid, dip, on_chip, live: live.is_some() })
+    Ok(Target {
+        chip_id,
+        flash_kb,
+        uid,
+        dip,
+        on_chip,
+        live: live.is_some(),
+    })
 }
 
 struct Worker {
@@ -236,9 +270,17 @@ struct Worker {
 impl Worker {
     fn run(mut self, rx: Receiver<Cmd>) {
         loop {
-            let wait = if self.attached.as_ref().is_some_and(|a| a.target.live) { LIVE_EVERY } else { IDLE_TICK };
+            let wait = if self.attached.as_ref().is_some_and(|a| a.target.live) {
+                LIVE_EVERY
+            } else {
+                IDLE_TICK
+            };
             match rx.recv_timeout(wait) {
-                Ok(Cmd::Flash { preset, progress, reply }) => {
+                Ok(Cmd::Flash {
+                    preset,
+                    progress,
+                    reply,
+                }) => {
                     let result = self.flash(&preset, &progress);
                     let _ = reply.send(result);
                 }
@@ -266,7 +308,10 @@ impl Worker {
     fn refresh_probes(&mut self) {
         let probes = self.lister.list_all();
         let changed = probes.len() != self.probes.len()
-            || probes.iter().zip(&self.probes).any(|(a, b)| probe_id(a) != probe_id(b));
+            || probes
+                .iter()
+                .zip(&self.probes)
+                .any(|(a, b)| probe_id(a) != probe_id(b));
         self.probes = probes;
         if self.probes.len() != 1 {
             // None, or more than one: never guess which probe to use
@@ -285,16 +330,27 @@ impl Worker {
     }
 
     fn attach(&mut self, probe_id: String) {
-        let Ok(probe) = self.probes[0].open() else { return };
-        let Ok(mut session) = probe.attach(TARGET, Permissions::default()) else { return };
+        let Ok(probe) = self.probes[0].open() else {
+            return;
+        };
+        let Ok(mut session) = probe.attach(TARGET, Permissions::default()) else {
+            return;
+        };
         if let Ok(target) = identify(&mut session) {
-            self.attached = Some(Attached { probe_id, session, target, last_seq: None });
+            self.attached = Some(Attached {
+                probe_id,
+                session,
+                target,
+                last_seq: None,
+            });
         }
     }
 
     /// Board still there, DIP changed, firmware published LiveState since
     fn slow_check(&mut self) {
-        let Some(attached) = self.attached.as_mut() else { return };
+        let Some(attached) = self.attached.as_mut() else {
+            return;
+        };
         // Some(true): publish, Some(false): nothing new, None: the board is gone
         let outcome = (|| {
             let mut core = attached.session.core(0).ok()?;
@@ -324,39 +380,69 @@ impl Worker {
     }
 
     fn poll_live(&mut self) {
-        let Some(attached) = self.attached.as_mut() else { return };
-        let Ok(mut core) = attached.session.core(0) else { return };
-        let Some(state) = read_live(&mut core) else { return };
+        let Some(attached) = self.attached.as_mut() else {
+            return;
+        };
+        let Ok(mut core) = attached.session.core(0) else {
+            return;
+        };
+        let Some(state) = read_live(&mut core) else {
+            return;
+        };
         if attached.last_seq != Some(state.seq) {
             attached.last_seq = Some(state.seq);
             self.events.live(state);
         }
     }
 
-    fn flash(&mut self, preset: &str, progress: &Channel<FlashEvent>) -> Result<FlashOutcome, FlashError> {
+    fn flash(
+        &mut self,
+        preset: &str,
+        progress: &Channel<FlashEvent>,
+    ) -> Result<FlashOutcome, FlashError> {
         let log = |line: &str| {
-            let _ = progress.send(FlashEvent::Log { line: line.to_string() });
+            let _ = progress.send(FlashEvent::Log {
+                line: line.to_string(),
+            });
         };
         let report = |step: &'static str, fraction: f64, done: u64, total: u64| {
-            let _ = progress.send(FlashEvent::Progress { step, fraction, done, total });
+            let _ = progress.send(FlashEvent::Progress {
+                step,
+                fraction,
+                done,
+                total,
+            });
         };
         let target = self
             .attached
             .as_ref()
             .map(|a| a.target.clone())
-            .ok_or_else(|| FlashError::new("connect", "No board: connect an ST-Link with a module on it"))?;
+            .ok_or_else(|| {
+                FlashError::new(
+                    "connect",
+                    "No board: connect an ST-Link with a module on it",
+                )
+            })?;
         if target.chip_id != G030_DEV_ID {
-            return Err(FlashError::new("connect", "Wrong chip: this is not an STM32G030"));
+            return Err(FlashError::new(
+                "connect",
+                "Wrong chip: this is not an STM32G030",
+            ));
         }
-        let firmware = self
-            .firmware
-            .as_ref()
-            .ok_or_else(|| FlashError::new("build", "No firmware: no bundled images and no repository"))?;
+        let firmware = self.firmware.as_ref().ok_or_else(|| {
+            FlashError::new("build", "No firmware: no bundled images and no repository")
+        })?;
 
         report("build", 0.0, 0, 0);
-        let image = firmware.module_image(preset, &log).map_err(|err| FlashError::new("build", err))?;
+        let image = firmware
+            .module_image(preset, &log)
+            .map_err(|err| FlashError::new("build", err))?;
         report("build", 1.0, 0, 0);
-        log(&format!("Flashing {} ({} bytes)", image.path.display(), image.size));
+        log(&format!(
+            "Flashing {} ({} bytes)",
+            image.path.display(),
+            image.size
+        ));
         report("connect", 1.0, 0, image.size);
 
         // probe-rs reports each operation's total, then progress per page
@@ -370,7 +456,11 @@ impl Worker {
             "program" => 1,
             _ => 2,
         };
-        let tally = RefCell::new(Tally { totals: [0; 3], done: [0; 3], current: "connect" });
+        let tally = RefCell::new(Tally {
+            totals: [0; 3],
+            done: [0; 3],
+            current: "connect",
+        });
         let mut options = DownloadOptions::new();
         options.verify = true;
         options.progress = Some(FlashProgress::new(|event| {
@@ -385,12 +475,22 @@ impl Worker {
                     let i = index(t.current);
                     report(t.current, 0.0, 0, t.totals[i]);
                 }
-                ProgressEvent::Progress { operation, size, .. } => {
+                ProgressEvent::Progress {
+                    operation, size, ..
+                } => {
                     let step = step_of(operation);
                     let i = index(step);
                     t.done[i] += size;
-                    let fraction = if t.totals[i] > 0 { (t.done[i] as f64 / t.totals[i] as f64).min(1.0) } else { 0.0 };
-                    let bytes = if step == "erase" { 0 } else { t.done[i].min(t.totals[i]) };
+                    let fraction = if t.totals[i] > 0 {
+                        (t.done[i] as f64 / t.totals[i] as f64).min(1.0)
+                    } else {
+                        0.0
+                    };
+                    let bytes = if step == "erase" {
+                        0
+                    } else {
+                        t.done[i].min(t.totals[i])
+                    };
                     report(step, fraction, bytes, t.totals[i]);
                 }
                 ProgressEvent::Finished(operation) => {
@@ -404,15 +504,25 @@ impl Worker {
             }
         }));
 
-        let attached = self.attached.as_mut().ok_or_else(|| FlashError::new("connect", "Board disconnected"))?;
-        let format = Format::Bin(BinOptions { base_address: Some(FLASH_BASE), skip: 0 });
-        let result = download_file_with_options(&mut attached.session, &image.path, format, options);
+        let attached = self
+            .attached
+            .as_mut()
+            .ok_or_else(|| FlashError::new("connect", "Board disconnected"))?;
+        let format = Format::Bin(BinOptions {
+            base_address: Some(FLASH_BASE),
+            skip: 0,
+        });
+        let result =
+            download_file_with_options(&mut attached.session, &image.path, format, options);
         if let Err(err) = result {
             let step = tally.borrow().current;
             log(&format!("{err:?}"));
             self.attached = None;
             self.publish();
-            return Err(FlashError::new(step, format!("{}: {err}", step_title(step))));
+            return Err(FlashError::new(
+                step,
+                format!("{}: {err}", step_title(step)),
+            ));
         }
 
         report("reset", 0.0, 0, 0);
@@ -434,7 +544,9 @@ impl Worker {
         self.publish();
         report("reset", 1.0, 0, 0);
         log("Done");
-        Ok(FlashOutcome { first_flash: target.on_chip == OnChip::Blank })
+        Ok(FlashOutcome {
+            first_flash: target.on_chip == OnChip::Blank,
+        })
     }
 
     fn publish(&self) {

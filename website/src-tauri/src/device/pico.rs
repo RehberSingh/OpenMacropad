@@ -32,11 +32,13 @@ enum Pico {
 }
 
 fn find() -> Option<Pico> {
-    nusb::list_devices().ok()?.find_map(|device| match (device.vendor_id(), device.product_id()) {
-        BOOTSEL_ID => Some(Pico::Bootsel),
-        HUB_ID => Some(Pico::Running(decode_bcd_version(device.device_version()))),
-        _ => None,
-    })
+    nusb::list_devices()
+        .ok()?
+        .find_map(|device| match (device.vendor_id(), device.product_id()) {
+            BOOTSEL_ID => Some(Pico::Bootsel),
+            HUB_ID => Some(Pico::Running(decode_bcd_version(device.device_version()))),
+            _ => None,
+        })
 }
 
 fn to_json(pico: &Option<Pico>) -> Value {
@@ -71,7 +73,9 @@ fn wait_for(limit: Duration, mut done: impl FnMut() -> bool) -> bool {
 /// Opening the hub's serial port at 1200 baud asks it to restart into BOOTSEL
 /// (the Arduino convention). Hub firmware that does not handle it ignores it.
 fn touch_1200() {
-    let Ok(ports) = serialport::available_ports() else { return };
+    let Ok(ports) = serialport::available_ports() else {
+        return;
+    };
     let mut matching: Vec<_> = ports
         .into_iter()
         .filter(|port| matches!(&port.port_type, serialport::SerialPortType::UsbPort(usb) if (usb.vid, usb.pid) == HUB_ID))
@@ -80,7 +84,10 @@ fn touch_1200() {
     // macOS lists every port twice; the call-out device is the one to open
     matching.sort_by_key(|name| !name.contains("/cu."));
     if let Some(name) = matching.first() {
-        if let Ok(port) = serialport::new(name.as_str(), 1200).timeout(Duration::from_millis(200)).open() {
+        if let Ok(port) = serialport::new(name.as_str(), 1200)
+            .timeout(Duration::from_millis(200))
+            .open()
+        {
             thread::sleep(Duration::from_millis(100));
             drop(port);
         }
@@ -90,12 +97,16 @@ fn touch_1200() {
 /// Folders where an RPI-RP2 drive can be mounted on this OS
 fn mount_roots() -> Vec<PathBuf> {
     let children = |dir: &Path| -> Vec<PathBuf> {
-        std::fs::read_dir(dir).map(|entries| entries.flatten().map(|e| e.path()).collect()).unwrap_or_default()
+        std::fs::read_dir(dir)
+            .map(|entries| entries.flatten().map(|e| e.path()).collect())
+            .unwrap_or_default()
     };
     if cfg!(target_os = "macos") {
         children(Path::new("/Volumes"))
     } else if cfg!(windows) {
-        ('D'..='Z').map(|letter| PathBuf::from(format!("{letter}:\\"))).collect()
+        ('D'..='Z')
+            .map(|letter| PathBuf::from(format!("{letter}:\\")))
+            .collect()
     } else {
         ["/media", "/run/media"]
             .iter()
@@ -111,23 +122,28 @@ fn mount_roots() -> Vec<PathBuf> {
 
 fn rp2_drive() -> Option<PathBuf> {
     mount_roots().into_iter().find(|root| {
-        std::fs::read_to_string(root.join("INFO_UF2.TXT")).is_ok_and(|info| info.contains("RPI-RP2"))
+        std::fs::read_to_string(root.join("INFO_UF2.TXT"))
+            .is_ok_and(|info| info.contains("RPI-RP2"))
     })
 }
 
 fn copy_uf2(image: &Path, drive: &Path, report: &dyn Fn(f64, u64, u64)) -> Result<(), String> {
-    let mut source = File::open(image).map_err(|err| format!("Write failed: cannot read the image: {err}"))?;
+    let mut source =
+        File::open(image).map_err(|err| format!("Write failed: cannot read the image: {err}"))?;
     let total = source.metadata().map(|meta| meta.len()).unwrap_or(0);
     let mut dest = File::create(drive.join("macropad_hub.uf2"))
         .map_err(|err| format!("Write failed: cannot write to {}: {err}", drive.display()))?;
     let mut buffer = vec![0u8; COPY_CHUNK];
     let mut done = 0u64;
     loop {
-        let read = source.read(&mut buffer).map_err(|err| format!("Write failed: {err}"))?;
+        let read = source
+            .read(&mut buffer)
+            .map_err(|err| format!("Write failed: {err}"))?;
         if read == 0 {
             break;
         }
-        dest.write_all(&buffer[..read]).map_err(|err| format!("Write failed: {err}"))?;
+        dest.write_all(&buffer[..read])
+            .map_err(|err| format!("Write failed: {err}"))?;
         done += read as u64;
         report(done as f64 / total.max(1) as f64, done, total);
     }
@@ -138,15 +154,32 @@ fn copy_uf2(image: &Path, drive: &Path, report: &dyn Fn(f64, u64, u64)) -> Resul
 
 /// Installs the hub image: restart into BOOTSEL when needed, copy the UF2,
 /// then wait for the hub to come back with the new version
-pub fn install(firmware: Option<&Source>, progress: &Channel<FlashEvent>) -> Result<(), FlashError> {
+pub fn install(
+    firmware: Option<&Source>,
+    progress: &Channel<FlashEvent>,
+) -> Result<(), FlashError> {
     let log = |line: &str| {
-        let _ = progress.send(FlashEvent::Log { line: line.to_string() });
+        let _ = progress.send(FlashEvent::Log {
+            line: line.to_string(),
+        });
     };
     let report = |step: &'static str, fraction: f64, done: u64, total: u64| {
-        let _ = progress.send(FlashEvent::Progress { step, fraction, done, total });
+        let _ = progress.send(FlashEvent::Progress {
+            step,
+            fraction,
+            done,
+            total,
+        });
     };
-    let firmware = firmware.ok_or_else(|| FlashError::new("program", "No firmware: no bundled images and no repository"))?;
-    let image = firmware.hub_image(&log).map_err(|err| FlashError::new("program", err))?;
+    let firmware = firmware.ok_or_else(|| {
+        FlashError::new(
+            "program",
+            "No firmware: no bundled images and no repository",
+        )
+    })?;
+    let image = firmware
+        .hub_image(&log)
+        .map_err(|err| FlashError::new("program", err))?;
     let mut head = vec![0u8; 512];
     File::open(&image.path)
         .and_then(|mut file| file.read_exact(&mut head))
@@ -158,7 +191,9 @@ pub fn install(firmware: Option<&Source>, progress: &Channel<FlashEvent>) -> Res
     match find() {
         None => return Err(FlashError::new("reboot", "No Pico: plug the hub in")),
         Some(Pico::Running(version)) => {
-            log(&format!("Hub v{version} running; asking it to restart into BOOTSEL"));
+            log(&format!(
+                "Hub v{version} running; asking it to restart into BOOTSEL"
+            ));
             report("reboot", 0.0, 0, 0);
             touch_1200();
             if !wait_for(REBOOT_WAIT, || find() == Some(Pico::Bootsel)) {
@@ -177,11 +212,19 @@ pub fn install(firmware: Option<&Source>, progress: &Channel<FlashEvent>) -> Res
         drive = rp2_drive();
         drive.is_some()
     });
-    let drive = drive.ok_or_else(|| FlashError::new("program", "Write failed: the RPI-RP2 drive did not appear"))?;
-    log(&format!("Copying {} to {}", image.path.display(), drive.display()));
+    let drive = drive.ok_or_else(|| {
+        FlashError::new("program", "Write failed: the RPI-RP2 drive did not appear")
+    })?;
+    log(&format!(
+        "Copying {} to {}",
+        image.path.display(),
+        drive.display()
+    ));
     report("program", 0.0, 0, image.size);
-    copy_uf2(&image.path, &drive, &|fraction, done, total| report("program", fraction, done, total))
-        .map_err(|err| FlashError::new("program", err))?;
+    copy_uf2(&image.path, &drive, &|fraction, done, total| {
+        report("program", fraction, done, total)
+    })
+    .map_err(|err| FlashError::new("program", err))?;
 
     report("verify", 0.0, 0, 0);
     let mut seen = None;
@@ -198,8 +241,14 @@ pub fn install(firmware: Option<&Source>, progress: &Channel<FlashEvent>) -> Res
         }
         Some(Pico::Running(version)) => Err(FlashError::new(
             "verify",
-            format!("Verify failed: the hub reports v{version}, expected v{}", image.version),
+            format!(
+                "Verify failed: the hub reports v{version}, expected v{}",
+                image.version
+            ),
         )),
-        _ => Err(FlashError::new("verify", "Verify failed: the hub did not come back")),
+        _ => Err(FlashError::new(
+            "verify",
+            "Verify failed: the hub did not come back",
+        )),
     }
 }

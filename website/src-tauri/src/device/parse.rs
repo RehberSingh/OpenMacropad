@@ -33,7 +33,12 @@ fn u16_at(bytes: &[u8], offset: usize) -> u16 {
 }
 
 fn u32_at(bytes: &[u8], offset: usize) -> u32 {
-    u32::from_le_bytes([bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]])
+    u32::from_le_bytes([
+        bytes[offset],
+        bytes[offset + 1],
+        bytes[offset + 2],
+        bytes[offset + 3],
+    ])
 }
 
 /// Decodes the 32-byte record. `None` when there is no valid record, or it was
@@ -70,7 +75,9 @@ pub fn decode_dip(gpiob_idr: u32) -> u8 {
     let levels = [9, 8, 7, 6]
         .iter()
         .enumerate()
-        .fold(0u8, |acc, (bit, pin)| acc | ((((gpiob_idr >> pin) & 1) as u8) << bit));
+        .fold(0u8, |acc, (bit, pin)| {
+            acc | ((((gpiob_idr >> pin) & 1) as u8) << bit)
+        });
     !levels & 0x0F
 }
 
@@ -163,7 +170,10 @@ mod tests {
 
     #[test]
     fn live_state_rejects_bad_records() {
-        assert!(parse_live_state(&record(5, 0, 0)).is_none(), "odd seq is mid-update");
+        assert!(
+            parse_live_state(&record(5, 0, 0)).is_none(),
+            "odd seq is mid-update"
+        );
         let mut wrong_magic = record(2, 0, 0);
         wrong_magic[0] = 0;
         assert!(parse_live_state(&wrong_magic).is_none());

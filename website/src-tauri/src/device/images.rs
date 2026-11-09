@@ -16,8 +16,14 @@ use serde::Serialize;
 
 use super::parse::natural_key;
 
-pub const MODULE_PRESETS: [&str; 6] =
-    ["keys16", "keys12_enc4", "keys12_pot4", "keys8_fader1_enc4", "enc4_fader3", "keys8_pot4_enc4"];
+pub const MODULE_PRESETS: [&str; 6] = [
+    "keys16",
+    "keys12_enc4",
+    "keys12_pot4",
+    "keys8_fader1_enc4",
+    "enc4_fader3",
+    "keys8_pot4_enc4",
+];
 
 #[derive(Debug, Clone)]
 pub enum Source {
@@ -58,7 +64,10 @@ impl Source {
     /// built; a release build uses the images bundled with it
     pub fn locate(resource_dir: Option<PathBuf>) -> Option<Source> {
         let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../firmware");
-        let repo = repo.join("VERSION").is_file().then(|| Source::Repo(repo.canonicalize().unwrap_or(repo)));
+        let repo = repo
+            .join("VERSION")
+            .is_file()
+            .then(|| Source::Repo(repo.canonicalize().unwrap_or(repo)));
         let bundled = resource_dir
             .map(|dir| dir.join("firmware"))
             .filter(|dir| dir.join("manifest.json").is_file())
@@ -87,16 +96,18 @@ impl Source {
 
     fn module_path(&self, preset: &str, version: &str) -> PathBuf {
         match self {
-            Source::Repo(root) => {
-                root.join(format!("stm32/build/{preset}/Release/macropad_{preset}_v{version}.bin"))
-            }
+            Source::Repo(root) => root.join(format!(
+                "stm32/build/{preset}/Release/macropad_{preset}_v{version}.bin"
+            )),
             Source::Bundled(dir) => dir.join(format!("macropad_{preset}_v{version}.bin")),
         }
     }
 
     fn hub_path(&self, version: &str) -> PathBuf {
         match self {
-            Source::Repo(root) => root.join(format!("pico/build/hub-release/macropad_hub_v{version}.uf2")),
+            Source::Repo(root) => root.join(format!(
+                "pico/build/hub-release/macropad_hub_v{version}.uf2"
+            )),
             Source::Bundled(dir) => dir.join(format!("macropad_hub_v{version}.uf2")),
         }
     }
@@ -109,11 +120,17 @@ impl Source {
             modules: MODULE_PRESETS
                 .iter()
                 .map(|preset| {
-                    let info = ImageInfo { version: version.clone(), size: size(self.module_path(preset, &version)) };
+                    let info = ImageInfo {
+                        version: version.clone(),
+                        size: size(self.module_path(preset, &version)),
+                    };
                     (preset.to_string(), info)
                 })
                 .collect(),
-            hub: ImageInfo { version: version.clone(), size: size(self.hub_path(&version)) },
+            hub: ImageInfo {
+                version: version.clone(),
+                size: size(self.hub_path(&version)),
+            },
             bundled: matches!(self, Source::Bundled(_)),
         }
     }
@@ -126,12 +143,20 @@ impl Source {
         let version = self.version()?;
         let path = self.module_path(preset, &version);
         if let Source::Repo(root) = self {
-            let sources = [root.join("stm32"), root.join("shared"), root.join("VERSION")];
+            let sources = [
+                root.join("stm32"),
+                root.join("shared"),
+                root.join("VERSION"),
+            ];
             if is_stale(&path, &sources) {
                 log(&format!("Building {preset} (Release)…"));
                 let dir = root.join("stm32");
                 run(&dir, &["--preset", preset], log)?;
-                run(&dir, &["--build", "--preset", &format!("{preset}-release")], log)?;
+                run(
+                    &dir,
+                    &["--build", "--preset", &format!("{preset}-release")],
+                    log,
+                )?;
             }
         }
         image_at(path, version)
@@ -157,7 +182,11 @@ fn image_at(path: PathBuf, version: String) -> Result<Image, String> {
     let size = std::fs::metadata(&path)
         .map_err(|_| format!("Image not found: {}", path.display()))?
         .len();
-    Ok(Image { path, version, size })
+    Ok(Image {
+        path,
+        version,
+        size,
+    })
 }
 
 /// Newest modification time under `path`, skipping build output and vendored code
@@ -170,21 +199,32 @@ fn newest(path: &Path) -> Option<SystemTime> {
     if name == "build" || name == "third_party" || name.starts_with('.') {
         return None;
     }
-    std::fs::read_dir(path).ok()?.flatten().filter_map(|entry| newest(&entry.path())).max()
+    std::fs::read_dir(path)
+        .ok()?
+        .flatten()
+        .filter_map(|entry| newest(&entry.path()))
+        .max()
 }
 
 fn is_stale(image: &Path, sources: &[PathBuf]) -> bool {
-    let Some(built) = std::fs::metadata(image).ok().and_then(|meta| meta.modified().ok()) else {
+    let Some(built) = std::fs::metadata(image)
+        .ok()
+        .and_then(|meta| meta.modified().ok())
+    else {
         return true;
     };
-    sources.iter().filter_map(|source| newest(source)).any(|changed| changed > built)
+    sources
+        .iter()
+        .filter_map(|source| newest(source))
+        .any(|changed| changed > built)
 }
 
 /// Runs cmake in `dir`, streaming its output to `log`
 fn run(dir: &Path, args: &[&str], log: &dyn Fn(&str)) -> Result<(), String> {
     let path = tool_path();
     let cmake = find_tool("cmake", &path).ok_or_else(|| {
-        "Build failed: cmake not found (install it, or the Raspberry Pi Pico VS Code extension)".to_string()
+        "Build failed: cmake not found (install it, or the Raspberry Pi Pico VS Code extension)"
+            .to_string()
     })?;
     log(&format!("$ cmake {}", args.join(" ")));
     let mut child = Command::new(cmake)
@@ -197,10 +237,20 @@ fn run(dir: &Path, args: &[&str], log: &dyn Fn(&str)) -> Result<(), String> {
         .map_err(|err| format!("Build failed: cannot start cmake: {err}"))?;
     let stderr = child.stderr.take();
     let errors = std::thread::spawn(move || {
-        stderr.map(|err| BufReader::new(err).lines().map_while(Result::ok).collect::<Vec<_>>()).unwrap_or_default()
+        stderr
+            .map(|err| {
+                BufReader::new(err)
+                    .lines()
+                    .map_while(Result::ok)
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default()
     });
     if let Some(out) = child.stdout.take() {
-        BufReader::new(out).lines().map_while(Result::ok).for_each(|line| log(&line));
+        BufReader::new(out)
+            .lines()
+            .map_while(Result::ok)
+            .for_each(|line| log(&line));
     }
     let status = child.wait().map_err(|err| format!("Build failed: {err}"))?;
     let errors = errors.join().unwrap_or_default();
@@ -208,7 +258,10 @@ fn run(dir: &Path, args: &[&str], log: &dyn Fn(&str)) -> Result<(), String> {
     if status.success() {
         Ok(())
     } else {
-        let last = errors.last().cloned().unwrap_or_else(|| format!("cmake exited with {status}"));
+        let last = errors
+            .last()
+            .cloned()
+            .unwrap_or_else(|| format!("cmake exited with {status}"));
         Err(format!("Build failed: {last}"))
     }
 }
@@ -220,7 +273,11 @@ pub fn tool_path() -> std::ffi::OsString {
     if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
         dirs.extend(pico_sdk_tool_dirs(&PathBuf::from(home).join(".pico-sdk")));
     }
-    dirs.extend(["/opt/homebrew/bin", "/usr/local/bin"].iter().map(PathBuf::from));
+    dirs.extend(
+        ["/opt/homebrew/bin", "/usr/local/bin"]
+            .iter()
+            .map(PathBuf::from),
+    );
     if let Some(inherited) = std::env::var_os("PATH") {
         dirs.extend(std::env::split_paths(&inherited));
     }
@@ -249,20 +306,28 @@ fn pico_sdk_tool_dirs(root: &Path) -> Vec<PathBuf> {
 
 /// Expands a pattern with `*` standing for one folder level
 fn expand(root: &Path, pattern: &str) -> Vec<PathBuf> {
-    pattern.split('/').fold(vec![root.to_path_buf()], |paths, part| {
-        paths
-            .into_iter()
-            .flat_map(|path| {
-                if part == "*" {
-                    std::fs::read_dir(&path)
-                        .map(|entries| entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect())
-                        .unwrap_or_default()
-                } else {
-                    vec![path.join(part)]
-                }
-            })
-            .collect()
-    })
+    pattern
+        .split('/')
+        .fold(vec![root.to_path_buf()], |paths, part| {
+            paths
+                .into_iter()
+                .flat_map(|path| {
+                    if part == "*" {
+                        std::fs::read_dir(&path)
+                            .map(|entries| {
+                                entries
+                                    .flatten()
+                                    .map(|e| e.path())
+                                    .filter(|p| p.is_dir())
+                                    .collect()
+                            })
+                            .unwrap_or_default()
+                    } else {
+                        vec![path.join(part)]
+                    }
+                })
+                .collect()
+        })
 }
 
 fn has_exe(dir: &Path, exe: &str) -> bool {
@@ -270,8 +335,14 @@ fn has_exe(dir: &Path, exe: &str) -> bool {
 }
 
 fn find_tool(exe: &str, path: &std::ffi::OsStr) -> Option<PathBuf> {
-    std::env::split_paths(path).map(|dir| dir.join(exe)).find(|candidate| candidate.is_file())
-        .or_else(|| std::env::split_paths(path).map(|dir| dir.join(format!("{exe}.exe"))).find(|c| c.is_file()))
+    std::env::split_paths(path)
+        .map(|dir| dir.join(exe))
+        .find(|candidate| candidate.is_file())
+        .or_else(|| {
+            std::env::split_paths(path)
+                .map(|dir| dir.join(format!("{exe}.exe")))
+                .find(|c| c.is_file())
+        })
 }
 
 #[cfg(test)]
@@ -292,7 +363,10 @@ mod tests {
             source.module_path("keys12_enc4", "0.1.0"),
             PathBuf::from("/fw/stm32/build/keys12_enc4/Release/macropad_keys12_enc4_v0.1.0.bin")
         );
-        assert_eq!(source.hub_path("0.1.0"), PathBuf::from("/fw/pico/build/hub-release/macropad_hub_v0.1.0.uf2"));
+        assert_eq!(
+            source.hub_path("0.1.0"),
+            PathBuf::from("/fw/pico/build/hub-release/macropad_hub_v0.1.0.uf2")
+        );
     }
 
     #[test]
@@ -319,10 +393,20 @@ mod tests {
     #[test]
     fn picks_the_newest_pico_sdk_tools() {
         let root = temp_dir("pico-sdk");
-        for dir in ["toolchain/13_2_Rel1/bin", "toolchain/15_2_Rel1/bin", "ninja/v1.12.1", "cmake/v3.31.5/bin"] {
+        for dir in [
+            "toolchain/13_2_Rel1/bin",
+            "toolchain/15_2_Rel1/bin",
+            "ninja/v1.12.1",
+            "cmake/v3.31.5/bin",
+        ] {
             std::fs::create_dir_all(root.join(dir)).unwrap();
         }
-        for exe in ["toolchain/13_2_Rel1/bin/arm-none-eabi-gcc", "toolchain/15_2_Rel1/bin/arm-none-eabi-gcc", "ninja/v1.12.1/ninja", "cmake/v3.31.5/bin/cmake"] {
+        for exe in [
+            "toolchain/13_2_Rel1/bin/arm-none-eabi-gcc",
+            "toolchain/15_2_Rel1/bin/arm-none-eabi-gcc",
+            "ninja/v1.12.1/ninja",
+            "cmake/v3.31.5/bin/cmake",
+        ] {
             std::fs::write(root.join(exe), "").unwrap();
         }
         let dirs = pico_sdk_tool_dirs(&root);
