@@ -63,7 +63,8 @@ only starts inside the Tauri shell.
 - **Flash mode** (⚡ button, or the popup): a side panel takes the specifications
   pane's place and the model stays beside it. The DIP switch picks the module; the
   Module menu overrides it, and flashing an override needs a press and hold.
-  Presets without a 3D model (4 and 6) show a generated stand-in.
+  Presets without a 3D model (4 and 6) show the closest module as a dark
+  silhouette, revealed under a white flash when you move to a real one.
 - **Progress on the model:** the PCB lifts out of the case, a band of light sweeps
   across it as bytes are written, a shimmer verifies it, and the keys ripple when
   done. A failure leaves the PCB glowing red with a Retry button.
