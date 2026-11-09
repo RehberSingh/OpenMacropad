@@ -102,7 +102,6 @@ impl Events {
 pub struct DeviceState {
     events: Events,
     firmware: Option<images::Source>,
-    #[allow(dead_code)]
     stm32: stm32::Handle,
 }
 
@@ -119,6 +118,15 @@ impl DeviceState {
 #[tauri::command]
 pub fn device_watch(state: State<'_, DeviceState>, channel: Channel<DeviceEvent>) {
     state.events.watch(channel);
+}
+
+#[tauri::command]
+pub async fn flash_module(
+    state: State<'_, DeviceState>,
+    preset: String,
+    progress: Channel<FlashEvent>,
+) -> Result<stm32::FlashOutcome, FlashError> {
+    state.stm32.flash(preset, progress).await
 }
 
 #[tauri::command]

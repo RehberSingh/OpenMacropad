@@ -11,7 +11,7 @@ fn main() {
             app.manage(device::DeviceState::new(resources));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![device::device_watch, device::firmware_images])
+        .invoke_handler(tauri::generate_handler![device::device_watch, device::firmware_images, device::flash_module])
         .run(tauri::generate_context!())
         .expect("error while running OpenMacropad");
 }

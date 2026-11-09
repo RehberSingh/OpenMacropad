@@ -1,11 +1,15 @@
 //! ST-Link worker: finds the probe, identifies the STM32 on it, reads its DIP
-//! switch and polls its LiveState record. probe-rs sessions block, so one
-//! thread owns the probe and takes commands over a channel.
+//! switch, polls its LiveState record and flashes it. probe-rs sessions block,
+//! so one thread owns the probe and takes commands over a channel.
 
+use std::cell::RefCell;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use probe_rs::flashing::{
+    download_file_with_options, BinOptions, DownloadOptions, FlashProgress, Format, ProgressEvent, ProgressOperation,
+};
 use probe_rs::probe::list::Lister;
 use probe_rs::probe::DebugProbeInfo;
 use probe_rs::{Core, MemoryInterface, Permissions, Session};
@@ -13,7 +17,9 @@ use serde_json::{json, Value};
 
 use super::images::{Source, MODULE_PRESETS};
 use super::parse::{self, chip_name, decode_dip, parse_live_state};
-use super::Events;
+use super::{Events, FlashError, FlashEvent};
+use serde::Serialize;
+use tauri::ipc::Channel;
 
 /// probe-rs target the module is attached as (firmware plan §4.1)
 pub const TARGET: &str = "STM32G030C8";
@@ -84,11 +90,57 @@ struct Attached {
     last_seq: Option<u16>,
 }
 
-pub(super) enum Cmd {}
+pub(super) enum Cmd {
+    Flash {
+        preset: String,
+        progress: Channel<FlashEvent>,
+        reply: Sender<Result<FlashOutcome, FlashError>>,
+    },
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FlashOutcome {
+    /// A blank chip stays in its bootloader until power-cycled once (G0 empty check)
+    pub first_flash: bool,
+}
 
 pub struct Handle {
-    #[allow(dead_code)]
     tx: Sender<Cmd>,
+}
+
+impl Handle {
+    /// Flashes the module on the ST-Link; waits off the async runtime
+    pub async fn flash(&self, preset: String, progress: Channel<FlashEvent>) -> Result<FlashOutcome, FlashError> {
+        let (reply, answer) = mpsc::channel();
+        self.tx
+            .send(Cmd::Flash { preset, progress, reply })
+            .map_err(|_| FlashError::new("connect", "ST-Link worker stopped"))?;
+        tauri::async_runtime::spawn_blocking(move || answer.recv())
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .unwrap_or_else(|| Err(FlashError::new("connect", "Flash interrupted")))
+    }
+}
+
+/// The panel's steps for probe-rs operations; Fill (restoring unwritten bytes) is part of erasing
+fn step_of(operation: ProgressOperation) -> &'static str {
+    match operation {
+        ProgressOperation::Fill | ProgressOperation::Erase => "erase",
+        ProgressOperation::Program => "program",
+        ProgressOperation::Verify => "verify",
+    }
+}
+
+fn step_title(step: &str) -> &'static str {
+    match step {
+        "erase" => "Erase failed",
+        "program" => "Write failed",
+        "verify" => "Verify failed",
+        "reset" => "Reset failed",
+        _ => "Could not connect",
+    }
 }
 
 fn probe_id(info: &DebugProbeInfo) -> String {
@@ -172,7 +224,6 @@ fn identify(session: &mut Session) -> Result<Target, String> {
 
 struct Worker {
     events: Events,
-    #[allow(dead_code)]
     firmware: Option<Source>,
     lister: Lister,
     attached: Option<Attached>,
@@ -187,7 +238,10 @@ impl Worker {
         loop {
             let wait = if self.attached.as_ref().is_some_and(|a| a.target.live) { LIVE_EVERY } else { IDLE_TICK };
             match rx.recv_timeout(wait) {
-                Ok(command) => match command {},
+                Ok(Cmd::Flash { preset, progress, reply }) => {
+                    let result = self.flash(&preset, &progress);
+                    let _ = reply.send(result);
+                }
                 Err(RecvTimeoutError::Timeout) => self.tick(),
                 Err(RecvTimeoutError::Disconnected) => return,
             }
@@ -277,6 +331,110 @@ impl Worker {
             attached.last_seq = Some(state.seq);
             self.events.live(state);
         }
+    }
+
+    fn flash(&mut self, preset: &str, progress: &Channel<FlashEvent>) -> Result<FlashOutcome, FlashError> {
+        let log = |line: &str| {
+            let _ = progress.send(FlashEvent::Log { line: line.to_string() });
+        };
+        let report = |step: &'static str, fraction: f64, done: u64, total: u64| {
+            let _ = progress.send(FlashEvent::Progress { step, fraction, done, total });
+        };
+        let target = self
+            .attached
+            .as_ref()
+            .map(|a| a.target.clone())
+            .ok_or_else(|| FlashError::new("connect", "No board: connect an ST-Link with a module on it"))?;
+        if target.chip_id != G030_DEV_ID {
+            return Err(FlashError::new("connect", "Wrong chip: this is not an STM32G030"));
+        }
+        let firmware = self
+            .firmware
+            .as_ref()
+            .ok_or_else(|| FlashError::new("build", "No firmware: no bundled images and no repository"))?;
+
+        report("build", 0.0, 0, 0);
+        let image = firmware.module_image(preset, &log).map_err(|err| FlashError::new("build", err))?;
+        report("build", 1.0, 0, 0);
+        log(&format!("Flashing {} ({} bytes)", image.path.display(), image.size));
+        report("connect", 1.0, 0, image.size);
+
+        // probe-rs reports each operation's total, then progress per page
+        struct Tally {
+            totals: [u64; 3],
+            done: [u64; 3],
+            current: &'static str,
+        }
+        let index = |step: &str| match step {
+            "erase" => 0,
+            "program" => 1,
+            _ => 2,
+        };
+        let tally = RefCell::new(Tally { totals: [0; 3], done: [0; 3], current: "connect" });
+        let mut options = DownloadOptions::new();
+        options.verify = true;
+        options.progress = Some(FlashProgress::new(|event| {
+            let mut t = tally.borrow_mut();
+            match event {
+                ProgressEvent::AddProgressBar { operation, total } => {
+                    let i = index(step_of(operation));
+                    t.totals[i] += total.unwrap_or(0);
+                }
+                ProgressEvent::Started(operation) => {
+                    t.current = step_of(operation);
+                    let i = index(t.current);
+                    report(t.current, 0.0, 0, t.totals[i]);
+                }
+                ProgressEvent::Progress { operation, size, .. } => {
+                    let step = step_of(operation);
+                    let i = index(step);
+                    t.done[i] += size;
+                    let fraction = if t.totals[i] > 0 { (t.done[i] as f64 / t.totals[i] as f64).min(1.0) } else { 0.0 };
+                    let bytes = if step == "erase" { 0 } else { t.done[i].min(t.totals[i]) };
+                    report(step, fraction, bytes, t.totals[i]);
+                }
+                ProgressEvent::Finished(operation) => {
+                    let step = step_of(operation);
+                    let total = t.totals[index(step)];
+                    report(step, 1.0, if step == "erase" { 0 } else { total }, total);
+                }
+                ProgressEvent::Failed(operation) => t.current = step_of(operation),
+                ProgressEvent::DiagnosticMessage { message } => log(&message),
+                _ => {}
+            }
+        }));
+
+        let attached = self.attached.as_mut().ok_or_else(|| FlashError::new("connect", "Board disconnected"))?;
+        let format = Format::Bin(BinOptions { base_address: Some(FLASH_BASE), skip: 0 });
+        let result = download_file_with_options(&mut attached.session, &image.path, format, options);
+        if let Err(err) = result {
+            let step = tally.borrow().current;
+            log(&format!("{err:?}"));
+            self.attached = None;
+            self.publish();
+            return Err(FlashError::new(step, format!("{}: {err}", step_title(step))));
+        }
+
+        report("reset", 0.0, 0, 0);
+        let reset = attached.session.core(0).and_then(|mut core| core.reset());
+        if let Err(err) = reset {
+            self.attached = None;
+            self.publish();
+            return Err(FlashError::new("reset", format!("Reset failed: {err}")));
+        }
+        thread::sleep(Duration::from_millis(300));
+        // What runs now (and its LiveState) replaces what was on the chip
+        match identify(&mut attached.session) {
+            Ok(target) => {
+                attached.target = target;
+                attached.last_seq = None;
+            }
+            Err(_) => self.attached = None,
+        }
+        self.publish();
+        report("reset", 1.0, 0, 0);
+        log("Done");
+        Ok(FlashOutcome { first_flash: target.on_chip == OnChip::Blank })
     }
 
     fn publish(&self) {
