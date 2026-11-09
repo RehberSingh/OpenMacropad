@@ -6,9 +6,10 @@ import { triggerHaptic } from '../core/util.js';
 import { state } from '../state.js';
 import { playDetectedSound } from './sounds.js';
 
-const BADGE_PX = 56;
+const BADGE_PX = 52;
 const HOLD_MS = 6000;
-const CHIP_ICON = '<svg class="device-toast-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg>';
+// The OpenMacropad mark (favicon and app icon), drawn in the theme's colours
+const LOGO = '<svg class="device-toast-logo" viewBox="5 5 22 22" aria-hidden="true"><rect x="5" y="5" width="22" height="22" rx="7" class="device-toast-logo-body"/><rect x="12" y="12" width="8" height="8" rx="2" class="device-toast-logo-key"/></svg>';
 
 let el = null;
 let pill = null;
@@ -32,7 +33,7 @@ export function createToast(target) {
             <circle class="device-toast-ring-track" cx="24" cy="24" r="21"/>
             <circle class="device-toast-ring-value" cx="24" cy="24" r="21" pathLength="100"/>
           </svg>
-          ${CHIP_ICON}
+          ${LOGO}
         </span>
         <span class="device-toast-copy">
           <span class="device-toast-title"></span>
@@ -40,7 +41,6 @@ export function createToast(target) {
         </span>
         <span class="device-toast-action"><span class="device-toast-action-text"></span></span>
       </button>
-      <span class="device-toast-sim" hidden>SIM</span>
       <button type="button" class="device-toast-close" aria-label="Dismiss notification">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
       </button>
@@ -85,7 +85,6 @@ function render(options) {
   el.querySelector('.device-toast-main').title = [options.tooltip, options.action && 'Enter'].filter(Boolean).join(' · ');
   el.querySelector('.device-toast-action').hidden = !options.action;
   el.querySelector('.device-toast-action-text').textContent = options.action || '';
-  el.querySelector('.device-toast-sim').hidden = !options.simulated;
   el.classList.toggle('has-progress', options.progress != null);
   el.classList.toggle('is-success', options.tone === 'success');
   el.classList.toggle('is-error', options.tone === 'error');
@@ -114,7 +113,7 @@ function open(id, options) {
   el.hidden = false;
   el.querySelector('.device-toast-live').textContent = options.title;
   timeline?.kill();
-  const copy = el.querySelectorAll('.device-toast-copy, .device-toast-action, .device-toast-close, .device-toast-sim');
+  const copy = el.querySelectorAll('.device-toast-copy, .device-toast-action, .device-toast-close');
   const ring = el.querySelector('.device-toast-ring-value');
   playDetectedSound();
   triggerHaptic(8);
@@ -192,7 +191,7 @@ export function dismissToast(id, { toButton = false } = {}) {
     gsap.to(el, { opacity: 0, duration: 0.18, onComplete: next });
     return;
   }
-  const copy = el.querySelectorAll('.device-toast-copy, .device-toast-action, .device-toast-close, .device-toast-sim');
+  const copy = el.querySelectorAll('.device-toast-copy, .device-toast-action, .device-toast-close');
   timeline = gsap.timeline({ onComplete: next })
     .to(copy, { opacity: 0, x: -6, duration: 0.16, ease: 'power2.in' })
     .to(pill, { width: BADGE_PX, duration: 0.36, ease: 'power3.inOut' }, 0.08);

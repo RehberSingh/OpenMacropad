@@ -82,7 +82,6 @@ function moduleToast() {
     title: preset ? moduleName(preset) : 'Unknown module',
     tooltip: preset ? `${preset.detail} · DIP ${target.dip}${image ? ` · v${image.version}` : ''}` : `DIP ${target.dip} isn’t a module`,
     action: 'Flash',
-    simulated: source.simulated,
     onAction: () => {
       dismissToast('module');
       openFlashMode();
@@ -102,7 +101,6 @@ function hubToastOptions() {
     title: bootsel ? 'Hub' : 'Hub update',
     tooltip: bootsel ? `Pico in BOOTSEL mode · install v${image.version}` : `v${devices.hub.version} → v${image.version}`,
     action: bootsel ? 'Install' : 'Update',
-    simulated: devices.hub.source?.simulated,
     progress: null,
     tone: null,
     sticky: false,

@@ -172,17 +172,6 @@
 .flash-close:disabled { opacity: 0.35; cursor: not-allowed; }
 .flash-close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 
-.flash-sim-badge, .sim-badge {
-  align-self: center;
-  padding: 3px 7px;
-  border-radius: 6px;
-  background: rgb(245 158 11 / 16%);
-  color: #b45309;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-[data-theme="dark"] .flash-sim-badge, [data-theme="dark"] .sim-badge { color: #fbbf24; }
 
 .flash-scroll {
   flex: 1;
@@ -530,23 +519,29 @@
   display: flex;
   align-items: center;
   max-width: calc(100vw - 32px);
-  height: 56px;
+  height: 52px;
+  border: 1px solid var(--panel-border);
   border-radius: 999px;
-  background: rgb(24 24 27 / 92%);
-  color: #fafafa;
-  box-shadow: 0 18px 50px -12px rgb(0 0 0 / 45%), 0 0 0 1px rgb(255 255 255 / 8%) inset;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--text);
+  box-shadow:
+    0 18px 44px -14px rgba(24, 24, 27, 0.22),
+    0 4px 14px rgba(0, 0, 0, 0.04);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
   overflow: hidden;
   pointer-events: auto;
 }
-[data-theme="dark"] .device-toast-pill { background: rgb(250 250 250 / 94%); color: #18181b; box-shadow: 0 18px 50px -12px rgb(0 0 0 / 60%); }
+[data-theme="dark"] .device-toast-pill {
+  background: rgba(30, 30, 35, 0.9);
+  box-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.7);
+}
 .device-toast-main {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   height: 100%;
-  padding: 0 16px 0 0;
+  padding: 0 6px 0 0;
   border: 0;
   background: transparent;
   color: inherit;
@@ -556,46 +551,50 @@
   cursor: pointer;
 }
 .device-toast-main:focus-visible { outline: none; }
-.device-toast-pill:has(.device-toast-main:focus-visible) { box-shadow: 0 0 0 2px var(--flash-accent), 0 18px 50px -12px rgb(0 0 0 / 45%); }
-.device-toast-badge { position: relative; flex: none; display: grid; place-items: center; width: 56px; height: 56px; }
-.device-toast-ring { position: absolute; inset: 4px; transform: rotate(-90deg); fill: none; stroke-width: 2.5; }
-.device-toast-ring-track { stroke: currentColor; opacity: 0.14; }
+.device-toast-pill:has(.device-toast-main:focus-visible) { box-shadow: 0 0 0 2px var(--flash-accent), 0 18px 44px -14px rgba(24, 24, 27, 0.22); }
+/* Ring and logo share one grid cell, so both sit dead centre in the badge */
+.device-toast-badge { flex: none; display: grid; place-items: center; width: 52px; height: 52px; }
+.device-toast-badge > * { grid-area: 1 / 1; }
+.device-toast-ring { width: 40px; height: 40px; transform: rotate(-90deg); fill: none; stroke-width: 2.5; overflow: visible; }
+.device-toast-ring-track { stroke: currentColor; opacity: 0.1; }
 .device-toast-ring-value { stroke: var(--flash-accent); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 0; }
 .device-toast.is-success .device-toast-ring-value { stroke: var(--flash-ok); }
 .device-toast.is-error .device-toast-ring-value { stroke: var(--flash-error); stroke-dashoffset: 0 !important; }
 .device-toast.has-progress .device-toast-ring-value { transition: stroke-dashoffset 260ms ease-out; }
-.device-toast-icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.device-toast-logo { width: 22px; height: 22px; }
+.device-toast-logo-body { fill: var(--text); }
+.device-toast-logo-key { fill: var(--bg-center); }
 .device-toast-copy { display: grid; gap: 2px; }
 .device-toast-title { font-size: 14px; font-weight: 650; }
 .device-toast-subtitle { font-size: 12px; opacity: 0.65; }
 .device-toast-action {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  margin-left: 6px;
-  padding: 7px 14px;
+  height: 40px;
+  margin-left: 8px;
+  padding: 0 18px;
   border-radius: 999px;
-  background: var(--flash-accent);
-  color: #fff;
+  background: var(--text);
+  color: var(--bg-center);
   font-size: 13px;
   font-weight: 650;
+  letter-spacing: 0.02em;
+  transition: transform 160ms ease;
 }
+.device-toast-main:hover .device-toast-action { transform: scale(1.03); }
 .device-toast-action[hidden] { display: none; }
-.device-toast-sim { margin-right: 4px; padding: 3px 6px; border-radius: 6px; background: rgb(245 158 11 / 22%); color: #fbbf24; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; }
-[data-theme="dark"] .device-toast-sim { color: #b45309; }
-.device-toast-sim[hidden] { display: none; }
 .device-toast-close {
   flex: none;
   display: grid;
   place-items: center;
   width: 32px;
   height: 32px;
-  margin-right: 12px;
+  margin-right: 8px;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: inherit;
-  opacity: 0.6;
+  opacity: 0.45;
   cursor: pointer;
 }
 .device-toast-close:hover, .device-toast-close:focus-visible { opacity: 1; background: rgb(127 127 127 / 18%); outline: none; }

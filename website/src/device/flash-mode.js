@@ -122,7 +122,6 @@ function buildPanel() {
   panel.innerHTML = `
     <header class="flash-header">
       <h2 class="flash-title">Flash</h2>
-      <span class="flash-sim-badge" title="Simulated hardware" hidden>SIM</span>
       <span class="flash-board" role="status"><span class="flash-dot"></span><span class="flash-board-text"></span></span>
       <button class="flash-close" type="button" aria-label="Exit flash mode" title="Exit (Esc)">${ICONS.close}</button>
     </header>
@@ -176,7 +175,6 @@ function buildPanel() {
       </details>
     </div>`;
   ui = {
-    sim: panel.querySelector('.flash-sim-badge'),
     close: panel.querySelector('.flash-close'),
     board: panel.querySelector('.flash-board'),
     boardText: panel.querySelector('.flash-board-text'),
@@ -322,7 +320,6 @@ function renderBoard() {
   ui.board.title = ready
     ? `ST-Link · UID ${current.target.uid} · ${current.target.flashKb} KB flash`
     : current.reason;
-  ui.sim.hidden = !current.source?.simulated;
   toggleBtn.classList.toggle('has-board', ready);
 }
 
