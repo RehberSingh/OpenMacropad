@@ -4,6 +4,7 @@
 
 mod images;
 mod parse;
+mod pico;
 mod stm32;
 
 use std::sync::{Arc, Mutex};
@@ -111,6 +112,7 @@ impl DeviceState {
         let events = Events::new();
         let firmware = images::Source::locate(resource_dir);
         let stm32 = stm32::spawn(events.clone(), firmware.clone());
+        pico::spawn(events.clone());
         Self { events, firmware, stm32 }
     }
 }
@@ -127,6 +129,14 @@ pub async fn flash_module(
     progress: Channel<FlashEvent>,
 ) -> Result<stm32::FlashOutcome, FlashError> {
     state.stm32.flash(preset, progress).await
+}
+
+#[tauri::command]
+pub async fn flash_hub(state: State<'_, DeviceState>, progress: Channel<FlashEvent>) -> Result<(), FlashError> {
+    let firmware = state.firmware.clone();
+    tauri::async_runtime::spawn_blocking(move || pico::install(firmware.as_ref(), &progress))
+        .await
+        .unwrap_or_else(|_| Err(FlashError::new("program", "Install interrupted")))
 }
 
 #[tauri::command]
