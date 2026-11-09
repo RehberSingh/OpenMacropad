@@ -4,6 +4,7 @@
 
 mod images;
 mod parse;
+mod stm32;
 
 use std::sync::{Arc, Mutex};
 
@@ -101,11 +102,17 @@ impl Events {
 pub struct DeviceState {
     events: Events,
     firmware: Option<images::Source>,
+    #[allow(dead_code)]
+    stm32: stm32::Handle,
 }
 
 impl DeviceState {
+    /// Starts the hardware workers; they publish whether or not the webview listens yet
     pub fn new(resource_dir: Option<std::path::PathBuf>) -> Self {
-        Self { events: Events::new(), firmware: images::Source::locate(resource_dir) }
+        let events = Events::new();
+        let firmware = images::Source::locate(resource_dir);
+        let stm32 = stm32::spawn(events.clone(), firmware.clone());
+        Self { events, firmware, stm32 }
     }
 }
 
