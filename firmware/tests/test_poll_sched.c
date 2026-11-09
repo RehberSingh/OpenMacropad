@@ -194,12 +194,18 @@ static void test_three_misses_drop_a_module(void)
     TEST_ASSERT_EQUAL_UINT(PRESENCE_MISS_LIMIT, polls_of_5);
     TEST_ASSERT_EQUAL_UINT(PRESENCE_MISS_LIMIT, timeouts);
     TEST_ASSERT_EQUAL_UINT(1u, absent);
+    TEST_ASSERT_EQUAL_UINT32(PRESENCE_MISS_LIMIT, PollSched_AddrStats(&sched, 5u)->timeouts);
+    TEST_ASSERT_TRUE(PollSched_AddrStats(&sched, 5u)->ok >= 1u);
 
     /* Once absent, address 5 is only probed: no more timeouts are reported. */
     for (unsigned i = 0; i < 40u; i++) {
         run_transaction();
     }
     TEST_ASSERT_EQUAL_UINT(0u, count_events(POLL_EVT_TIMEOUT, 5u));
+    /* Probe misses are not counted as timeouts. */
+    TEST_ASSERT_EQUAL_UINT32(PRESENCE_MISS_LIMIT, PollSched_AddrStats(&sched, 5u)->timeouts);
+    TEST_ASSERT_NULL(PollSched_AddrStats(&sched, 0u));
+    TEST_ASSERT_NULL(PollSched_AddrStats(&sched, 17u));
 }
 
 static void test_one_good_reply_resets_the_miss_count(void)
@@ -275,6 +281,7 @@ static void test_idle_reply_produces_no_reply_event(void)
     modules[1].online = true;
     run_transaction();
     TEST_ASSERT_EQUAL_UINT(0u, count_events(POLL_EVT_REPLY, 0u));
+    TEST_ASSERT_EQUAL_UINT32(1u, PollSched_AddrStats(&sched, 1u)->ok); /* but it counts as OK */
 }
 
 static void test_crc_and_framing_errors_are_reported_per_address(void)
@@ -304,6 +311,10 @@ static void test_crc_and_framing_errors_are_reported_per_address(void)
     TEST_ASSERT_FALSE(PollSched_IsPresent(&sched, 1u));
     TEST_ASSERT_EQUAL_UINT32(1u, sched.stats.crc_errors);
     TEST_ASSERT_EQUAL_UINT32(2u, sched.stats.bad_frames);
+    TEST_ASSERT_EQUAL_UINT32(1u, PollSched_AddrStats(&sched, 1u)->crc_errors);
+    TEST_ASSERT_EQUAL_UINT32(1u, PollSched_AddrStats(&sched, 2u)->bad_frames);
+    TEST_ASSERT_EQUAL_UINT32(1u, PollSched_AddrStats(&sched, 3u)->bad_frames);
+    TEST_ASSERT_EQUAL_UINT32(0u, PollSched_AddrStats(&sched, 1u)->ok);
 }
 
 static void test_truncated_reply_times_out(void)

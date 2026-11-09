@@ -22,11 +22,11 @@ const BoardPin g_board_pins[BOARD_PIN_COUNT] = {
     [BOARD_PIN_LED_GREEN] = OUT_HIGH('F', 1u),
     [BOARD_PIN_LED_YELLOW] = OUT_HIGH('C', 13u),
 
-    /* Switch ON pulls the pin LOW. */
-    [BOARD_PIN_DIP0] = IN_LOW('B', 9u),
-    [BOARD_PIN_DIP1] = IN_LOW('B', 8u),
-    [BOARD_PIN_DIP2] = IN_LOW('B', 7u),
-    [BOARD_PIN_DIP3] = IN_LOW('B', 6u),
+    /* Switch ON pulls the pin LOW. Switch 1 (PB6) is the LSB, as found on the bench boards. */
+    [BOARD_PIN_DIP0] = IN_LOW('B', 6u),
+    [BOARD_PIN_DIP1] = IN_LOW('B', 7u),
+    [BOARD_PIN_DIP2] = IN_LOW('B', 8u),
+    [BOARD_PIN_DIP3] = IN_LOW('B', 9u),
 
     /* Rows idle HIGH and are driven LOW one at a time; diode cathodes face the rows. */
     [BOARD_PIN_ROW1] = OUT_LOW('B', 10u),

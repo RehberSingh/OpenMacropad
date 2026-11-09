@@ -77,14 +77,22 @@ set(FIRMWARE_SOURCES
     core/slave_link.c
     drivers/bus_tx.c
     drivers/clock.c
+    drivers/dip_input.c
     drivers/error_handler.c
     drivers/gpio_map.c
     drivers/irq_handlers.c
     drivers/led.c
     drivers/reset_cause.c
+    drivers/rs485.c
+    drivers/timebase.c
 )
 
 set(LINKER_SCRIPT "${CMAKE_CURRENT_LIST_DIR}/linker/STM32G030C8TX_FLASH.ld")
+
+# Bench-only instrumentation (task 3.4): the yellow LED pin toggles on every RX
+# interrupt instead of blipping per reply. Never enable it for normal use:
+#   cmake --preset keys16 -DMACROPAD_BENCH_PROBES=ON
+option(MACROPAD_BENCH_PROBES "Toggle the yellow LED on every bus RX interrupt" OFF)
 
 foreach(preset_number IN LISTS PRESETS_TO_BUILD)
     math(EXPR preset_index "${preset_number} - 1")
@@ -105,6 +113,9 @@ foreach(preset_number IN LISTS PRESETS_TO_BUILD)
         LINK_DEPENDS "${LINKER_SCRIPT}")
     target_include_directories(${fw_target} PRIVATE "${gen_dir}" config core drivers)
     target_compile_definitions(${fw_target} PRIVATE FW_VERSION_STR="${FW_VERSION}")
+    if(MACROPAD_BENCH_PROBES)
+        target_compile_definitions(${fw_target} PRIVATE MACROPAD_BENCH_PROBES)
+    endif()
     target_compile_options(${fw_target} PRIVATE -Wall -Wextra -Werror)
     target_link_libraries(${fw_target} PRIVATE stm32_vendor macropad_protocol)
     target_link_options(${fw_target} PRIVATE
