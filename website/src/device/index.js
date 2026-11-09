@@ -121,11 +121,11 @@ function onHubChange() {
     if (hubJob.state !== 'running') onPicoPlugged();
   } else if (!present) {
     picoSeen = false;
-    dismissToast('hub');
+    if (hubJob.state === 'idle') dismissToast('hub');
     clearTimeout(hubRetry);
     if (state.hubConnected) setHubConnected(false);
   }
-  if (toastShowing('hub')) updateToast('hub', hubToast());
+  if (devices.hub.state !== 'none' && ['idle', 'running'].includes(hubJob.state) && toastShowing('hub')) updateToast('hub', hubToast());
   renderHubFirmware();
 }
 
@@ -148,17 +148,17 @@ async function connectHubFromPopup() {
 
 function hubToast() {
   if (hubJob.state === 'running') return {
-    title: 'Updating Pico hub', subtitle: hubJob.step === 'verify' ? 'Reconnecting…' : 'Keep the Pico plugged in',
+    target: connectionPanel.toggle, title: 'Updating Pico hub', subtitle: hubJob.step === 'verify' ? 'Reconnecting…' : 'Keep the Pico plugged in',
     tooltip: 'The hub restarts during installation', action: 'Details',
     onAction: () => connectionPanel.open(), sticky: true, progress: hubJob.overall,
   };
   if (devices.hub.state === 'bootsel') return {
-    title: 'Pico bootloader', subtitle: 'Ready to install hub firmware',
+    target: connectionPanel.toggle, title: 'Pico bootloader', subtitle: 'Ready to install hub firmware',
     tooltip: 'BOOTSEL mode', action: 'Install firmware', sticky: false, progress: null,
     onAction: () => { startHubFlash(); connectionPanel.open(); },
   };
   return {
-    title: 'Hub connected', subtitle: `Firmware v${devices.hub.version || 'unknown'}`,
+    target: connectionPanel.toggle, title: 'Hub connected', subtitle: `Firmware v${devices.hub.version || 'unknown'}`,
     tooltip: 'Open the preview layout', action: 'Open hub', sticky: false, progress: null,
     onAction: connectHubFromPopup,
   };
@@ -249,7 +249,7 @@ export function setupDevice() {
     if (hubJob.state === 'running') showToast('hub', hubToast());
     else if (hubJob.state === 'done' || hubJob.state === 'failed') {
       showToast('hub', {
-        title: hubJob.state === 'done' ? 'Hub updated' : 'Hub update failed',
+        target: connectionPanel.toggle, title: hubJob.state === 'done' ? 'Hub updated' : 'Hub update failed',
         subtitle: hubJob.message, tooltip: hubJob.message, action: 'Details',
         onAction: () => connectionPanel.open(), sticky: false, progress: null,
         tone: hubJob.state === 'done' ? 'success' : 'error',

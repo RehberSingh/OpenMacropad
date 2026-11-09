@@ -13,6 +13,7 @@ const LOGO = '<svg class="device-toast-logo" viewBox="5 5 22 22" aria-hidden="tr
 
 let el = null;
 let pill = null;
+let closing = false;
 let current = null; // { id, options }
 const queue = [];
 let holdTimer = null;
@@ -146,8 +147,10 @@ export function showToast(id, options) {
     updateToast(id, options);
     return;
   }
-  if (current) {
-    if (!queue.some((entry) => entry.id === id)) queue.push({ id, options });
+  if (current || closing) {
+    const queued = queue.find((entry) => entry.id === id);
+    if (queued) queued.options = options;
+    else queue.push({ id, options });
     return;
   }
   open(id, options);
@@ -180,27 +183,30 @@ export function dismissToast(id, { toButton = false } = {}) {
   if (index >= 0) queue.splice(index, 1);
   if (current?.id !== id) return;
   const { options } = current;
+  const target = options.target || flyTarget;
   current = null;
+  closing = true;
   clearTimeout(holdTimer);
   hovered = false;
   timeline?.kill();
   const next = () => {
+    closing = false;
     el.hidden = true;
     gsap.set([el, pill], { clearProps: 'all' });
     options.onDismiss?.({ toButton });
     const queued = queue.shift();
     if (queued) open(queued.id, queued.options);
   };
-  if (el.contains(document.activeElement)) flyTarget?.focus({ preventScroll: true });
+  if (el.contains(document.activeElement)) target?.focus({ preventScroll: true });
   if (motionReduced()) {
-    gsap.to(el, { opacity: 0, duration: 0.18, onComplete: next });
+    timeline = gsap.to(el, { opacity: 0, duration: 0.18, onComplete: next });
     return;
   }
   const copy = el.querySelectorAll('.device-toast-copy, .device-toast-action');
   timeline = gsap.timeline({ onComplete: next })
     .to(copy, { opacity: 0, x: -6, duration: 0.16, ease: 'power2.in' })
     .to(pill, { width: BADGE_PX, duration: 0.36, ease: 'power3.inOut' }, 0.08);
-  const button = toButton && !state.popupAtBottom && flyTarget?.getBoundingClientRect();
+  const button = toButton && !state.popupAtBottom && target?.getBoundingClientRect();
   if (toButton && state.popupAtBottom) {
     timeline
       .to(el, { y: 70, scale: 0.7, duration: 0.5, ease: 'power3.in' }, 0.42)
@@ -214,9 +220,9 @@ export function dismissToast(id, { toButton = false } = {}) {
       .to(el, { x: dx, y: dy, scale: 0.45, duration: 0.5, ease: 'power3.in' }, 0.42)
       .to(el, { opacity: 0, duration: 0.14 }, 0.82)
       .call(() => {
-        flyTarget.classList.remove('received');
-        void flyTarget.offsetWidth;
-        flyTarget.classList.add('received');
+        target.classList.remove('received');
+        void target.offsetWidth;
+        target.classList.add('received');
       }, null, 0.86);
   } else {
     timeline.to(pill, { scale: 0.4, opacity: 0, duration: 0.24, ease: 'power2.in' }, 0.4);
