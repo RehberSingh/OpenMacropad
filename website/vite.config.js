@@ -7,6 +7,10 @@ export default defineConfig({
   root: '.',
   base: process.env.BASE_URL || './',
   publicDir: 'public',
+  // Desktop-only features are compiled out of the website build entirely
+  define: {
+    __DESKTOP_APP__: JSON.stringify(desktop),
+  },
   build: {
     outDir: 'dist',
     emptyOutDir: true,

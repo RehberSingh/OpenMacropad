@@ -34,6 +34,7 @@ import { setupWiring } from './ui/wiring.js';
 
 import { motionReduced, setupMotion } from './core/motion.js';
 import { getCanvasRect, setupViewport } from './core/viewport.js';
+import { setupDesktopFeatures } from './device/platform.js';
 import { createFrameProfile } from './core/profile.js';
 let frameProfile = null;
 let hoverFactor = 1;
@@ -123,6 +124,7 @@ setupExplode();
 setupKeyboard();
 setupSettings();
 setupMotion();
+setupDesktopFeatures();
 
 renderer.setAnimationLoop(animate);
 document.addEventListener('visibilitychange', () => {

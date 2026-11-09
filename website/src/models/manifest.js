@@ -4,10 +4,10 @@ import { currentModelId, loadedModels } from './carousel.js';
 import { state } from '../state.js';
 
 export let MODELS = [
-  { id: 'Macropad 1 Assembly', name: 'Macropad 1', detail: '16 keys', slug: 'module-1' },
-  { id: 'Macropad 2 Assembly', name: 'Macropad 2', detail: '12 keys · 4 encoders', slug: 'module-2' },
-  { id: 'Macropad 3 Assembly', name: 'Macropad 3', detail: '12 keys · 4 pots', slug: 'module-3' },
-  { id: 'Macropad 5 Assembly', name: 'Macropad 5', detail: '4 encoders · 3 faders', slug: 'module-5' },
+  { id: 'Macropad 1 Assembly', name: 'Macropad 1', detail: '16 keys', slug: 'module-1', firmwarePreset: 'keys16' },
+  { id: 'Macropad 2 Assembly', name: 'Macropad 2', detail: '12 keys · 4 encoders', slug: 'module-2', firmwarePreset: 'keys12_enc4' },
+  { id: 'Macropad 3 Assembly', name: 'Macropad 3', detail: '12 keys · 4 pots', slug: 'module-3', firmwarePreset: 'keys12_pot4' },
+  { id: 'Macropad 5 Assembly', name: 'Macropad 5', detail: '4 encoders · 3 faders', slug: 'module-5', firmwarePreset: 'enc4_fader3' },
 ];
 
 // ---------------------------------------------------------------------------
@@ -230,6 +230,8 @@ export async function loadManifest() {
         detail: m.detail || '',
         slug: m.slug,
         assets: m.assets,
+        // STM32 CMake preset this model shows (firmware/stm32/CMakePresets.json)
+        firmwarePreset: m.firmwarePreset || null,
       }));
       MODULE_INFO_DATA = data.modules.map((m, idx) => ({
         ...m,

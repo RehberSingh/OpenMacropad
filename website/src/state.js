@@ -35,4 +35,8 @@ export const state = {
   thanosSnapConnect: true,
   // ui/settings.js: modules crumble to dust instead of pulling away
   thanosSnapDisconnect: true,
+  // device/ (desktop app only): flash mode is open, and Settings > Hardware
+  flashMode: false,
+  autoFlashMode: false,
+  liveInput: true,
 };
