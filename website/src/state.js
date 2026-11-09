@@ -23,6 +23,8 @@ export const state = {
   currentHighlightedLayerKey: null,
   // hub/layout.js
   hubConnected: false,
+  // The desktop app clears this while no Pico is plugged in (device/index.js)
+  hubAvailable: true,
   // hub/layout.js
   hubLayout: null,
   // hub/layout.js
@@ -35,4 +37,10 @@ export const state = {
   thanosSnapConnect: true,
   // ui/settings.js: modules crumble to dust instead of pulling away
   thanosSnapDisconnect: true,
+  // device/ (desktop app only): flash mode is open, and Settings > Hardware
+  flashMode: false,
+  autoFlashMode: false,
+  liveInput: true,
+  popupAtBottom: true,
+  autoConnectHub: false,
 };

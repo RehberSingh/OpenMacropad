@@ -7,6 +7,9 @@ dist/
 # Rust build outputs and generated Tauri schemas
 src-tauri/target/
 src-tauri/gen/schemas/
+# Firmware images bundled into the desktop app (npm run firmware:dist)
+src-tauri/resources/firmware/*
+!src-tauri/resources/firmware/.gitkeep
 
 # Development pipeline & intermediate reports (private offline tools)
 pipeline/

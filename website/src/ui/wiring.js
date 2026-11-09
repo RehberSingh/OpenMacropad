@@ -165,9 +165,7 @@ export function setupWiring() {
     const previousAspect = camera.aspect;
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
-    if (infoPaneOpen) {
-      updateCameraViewOffset();
-    }
+    updateCameraViewOffset();
     if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
     renderer.setSize(width, height);
     updateDustPixelScale();

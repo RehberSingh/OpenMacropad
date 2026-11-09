@@ -1,0 +1,689 @@
+/* Desktop app only (imported by src/device/index.js): flash mode panel, board
+   status, the detection notification, progress label and the hardware simulator. */
+
+.desktop-app {
+  --flash-ok: #22c55e;
+  --flash-busy: #38bdf8;
+  --flash-warn: #f59e0b;
+  --flash-error: #ef4444;
+  --flash-accent: #14b8a6;
+  --flash-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --flash-panel-w: 520px;
+}
+
+/* ---- Top-left flash button ------------------------------------------------ */
+.flash-toggle .flash-toggle-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--flash-ok);
+  box-shadow: 0 0 0 2px var(--panel);
+  transform: scale(0);
+  transition: transform 260ms var(--flash-ease);
+}
+.flash-toggle.has-board .flash-toggle-badge { transform: scale(1); }
+.flash-toggle.has-board .flash-toggle-badge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  animation: flash-ping 1.8s ease-out infinite;
+}
+.flash-toggle.active {
+  background: var(--text);
+  color: var(--bg-center);
+  border-color: var(--text);
+}
+[data-theme="dark"] .flash-toggle.active { background: #fff; color: #121215; border-color: #fff; }
+.flash-toggle.received { animation: flash-receive 520ms var(--flash-ease); }
+
+@keyframes flash-ping {
+  0% { transform: scale(1); opacity: 0.6; }
+  80%, 100% { transform: scale(2.6); opacity: 0; }
+}
+@keyframes flash-receive {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.18); box-shadow: 0 0 0 6px rgb(20 184 166 / 22%); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgb(20 184 166 / 0%); }
+}
+
+/* ---- Flash mode: the viewer steps back ------------------------------------ */
+.flash-mode #hub-toggle,
+.flash-mode #hub-tray,
+.flash-mode #hub-labels,
+.flash-mode #bottom-nav,
+.flash-mode #explode-scrubber,
+.flash-mode #layer-callouts,
+.flash-mode #left-nav,
+.flash-mode #right-nav,
+.flash-mode #base-color-arc,
+.flash-mode #faceplate-color-arc {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: opacity 240ms ease, visibility 0s linear 240ms;
+}
+/* Colours and specs wait until flash mode closes; they stay in place */
+.flash-mode :is(#color-toggle, #info-toggle) {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+/* Leaving flash mode: the hidden controls fade back in */
+.flash-exit :is(#hub-toggle, #bottom-nav, #left-nav, #right-nav) {
+  animation: flash-fade-in 360ms ease both;
+}
+@keyframes flash-fade-in { from { opacity: 0; } }
+
+@media (min-width: 861px) {
+  .flash-mode #camera-presets { right: calc(var(--flash-panel-w) + 24px + 16px); }
+}
+
+/* ---- Side panel (bottom sheet on narrow windows) -------------------------- */
+.flash-panel {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  bottom: 24px;
+  width: var(--flash-panel-w);
+  max-width: calc(100vw - 48px);
+  display: flex;
+  flex-direction: column;
+  z-index: 26;
+  border-radius: 24px;
+  border: 1px solid rgba(24, 24, 27, 0.09);
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(32px) saturate(190%);
+  -webkit-backdrop-filter: blur(32px) saturate(190%);
+  box-shadow:
+    0 32px 72px -16px rgba(24, 24, 27, 0.12),
+    0 12px 28px -6px rgba(24, 24, 27, 0.06),
+    0 0 0 1px rgba(255, 255, 255, 0.7) inset;
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(calc(100% + 36px)) scale(0.98);
+  transition:
+    transform 480ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 360ms ease,
+    visibility 0s linear 480ms;
+}
+.flash-panel.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition:
+    transform 480ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 360ms ease,
+    visibility 0s;
+}
+[data-theme="dark"] .flash-panel {
+  background: rgba(22, 22, 27, 0.86);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 32px 80px -16px rgba(0, 0, 0, 0.75),
+    0 12px 32px -6px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+}
+
+.flash-panel [hidden] { display: none !important; }
+
+.flash-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 20px 16px 26px;
+  border-bottom: 1px solid var(--panel-border);
+}
+.flash-title { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
+.flash-board {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 6px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 560;
+  white-space: nowrap;
+  cursor: default;
+}
+.flash-close {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 160ms ease, opacity 160ms ease;
+}
+.flash-close:hover { background: var(--panel-border); }
+.flash-close:disabled { opacity: 0.35; cursor: not-allowed; }
+.flash-close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+
+
+.flash-scroll {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 26px 26px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.flash-dot {
+  position: relative;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(24, 24, 27, 0.25);
+  transition: background-color 240ms ease;
+}
+[data-theme="dark"] .flash-dot { background: rgba(255, 255, 255, 0.3); }
+[data-tone="ok"] > .flash-dot { background: var(--flash-ok); }
+[data-tone="warn"] > .flash-dot { background: var(--flash-warn); }
+[data-tone="busy"] > .flash-dot { background: var(--flash-busy); animation: flash-breathe 1s ease-in-out infinite; }
+[data-tone="ok"] > .flash-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  animation: flash-ping 2.2s ease-out infinite;
+}
+@keyframes flash-breathe { 50% { opacity: 0.35; } }
+
+.flash-label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.55; }
+
+.flash-module-row { display: flex; align-items: center; gap: 12px; }
+.flash-select-wrap { position: relative; flex: 1; }
+.flash-select-wrap::after {
+  content: '';
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-right: 1.6px solid currentColor;
+  border-bottom: 1.6px solid currentColor;
+  transform: translateY(-70%) rotate(45deg);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.flash-select {
+  width: 100%;
+  height: 44px;
+  padding: 0 40px 0 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 560;
+  appearance: none;
+  cursor: pointer;
+  transition: border-color 160ms ease;
+}
+.flash-select:hover, .flash-select:focus-visible { border-color: var(--panel-hover); outline: none; }
+.flash-select:disabled { opacity: 0.55; cursor: default; }
+.flash-note {
+  margin: -6px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: rgb(245 158 11 / 14%);
+  animation: flash-rise 260ms var(--flash-ease);
+}
+
+.flash-dip { display: inline-flex; gap: 5px; padding: 6px; border-radius: 9px; background: #b91c1c; cursor: default; }
+.flash-dip-switch { position: relative; width: 14px; height: 30px; border-radius: 3px; background: rgb(0 0 0 / 30%); }
+.flash-dip-knob {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  height: 11px;
+  border-radius: 2px;
+  background: #fafafa;
+  transition: transform 260ms var(--flash-ease);
+}
+.flash-dip-switch.on .flash-dip-knob { transform: translateY(-13px); }
+
+.flash-images {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 560;
+}
+.flash-images span { flex: 1; cursor: default; }
+.flash-onchip { opacity: 0.6; }
+.flash-new { text-align: right; }
+.flash-arrow { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.45; }
+
+.flash-progress { display: grid; gap: 8px; }
+.flash-bar { position: relative; height: 6px; border-radius: 999px; background: var(--panel-border); overflow: hidden; }
+.flash-bar-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #0ea5e9, var(--flash-accent));
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 220ms ease-out, background 240ms ease;
+}
+.flash-bar[data-tone="error"] .flash-bar-fill { background: var(--flash-error); }
+.flash-bar-meta { display: flex; justify-content: space-between; font-size: 12px; font-variant-numeric: tabular-nums; opacity: 0.7; }
+
+.flash-primary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--text);
+  color: var(--bg-center);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 160ms ease, opacity 200ms ease, background-color 240ms ease;
+}
+[data-theme="dark"] .flash-primary { background: #fff; color: #121215; }
+.flash-primary:hover:not(:disabled) { transform: translateY(-1px); }
+.flash-primary:active:not(:disabled) { transform: scale(0.985); }
+.flash-primary:focus-visible { outline: 2px solid var(--flash-accent); outline-offset: 3px; }
+.flash-primary:disabled { opacity: 0.38; cursor: not-allowed; }
+.flash-primary.is-busy { opacity: 0.85; }
+.flash-primary.is-hold { background: #b45309; color: #fff; }
+.flash-primary-hold {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(255 255 255 / 28%);
+  transform-origin: left center;
+  transform: scaleX(var(--hold, 0));
+}
+.flash-primary.nudge { animation: flash-nudge 360ms ease; }
+@keyframes flash-nudge {
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
+}
+
+.flash-result {
+  margin: -6px 0 0;
+  font-size: 13px;
+  text-align: center;
+  cursor: default;
+  animation: flash-rise 320ms var(--flash-ease);
+}
+.flash-result[data-tone="ok"] { color: #0f766e; }
+.flash-result[data-tone="error"] { color: #b91c1c; }
+[data-theme="dark"] .flash-result[data-tone="ok"] { color: #5eead4; }
+[data-theme="dark"] .flash-result[data-tone="error"] { color: #fca5a5; }
+@keyframes flash-rise { from { opacity: 0; transform: translateY(4px); } }
+
+.flash-live {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--panel-border);
+}
+.flash-live-state { display: inline-flex; padding: 4px; cursor: default; }
+.flash-live-events { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+.flash-live-chip {
+  padding: 4px 9px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+.flash-live-chip.fresh { opacity: 1; border-color: var(--flash-accent); animation: flash-rise 220ms var(--flash-ease); }
+
+.flash-log summary { font-size: 12px; font-weight: 600; opacity: 0.5; cursor: pointer; }
+.flash-log-body {
+  max-height: 180px;
+  margin: 10px 0 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 5%);
+  font: 11px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-y: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+[data-theme="dark"] .flash-log-body { background: rgb(255 255 255 / 5%); }
+
+/* ---- Hub: the pill needs a Pico; firmware updates live in the hub view ----- */
+.desktop-app #hub-toggle {
+  transition:
+    left 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms ease,
+    background-color 160ms ease,
+    opacity 260ms ease,
+    visibility 0s;
+}
+.desktop-app:not(.pico-present) #hub-toggle {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 260ms ease, visibility 0s linear 260ms;
+}
+.hub-firmware {
+  position: absolute;
+  top: 74px;
+  left: 50%;
+  z-index: 15;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 5px 0 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: var(--panel);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.03);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: default;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, -8px);
+  transition: opacity 260ms ease, transform 420ms var(--flash-ease), visibility 0s linear 420ms;
+}
+.hub-firmware.visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+  transition: opacity 260ms ease, transform 420ms var(--flash-ease), visibility 0s;
+}
+.hub-firmware[data-state="idle"], .hub-firmware[data-state="failed"] { padding-left: 14px; }
+.hub-firmware-ring { position: relative; display: grid; place-items: center; width: 22px; height: 22px; }
+.hub-firmware[data-state="idle"] .hub-firmware-ring, .hub-firmware[data-state="failed"] .hub-firmware-ring { display: none; }
+.hub-firmware-ring > * { grid-area: 1 / 1; }
+.hub-firmware-ring > svg { width: 22px; height: 22px; transform: rotate(-90deg); fill: none; stroke-width: 2.5; }
+.hub-firmware-ring-track { stroke: var(--panel-border); }
+.hub-firmware-ring-value { stroke: var(--flash-accent); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset 260ms ease-out; }
+.hub-firmware-mark svg { width: 12px; height: 12px; fill: none; stroke: var(--flash-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.hub-firmware[data-state="failed"] .hub-firmware-text { color: var(--flash-error); }
+.hub-firmware[data-state="done"] { padding-right: 14px; }
+.hub-firmware-btn {
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg-center);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.hub-firmware-btn[hidden] { display: none; }
+@media (max-width: 760px) {
+  .hub-firmware { top: 120px; left: 24px; transform: translateY(-8px); }
+  .hub-firmware.visible { transform: none; }
+}
+
+/* ---- "Who's that module?" badge over a silhouette -------------------------- */
+.flash-silhouette-badge {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  z-index: 15;
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: var(--panel);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.03);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: default;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, -8px) scale(0.96);
+  transition: opacity 280ms ease, transform 420ms var(--flash-ease), left 480ms var(--flash-ease), visibility 0s linear 420ms;
+}
+.flash-mode .flash-silhouette-badge.visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate(-50%, 0) scale(1);
+  transition: opacity 280ms ease, transform 420ms var(--flash-ease), left 480ms var(--flash-ease), visibility 0s;
+}
+@media (min-width: 861px) {
+  .flash-mode .flash-silhouette-badge { left: calc((100% - var(--flash-panel-w) - 24px) / 2); }
+}
+
+/* ---- Progress label pinned above the PCB ---------------------------------- */
+.flash-board-label {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 14;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgb(15 23 42 / 82%);
+  color: #f0fdfa;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 260ms ease;
+  will-change: transform;
+}
+.flash-board-label.visible { opacity: 1; }
+.flash-board-label-value { color: #5eead4; }
+
+/* ---- Detection notification ----------------------------------------------- */
+.device-toast {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 80px;
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  transition: right 480ms var(--flash-ease);
+}
+.device-toast[hidden] { display: none; }
+/* Settings > Hardware > Popup at the bottom: above the module dots and arrows */
+.device-toast.at-bottom { top: auto; bottom: 112px; }
+.flash-mode .device-toast.at-bottom { bottom: 40px; }
+@media (min-width: 861px) {
+  .info-pane-open .device-toast,
+  .flash-mode .device-toast { right: calc(var(--flash-panel-w) + 24px); }
+}
+.device-toast-pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  max-width: calc(100vw - 32px);
+  height: 52px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--text);
+  box-shadow:
+    0 18px 44px -14px rgba(24, 24, 27, 0.22),
+    0 4px 14px rgba(0, 0, 0, 0.04);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  overflow: hidden;
+  pointer-events: auto;
+}
+[data-theme="dark"] .device-toast-pill {
+  background: rgba(30, 30, 35, 0.9);
+  box-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.7);
+}
+.device-toast-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  padding: 0 6px 0 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.device-toast-main:focus-visible { outline: none; }
+.device-toast-pill:has(.device-toast-main:focus-visible) { box-shadow: 0 0 0 2px var(--flash-accent), 0 18px 44px -14px rgba(24, 24, 27, 0.22); }
+/* Ring and logo share one grid cell, so both sit dead centre in the badge */
+.device-toast-badge { flex: none; display: grid; place-items: center; width: 52px; height: 52px; }
+.device-toast-badge > * { grid-area: 1 / 1; }
+.device-toast-ring { width: 40px; height: 40px; transform: rotate(-90deg); fill: none; stroke-width: 2.5; overflow: visible; }
+.device-toast-ring-track { stroke: currentColor; opacity: 0.1; }
+.device-toast-ring-value { stroke: var(--flash-accent); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 0; }
+.device-toast.is-success .device-toast-ring-value { stroke: var(--flash-ok); }
+.device-toast.is-error .device-toast-ring-value { stroke: var(--flash-error); stroke-dashoffset: 0 !important; }
+.device-toast.has-progress .device-toast-ring-value { transition: stroke-dashoffset 260ms ease-out; }
+.device-toast-logo { width: 22px; height: 22px; }
+.device-toast-logo-body { fill: var(--text); }
+.device-toast-logo-key { fill: var(--bg-center); }
+.device-toast-copy { display: grid; gap: 2px; }
+.device-toast-title { font-size: 14px; font-weight: 650; }
+.device-toast-subtitle { font-size: 12px; opacity: 0.65; }
+.device-toast-action {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  margin-left: 8px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg-center);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  transition: transform 160ms ease;
+}
+.device-toast-main:hover .device-toast-action { transform: scale(1.03); }
+.device-toast-action[hidden] { display: none; }
+.device-toast-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ---- Debug dock: hardware simulator above the model control panel --------- */
+.debug-dock {
+  position: fixed;
+  left: 20px;
+  bottom: 80px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(340px, calc(100vw - 40px));
+  max-height: calc(100dvh - 160px);
+  pointer-events: none;
+}
+.debug-dock > * { pointer-events: auto; }
+.debug-dock .accessible-controls { position: static; width: auto; }
+.flash-mode .debug-dock { bottom: 24px; }
+/* The simulator reuses the model control panel's styles (model-controls.css) */
+.sim-panel .control-panel-body { padding-top: 16px; }
+.sim-panel .control-module + .control-module { margin-top: 18px; padding-top: 16px; }
+.sim-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sim-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sim-panel .control-key-grid + .control-value-list,
+.sim-panel .control-value-list + .control-key-grid,
+.sim-panel .control-key-grid + .control-key-grid,
+.sim-panel .control-key-grid + .sim-live-controls { margin-top: 14px; }
+.sim-panel .control-key[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--bg-center);
+  border-color: var(--text);
+  box-shadow: none;
+}
+.sim-stepper-value {
+  display: grid;
+  place-items: center;
+  border-inline: 1px solid var(--panel-border);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.control-stepper .sim-push { border-inline: 1px solid var(--panel-border); font-size: 11px; font-weight: 500; }
+.sim-panel .control-panel-hint { margin: 0; }
+
+/* ---- Narrow windows: the panel becomes a bottom sheet --------------------- */
+@media (max-width: 860px) {
+  .flash-panel {
+    top: auto;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: auto;
+    max-width: none;
+    height: calc(46vh - 12px);
+    border-radius: 22px;
+    transform: translateY(calc(100% + 24px));
+  }
+  .flash-header { padding: 14px 16px 12px 20px; }
+  .flash-title { font-size: 19px; }
+  .flash-scroll { padding: 14px 20px 20px; gap: 14px; }
+  .flash-mode .debug-dock { bottom: calc(46vh + 12px); max-height: calc(54vh - 90px); }
+  .flash-mode .device-toast.at-bottom { bottom: calc(46vh + 24px); }
+}
+@media (max-width: 640px) {
+  .flash-silhouette-badge { top: 72px; }
+  .device-toast { top: 112px; }
+  .device-toast.at-bottom { top: auto; bottom: 104px; }
+  .device-toast-subtitle { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-panel, .flash-panel.open { transition: opacity 200ms ease, visibility 0s; transform: none; }
+  .flash-dot, .flash-toggle-badge { animation: none !important; }
+  [data-tone] > .flash-dot::after, .flash-toggle.has-board .flash-toggle-badge::after { display: none; }
+}

@@ -32,6 +32,8 @@ export function setupKeyboard() {
       }
       return;
     }
+    // Flash mode handles its own keys; only theme, glow and camera reset pass through
+    if (state.flashMode && !'rRdDhH'.includes(event.key)) return;
     if (event.key === 'ArrowRight') {
       stepModel(1);
     } else if (event.key === 'ArrowLeft') {

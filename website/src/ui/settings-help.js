@@ -73,53 +73,57 @@ function open(entry) {
   });
 }
 
-export function setupSettingsHelp() {
-  settingsEl.querySelectorAll('.settings-switch[data-help]').forEach((input) => {
-    const label = settingsEl.querySelector(`label[for="${input.id}"]`);
-    const tooltip = document.createElement('span');
-    tooltip.className = 'settings-help-tooltip';
-    tooltip.id = `${input.id}-help`;
-    tooltip.setAttribute('role', 'tooltip');
-    tooltip.textContent = input.dataset.help;
-    tooltip.hidden = true;
-    settingsEl.append(tooltip);
-    input.setAttribute('aria-describedby', tooltip.id);
-    const trigger = document.createElement('button');
-    trigger.type = 'button';
-    trigger.className = 'settings-help-trigger';
-    trigger.id = `${input.id}-help-trigger`;
-    trigger.setAttribute('aria-label', `About ${label.textContent.trim()}`);
-    trigger.setAttribute('aria-describedby', tooltip.id);
-    trigger.setAttribute('aria-controls', tooltip.id);
-    trigger.setAttribute('aria-expanded', 'false');
-    trigger.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 9v5"/><circle cx="10" cy="6" r=".7" fill="currentColor" stroke="none"/></svg>';
-    label.after(trigger);
-    const entry = { input, tooltip, trigger, overTrigger: false, overTip: false, pinned: false, finishTimer: null };
-    entries.push(entry);
-    trigger.addEventListener('pointerenter', (event) => {
-      if (event.pointerType === 'touch') return;
-      entry.overTrigger = true;
-      clearTimeout(closeTimer);
-      cancelPending();
-      if (active === entry) return;
-      pending = entry;
-      openTimer = setTimeout(() => open(entry), OPEN_DELAY);
-    });
-    trigger.addEventListener('pointerleave', () => { entry.overTrigger = false; leave(entry); });
-    trigger.addEventListener('focus', () => {
-      requestAnimationFrame(() => {
-        if (document.activeElement === trigger && settingsEl.classList.contains('open')) open(entry);
-      });
-    });
-    trigger.addEventListener('blur', () => { entry.pinned = false; leave(entry); });
-    trigger.addEventListener('click', (event) => {
-      if (event.detail !== 0 && active === entry && entry.pinned) { closeActive(); return; }
-      open(entry);
-      entry.pinned = event.detail !== 0;
-    });
-    tooltip.addEventListener('pointerenter', () => { entry.overTip = true; clearTimeout(closeTimer); });
-    tooltip.addEventListener('pointerleave', () => { entry.overTip = false; leave(entry); });
+// Adds the info icon and tooltip for one switch that has data-help
+export function attachSettingsHelp(input) {
+  if (!input.dataset.help) return;
+  const label = settingsEl.querySelector(`label[for="${input.id}"]`);
+  const tooltip = document.createElement('span');
+  tooltip.className = 'settings-help-tooltip';
+  tooltip.id = `${input.id}-help`;
+  tooltip.setAttribute('role', 'tooltip');
+  tooltip.textContent = input.dataset.help;
+  tooltip.hidden = true;
+  settingsEl.append(tooltip);
+  input.setAttribute('aria-describedby', tooltip.id);
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'settings-help-trigger';
+  trigger.id = `${input.id}-help-trigger`;
+  trigger.setAttribute('aria-label', `About ${label.textContent.trim()}`);
+  trigger.setAttribute('aria-describedby', tooltip.id);
+  trigger.setAttribute('aria-controls', tooltip.id);
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 9v5"/><circle cx="10" cy="6" r=".7" fill="currentColor" stroke="none"/></svg>';
+  label.after(trigger);
+  const entry = { input, tooltip, trigger, overTrigger: false, overTip: false, pinned: false, finishTimer: null };
+  entries.push(entry);
+  trigger.addEventListener('pointerenter', (event) => {
+    if (event.pointerType === 'touch') return;
+    entry.overTrigger = true;
+    clearTimeout(closeTimer);
+    cancelPending();
+    if (active === entry) return;
+    pending = entry;
+    openTimer = setTimeout(() => open(entry), OPEN_DELAY);
   });
+  trigger.addEventListener('pointerleave', () => { entry.overTrigger = false; leave(entry); });
+  trigger.addEventListener('focus', () => {
+    requestAnimationFrame(() => {
+      if (document.activeElement === trigger && settingsEl.classList.contains('open')) open(entry);
+    });
+  });
+  trigger.addEventListener('blur', () => { entry.pinned = false; leave(entry); });
+  trigger.addEventListener('click', (event) => {
+    if (event.detail !== 0 && active === entry && entry.pinned) { closeActive(); return; }
+    open(entry);
+    entry.pinned = event.detail !== 0;
+  });
+  tooltip.addEventListener('pointerenter', () => { entry.overTip = true; clearTimeout(closeTimer); });
+  tooltip.addEventListener('pointerleave', () => { entry.overTip = false; leave(entry); });
+}
+
+export function setupSettingsHelp() {
+  settingsEl.querySelectorAll('.settings-switch[data-help]').forEach(attachSettingsHelp);
   settingsEl.addEventListener('pointerdown', (event) => {
     if (active && !active.trigger.contains(event.target) && !active.tooltip.contains(event.target)) hideSettingsHelp();
   });

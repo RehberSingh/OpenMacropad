@@ -7,7 +7,7 @@ import { DEG2RAD } from './util.js';
 import { computeHubCameraState } from '../hub/layout.js';
 import { currentModelId, loadedModels } from '../models/carousel.js';
 import { state } from '../state.js';
-import { infoPaneOpen, updateCameraViewOffset } from '../ui/info-pane.js';
+import { updateCameraViewOffset } from '../ui/info-pane.js';
 
 export let currentCameraPreset = 'hero';
 
@@ -101,9 +101,7 @@ export function frameModel(size) {
   camera.near = Math.max(maxDim / 40, 0.0001);
   camera.far = Math.max(maxDim * 60, 5);
   camera.updateProjectionMatrix();
-  if (infoPaneOpen) {
-    updateCameraViewOffset();
-  }
+  updateCameraViewOffset();
 
   controls.target.copy(target);
   controls.minDistance = baseDistance * 0.32;
