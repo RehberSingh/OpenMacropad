@@ -9,6 +9,7 @@ import { state } from '../state.js';
 import { addDeviceSource, devices, onDevicesChange } from './devices.js';
 import { closeFlashMode, flashToggleButton, openFlashMode, render, setupFlashMode } from './flash-mode.js';
 import { createProgressLabel } from './flash-progress.js';
+import { updateHubToggleUI } from '../hub/hud.js';
 import { setHubConnected } from '../hub/connect.js';
 import { createHubFirmware, renderHubFirmware } from './hub-firmware.js';
 import { hubJob, onHubJobChange, resetHubJob } from './hub-flash.js';
@@ -51,7 +52,7 @@ function buildSettingsSection() {
       <input id="setting-auto-flash-mode" class="settings-switch" type="checkbox" role="switch" data-setting="autoFlashMode" data-help="Skip the popup when a board is connected." />
     </div>
     <div class="settings-row">
-      <label class="settings-row-title" for="setting-auto-connect-hub">Connect to the hub automatically</label>
+      <label class="settings-row-title" for="setting-auto-connect-hub">Open hub view automatically</label>
       <input id="setting-auto-connect-hub" class="settings-switch" type="checkbox" role="switch" data-setting="autoConnectHub" data-help="Open the hub view when a Pico is plugged in." />
     </div>
     <div class="settings-row">
@@ -107,6 +108,10 @@ function moduleToast() {
 function onHubChange() {
   const present = devices.hub.state !== 'none' || hubJob.state === 'running';
   state.hubAvailable = present;
+  state.hubDeviceStatus = hubJob.state === 'running' ? 'Updating…'
+    : devices.hub.state === 'bootsel' ? 'Bootloader mode'
+    : devices.hub.state === 'running' ? 'Connected · preview layout' : 'No hub connected';
+  updateHubToggleUI();
   document.body.classList.toggle('pico-present', present);
   if (present && !picoSeen) {
     // A Pico restarting during an update stays "present", so this is a new plug

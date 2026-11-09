@@ -25,6 +25,7 @@ export const state = {
   hubConnected: false,
   // The desktop app clears this while no Pico is plugged in (device/index.js)
   hubAvailable: true,
+  hubDeviceStatus: 'No hub connected',
   // hub/layout.js
   hubLayout: null,
   // hub/layout.js
