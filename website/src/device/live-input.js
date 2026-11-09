@@ -155,7 +155,12 @@ function apply(event) {
 // Runs once from device/index.js
 export function setupLiveInput() {
   onLiveInput(apply);
-  onDevicesChange(refreshLiveInput);
+  let session = devices.module.session;
+  onDevicesChange(() => {
+    if (session !== devices.module.session) clearLiveInput();
+    session = devices.module.session;
+    refreshLiveInput();
+  });
   window.addEventListener('macropad:model-change', () => { clearLiveInput(); notify(); });
   window.addEventListener('macropad:setting-change', (event) => {
     if (event.detail === 'liveInput') refreshLiveInput();

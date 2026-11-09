@@ -38,6 +38,10 @@ export function createConnectionPanel(overlay, openHub) {
     </article>`;
   overlay.append(panel);
   const find = (name) => panel.querySelector('.' + name);
+  const text = (name, value) => {
+    const node = find(name);
+    if (node.textContent !== value) node.textContent = value;
+  };
   let refresh = null;
   let open = false;
   function setOpen(value) {
@@ -71,6 +75,12 @@ export function createConnectionPanel(overlay, openHub) {
     try {
       if (state.flashMode) await closeFlashMode();
       if (state.hubConnected) setHubConnected(false);
+      const deadline = performance.now() + 5000;
+      while (state.hubTimeline && performance.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      if (state.hubTimeline || devices.module.state !== 'ready' ||
+          devices.module.target?.onChip?.preset !== model.firmwarePreset) return;
       await loadModel(model.id);
     } catch (error) { showError(error); }
   });
@@ -81,32 +91,32 @@ export function createConnectionPanel(overlay, openHub) {
     const running = presetByName(target?.onChip?.preset);
     const dip = presetForDip(target?.dip);
     const live = liveInputStatus();
-    find('module-source').textContent = board.source?.kind === 'sim' ? 'Demo' : '';
-    find('module-status').textContent = ready ? `${dip ? moduleName(dip) : 'Unknown module'} connected` : board.reason || 'Connect a module through ST-Link.';
-    find('module-detail').textContent = ready
+    text('module-source', board.source?.kind === 'sim' ? 'Demo' : '');
+    text('module-status', ready ? `${dip ? moduleName(dip) : 'Unknown module'} connected` : board.reason || 'Connect a module through ST-Link.');
+    text('module-detail', ready
       ? `DIP ${target.dip} · ${running ? 'Running ' + moduleName(running) + ' v' + (target.onChip.version || 'unknown') : target.onChip === 'blank' ? 'No firmware installed' : 'Firmware unknown'}`
-      : '';
-    find('module-live').textContent = ready ? `Live input: ${live.state === 'on' ? 'Live' : live.text}` : '';
+      : '');
+    text('module-live', ready ? `Live input: ${live.state === 'on' ? 'Live' : live.text}` : '');
     find('device-show').hidden = !ready || !modelForPreset(target?.onChip?.preset);
     find('device-show').disabled = flashing() || Boolean(state.hubTimeline);
     find('device-flash').disabled = flashing();
     const hub = devices.hub;
     const updating = hubJob.state === 'running';
-    find('hub-source').textContent = hub.source?.kind === 'sim' ? 'Demo' : '';
-    find('hub-status').textContent = updating
+    text('hub-source', hub.source?.kind === 'sim' ? 'Demo' : '');
+    text('hub-status', updating
       ? `${hubJob.step === 'reboot' ? 'Restarting into bootloader' : hubJob.step === 'verify' || hubJob.step === 'reset' ? 'Reconnecting' : 'Installing firmware'}… ${Math.round(hubJob.overall * 100)}%`
       : hubJob.state === 'failed' ? 'Update failed'
       : hubJob.state === 'done' ? hubJob.message
       : hub.state === 'bootsel' ? 'Bootloader mode · ready to install'
-      : hub.state === 'running' ? `Connected · v${hub.version || 'unknown'}` : 'No hub connected';
-    find('hub-detail').textContent = hubJob.state === 'failed' ? hubJob.message
+      : hub.state === 'running' ? `Connected · v${hub.version || 'unknown'}` : 'No hub connected');
+    text('hub-detail', hubJob.state === 'failed' ? hubJob.message
       : hub.state === 'bootsel' ? 'Install hub firmware to start using this Pico.'
       : hub.state === 'running' ? 'Module detection is not available yet. The hub view shows a preview layout.'
-      : updating ? 'Keep the Pico plugged in while it restarts.' : 'Plug the Pico into USB. Hold BOOTSEL while plugging in to install firmware.';
+      : updating ? 'Keep the Pico plugged in while it restarts.' : 'Plug the Pico into USB. Hold BOOTSEL while plugging in to install firmware.');
     find('device-hub').disabled = hub.state !== 'running' || updating;
     find('device-install').hidden = !updating && hubJob.state !== 'failed' && !hubNeedsInstall();
     find('device-install').disabled = updating || !hubImage() || hub.state === 'none';
-    find('device-install').textContent = hubJob.state === 'failed' ? 'Retry' : hub.state === 'bootsel' ? 'Install firmware' : 'Update firmware';
+    text('device-install', hubJob.state === 'failed' ? 'Retry' : hub.state === 'bootsel' ? 'Install firmware' : 'Update firmware');
     const count = Number(ready) + Number(hub.state !== 'none' || updating);
     toggle.querySelector('.device-count').textContent = count || '';
     toggle.setAttribute('aria-label', `Connected devices: ${count}`);

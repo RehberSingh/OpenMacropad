@@ -12,7 +12,7 @@ import { createProgressLabel } from './flash-progress.js';
 import { updateHubToggleUI } from '../hub/hud.js';
 import { setHubConnected } from '../hub/connect.js';
 import { createHubFirmware, renderHubFirmware } from './hub-firmware.js';
-import { hubJob, onHubJobChange, startHubFlash } from './hub-flash.js';
+import { hubJob, onHubJobChange, resetHubJob, startHubFlash } from './hub-flash.js';
 import { setupLiveInput } from './live-input.js';
 import { moduleName, presetForDip } from './presets.js';
 import { createSimPanel } from './sim-panel.js';
@@ -118,7 +118,10 @@ function onHubChange() {
   if (present && !picoSeen) {
     // A Pico restarting during an update stays "present", so this is a new plug
     picoSeen = true;
-    if (hubJob.state !== 'running') onPicoPlugged();
+    if (hubJob.state !== 'running') {
+      if (hubJob.state !== 'idle') resetHubJob();
+      onPicoPlugged();
+    }
   } else if (!present) {
     picoSeen = false;
     if (hubJob.state === 'idle') dismissToast('hub');
