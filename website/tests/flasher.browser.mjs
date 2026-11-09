@@ -24,10 +24,17 @@ try {
   });
   await page.goto(url);
   await page.waitForFunction(() => document.querySelector('#loading.hidden') && window.__macropad?.sim, null, { timeout: 90000 });
-  await page.waitForFunction(async () => {
-    const { MODELS } = await import('/src/models/manifest.js');
-    const { loadedModels } = await import('/src/models/carousel.js');
-    return MODELS.every((model) => loadedModels.has(model.id));
+  // A synchronous check: the module imports are resolved once, up front
+  await page.evaluate(async () => {
+    window.__flasherTest = {
+      manifest: await import('/src/models/manifest.js'),
+      carousel: await import('/src/models/carousel.js'),
+      silhouette: await import('/src/device/silhouette.js'),
+    };
+  });
+  await page.waitForFunction(() => {
+    const { manifest, carousel } = window.__flasherTest;
+    return manifest.MODELS.every((model) => carousel.loadedModels.has(model.id));
   }, null, { timeout: 90000 });
   assert(await page.locator('#flash-toggle').isVisible(), 'Flash button in the top-left controls');
   assert(await page.locator('#settings-tab-hardware').count(), 'Hardware tab in Settings');
@@ -72,7 +79,7 @@ try {
   await shot(page, '1-toast');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.body.classList.contains('flash-mode'));
-  await page.waitForFunction(async () => (await import('/src/models/carousel.js')).currentModelId === 'Macropad 2 Assembly');
+  await page.waitForFunction(() => window.__flasherTest.carousel.currentModelId === 'Macropad 2 Assembly');
   await page.waitForTimeout(900);
   assert.equal(await page.locator('#flash-module-select option').first().textContent(), 'Auto · Module 2');
   assert.equal(await page.locator('.flash-onchip').textContent(), 'Module 1 v0.1.0');
@@ -111,7 +118,7 @@ try {
   console.log('PASS live input moves the model and lists events');
 
   await page.locator('#flash-module-select').selectOption('keys8_pot4_enc4');
-  await page.waitForFunction(async () => (await import('/src/device/silhouette.js')).silhouette()?.preset.name === 'keys8_pot4_enc4');
+  await page.waitForFunction(() => window.__flasherTest.silhouette.silhouette()?.preset.name === 'keys8_pot4_enc4');
   await page.waitForTimeout(900);
   assert(await page.locator('.flash-silhouette-badge.visible').count());
   // The closest real module stands in, all its materials swapped for the silhouette
@@ -144,10 +151,10 @@ try {
 
   await page.evaluate(() => { window.__macropad.sim.options.outcome = 'fail-verify'; });
   await page.locator('#flash-module-select').selectOption('auto');
-  await page.waitForFunction(async () => !(await import('/src/device/silhouette.js')).silhouette());
+  await page.waitForFunction(() => !window.__flasherTest.silhouette.silhouette());
   // The reveal restores the real materials under the flash
-  await page.waitForFunction(async () => {
-    const { currentModelId, loadedModels } = await import('/src/models/carousel.js');
+  await page.waitForFunction(() => {
+    const { currentModelId, loadedModels } = window.__flasherTest.carousel;
     let restored = true;
     loadedModels.get(currentModelId).root.traverse((object) => {
       if (object.isMesh && !object.name.startsWith('flash-') && object.material.isShaderMaterial) restored = false;
@@ -179,7 +186,7 @@ try {
   await page.evaluate(async () => (await import('/src/ui/settings.js')).setSetting('autoFlashMode', true));
   await page.evaluate(() => window.__macropad.sim.plugProbe({ dip: 5 }));
   await page.waitForFunction(() => document.body.classList.contains('flash-mode'), null, { timeout: 4000 });
-  await page.waitForFunction(async () => (await import('/src/models/carousel.js')).currentModelId === 'Macropad 5 Assembly');
+  await page.waitForFunction(() => window.__flasherTest.carousel.currentModelId === 'Macropad 5 Assembly');
   console.log('PASS auto flash mode opens straight onto the detected module');
 
   await page.setViewportSize({ width: 760, height: 900 });
@@ -190,6 +197,21 @@ try {
   console.log('PASS narrow windows use a bottom sheet');
 
   await page.setViewportSize({ width: 1440, height: 900 });
+  // Unplugging leaves flash mode for the viewer, also in the middle of a flash
+  await page.evaluate(() => window.__macropad.sim.setTarget(null));
+  await page.waitForFunction(() => !document.body.classList.contains('flash-mode'), null, { timeout: 4000 });
+  await page.evaluate(() => window.__macropad.sim.setTarget('g030'));
+  await page.waitForFunction(() => document.body.classList.contains('flash-mode'), null, { timeout: 4000 });
+  await page.evaluate(() => { window.__macropad.sim.options.outcome = 'success'; window.__macropad.sim.options.speed = 1; });
+  await page.locator('.flash-primary').click();
+  await page.waitForFunction(() => document.querySelector('.flash-primary.is-busy'));
+  await page.evaluate(() => window.__macropad.sim.unplugProbe());
+  await page.waitForFunction(() => !document.body.classList.contains('flash-mode'), null, { timeout: 4000 });
+  assert.equal(await page.evaluate(async () => (await import('/src/device/silhouette.js')).silhouette()), null);
+  console.log('PASS unplugging returns to the viewer, even mid-flash');
+
+  await page.evaluate(() => window.__macropad.sim.plugProbe({ dip: 5 }));
+  await page.waitForFunction(() => document.body.classList.contains('flash-mode'), null, { timeout: 4000 });
   await page.evaluate(async () => (await import('/src/ui/settings.js')).setSetting('debugMode', false));
   await page.waitForFunction(() => !document.body.classList.contains('flash-mode'));
   assert(await page.locator('#sim-panel').isHidden());
