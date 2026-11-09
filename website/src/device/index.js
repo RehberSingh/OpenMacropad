@@ -51,7 +51,7 @@ function buildSettingsSection() {
     </div>
     <div class="settings-row">
       <label class="settings-row-title" for="setting-auto-connect-hub">Connect to the hub automatically</label>
-      <input id="setting-auto-connect-hub" class="settings-switch" type="checkbox" role="switch" data-setting="autoConnectHub" data-help="Open the hub view when a Pico is plugged in." checked />
+      <input id="setting-auto-connect-hub" class="settings-switch" type="checkbox" role="switch" data-setting="autoConnectHub" data-help="Open the hub view when a Pico is plugged in." />
     </div>
     <div class="settings-row">
       <label class="settings-row-title" for="setting-popup-at-bottom">Popup at the bottom</label>
@@ -137,7 +137,11 @@ async function connectHubFromPopup() {
 }
 
 // Same popup as a board: straight into the hub view when that is turned on,
-// unless flash mode is open, where it only offers to connect
+// unless flash mode is open, where it only offers to connect.
+// TODO(design): improve the design and UX of the Pico flow: this popup, auto
+// connect, and the hub firmware pill (hub-firmware.js). It reuses the board
+// popup as a first pass; the hub deserves its own look and a clearer story for
+// BOOTSEL, updates and what "connected" means.
 function onPicoPlugged() {
   const tooltip = devices.hub.state === 'bootsel' ? 'Pico in BOOTSEL mode' : `Hub firmware v${devices.hub.version}`;
   if (state.autoConnectHub && !state.flashMode) {

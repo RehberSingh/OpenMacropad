@@ -59,8 +59,9 @@ only starts inside the Tauri shell.
 - **Detection:** a popup appears only when a single ST-Link is connected and an
   STM32G030 (64 KB) has answered for 300 ms. Unplugging dismisses it.
 - **Hub (Pico):** plugging in a Pico shows the same popup as a board. With
-  Settings → Hardware → Connect to the hub automatically (on by default) the hub
-  view opens by itself; otherwise the popup offers Connect. The Raspberry Pi pill
+  Settings → Hardware → Connect to the hub automatically (off by default) the hub
+  view opens by itself; otherwise the popup offers Connect. The Pico flow is a
+  first pass: see the TODO in `src/device/index.js`. The Raspberry Pi pill
   appears only while a Pico is plugged in, and after connecting, a pill under it
   offers to install or update the hub firmware. Unplugging the Pico leaves the
   hub view.

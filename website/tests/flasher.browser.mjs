@@ -207,8 +207,8 @@ try {
   assert.equal(await page.locator('#hub-toggle').isVisible(), false);
   await page.keyboard.press('p');
   assert.equal(await page.evaluate(() => document.body.classList.contains('hub-mode')), false);
-  // Auto connect off: the Pico gets the board popup, offering to connect
-  await page.evaluate(async () => (await import('/src/ui/settings.js')).setSetting('autoConnectHub', false));
+  // Auto connect off (the default): the Pico gets the board popup, offering to connect
+  assert.equal(await page.evaluate(async () => (await import('/src/state.js')).state.autoConnectHub), false);
   await page.evaluate(() => window.__macropad.sim.plugPico('running', '0.0.9'));
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#hub-toggle')).visibility === 'visible');
   await page.waitForFunction(() => !document.querySelector('.device-toast').hidden && document.querySelector('.device-toast-title').textContent === 'Hub');
@@ -232,7 +232,7 @@ try {
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#hub-toggle')).visibility === 'hidden');
   console.log('PASS unplugging the Pico leaves the hub view');
 
-  // Auto connect on (the default): plugging a Pico opens the hub view by itself
+  // Auto connect on: plugging a Pico opens the hub view by itself
   await page.evaluate(async () => (await import('/src/ui/settings.js')).setSetting('autoConnectHub', true));
   await page.evaluate(() => window.__macropad.sim.plugPico('running', '0.1.0'));
   await page.waitForFunction(() => document.body.classList.contains('hub-mode'), null, { timeout: 4000 });
@@ -241,7 +241,7 @@ try {
   await page.evaluate(async () => (await import('/src/hub/connect.js')).setHubConnected(false));
   await page.waitForFunction(() => !document.body.classList.contains('hub-mode'));
   await page.waitForTimeout(1500);
-  console.log('PASS a Pico connects to the hub view automatically by default');
+  console.log('PASS a Pico connects to the hub view automatically when turned on');
 
   // Settings > Hardware: auto flash mode skips the popup
   await page.evaluate(async () => (await import('/src/ui/settings.js')).setSetting('autoFlashMode', true));

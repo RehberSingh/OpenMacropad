@@ -1,5 +1,6 @@
 // Hub firmware in the hub view: once the user connects to the Pico, a small
 // pill under the hub button offers to install or update its firmware.
+// TODO(design): see onPicoPlugged in index.js; the Pico flow needs a design pass.
 import { gsap } from 'gsap';
 import { state } from '../state.js';
 import { devices } from './devices.js';
