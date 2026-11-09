@@ -9,4 +9,8 @@
 #define DIP_SETTLE_MS          2u   /* ms between enabling the DIP pull-ups and reading them */
 #define TIMEBASE_CHECK_MS 1000u /* ms of SysTick over which diag.timebase_us_per_s is measured */
 
+#define INPUT_TICK_MS    1u /* ms between matrix scans; one debounce sample each (plan §9.2) */
+#define DEBOUNCE_SAMPLES 5u /* consecutive opposite samples before a key changes state (§9.3) */
+#define MATRIX_SETTLE_US 5u /* us between driving a row LOW and reading the columns (§9.3) */
+
 #endif /* APP_CONFIG_H */

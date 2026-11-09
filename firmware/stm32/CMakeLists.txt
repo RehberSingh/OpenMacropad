@@ -72,6 +72,8 @@ set(FIRMWARE_SOURCES
     app/main.c
     config/board_pins.c
     config/presets.c
+    core/controls.c
+    core/debounce.c
     core/diag.c
     core/dip.c
     core/slave_link.c
@@ -82,6 +84,7 @@ set(FIRMWARE_SOURCES
     drivers/gpio_map.c
     drivers/irq_handlers.c
     drivers/led.c
+    drivers/matrix.c
     drivers/reset_cause.c
     drivers/rs485.c
     drivers/timebase.c

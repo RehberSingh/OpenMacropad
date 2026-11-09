@@ -1,7 +1,7 @@
 /* RS-485 bus driver: USART2 on PA2/PA3 through the external auto-direction
  * breakout (plan §9.7, ADR 0005). No DE pin exists. 115200 8N1.
  *
- *   RX: one interrupt per byte (USART2 on the G030 has no FIFO) pushes
+ *   RX: one lean interrupt per byte (USART2 on the G030 has no FIFO) pushes
  *       (byte, us timestamp) into a ring; the superloop pops it.
  *   TX: blocking with a timeout, then waits for TC, then discards everything
  *       received while sending (the echo is garbage, ADR 0005 §4).

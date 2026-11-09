@@ -68,7 +68,7 @@
     },
     {
       "name": "all-presets",
-      "displayName": "All five presets",
+      "displayName": "All six presets",
       "inherits": "base",
       "cacheVariables": {
         "MODULE_PRESET": "all"
@@ -150,7 +150,7 @@
   "workflowPresets": [
     {
       "name": "all-presets",
-      "displayName": "Build all five presets (Debug + Release)",
+      "displayName": "Build all six presets (Debug + Release)",
       "steps": [
         {
           "type": "configure",

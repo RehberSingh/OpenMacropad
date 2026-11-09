@@ -297,7 +297,8 @@ void setUp(void)
         m->preset = g_all_presets[a - 1u];
         build_shape(m);
         Diag_Init(&m->diag);
-        SlaveLink_Init(&m->link, a, &timing, (SlaveLinkReportSource){module_fill, m}, &m->diag);
+        SlaveLink_Init(&m->link, a, &timing, (SlaveLinkReportSource){module_fill, m, NULL},
+                       &m->diag);
     }
     PollSched_Init(&hub, &config);
     MidiXlate_Init(&xlate);
