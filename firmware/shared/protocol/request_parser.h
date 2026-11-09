@@ -64,6 +64,14 @@ void ReqParser_Feed(ReqParser *parser, uint8_t byte, uint32_t now_us);
 /* Returns true once per request whose quiet window has passed by now_us. */
 bool ReqParser_Poll(ReqParser *parser, uint32_t now_us, ReqParserRequest *out);
 
+/* A valid request (any address) is waiting for its quiet window. The slave
+ * defers slow work such as the matrix scan while this holds, so the work can
+ * never delay a reply. */
+static inline bool ReqParser_HasRequest(const ReqParser *parser)
+{
+    return parser->have_candidate;
+}
+
 /* Forgets the partial buffer and any pending request (echo flush after TX). */
 void ReqParser_DiscardAll(ReqParser *parser);
 

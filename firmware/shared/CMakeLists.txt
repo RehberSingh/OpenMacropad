@@ -7,6 +7,7 @@ add_library(macropad_protocol STATIC
     protocol/frame.c
     protocol/request_parser.c
     protocol/response_parser.c
+    protocol/rx_ring.c
 )
 target_include_directories(macropad_protocol PUBLIC protocol)
 set_target_properties(macropad_protocol PROPERTIES

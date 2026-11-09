@@ -12,4 +12,13 @@
  * before a request, so this must stay below T_GUARD. 0 disables the rule. */
 #define T_IDLE_BEFORE_REQUEST_US 500u
 
+/* ms: longest reply (100 bytes x 87 us = 8.7 ms) plus margin. */
+#define RS485_TX_TIMEOUT_MS 15u
+/* bytes: RX ring size (power of two). The superloop drains it every iteration. */
+#define RS485_RX_RING_SIZE 64u
+
+/* NVIC priorities (0 = highest on Cortex-M0+). The bus RX must never wait. */
+#define IRQ_PRIO_USART2 0u
+#define IRQ_PRIO_TIM14  1u
+
 #endif /* LINK_CONFIG_H */

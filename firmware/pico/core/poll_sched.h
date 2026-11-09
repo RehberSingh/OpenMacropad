@@ -62,6 +62,15 @@ typedef struct {
     uint32_t events_dropped; /* event queue full */
 } PollSchedStats;
 
+/* Per-address counters for the CDC log. Timeouts count only while the address
+ * is present (an unanswered probe is normal). */
+typedef struct {
+    uint32_t ok; /* valid replies, n = 0 included */
+    uint32_t timeouts;
+    uint32_t crc_errors;
+    uint32_t bad_frames;
+} PollAddrStats;
+
 typedef enum {
     POLL_STATE_READY = 0, /* may send the next request */
     POLL_STATE_SENDING,   /* request handed to the driver */
@@ -81,6 +90,7 @@ typedef struct {
     RespParser parser;
 
     bool present[PROTO_ADDR_MAX + 1u]; /* index = address */
+    PollAddrStats addr_stats[PROTO_ADDR_MAX + 1u];
     uint8_t misses[PROTO_ADDR_MAX + 1u];
 
     bool sweep_active;
@@ -111,5 +121,8 @@ void PollSched_OnByte(PollSched *sched, uint8_t byte, uint32_t now_us);
 bool PollSched_PopEvent(PollSched *sched, PollEvent *event);
 
 bool PollSched_IsPresent(const PollSched *sched, uint8_t addr);
+
+/* Counters for one address (1-16); NULL for an invalid address. */
+const PollAddrStats *PollSched_AddrStats(const PollSched *sched, uint8_t addr);
 
 #endif /* POLL_SCHED_H */

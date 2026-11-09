@@ -46,10 +46,10 @@ typedef enum {
     BOARD_PIN_LED_RED,    /* PB5, active-high */
     BOARD_PIN_LED_GREEN,  /* PF1, active-high */
     BOARD_PIN_LED_YELLOW, /* PC13, active-high, limited drive */
-    BOARD_PIN_DIP0,       /* PB9, DIP bit 0 (weight 1), active-low */
-    BOARD_PIN_DIP1,       /* PB8, weight 2 */
-    BOARD_PIN_DIP2,       /* PB7, weight 4 */
-    BOARD_PIN_DIP3,       /* PB6, weight 8 */
+    BOARD_PIN_DIP0,       /* PB6, DIP switch 1 (weight 1), active-low */
+    BOARD_PIN_DIP1,       /* PB7, switch 2 (weight 2) */
+    BOARD_PIN_DIP2,       /* PB8, switch 3 (weight 4) */
+    BOARD_PIN_DIP3,       /* PB9, switch 4 (weight 8) */
     BOARD_PIN_ROW1,       /* PB10, matrix row, driven LOW to scan */
     BOARD_PIN_ROW2,       /* PB11 */
     BOARD_PIN_ROW3,       /* PB14 */

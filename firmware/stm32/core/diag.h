@@ -13,6 +13,8 @@ typedef struct {
     uint32_t uart_overruns; /* USART error flags, cleared and counted by the driver */
     uint32_t uart_framing_errors;
     uint32_t uart_noise_errors;
+    uint32_t rx_ring_overflows;   /* bytes lost because the superloop fell behind */
+    uint32_t tx_timeouts;         /* a reply did not finish within its timeout */
     ReqParserStats parser;        /* CRC rejects, slide drops, resyncs, quiet rejects */
     uint32_t requests_for_others; /* valid requests addressed to another module */
     uint32_t unknown_commands;    /* valid requests for us with a command we ignore */
@@ -21,6 +23,10 @@ typedef struct {
     uint32_t max_reply_latency_us; /* end of request -> first reply byte */
     uint32_t max_loop_us;          /* longest superloop iteration */
     uint32_t reset_cause;          /* RESET_CAUSE_* flags of the last reset */
+    uint32_t bus_address;          /* address read from the DIP switch at boot, 1-16 */
+    uint32_t
+        timebase_us_per_s; /* us counted per 1000 SysTick ms; ~1000000 if the timebase is right */
+    uint32_t max_scan_us;  /* longest full matrix scan (budget 100 us, plan §9.11) */
 } Diag;
 
 void Diag_Init(Diag *diag);

@@ -48,6 +48,7 @@ static void finish_reply(PollSched *sched, uint32_t now_us)
 {
     const uint8_t addr = sched->addr;
     sched->stats.replies++;
+    sched->addr_stats[addr].ok++;
     sched->misses[addr] = 0;
     if (!sched->present[addr]) {
         sched->present[addr] = true;
@@ -72,8 +73,10 @@ static void finish_error(PollSched *sched, PollEventType type, uint32_t now_us)
 {
     if (type == POLL_EVT_CRC_ERROR) {
         sched->stats.crc_errors++;
+        sched->addr_stats[sched->addr].crc_errors++;
     } else {
         sched->stats.bad_frames++;
+        sched->addr_stats[sched->addr].bad_frames++;
     }
     (void)push_event(sched, type, sched->addr, 0u);
     record_miss(sched, sched->addr);
@@ -85,6 +88,7 @@ static void finish_timeout(PollSched *sched, uint32_t now_us)
     const uint8_t addr = sched->addr;
     if (sched->present[addr]) {
         sched->stats.timeouts++;
+        sched->addr_stats[addr].timeouts++;
         (void)push_event(sched, POLL_EVT_TIMEOUT, addr,
                          (uint32_t)RespParser_Received(&sched->parser));
     }
@@ -246,4 +250,12 @@ bool PollSched_PopEvent(PollSched *sched, PollEvent *event)
 bool PollSched_IsPresent(const PollSched *sched, uint8_t addr)
 {
     return addr >= PROTO_ADDR_MIN && addr <= PROTO_ADDR_MAX && sched->present[addr];
+}
+
+const PollAddrStats *PollSched_AddrStats(const PollSched *sched, uint8_t addr)
+{
+    if (addr < PROTO_ADDR_MIN || addr > PROTO_ADDR_MAX) {
+        return NULL;
+    }
+    return &sched->addr_stats[addr];
 }

@@ -25,6 +25,7 @@ add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../shared" shared)
 # ---- Hub firmware ----
 set(HUB_SOURCES
     app/main.c
+    core/bus_monitor.c
     core/midi_xlate.c
     core/poll_sched.c
     drivers/bus_uart.c
@@ -53,6 +54,8 @@ target_link_libraries(hub PRIVATE
     macropad_protocol
     pico_stdlib
     pico_unique_id
+    hardware_irq
+    hardware_sync
     hardware_uart
     tinyusb_device
 )
@@ -62,6 +65,36 @@ target_link_libraries(hub PRIVATE
 # the composite device (plan §10.2).
 pico_enable_stdio_uart(hub 0)
 pico_enable_stdio_usb(hub 0)
+
+# Bench-only bus modes for the physical-layer measurement (Phase 3 task 3.1):
+#   SILENT    the hub never transmits: measure the idle A-B voltage
+#   TESTBYTE  the hub sends 0x00 then 0x55 every 1 ms: measure the 0 level and
+#             the 0 -> 1 rise time on a scope
+# Never flash these for normal use. Example:
+#   cmake --preset hub-debug -DMACROPAD_HUB_BENCH=SILENT
+set(MACROPAD_HUB_BENCH OFF CACHE STRING "Bench bus mode: OFF, SILENT or TESTBYTE")
+set_property(CACHE MACROPAD_HUB_BENCH PROPERTY STRINGS OFF SILENT TESTBYTE)
+if(MACROPAD_HUB_BENCH STREQUAL "SILENT")
+    target_compile_definitions(hub PRIVATE HUB_BENCH_SILENT)
+elseif(MACROPAD_HUB_BENCH STREQUAL "TESTBYTE")
+    target_compile_definitions(hub PRIVATE HUB_BENCH_TESTBYTE)
+elseif(NOT MACROPAD_HUB_BENCH STREQUAL "OFF")
+    message(FATAL_ERROR "MACROPAD_HUB_BENCH must be OFF, SILENT or TESTBYTE")
+endif()
+
+# Bus transceiver on GP0 (ADR 0005):
+#   BREAKOUT  auto-direction breakout, GP0 -> its TXD/DI (default)
+#   DE_KEYED  bare transceiver (e.g. SN75LBC180) with D tied to GND and GP0 ->
+#             DE; GP0 is inverted so the driver is on only for 0 bits.
+# Flashing the wrong one jams the bus. Example:
+#   cmake --preset hub-release -DMACROPAD_HUB_TRANSCEIVER=DE_KEYED
+set(MACROPAD_HUB_TRANSCEIVER BREAKOUT CACHE STRING "Bus transceiver: BREAKOUT or DE_KEYED")
+set_property(CACHE MACROPAD_HUB_TRANSCEIVER PROPERTY STRINGS BREAKOUT DE_KEYED)
+if(MACROPAD_HUB_TRANSCEIVER STREQUAL "DE_KEYED")
+    target_compile_definitions(hub PRIVATE HUB_BUS_TX_KEYS_DE)
+elseif(NOT MACROPAD_HUB_TRANSCEIVER STREQUAL "BREAKOUT")
+    message(FATAL_ERROR "MACROPAD_HUB_TRANSCEIVER must be BREAKOUT or DE_KEYED")
+endif()
 
 pico_add_extra_outputs(hub)
 

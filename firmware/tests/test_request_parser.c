@@ -164,6 +164,23 @@ static void test_quiet_window_rejects_a_match_inside_other_traffic(void)
     TEST_ASSERT_EQUAL_UINT32(1u, stats.quiet_rejects);
 }
 
+static void test_has_request_while_the_quiet_window_runs(void)
+{
+    TEST_ASSERT_FALSE(ReqParser_HasRequest(&parser));
+    send_request(3u, PROTO_CMD_POLL);
+    TEST_ASSERT_TRUE(ReqParser_HasRequest(&parser));
+    now_us += QUIET_US;
+    poll();
+    TEST_ASSERT_EQUAL_UINT(1u, accepted);
+    TEST_ASSERT_FALSE(ReqParser_HasRequest(&parser));
+
+    /* A request broken by noise in its window is no longer waiting. */
+    now_us += 5000u;
+    send_request(3u, PROTO_CMD_POLL);
+    ReqParser_Feed(&parser, 0x00u, now_us + QUIET_US / 2u);
+    TEST_ASSERT_FALSE(ReqParser_HasRequest(&parser));
+}
+
 static void test_late_poll_still_reports_a_quiet_request(void)
 {
     /* The window passed, but the superloop only polls after the next byte. */
@@ -377,6 +394,7 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_valid_request_is_accepted_after_the_quiet_window);
+    RUN_TEST(test_has_request_while_the_quiet_window_runs);
     RUN_TEST(test_any_address_and_command_is_reported);
     RUN_TEST(test_bad_crc_is_rejected);
     RUN_TEST(test_slide_by_one_recovers_after_garbage);
