@@ -1,7 +1,7 @@
 // A console-style notification: a round badge pops in, stretches into a pill
 // with the message, holds, then shrinks away into the flash button.
 import { gsap } from 'gsap';
-import { motionReduced } from '../core/motion.js';
+import { motion, motionReduced } from '../core/motion.js';
 import { triggerHaptic } from '../core/util.js';
 import { state } from '../state.js';
 import { playDetectedSound } from './sounds.js';
@@ -13,6 +13,7 @@ const LOGO = '<svg class="device-toast-logo" viewBox="5 5 22 22" aria-hidden="tr
 
 let el = null;
 let pill = null;
+let closing = false;
 let current = null; // { id, options }
 const queue = [];
 let holdTimer = null;
@@ -133,11 +134,11 @@ function open(id, options) {
   gsap.set(copy, { opacity: 0, x: -10 });
   if (options.progress == null) gsap.set(ring, { strokeDashoffset: 100 });
   timeline = gsap.timeline({ onComplete: () => { pill.style.width = ''; scheduleHold(); } })
-    .to(pill, { scale: 1, opacity: 1, duration: 0.42, ease: 'back.out(1.9)' })
-    .to(el, { y: 0, duration: 0.5, ease: 'power3.out' }, 0)
+    .to(pill, { scale: 1, opacity: 1, duration: motion.panel, ease: motion.spring })
+    .to(el, { y: 0, duration: 0.5, ease: motion.enter }, 0)
     .to(ring, { strokeDashoffset: options.progress == null ? 0 : 100 - options.progress * 100, duration: 0.7, ease: 'power2.out' }, 0.05)
-    .to(pill, { width, duration: 0.55, ease: 'power3.out' }, 0.38)
-    .to(copy, { opacity: 1, x: 0, duration: 0.32, stagger: 0.05, ease: 'power2.out' }, 0.55);
+    .to(pill, { width, duration: motion.panel, ease: motion.enter }, 0.38)
+    .to(copy, { opacity: 1, x: 0, duration: motion.base, stagger: motion.stagger, ease: 'power2.out' }, 0.55);
 }
 
 // Shows a notification, or queues it behind the one on screen
@@ -146,8 +147,10 @@ export function showToast(id, options) {
     updateToast(id, options);
     return;
   }
-  if (current) {
-    if (!queue.some((entry) => entry.id === id)) queue.push({ id, options });
+  if (current || closing) {
+    const queued = queue.find((entry) => entry.id === id);
+    if (queued) queued.options = options;
+    else queue.push({ id, options });
     return;
   }
   open(id, options);
@@ -156,11 +159,15 @@ export function showToast(id, options) {
 export function updateToast(id, patch) {
   if (current?.id === id) {
     const previousWidth = pill.offsetWidth;
+    const fields = ['title', 'subtitle', 'tooltip', 'action', 'sticky', 'progress', 'tone', 'hold'];
+    const changed = fields.some((key) => key in patch && patch[key] !== current.options[key]);
     current.options = { ...current.options, ...patch };
+    // Polling the same device must not keep its popup alive indefinitely.
+    if (!changed) return;
     render(current.options);
     if (!timeline?.isActive() && !motionReduced()) {
       const width = naturalWidth();
-      if (Math.abs(width - previousWidth) > 1) gsap.fromTo(pill, { width: previousWidth }, { width, duration: 0.35, ease: 'power3.out', onComplete: () => { pill.style.width = ''; } });
+      if (Math.abs(width - previousWidth) > 1) gsap.fromTo(pill, { width: previousWidth }, { width, duration: 0.35, ease: motion.enter, onComplete: () => { pill.style.width = ''; } });
     }
     scheduleHold();
     return;
@@ -180,30 +187,33 @@ export function dismissToast(id, { toButton = false } = {}) {
   if (index >= 0) queue.splice(index, 1);
   if (current?.id !== id) return;
   const { options } = current;
+  const target = options.target || flyTarget;
   current = null;
+  closing = true;
   clearTimeout(holdTimer);
   hovered = false;
   timeline?.kill();
   const next = () => {
+    closing = false;
     el.hidden = true;
     gsap.set([el, pill], { clearProps: 'all' });
     options.onDismiss?.({ toButton });
     const queued = queue.shift();
     if (queued) open(queued.id, queued.options);
   };
-  if (el.contains(document.activeElement)) flyTarget?.focus({ preventScroll: true });
+  if (el.contains(document.activeElement)) target?.focus({ preventScroll: true });
   if (motionReduced()) {
-    gsap.to(el, { opacity: 0, duration: 0.18, onComplete: next });
+    timeline = gsap.to(el, { opacity: 0, duration: 0.18, onComplete: next });
     return;
   }
   const copy = el.querySelectorAll('.device-toast-copy, .device-toast-action');
   timeline = gsap.timeline({ onComplete: next })
-    .to(copy, { opacity: 0, x: -6, duration: 0.16, ease: 'power2.in' })
-    .to(pill, { width: BADGE_PX, duration: 0.36, ease: 'power3.inOut' }, 0.08);
-  const button = toButton && !state.popupAtBottom && flyTarget?.getBoundingClientRect();
+    .to(copy, { opacity: 0, x: -6, duration: motion.fast, ease: 'power2.in' })
+    .to(pill, { width: BADGE_PX, duration: motion.reveal, ease: motion.travel }, 0.08);
+  const button = toButton && !state.popupAtBottom && target?.getBoundingClientRect();
   if (toButton && state.popupAtBottom) {
     timeline
-      .to(el, { y: 70, scale: 0.7, duration: 0.5, ease: 'power3.in' }, 0.42)
+      .to(el, { y: 70, scale: 0.7, duration: 0.5, ease: motion.exit }, 0.42)
       .to(el, { opacity: 0, duration: 0.2 }, 0.72);
   } else if (button?.width) {
     const from = pill.getBoundingClientRect();
@@ -211,14 +221,14 @@ export function dismissToast(id, { toButton = false } = {}) {
     const dx = button.left + button.width / 2 - (from.left + from.width / 2);
     const dy = button.top + button.height / 2 - (from.top + from.height / 2);
     timeline
-      .to(el, { x: dx, y: dy, scale: 0.45, duration: 0.5, ease: 'power3.in' }, 0.42)
+      .to(el, { x: dx, y: dy, scale: 0.45, duration: 0.5, ease: motion.exit }, 0.42)
       .to(el, { opacity: 0, duration: 0.14 }, 0.82)
       .call(() => {
-        flyTarget.classList.remove('received');
-        void flyTarget.offsetWidth;
-        flyTarget.classList.add('received');
+        target.classList.remove('received');
+        void target.offsetWidth;
+        target.classList.add('received');
       }, null, 0.86);
   } else {
-    timeline.to(pill, { scale: 0.4, opacity: 0, duration: 0.24, ease: 'power2.in' }, 0.4);
+    timeline.to(pill, { scale: 0.4, opacity: 0, duration: motion.base, ease: 'power2.in' }, 0.4);
   }
 }

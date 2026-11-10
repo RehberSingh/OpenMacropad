@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { playModuleTransitionSound } from '../audio/ui.js';
-import { motionReduced } from '../core/motion.js';
+import { motion, motionReduced } from '../core/motion.js';
 import { scene } from '../core/scene.js';
 import { isDarkMode } from '../core/theme.js';
 import {

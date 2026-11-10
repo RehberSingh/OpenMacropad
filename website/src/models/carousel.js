@@ -20,7 +20,7 @@ import { highlightExplodedLayer } from './callouts.js';
 import { cancelExplode, snapRecordToAssembled, updateExplodeButtonUI } from './explode.js';
 import { MODELS, syncUrlHash } from './manifest.js';
 import { ensureModelReady } from './preload.js';
-import { motionReduced } from '../core/motion.js';
+import { motion, motionReduced } from '../core/motion.js';
 import { updateAccessibleControls } from '../ui/accessible-controls.js';
 import { state } from '../state.js';
 import { hideTooltip } from '../ui/hover.js';
@@ -62,6 +62,7 @@ export function activateModelRecord(record, direction = 0, duration = 0) {
   colorArcs.forEach((arc) => revertArcPreview(arc, false));
   updateColorPickerUI();
   updateAccessibleControls();
+  window.dispatchEvent(new Event('macropad:model-change'));
 }
 
 export function computeArcMetrics(maxDim) {

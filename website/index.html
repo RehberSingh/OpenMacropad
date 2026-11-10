@@ -55,23 +55,23 @@
       <button class="preset-btn" data-view="side" type="button" aria-pressed="false">Side</button>
     </div>
 
-    <button id="hub-toggle" type="button" aria-pressed="false" title="Simulate Raspberry Pi connection (P)">
+    <button id="hub-toggle" type="button" aria-pressed="false" title="Open hub demo (P)">
       <span class="hub-toggle-dot" aria-hidden="true"></span>
       <span class="hub-toggle-text">
-        <span class="hub-toggle-title">Raspberry Pi</span>
-        <span class="hub-toggle-status" id="hub-toggle-status">Disconnected</span>
+        <span class="hub-toggle-title">Pico hub</span>
+        <span class="hub-toggle-status" id="hub-toggle-status">Demo</span>
       </span>
-      <span class="hub-toggle-action" id="hub-toggle-action">Connect</span>
+      <span class="hub-toggle-action" id="hub-toggle-action">Open hub</span>
     </button>
 
     <div id="hub-labels" aria-hidden="true"></div>
 
     <div id="hub-empty">
-      <span class="hub-empty-title"><span class="hub-empty-dot" aria-hidden="true"></span>Raspberry Pi connected</span>
-      <span class="hub-empty-detail">No modules detected · plug one in over USB</span>
+      <span class="hub-empty-title"><span class="hub-empty-dot" aria-hidden="true"></span>Hub demo</span>
+      <span class="hub-empty-detail">No demo modules selected · add one below</span>
     </div>
 
-    <div id="hub-tray" role="group" aria-label="Simulated USB modules"></div>
+    <div id="hub-tray" role="group" aria-label="Demo bus modules"></div>
 
     <div id="layer-callouts" aria-hidden="true"></div>
 
@@ -266,6 +266,10 @@
             <div class="settings-row">
               <label class="settings-row-title" for="setting-shortcuts">Single-key viewer shortcuts</label>
               <input id="setting-shortcuts" class="settings-switch" type="checkbox" role="switch" data-setting="singleKeyShortcuts" data-help="Enable shortcuts such as R (reset), E (explode) and P (hub)." checked />
+            </div>
+            <div class="settings-row">
+              <label class="settings-row-title" for="setting-sound">Sound effects</label>
+              <input id="setting-sound" class="settings-switch" type="checkbox" role="switch" data-setting="soundEnabled" data-help="Play sounds for controls, transitions and device notifications." checked />
             </div>
             <div class="settings-group">
               <div class="settings-group-header">

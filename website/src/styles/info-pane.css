@@ -8,24 +8,21 @@
   width: 520px;
   max-width: calc(100vw - 48px);
   height: calc(100vh - 48px);
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.84);
+  border-radius: var(--radius-panel);
+  background: var(--surface-panel);
   backdrop-filter: blur(32px) saturate(190%);
   -webkit-backdrop-filter: blur(32px) saturate(190%);
-  border: 1px solid rgba(24, 24, 27, 0.09);
-  box-shadow:
-    0 32px 72px -16px rgba(24, 24, 27, 0.12),
-    0 12px 28px -6px rgba(24, 24, 27, 0.06),
-    0 0 0 1px rgba(255, 255, 255, 0.7) inset;
+  border: 1px solid var(--panel-border);
+  box-shadow: var(--shadow-panel);
   display: flex;
   flex-direction: column;
   z-index: 25;
   transform: translateX(calc(100% + 36px)) scale(0.98);
   opacity: 0;
   transition:
-    transform 480ms cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 360ms ease,
-    box-shadow 480ms ease,
+    transform var(--motion-panel) var(--ease-settle),
+    opacity var(--motion-reveal) ease,
+    box-shadow var(--motion-panel) ease,
     background-color 780ms cubic-bezier(0.45, 0, 0.55, 1),
     border-color 780ms cubic-bezier(0.45, 0, 0.55, 1);
   pointer-events: none;
@@ -41,14 +38,6 @@
   visibility: visible;
 }
 
-[data-theme="dark"] .info-pane {
-  background: rgba(22, 22, 27, 0.85);
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow:
-    0 32px 80px -16px rgba(0, 0, 0, 0.75),
-    0 12px 32px -6px rgba(0, 0, 0, 0.55),
-    0 0 0 1px rgba(255, 255, 255, 0.08) inset;
-}
 
 .info-pane-header {
   padding: 26px 28px 18px;
@@ -92,15 +81,15 @@
   letter-spacing: 0.02em;
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(16, 185, 129, 0.12);
-  color: #059669;
-  border: 1px solid rgba(16, 185, 129, 0.25);
+  background: color-mix(in srgb, var(--status-ok) 12%, transparent);
+  color: var(--status-ok);
+  border: 1px solid color-mix(in srgb, var(--status-ok) 25%, transparent);
 }
 
 [data-theme="dark"] .info-module-badge {
-  background: rgba(16, 185, 129, 0.18);
-  color: #34d399;
-  border-color: rgba(16, 185, 129, 0.35);
+  background: color-mix(in srgb, var(--status-ok) 18%, transparent);
+  color: var(--status-ok);
+  border-color: color-mix(in srgb, var(--status-ok) 35%, transparent);
 }
 
 .info-module-title {
@@ -126,9 +115,9 @@
   flex-shrink: 0;
   margin-top: 2px;
   transition:
-    border-color 160ms ease,
-    background-color 160ms ease,
-    transform 160ms ease;
+    border-color var(--motion-fast) ease,
+    background-color var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
 }
 
 .info-close-btn:hover {
@@ -182,10 +171,10 @@
   text-align: center;
   white-space: nowrap;
   transition:
-    background-color 160ms ease,
-    color 160ms ease,
-    border-color 160ms ease,
-    transform 160ms ease;
+    background-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
 }
 
 .info-tab-btn:hover {
@@ -350,7 +339,7 @@
 .info-check-icon {
   width: 15px;
   height: 15px;
-  stroke: #10b981;
+  stroke: var(--status-ok);
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -360,7 +349,7 @@
 }
 
 [data-theme="dark"] .info-check-icon {
-  stroke: #34d399;
+  stroke: var(--status-ok);
 }
 
 .info-tags-container {
@@ -404,15 +393,15 @@
   text-transform: uppercase;
   padding: 3px 8px;
   border-radius: 999px;
-  background: rgba(16, 185, 129, 0.12);
-  color: #059669;
-  border: 1px solid rgba(16, 185, 129, 0.25);
+  background: color-mix(in srgb, var(--status-ok) 12%, transparent);
+  color: var(--status-ok);
+  border: 1px solid color-mix(in srgb, var(--status-ok) 25%, transparent);
 }
 
 [data-theme="dark"] .info-downloads-badge {
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
-  border-color: rgba(16, 185, 129, 0.3);
+  background: color-mix(in srgb, var(--status-ok) 15%, transparent);
+  color: var(--status-ok);
+  border-color: color-mix(in srgb, var(--status-ok) 30%, transparent);
 }
 
 .info-downloads-grid {
@@ -586,7 +575,7 @@
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: #10b981;
+  background: var(--status-ok);
 }
 
 .info-footer-hint kbd {

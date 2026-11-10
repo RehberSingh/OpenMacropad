@@ -8,6 +8,15 @@
   --panel-border: rgba(255, 255, 255, 0.12);
   --panel-hover: rgba(255, 255, 255, 0.22);
   --text: #f4f4f5;
+  --status-ok: #4ade80;
+  --status-busy: #7dd3fc;
+  --status-warn: #fcd34d;
+  --status-error: #f87171;
+  --accent: #2dd4bf;
+  --surface-panel: rgba(22, 22, 27, 0.86);
+  --shadow-panel: 0 32px 80px -16px rgba(0, 0, 0, 0.75),
+    0 12px 32px -6px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset;
 }
 
 [data-theme="dark"] .callout-shelf {

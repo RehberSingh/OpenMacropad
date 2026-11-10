@@ -25,6 +25,7 @@ export const state = {
   hubConnected: false,
   // The desktop app clears this while no Pico is plugged in (device/index.js)
   hubAvailable: true,
+  hubDeviceStatus: 'No hub connected',
   // hub/layout.js
   hubLayout: null,
   // hub/layout.js
@@ -34,6 +35,7 @@ export const state = {
   highlightsEnabled: false,
   singleKeyShortcuts: true,
   reduceMotion: false,
+  soundEnabled: true,
   thanosSnapConnect: true,
   // ui/settings.js: modules crumble to dust instead of pulling away
   thanosSnapDisconnect: true,

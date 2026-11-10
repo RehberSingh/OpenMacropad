@@ -70,7 +70,7 @@ const HUB_CHIP_ICON =
 
 export function renderHubTray() {
   if (!hubTrayEl) return;
-  hubTrayEl.innerHTML = '<span class="hub-tray-label">USB</span>';
+  hubTrayEl.innerHTML = '<span class="hub-tray-label">Demo bus</span>';
   hubChipEls.clear();
   MODELS.forEach((model) => {
     const btn = document.createElement('button');
@@ -107,21 +107,16 @@ export function syncHubAttachUI() {
 
 export function updateHubToggleUI() {
   if (!hubToggleBtn) return;
-  const count = hubRecords().length;
+  const desktop = document.body.classList.contains('desktop-app');
+  hubToggleBtn.disabled = !state.modelsReady || (desktop && !state.hubAvailable);
+  const action = state.hubConnected ? 'Close hub' : 'Open hub';
   hubToggleBtn.classList.toggle('connected', state.hubConnected);
-  hubToggleBtn.setAttribute('aria-pressed', state.hubConnected ? 'true' : 'false');
-  hubToggleBtn.setAttribute(
-    'aria-label',
-    state.hubConnected ? 'Simulate Raspberry Pi disconnect' : 'Simulate Raspberry Pi connect',
-  );
+  hubToggleBtn.setAttribute('aria-pressed', String(state.hubConnected));
+  hubToggleBtn.setAttribute('aria-label', desktop ? action : `${action} demo`);
+  hubToggleBtn.title = desktop && !state.hubAvailable ? 'Install Pico hub firmware from Devices' : `${action}${desktop ? '' : ' demo'} (P)`;
   if (hubToggleStatusEl) {
-    hubToggleStatusEl.textContent = !state.hubConnected
-      ? 'Disconnected'
-      : count
-        ? `Connected · ${count} module${count === 1 ? '' : 's'}`
-        : 'Connected · No modules';
+    hubToggleStatusEl.textContent = desktop ? state.hubDeviceStatus
+      : state.hubConnected ? `Demo · ${hubRecords().length} modules` : 'Demo';
   }
-  if (hubToggleActionEl) {
-    hubToggleActionEl.textContent = state.hubConnected ? 'Disconnect' : 'Connect';
-  }
+  if (hubToggleActionEl) hubToggleActionEl.textContent = action;
 }

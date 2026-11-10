@@ -39,6 +39,13 @@ try {
   assert(await page.locator('#flash-toggle').isVisible(), 'Flash button in the top-left controls');
   assert(await page.locator('#settings-tab-hardware').count(), 'Hardware tab in Settings');
   console.log('PASS desktop features load with the Tauri shell present');
+  await page.locator('#devices-toggle').click();
+  assert(await page.locator('#connection-panel').isVisible());
+  assert.match(await page.locator('.hub-status').textContent(), /No hub connected/);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#devices-toggle').getAttribute('aria-expanded'), 'false');
+  console.log('PASS persistent device details open and restore focus on Escape');
+
 
   // Firmware control IDs follow physical position: Macropad 2's encoders are the top row, IDs 12-15
   const ids = await page.evaluate(async () => {
@@ -107,6 +114,7 @@ try {
     (await import('/src/device/toast.js')).refreshToastPlacement();
   });
   console.log('PASS the popup has no close button and follows the bottom/top setting');
+  await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.body.classList.contains('flash-mode'));
   await page.waitForFunction(() => window.__flasherTest.carousel.currentModelId === 'Macropad 2 Assembly');
@@ -146,6 +154,18 @@ try {
   await page.waitForTimeout(300);
   assert(await page.locator('.flash-live-chip').count() >= 3);
   console.log('PASS live input moves the model and lists events');
+  assert.equal(await page.evaluate(async () => {
+    const { setSetting } = await import('/src/ui/settings.js');
+    const { shownTarget } = await import('/src/device/target.js');
+    const { partStates } = await import('/src/models/interactive-parts.js');
+    window.__macropad.sim.sendLive(0, 1, 1);
+    setSetting('liveInput', false);
+    const stuck = partStates.get(shownTarget().controlNodes.get(0)).isPressed;
+    setSetting('liveInput', true);
+    return stuck;
+  }), false);
+  console.log('PASS disabling live input releases held keys');
+
 
   // The simulator offers the flashed module's own controls, with no native dropdowns
   await page.locator('#sim-panel summary').click();
@@ -227,8 +247,8 @@ try {
   assert.equal(await page.evaluate(async () => (await import('/src/state.js')).state.autoConnectHub), false);
   await page.evaluate(() => window.__macropad.sim.plugPico('running', '0.0.9'));
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#hub-toggle')).visibility === 'visible');
-  await page.waitForFunction(() => !document.querySelector('.device-toast').hidden && document.querySelector('.device-toast-title').textContent === 'Hub');
-  assert.equal(await page.locator('.device-toast-action-text').textContent(), 'Connect');
+  await page.waitForFunction(() => !document.querySelector('.device-toast').hidden && document.querySelector('.device-toast-title').textContent === 'Hub connected');
+  assert.equal(await page.locator('.device-toast-action-text').textContent(), 'Open hub');
   assert.equal(await page.locator('.hub-firmware.visible').count(), 0, 'Firmware waits for Connect');
   await page.waitForTimeout(1000);
   await page.locator('.device-toast-main').click();
@@ -247,6 +267,22 @@ try {
   await page.waitForFunction(() => !document.body.classList.contains('hub-mode'));
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#hub-toggle')).visibility === 'hidden');
   console.log('PASS unplugging the Pico leaves the hub view');
+  // BOOTSEL installation is accessible without entering the hub view.
+  await page.evaluate(() => window.__macropad.sim.plugPico('bootsel'));
+  await page.waitForFunction(() => document.querySelector('.device-toast-title').textContent === 'Pico bootloader');
+  assert.equal(await page.locator('.device-toast-action-text').textContent(), 'Install firmware');
+  assert(await page.locator('#hub-toggle').isDisabled(), 'BOOTSEL cannot enter the running hub view');
+  assert.equal(await page.evaluate(() => document.body.classList.contains('hub-mode')), false);
+  await page.locator('#devices-toggle').click();
+  assert.match(await page.locator('.hub-status').textContent(), /Bootloader/);
+  await page.locator('.device-install').click();
+  await page.waitForFunction(() => document.querySelector('.hub-status').textContent.includes('installed'), null, { timeout: 15000 });
+  assert.equal(await page.evaluate(() => document.body.classList.contains('hub-mode')), false);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__macropad.sim.unplugPico());
+  await page.waitForTimeout(1200);
+  console.log('PASS BOOTSEL installs without opening the hub preview');
+
 
   // Auto connect on: plugging a Pico opens the hub view by itself
   await page.evaluate(async () => (await import('/src/ui/settings.js')).setSetting('autoConnectHub', true));
@@ -315,6 +351,48 @@ try {
   await page.waitForFunction(() => !document.body.classList.contains('flash-mode'));
   assert(await page.locator('#sim-panel').isHidden());
   console.log('PASS turning Debug mode off removes simulated boards and the simulator');
+  // A notification arriving during an exit must survive the old completion.
+  for (const reduced of [false, true]) {
+    await page.evaluate(async (reduced) => {
+      (await import('/src/ui/settings.js')).setSetting('reduceMotion', reduced);
+      const toast = await import('/src/device/toast.js');
+      toast.dismissToast('hub');
+      toast.dismissToast('module');
+    }, reduced);
+    await page.waitForFunction(() => document.querySelector('.device-toast').hidden);
+    await page.evaluate(async () => {
+      const toast = await import('/src/device/toast.js');
+      toast.showToast('exit-test', { title: 'First notification', sticky: true });
+      toast.dismissToast('exit-test');
+      toast.showToast('next-test', { title: 'Next notification', sticky: true });
+    });
+    await page.waitForFunction(() => !document.querySelector('.device-toast').hidden && document.querySelector('.device-toast-title').textContent === 'Next notification');
+    await page.waitForTimeout(1100);
+    assert(await page.locator('.device-toast').isVisible());
+    await page.evaluate(async () => (await import('/src/device/toast.js')).dismissToast('next-test'));
+    await page.waitForFunction(() => document.querySelector('.device-toast').hidden);
+  }
+  console.log('PASS popup replacement survives exits with normal and reduced motion');
+  await page.evaluate(async () => {
+    const toast = await import('/src/device/toast.js');
+    const options = { title: 'Stable device', hold: 150 };
+    toast.showToast('stable-test', options);
+    window.__repeatToast = setInterval(() => toast.updateToast('stable-test', options), 50);
+  });
+  await page.waitForFunction(() => document.querySelector('.device-toast').hidden, null, { timeout: 2000 });
+  await page.evaluate(() => clearInterval(window.__repeatToast));
+  console.log('PASS repeated device snapshots do not extend popup lifetime');
+
+
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.evaluate(() => document.documentElement.dataset.theme = 'dark');
+  await page.locator('#devices-toggle').click();
+  const details = await page.locator('#connection-panel').boundingBox();
+  assert(details.x >= 0 && details.x + details.width <= 360 && details.y + details.height <= 640);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'devices-toggle');
+  console.log('PASS device details fit a narrow dark viewport and return keyboard focus');
+
 
   // The website (no Tauri shell) never loads the feature
   const web = await browser.newPage({ viewport: { width: 1280, height: 800 } });
