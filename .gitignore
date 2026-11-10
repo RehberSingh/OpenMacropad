@@ -7,12 +7,11 @@
 ehthumbs.db
 Thumbs.db
 
-# Node.js & Web Build Outputs
+# Node.js & Web Build Outputs (website-only rules live in website/.gitignore)
 node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-website/dist/
 dist/
 
 # Firmware & Embedded Build Artifacts (RP2040 / STM32 / C / C++)
@@ -37,13 +36,9 @@ compile_commands.json
 .cproject
 .project
 
-# Private / Developer Tooling & Pipeline
+# Private design notes and audit reports, kept out of the repository on purpose
 firmware/plans/
-website/pipeline/
-pipeline/
 reports/
-/Models/
-website/Models/
 misc/
 
 # KiCad EDA temporary & backup files
@@ -91,7 +86,6 @@ env/
 *.sublime-workspace
 
 # Agent skills & tooling
-website/CLAUDE.md
 .agents/
 .gemini/
 skills/

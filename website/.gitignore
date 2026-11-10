@@ -11,8 +11,12 @@ src-tauri/gen/schemas/
 src-tauri/resources/firmware/*
 !src-tauri/resources/firmware/.gitkeep
 
-# Development pipeline & intermediate reports (private offline tools)
-pipeline/
+# Model pipeline and its reports are private offline tools, except the three
+# scripts that `npm run optimize` and `npm run validate:model` use
+pipeline/*
+!pipeline/optimize.sh
+!pipeline/simplify.mjs
+!pipeline/validate-model.mjs
 reports/
 __pycache__/
 *.pyc
@@ -20,6 +24,9 @@ __pycache__/
 # Source CAD models (never committed)
 /Models/
 /misc/
+
+# Local agent guide
+/CLAUDE.md
 
 # Environments
 .env*
