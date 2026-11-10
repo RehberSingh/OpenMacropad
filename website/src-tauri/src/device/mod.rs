@@ -9,7 +9,7 @@ mod pico;
 mod stm32;
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -85,6 +85,12 @@ impl Events {
         })))
     }
 
+    /// A worker that panicked while holding the lock must not take every later
+    /// command down with it: each field is replaced whole, so the state is still sound
+    fn lock(&self) -> MutexGuard<'_, EventsInner> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn send(inner: &EventsInner, event: DeviceEvent) {
         if let Some(channel) = &inner.channel {
             let _ = channel.send(event);
@@ -92,7 +98,7 @@ impl Events {
     }
 
     fn watch(&self, channel: Channel<DeviceEvent>) {
-        let mut inner = self.0.lock().unwrap();
+        let mut inner = self.lock();
         inner.channel = Some(channel);
         Self::send(
             &inner,
@@ -115,7 +121,7 @@ impl Events {
     }
 
     pub fn probes(&self, probes: Value) {
-        let mut inner = self.0.lock().unwrap();
+        let mut inner = self.lock();
         if inner.probes == probes {
             return;
         }
@@ -124,7 +130,7 @@ impl Events {
     }
 
     pub fn pico(&self, pico: Value) {
-        let mut inner = self.0.lock().unwrap();
+        let mut inner = self.lock();
         if inner.pico == pico {
             return;
         }
@@ -133,12 +139,12 @@ impl Events {
     }
 
     pub fn live(&self, live: parse::LiveState) {
-        let inner = self.0.lock().unwrap();
+        let inner = self.lock();
         Self::send(&inner, DeviceEvent::Live { live });
     }
 
     pub fn hub_modules(&self, modules: Option<Vec<u8>>) {
-        let mut inner = self.0.lock().unwrap();
+        let mut inner = self.lock();
         if inner.hub_modules == modules {
             return;
         }
@@ -147,7 +153,7 @@ impl Events {
     }
 
     pub fn hub_input(&self, input: parse::HubInput) {
-        let inner = self.0.lock().unwrap();
+        let inner = self.lock();
         Self::send(&inner, DeviceEvent::HubInput { input });
     }
 }
