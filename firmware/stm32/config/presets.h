@@ -37,11 +37,15 @@ typedef struct {
     uint8_t control_type; /* PROTO_TYPE_KEY, PROTO_TYPE_ENC_PUSH, or PROTO_TYPE_NONE = unused */
 } PresetCell;
 
+#define PRESET_TAPER_LINEAR 0u /* PresetAnalog.taper: resistance follows travel */
+#define PRESET_TAPER_AUDIO  1u /* logarithmic, 15% resistance at mid-travel */
+
 typedef struct {
     uint8_t source; /* BoardAnalogId */
     uint8_t control_id;
     uint8_t control_type; /* PROTO_TYPE_POT or PROTO_TYPE_FADER */
-    uint8_t invert;       /* 1: reverse the travel. Faders TBD until the Phase 6 bench (O11). */
+    uint8_t invert;       /* 1: reverse the travel. Every fader is reversed (O11). */
+    uint8_t taper;        /* PRESET_TAPER_*. The faders (RS6011DP6003) are audio taper. */
 } PresetAnalog;
 
 typedef struct {

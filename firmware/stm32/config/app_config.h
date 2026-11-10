@@ -28,5 +28,15 @@
 #define POT_HYSTERESIS_LSB 8u  /* past a step's edge before the value moves */
 #define POT_ENDPOINT_LSB   48u /* at each end of travel, read as 0 or 127 */
 _Static_assert(POT_ENDPOINT_LSB >= POT_HYSTERESIS_LSB, "pot ends would be unreachable");
+/* An audio-taper fader is linearized before the filter, which stretches its
+ * ADC noise up to ~9x at the slow end: 24 LSB of travel covers +-2 LSB of raw
+ * noise there and is still less than one step. */
+#define POT_TAPER_HYSTERESIS_LSB 24u
+_Static_assert(POT_ENDPOINT_LSB >= POT_TAPER_HYSTERESIS_LSB, "fader ends would be unreachable");
+
+/* TIM1/TIM3 encoder input filter (ICxF, 0-15): 15 = 8 samples at 16 MHz / 32,
+ * so a pulse shorter than 16 us is ignored. Mechanical bounce is handled by
+ * the quadrature counting itself; this only drops glitches. */
+#define ENC_TIM_INPUT_FILTER 15u
 
 #endif /* APP_CONFIG_H */

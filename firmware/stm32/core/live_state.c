@@ -53,6 +53,26 @@ void LiveState_SetAnalog(volatile LiveState *live, const uint8_t *values, uint8_
     live->seq = (uint16_t)(live->seq + 1u); /* even: stable */
 }
 
+void LiveState_SetEncoders(volatile LiveState *live, const int16_t *totals, uint8_t count)
+{
+    if (count > LIVE_STATE_ENCODER_SLOTS) {
+        count = LIVE_STATE_ENCODER_SLOTS;
+    }
+    bool same = (live->flags & LIVE_STATE_FLAG_ENCODER) != 0u;
+    for (uint8_t i = 0; i < count && same; i++) {
+        same = live->encoder[i] == totals[i];
+    }
+    if (same) {
+        return;
+    }
+    live->seq = (uint16_t)(live->seq + 1u); /* odd: writing */
+    for (uint8_t i = 0; i < count; i++) {
+        live->encoder[i] = totals[i];
+    }
+    live->flags = (uint8_t)(live->flags | LIVE_STATE_FLAG_ENCODER);
+    live->seq = (uint16_t)(live->seq + 1u); /* even: stable */
+}
+
 uint16_t LiveState_PressedFromCells(const PresetDescriptor *preset, uint16_t cells)
 {
     /* Walks the cell bits until none are left: short, and GCC does not unroll

@@ -59,10 +59,10 @@ const BoardPin g_board_pins[BOARD_PIN_COUNT] = {
 
 const BoardEncoder g_board_encoders[BOARD_ENCODER_COUNT] = {
     [BOARD_ENC1] = {BOARD_PIN_ENC1_A, BOARD_PIN_ENC1_B, BOARD_ENC1_BACKEND, 0u},
-    /* B on CH1: the invert flag is expected to be needed (plan §4.4), but stays
-     * off until the Phase 6 bench measures it. */
-    [BOARD_ENC2] = {BOARD_PIN_ENC2_A, BOARD_PIN_ENC2_B, BOARD_ENC2_BACKEND, 0u},
-    [BOARD_ENC3] = {BOARD_PIN_ENC3_A, BOARD_PIN_ENC3_B, BOARD_ENC3_BACKEND, 0u},
+    /* Enc2 and Enc3 count backwards (B on CH1, plan §4.4), measured on the
+     * Phase 6 bench. */
+    [BOARD_ENC2] = {BOARD_PIN_ENC2_A, BOARD_PIN_ENC2_B, BOARD_ENC2_BACKEND, 1u},
+    [BOARD_ENC3] = {BOARD_PIN_ENC3_A, BOARD_PIN_ENC3_B, BOARD_ENC3_BACKEND, 1u},
     [BOARD_ENC4] = {BOARD_PIN_ENC4_A, BOARD_PIN_ENC4_B, BOARD_ENC4_BACKEND, 0u},
 };
 

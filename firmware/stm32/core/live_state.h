@@ -71,6 +71,11 @@ void LiveState_SetPressed(volatile LiveState *live, uint16_t pressed);
  * lock. Does nothing when they equal what is already published. */
 void LiveState_SetAnalog(volatile LiveState *live, const uint8_t *values, uint8_t count);
 
+/* Publishes the encoders' running detent counts (count of them, in
+ * control-ID order) into encoder[] and sets LIVE_STATE_FLAG_ENCODER, under
+ * the sequence lock. Does nothing when they equal what is already published. */
+void LiveState_SetEncoders(volatile LiveState *live, const int16_t *totals, uint8_t count);
+
 /* Matrix cells (bit PRESET_CELL(r, c), 1 = pressed) -> control-ID bitmap
  * (bit n = control ID n), through the preset's cell table. Keys and pushes
  * both set their control ID's bit; unused cells set nothing. */

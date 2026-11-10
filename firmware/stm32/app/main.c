@@ -1,9 +1,10 @@
-/* Module firmware, Phase 5: bus TX held HIGH, lamp test, DIP address, key
+/* Module firmware, Phase 6: bus TX held HIGH, lamp test, DIP address, key
  * matrix scanned and debounced every 1 ms, pots and faders converted by
- * ADC1 + DMA and filtered every 1 ms, RS-485 link answering polls with the
- * changed keys, pushes, pots and faders, yellow blip per reply, 1 Hz green
- * heartbeat, pressed controls and analog values published in LiveState for
- * the desktop app (ADR 0008). No encoders or watchdog yet. */
+ * ADC1 + DMA and filtered every 1 ms, encoders counted by TIM1/TIM3 or pin
+ * interrupts and turned into detents every 1 ms, RS-485 link answering polls
+ * with every changed control, yellow blip per reply, 1 Hz green heartbeat,
+ * pressed controls, analog values and encoder counts published in LiveState
+ * for the desktop app (ADR 0008). No watchdog yet. */
 #include <stddef.h>
 #include <stdint.h>
 
@@ -17,6 +18,9 @@
 #include "controls.h"
 #include "diag.h"
 #include "dip_input.h"
+#include "encoder_accum.h"
+#include "encoder_exti.h"
+#include "encoder_tim.h"
 #include "error_handler.h"
 #include "led.h"
 #include "link_config.h"
@@ -44,6 +48,11 @@ static Controls controls;
 static PotFilter pot_filters[PRESET_MAX_ANALOG];
 static uint8_t analog_values[PRESET_MAX_ANALOG];
 
+/* Encoders in the preset's encoders[] order (= control-ID order). The poll
+ * path reads and consumes only the accumulators. */
+static EncoderAccum encoder_accums[PRESET_MAX_ENCODERS];
+static int16_t encoder_totals[PRESET_MAX_ENCODERS];
+
 /* One filter step per pot or fader on the latest DMA samples. */
 static void analog_sample(void)
 {
@@ -63,7 +72,10 @@ static void analog_init(void)
     uint8_t sources[PRESET_MAX_ANALOG];
     for (uint8_t i = 0; i < preset->analog_count; i++) {
         sources[i] = preset->analog[i].source;
-        PotFilter_Init(&pot_filters[i], preset->analog[i].invert != 0u, POT_HYSTERESIS_LSB,
+        const PotTaper taper =
+            preset->analog[i].taper == PRESET_TAPER_AUDIO ? POT_TAPER_AUDIO : POT_TAPER_LINEAR;
+        PotFilter_Init(&pot_filters[i], preset->analog[i].invert != 0u, taper,
+                       taper == POT_TAPER_AUDIO ? POT_TAPER_HYSTERESIS_LSB : POT_HYSTERESIS_LSB,
                        POT_ENDPOINT_LSB);
     }
     AdcInput_Init(sources, preset->analog_count);
@@ -74,6 +86,56 @@ static uint8_t analog_value(void *ctx, uint8_t index)
 {
     (void)ctx;
     return analog_values[index];
+}
+
+static bool encoder_on_timer(uint8_t encoder)
+{
+    return g_board_encoders[encoder].backend != ENC_BACKEND_EXTI;
+}
+
+/* Starts each of the preset's encoders on its backend (plan §4.4). */
+static void encoders_init(void)
+{
+    const PresetDescriptor *preset = ACTIVE_PRESET;
+    for (uint8_t i = 0; i < preset->encoder_count; i++) {
+        const uint8_t encoder = preset->encoders[i].encoder;
+        uint16_t counter = 0;
+        if (encoder_on_timer(encoder)) {
+            EncoderTim_Init(encoder);
+            counter = EncoderTim_Count(encoder);
+        } else {
+            EncoderExti_Init(encoder);
+        }
+        EncoderAccum_Init(&encoder_accums[i], ENC_COUNTS_PER_DETENT,
+                          g_board_encoders[encoder].invert != 0u, counter);
+    }
+}
+
+/* Moves each encoder's new counts into its accumulator. */
+static void encoders_sample(void)
+{
+    const PresetDescriptor *preset = ACTIVE_PRESET;
+    for (uint8_t i = 0; i < preset->encoder_count; i++) {
+        const uint8_t encoder = preset->encoders[i].encoder;
+        if (encoder_on_timer(encoder)) {
+            EncoderAccum_UpdateCounter(&encoder_accums[i], EncoderTim_Count(encoder));
+        } else {
+            EncoderAccum_AddCounts(&encoder_accums[i], EncoderExti_TakeCounts(encoder));
+        }
+        encoder_totals[i] = EncoderAccum_Total(&encoder_accums[i]);
+    }
+}
+
+static int32_t encoder_pending(void *ctx, uint8_t index)
+{
+    (void)ctx;
+    return EncoderAccum_Pending(&encoder_accums[index]);
+}
+
+static void encoder_consume(void *ctx, uint8_t index, int32_t detents)
+{
+    (void)ctx;
+    EncoderAccum_Consume(&encoder_accums[index], detents);
 }
 
 static void lamp_test(void)
@@ -102,14 +164,17 @@ int main(void)
     const uint8_t address = DipInput_ReadAddress();
     g_diag.bus_address = address;
 
-    /* Encoders are not wired yet (Phase 6): no encoder hooks. */
     Matrix_Init();
     analog_init();
-    const ControlsInputs inputs = {analog_value, NULL, NULL, NULL};
+    encoders_init();
+    const ControlsInputs inputs = {analog_value, encoder_pending, encoder_consume, NULL};
     Controls_Init(&controls, ACTIVE_PRESET, &inputs, DEBOUNCE_SAMPLES);
     LiveState_Init(&g_live, ACTIVE_PRESET->number);
     if (ACTIVE_PRESET->analog_count > 0u) {
         LiveState_SetAnalog(&g_live, analog_values, ACTIVE_PRESET->analog_count);
+    }
+    if (ACTIVE_PRESET->encoder_count > 0u) {
+        LiveState_SetEncoders(&g_live, encoder_totals, ACTIVE_PRESET->encoder_count);
     }
 
     const ReqParserTiming timing = {T_RESYNC_IDLE_US, T_QUIET_US, T_IDLE_BEFORE_REQUEST_US};
@@ -133,8 +198,8 @@ int main(void)
             SlaveLink_OnByte(&link, byte, byte_us);
         }
 
-        /* Input tick: one scan, one debounce sample and one pot filter step
-         * per ms. A late tick is not caught up; it just samples once. The tick
+        /* Input tick: one scan, one debounce sample, one pot filter step and
+         * one encoder read per ms. A late tick is not caught up; it just samples once. The tick
          * waits while a request sits in its quiet window, so it never delays a
          * reply (§9.11). */
         if ((uint32_t)(HAL_GetTick() - last_scan_ms) >= INPUT_TICK_MS &&
@@ -154,6 +219,10 @@ int main(void)
             if (ACTIVE_PRESET->analog_count > 0u) {
                 analog_sample();
                 LiveState_SetAnalog(&g_live, analog_values, ACTIVE_PRESET->analog_count);
+            }
+            if (ACTIVE_PRESET->encoder_count > 0u) {
+                encoders_sample();
+                LiveState_SetEncoders(&g_live, encoder_totals, ACTIVE_PRESET->encoder_count);
             }
         }
 
