@@ -110,15 +110,17 @@ void BusUart_Send(const uint8_t *data, size_t len)
     uart_write_blocking(BUS_UART, data, len);
     uart_tx_wait_blocking(BUS_UART); /* until the last stop bit has left */
 
-    /* Flush the echo still in the hardware FIFO, then anything already queued. */
+    /* Flush the echo still in the hardware FIFO, then anything already queued.
+     * The ring is cleared before interrupts come back, so a reply byte that
+     * arrives straight after is kept. */
     const uint32_t saved = save_and_disable_interrupts();
     while (uart_is_readable(BUS_UART)) {
         (void)uart_get_hw(BUS_UART)->dr;
         echo_bytes++;
     }
+    RxRing_Clear(&ring);
     tx_active = false;
     restore_interrupts(saved);
-    RxRing_Clear(&ring);
 }
 
 void BusUart_GetCounters(BusUartCounters *counters)
