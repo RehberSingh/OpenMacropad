@@ -663,7 +663,9 @@ export function parseUrlState() {
   const cleanHash = hash.replace(/-?exploded?/, '').trim();
 
   if (cleanHash && MODELS && MODELS.length > 0) {
-    const matchedIdx = MODELS.findIndex((m, idx) => {
+    // Exact slug first: '#module-11' also contains 'module-1'
+    const exactIdx = MODELS.findIndex((m) => (m.slug || '').toLowerCase() === cleanHash);
+    const matchedIdx = exactIdx !== -1 ? exactIdx : MODELS.findIndex((m, idx) => {
       const slug = (m.slug || `module-${idx + 1}`).toLowerCase();
       const id = (m.id || '').toLowerCase();
       const name = (m.name || '').toLowerCase();

@@ -217,6 +217,13 @@ try {
     assert.equal(await isolated.evaluate(() => window.__macropad.modelId), 'Macropad 1 Assembly');
     await isolated.close();
   });
+  await check('two-digit module links open that module, not module 1', async () => {
+    const linked = await browser.newPage({ reducedMotion: 'reduce' });
+    await linked.goto(`${url}/?debug#module-11-exploded`);
+    await ready(linked);
+    assert.equal(await linked.evaluate(() => window.__macropad.modelId), 'Macropad 11 Assembly');
+    await linked.close();
+  });
   await check('fifth-module colors survive reload and manifest reorder', async () => {
     const dynamic = await browser.newPage({ reducedMotion: 'reduce' });
     let reordered = false;
