@@ -51,6 +51,11 @@
   100% { transform: scale(1); box-shadow: 0 0 0 0 rgb(20 184 166 / 0%); }
 }
 
+/* ---- Hub: a hub that lists its bus replaces the Demo bus tray ------------- */
+.hub-live #hub-tray {
+  display: none;
+}
+
 /* ---- Flash mode: the viewer steps back ------------------------------------ */
 .flash-mode #hub-toggle,
 .flash-mode #hub-tray,

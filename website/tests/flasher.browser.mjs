@@ -36,6 +36,9 @@ try {
       manifest: await import('/src/models/manifest.js'),
       carousel: await import('/src/models/carousel.js'),
       silhouette: await import('/src/device/silhouette.js'),
+      layout: await import('/src/hub/layout.js'),
+      target: await import('/src/device/target.js'),
+      parts: await import('/src/models/interactive-parts.js'),
     };
   });
   await page.waitForFunction(() => {
@@ -315,6 +318,48 @@ try {
   await page.waitForFunction(() => !document.body.classList.contains('hub-mode'));
   await page.waitForTimeout(1500);
   console.log('PASS a Pico connects to the hub view automatically when turned on');
+
+  // A hub that lists its bus: only those modules join, and they follow plugs and unplugs
+  const attached = () => page.evaluate(() => [...window.__flasherTest.layout.hubAttachedIds].sort());
+  const part = (id, controlId) => page.evaluate(([model, control]) => {
+    const { carousel, target, parts } = window.__flasherTest;
+    const node = target.controlMapForRecord(carousel.loadedModels.get(model)).get(control);
+    const { controlOffset = 0, isPressed = false } = parts.partStates.get(node);
+    return { controlOffset, isPressed };
+  }, [id, controlId]);
+  await page.evaluate(() => window.__macropad.sim.setHubModules([5]));
+  await page.evaluate(async () => (await import('/src/hub/connect.js')).setHubConnected(true));
+  await page.waitForFunction(() => document.body.classList.contains('hub-mode') && document.body.classList.contains('hub-live'));
+  assert.deepEqual(await attached(), ['Macropad 5 Assembly']);
+  assert.equal(await page.locator('#hub-tray').isVisible(), false, 'the real bus replaces the Demo bus tray');
+  assert.equal(await page.evaluate(async () => (await import('/src/state.js')).state.hubDeviceStatus), 'Connected · 1 module');
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => window.__macropad.sim.setHubModules([5, 6]));
+  assert.deepEqual(await attached(), ['Macropad 5 Assembly', 'Macropad 6 Assembly']);
+  await page.waitForTimeout(1200);
+  // MIDI from the hub: a fader CC on address 5, a key note on address 6
+  const fader = await part('Macropad 5 Assembly', 0);
+  await page.evaluate(() => window.__macropad.sim.sendHubInput(5, 0, 'cc', 127));
+  await page.waitForTimeout(400);
+  assert.notEqual((await part('Macropad 5 Assembly', 0)).controlOffset, fader.controlOffset, 'the fader follows its CC');
+  await page.evaluate(() => window.__macropad.sim.sendHubInput(6, 0, 'note', 1));
+  await page.waitForTimeout(100);
+  assert.equal((await part('Macropad 6 Assembly', 0)).isPressed, true, 'a note presses the key');
+  await page.evaluate(() => window.__macropad.sim.sendHubInput(6, 0, 'note', 0));
+  await page.waitForTimeout(100);
+  assert.equal((await part('Macropad 6 Assembly', 0)).isPressed, false, 'note off releases it');
+  // Unplugging on the bus unplugs on screen; a hub that stops listing falls back to the preview
+  await page.evaluate(() => window.__macropad.sim.setHubModules([6]));
+  assert.deepEqual(await attached(), ['Macropad 6 Assembly']);
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => window.__macropad.sim.setHubModules(null));
+  assert.equal((await attached()).length, 16, 'no list: every module, as a preview');
+  assert.equal(await page.evaluate(() => document.body.classList.contains('hub-live')), false);
+  await page.waitForTimeout(1200);
+  await page.evaluate(async () => (await import('/src/hub/connect.js')).setHubConnected(false));
+  await page.waitForFunction(() => !document.body.classList.contains('hub-mode'));
+  await page.waitForTimeout(1500);
+  console.log('PASS the hub view shows the modules on the bus and their MIDI moves them');
 
   // Settings > Hardware: auto flash mode skips the popup
   await page.evaluate(async () => (await import('/src/ui/settings.js')).setSetting('autoFlashMode', true));

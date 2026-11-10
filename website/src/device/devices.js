@@ -3,14 +3,16 @@
 // A source is the simulator today and the Rust engine (Tauri commands) later.
 // Both implement the same calls:
 //   kind                      'sim' | 'hardware'
-//   subscribe(fn)             fn({ probes, pico }) on every change
+//   subscribe(fn)             fn({ probes, pico, hubModules }) on every change
 //   onLive(fn)                fn({ controlId, type, value }) from the board's firmware
+//   onHubInput(fn)            optional: fn({ addr, controlId, kind: 'note' | 'cc', value }) from the hub's MIDI
 //   images()                  { modules: { [preset]: { version, size } }, hub: { version, size } }
 //   flashModule(preset, cb)   resolves { firstFlash }; cb.onProgress({ step, fraction, done, total }), cb.onLog(line)
 //   flashHub(cb)              resolves {}; same callbacks
 // probes: [{ id, serial, target: null | { chipId, chipName, flashKb, uid, dip, onChip, liveState } }]
 // onChip: { preset, version } | 'blank' | 'unknown'
 // pico:   null | { mode: 'bootsel' | 'running', version }
+// hubModules: null (unknown) | bus addresses of the modules on the running hub
 
 // STM32G03x/G04x DBGMCU_IDCODE DEV_ID and the G030C8's flash size (RM0454)
 export const G030_DEV_ID = 0x466;
@@ -23,6 +25,7 @@ const GRACE_MS = 250;
 const sources = new Map();
 const listeners = new Set();
 const liveListeners = new Set();
+const hubInputListeners = new Set();
 
 let settleTimer = null;
 let graceTimer = null;
@@ -32,8 +35,8 @@ let session = 0;
 export const devices = {
   // 'none' | 'no-target' | 'multiple' | 'wrong-chip' | 'checking' | 'ready'
   module: { state: 'none', reason: '', probe: null, target: null, source: null, session: 0 },
-  // 'none' | 'bootsel' | 'running'
-  hub: { state: 'none', version: null, source: null },
+  // 'none' | 'bootsel' | 'running'; modules: bus addresses, null while unknown
+  hub: { state: 'none', version: null, modules: null, source: null },
 };
 
 export function onDevicesChange(listener) {
@@ -44,6 +47,11 @@ export function onDevicesChange(listener) {
 export function onLiveInput(listener) {
   liveListeners.add(listener);
   return () => liveListeners.delete(listener);
+}
+
+export function onHubInput(listener) {
+  hubInputListeners.add(listener);
+  return () => hubInputListeners.delete(listener);
 }
 
 function emit() {
@@ -76,7 +84,7 @@ function pickSnapshot() {
   const hubEntry = ordered.find(([, snap]) => snap.pico);
   return {
     module: moduleEntry ? judge(moduleEntry[1], moduleEntry[0]) : judge({}, null),
-    hub: hubEntry ? { ...hubEntry[1].pico, source: hubEntry[0] } : null,
+    hub: hubEntry ? { ...hubEntry[1].pico, modules: hubEntry[1].hubModules ?? null, source: hubEntry[0] } : null,
   };
 }
 
@@ -89,8 +97,8 @@ function update() {
   const current = devices.module;
 
   devices.hub = next.hub
-    ? { state: next.hub.mode, version: next.hub.version || null, source: next.hub.source }
-    : { state: 'none', version: null, source: null };
+    ? { state: next.hub.mode, version: next.hub.version || null, modules: next.hub.mode === 'running' ? next.hub.modules : null, source: next.hub.source }
+    : { state: 'none', version: null, modules: null, source: null };
 
   if (next.module.state === 'ready') {
     clearTimeout(graceTimer);
@@ -138,7 +146,7 @@ function update() {
 }
 
 export function addDeviceSource(source) {
-  sources.set(source, { probes: [], pico: null });
+  sources.set(source, { probes: [], pico: null, hubModules: null });
   source.subscribe((snapshot) => {
     sources.set(source, snapshot);
     update();
@@ -146,6 +154,11 @@ export function addDeviceSource(source) {
   source.onLive((event) => {
     if (devices.module.state === 'ready' && devices.module.source === source) {
       liveListeners.forEach((listener) => listener(event));
+    }
+  });
+  source.onHubInput?.((event) => {
+    if (devices.hub.state === 'running' && devices.hub.source === source) {
+      hubInputListeners.forEach((listener) => listener(event));
     }
   });
 }

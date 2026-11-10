@@ -7,7 +7,9 @@
  *   - every summary_period_us: one summary line (sweeps per second, last sweep
  *     time, present modules, UART errors), then one counter line per present
  *     module
- * No layout information is ever logged. */
+ * No layout information is ever logged. The desktop app reads the presence
+ * lines and the summary's "present [..]" list to show the modules on the bus
+ * (website/src-tauri/src/device/parse.rs): keep those formats. */
 #ifndef BUS_MONITOR_H
 #define BUS_MONITOR_H
 

@@ -28,6 +28,7 @@ function randomUid() {
 export function createSimulator() {
   const listeners = new Set();
   const liveListeners = new Set();
+  const hubListeners = new Set();
   const options = {
     outcome: 'success', // 'success' | 'fail-connect' | 'fail-erase' | 'fail-program' | 'fail-verify' | 'timeout'
     speed: 1,
@@ -36,6 +37,7 @@ export function createSimulator() {
   let probe = null; // { id, serial, target, extra }
   let extraProbe = false;
   let pico = null;
+  let hubModules = null; // bus addresses the running hub reports, or null
   let job = null; // { reject, timers }
   let liveTimer = null;
   let flakyTimer = null;
@@ -44,6 +46,7 @@ export function createSimulator() {
   const snapshot = () => ({
     probes: probe ? [probe, ...(extraProbe ? [{ id: 'sim-probe-b', serial: 'SIM-0002', target: null }] : [])] : [],
     pico,
+    hubModules: pico?.mode === 'running' ? hubModules : null,
   });
   const emit = () => listeners.forEach((listener) => listener(snapshot()));
   const live = (event) => liveListeners.forEach((listener) => listener(event));
@@ -119,6 +122,9 @@ export function createSimulator() {
     },
     onLive(listener) {
       liveListeners.add(listener);
+    },
+    onHubInput(listener) {
+      hubListeners.add(listener);
     },
     images() {
       const modules = {};
@@ -218,6 +224,16 @@ export function createSimulator() {
       stopJob('Pico disconnected', 'program', 'hub');
       pico = null;
       emit();
+    },
+    // Modules on the running hub's bus, by address (null: the hub does not say)
+    setHubModules(addrs) {
+      hubModules = addrs ? [...addrs].sort((a, b) => a - b) : null;
+      emit();
+    },
+    // A MIDI note or CC from the hub, as the Rust side decodes it
+    sendHubInput(addr, controlId, kind, value) {
+      if (pico?.mode !== 'running') return;
+      hubListeners.forEach((listener) => listener({ addr, controlId, kind, value }));
     },
     // Live input from the firmware running on the board
     sendLive(controlId, type, value) {
