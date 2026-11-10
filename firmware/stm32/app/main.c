@@ -233,12 +233,12 @@ int main(void)
             uint32_t first_byte_us;
             if (Rs485_Send(frame, frame_len, &first_byte_us)) {
                 SlaveLink_ReplySent(&link, first_byte_us);
-            }
 #ifndef MACROPAD_BENCH_PROBES
-            Led_Set(LED_YELLOW, true);
-            blip_on = true;
-            blip_start_ms = HAL_GetTick();
+                Led_Set(LED_YELLOW, true);
+                blip_on = true;
+                blip_start_ms = HAL_GetTick();
 #endif
+            }
         }
         g_diag.rx_ring_overflows = Rs485_RxOverflows();
 
