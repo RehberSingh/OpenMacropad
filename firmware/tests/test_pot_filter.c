@@ -1,5 +1,5 @@
 /* Pot and fader filter (plan §9.4, §12.1): 12 -> 7-bit scaling, endpoint
- * snap, invert, and hysteresis at step boundaries. */
+ * snap, invert, hysteresis at step boundaries, and the audio-taper fader. */
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -16,7 +16,7 @@ static PotFilter filter;
 
 void setUp(void)
 {
-    PotFilter_Init(&filter, false, H, END);
+    PotFilter_Init(&filter, false, POT_TAPER_LINEAR, H, END);
 }
 
 void tearDown(void)
@@ -130,7 +130,7 @@ static void test_endpoints_are_reachable_and_stable_under_noise(void)
 
 static void test_invert_reverses_the_travel(void)
 {
-    PotFilter_Init(&filter, true, H, END);
+    PotFilter_Init(&filter, true, POT_TAPER_LINEAR, H, END);
     TEST_ASSERT_EQUAL_UINT8(POT_FILTER_VALUE_MAX, PotFilter_Update(&filter, 0u));
     TEST_ASSERT_EQUAL_UINT8(0u, PotFilter_Update(&filter, MAX));
     TEST_ASSERT_EQUAL_UINT8(POT_FILTER_VALUE_MAX, sweep(MAX, 0u));
@@ -150,7 +150,7 @@ static void test_noise_of_hysteresis_size_never_flickers_on_a_boundary(void)
         for (unsigned side = 0; side < 2u; side++) {
             const uint16_t start = side == 0u ? (uint16_t)(edge > 100u ? edge - 100u : 0u)
                                               : (uint16_t)(edge + 100u < MAX ? edge + 100u : MAX);
-            PotFilter_Init(&filter, false, H, END);
+            PotFilter_Init(&filter, false, POT_TAPER_LINEAR, H, END);
             sweep(start, (uint16_t)edge);
             TEST_ASSERT_TRUE_MESSAGE(changes_under_noise((uint16_t)edge, H, 500u, edge) <= 1u,
                                      "value flickered on a step boundary");
@@ -167,13 +167,81 @@ static void test_held_still_gives_one_value(void)
 /* The same noise without hysteresis does flicker, so the test above has teeth. */
 static void test_without_hysteresis_a_boundary_flickers(void)
 {
-    PotFilter_Init(&filter, false, 0u, END);
+    PotFilter_Init(&filter, false, POT_TAPER_LINEAR, 0u, END);
     uint16_t edge = 2000u;
     while (PotFilter_Scale(&filter, edge) == PotFilter_Scale(&filter, (uint16_t)(edge - 1u))) {
         edge++;
     }
     PotFilter_Update(&filter, edge);
     TEST_ASSERT_TRUE(changes_under_noise(edge, H, 500u, 4u) > 10u);
+}
+
+/* ---- Audio taper ---- */
+
+#define TAPER_RAW_NOISE 2u /* LSB of raw ADC noise POT_TAPER_HYSTERESIS_LSB must cover */
+
+static void use_audio_taper(bool invert)
+{
+    PotFilter_Init(&filter, invert, POT_TAPER_AUDIO, POT_TAPER_HYSTERESIS_LSB, END);
+}
+
+static void test_audio_taper_puts_the_curve_back_on_travel(void)
+{
+    TEST_ASSERT_EQUAL_UINT16(0u, PotFilter_AudioToLinear(0u));
+    TEST_ASSERT_EQUAL_UINT16(MAX, PotFilter_AudioToLinear(MAX));
+    TEST_ASSERT_EQUAL_UINT16(MAX, PotFilter_AudioToLinear(0xFFFFu));
+    /* 15% of full scale is mid-travel; 4.4% and 40% are the quarters. */
+    TEST_ASSERT_EQUAL_UINT16(1024u, PotFilter_AudioToLinear(182u));
+    TEST_ASSERT_EQUAL_UINT16(2048u, PotFilter_AudioToLinear(614u));
+    TEST_ASSERT_EQUAL_UINT16(3072u, PotFilter_AudioToLinear(1644u));
+}
+
+static void test_audio_taper_is_monotonic(void)
+{
+    uint16_t last = 0;
+    for (uint32_t raw = 0; raw <= MAX; raw++) {
+        const uint16_t travel = PotFilter_AudioToLinear((uint16_t)raw);
+        TEST_ASSERT_TRUE(travel >= last);
+        last = travel;
+    }
+}
+
+static void test_audio_taper_fader_reads_64_at_mid_travel(void)
+{
+    use_audio_taper(false);
+    TEST_ASSERT_EQUAL_UINT8(64u, PotFilter_Update(&filter, 614u));
+    use_audio_taper(true);
+    TEST_ASSERT_EQUAL_UINT8(64u, PotFilter_Update(&filter, MAX - 614u));
+}
+
+static void test_audio_taper_fader_sweeps_0_to_127_without_gaps(void)
+{
+    use_audio_taper(false);
+    TEST_ASSERT_EQUAL_UINT8(0u, PotFilter_Update(&filter, 0u));
+    TEST_ASSERT_EQUAL_UINT8(POT_FILTER_VALUE_MAX, sweep(0u, MAX));
+    TEST_ASSERT_EQUAL_UINT8(0u, sweep(MAX, 0u));
+}
+
+/* Every step boundary, held with +-2 LSB of raw noise: the taper stretches
+ * that noise most at the slow end, and the value still never flickers. */
+static void test_audio_taper_fader_ignores_raw_noise_on_every_boundary(void)
+{
+    use_audio_taper(false);
+    for (uint32_t edge = 1; edge <= MAX; edge++) {
+        if (PotFilter_Scale(&filter, PotFilter_AudioToLinear((uint16_t)edge)) ==
+            PotFilter_Scale(&filter, PotFilter_AudioToLinear((uint16_t)(edge - 1u)))) {
+            continue;
+        }
+        for (unsigned side = 0; side < 2u; side++) {
+            const uint16_t start = side == 0u ? (uint16_t)(edge > 100u ? edge - 100u : 0u)
+                                              : (uint16_t)(edge + 100u < MAX ? edge + 100u : MAX);
+            use_audio_taper(false);
+            sweep(start, (uint16_t)edge);
+            TEST_ASSERT_TRUE_MESSAGE(
+                changes_under_noise((uint16_t)edge, TAPER_RAW_NOISE, 500u, edge) <= 1u,
+                "tapered value flickered on a step boundary");
+        }
+    }
 }
 
 int main(void)
@@ -190,5 +258,10 @@ int main(void)
     RUN_TEST(test_noise_of_hysteresis_size_never_flickers_on_a_boundary);
     RUN_TEST(test_held_still_gives_one_value);
     RUN_TEST(test_without_hysteresis_a_boundary_flickers);
+    RUN_TEST(test_audio_taper_puts_the_curve_back_on_travel);
+    RUN_TEST(test_audio_taper_is_monotonic);
+    RUN_TEST(test_audio_taper_fader_reads_64_at_mid_travel);
+    RUN_TEST(test_audio_taper_fader_sweeps_0_to_127_without_gaps);
+    RUN_TEST(test_audio_taper_fader_ignores_raw_noise_on_every_boundary);
     return UNITY_END();
 }

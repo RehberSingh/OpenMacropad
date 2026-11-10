@@ -72,7 +72,10 @@ static void analog_init(void)
     uint8_t sources[PRESET_MAX_ANALOG];
     for (uint8_t i = 0; i < preset->analog_count; i++) {
         sources[i] = preset->analog[i].source;
-        PotFilter_Init(&pot_filters[i], preset->analog[i].invert != 0u, POT_HYSTERESIS_LSB,
+        const PotTaper taper =
+            preset->analog[i].taper == PRESET_TAPER_AUDIO ? POT_TAPER_AUDIO : POT_TAPER_LINEAR;
+        PotFilter_Init(&pot_filters[i], preset->analog[i].invert != 0u, taper,
+                       taper == POT_TAPER_AUDIO ? POT_TAPER_HYSTERESIS_LSB : POT_HYSTERESIS_LSB,
                        POT_ENDPOINT_LSB);
     }
     AdcInput_Init(sources, preset->analog_count);
