@@ -1,12 +1,14 @@
 //! Hardware for the desktop app: STM32G030 modules on an ST-Link (probe-rs) and
-//! the Pico hub (USB). The webview talks to it through the commands below and
+//! the Pico hub (USB), with the modules on its bus and their MIDI. The webview talks to it through the commands below and
 //! one event channel; src/device/hardware.js is the other end.
 
+mod hub;
 mod images;
 mod parse;
 mod pico;
 mod stm32;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
@@ -24,6 +26,10 @@ pub enum DeviceEvent {
     Pico { pico: Value },
     /// The board's LiveState record changed
     Live { live: parse::LiveState },
+    /// Bus addresses of the modules on the running hub, or null when unknown
+    HubModules { modules: Option<Vec<u8>> },
+    /// A control report from the hub's MIDI port
+    HubInput { input: parse::HubInput },
 }
 
 /// Progress of a flash or install, streamed per call
@@ -62,6 +68,7 @@ struct EventsInner {
     channel: Option<Channel<DeviceEvent>>,
     probes: Value,
     pico: Value,
+    hub_modules: Option<Vec<u8>>,
 }
 
 /// The webview's event channel, plus the latest state so a reload catches up
@@ -74,6 +81,7 @@ impl Events {
             channel: None,
             probes: json!([]),
             pico: Value::Null,
+            hub_modules: None,
         })))
     }
 
@@ -96,6 +104,12 @@ impl Events {
             &inner,
             DeviceEvent::Pico {
                 pico: inner.pico.clone(),
+            },
+        );
+        Self::send(
+            &inner,
+            DeviceEvent::HubModules {
+                modules: inner.hub_modules.clone(),
             },
         );
     }
@@ -122,12 +136,28 @@ impl Events {
         let inner = self.0.lock().unwrap();
         Self::send(&inner, DeviceEvent::Live { live });
     }
+
+    pub fn hub_modules(&self, modules: Option<Vec<u8>>) {
+        let mut inner = self.0.lock().unwrap();
+        if inner.hub_modules == modules {
+            return;
+        }
+        inner.hub_modules = modules.clone();
+        Self::send(&inner, DeviceEvent::HubModules { modules });
+    }
+
+    pub fn hub_input(&self, input: parse::HubInput) {
+        let inner = self.0.lock().unwrap();
+        Self::send(&inner, DeviceEvent::HubInput { input });
+    }
 }
 
 pub struct DeviceState {
     events: Events,
     firmware: Option<images::Source>,
     stm32: stm32::Handle,
+    /// A hub install owns the hub's serial port
+    hub_installing: Arc<AtomicBool>,
 }
 
 impl DeviceState {
@@ -137,10 +167,13 @@ impl DeviceState {
         let firmware = images::Source::locate(resource_dir);
         let stm32 = stm32::spawn(events.clone(), firmware.clone());
         pico::spawn(events.clone());
+        let hub_installing = Arc::new(AtomicBool::new(false));
+        hub::spawn(events.clone(), hub_installing.clone());
         Self {
             events,
             firmware,
             stm32,
+            hub_installing,
         }
     }
 }
@@ -165,9 +198,13 @@ pub async fn flash_hub(
     progress: Channel<FlashEvent>,
 ) -> Result<(), FlashError> {
     let firmware = state.firmware.clone();
-    tauri::async_runtime::spawn_blocking(move || pico::install(firmware.as_ref(), &progress))
-        .await
-        .unwrap_or_else(|_| Err(FlashError::new("program", "Install interrupted")))
+    state.hub_installing.store(true, Ordering::Relaxed);
+    let result =
+        tauri::async_runtime::spawn_blocking(move || pico::install(firmware.as_ref(), &progress))
+            .await
+            .unwrap_or_else(|_| Err(FlashError::new("program", "Install interrupted")));
+    state.hub_installing.store(false, Ordering::Relaxed);
+    result
 }
 
 #[tauri::command]

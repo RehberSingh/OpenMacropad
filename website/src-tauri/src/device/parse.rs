@@ -140,6 +140,85 @@ pub fn natural_key(text: &str) -> Vec<(u64, String)> {
     key
 }
 
+/// What one hub log line says about the modules on the bus
+/// (firmware/pico/core/bus_monitor.c): a module came or went, or the
+/// once-a-second summary listing every module present.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HubLine {
+    Module { addr: u8, present: bool },
+    Present(Vec<u8>),
+}
+
+pub fn parse_hub_line(line: &str) -> Option<HubLine> {
+    let rest = line.trim().strip_prefix("bus: ")?;
+    if let Some(module) = rest.strip_prefix("module ") {
+        let (addr, state) = module.split_once(' ')?;
+        let present = match state {
+            "present" => true,
+            "absent" => false,
+            _ => return None,
+        };
+        return Some(HubLine::Module {
+            addr: hub_addr(addr)?,
+            present,
+        });
+    }
+    let list = rest.split_once("present [")?.1.split_once(']')?.0;
+    let addrs = list
+        .split(',')
+        .filter(|addr| !addr.is_empty())
+        .map(hub_addr)
+        .collect::<Option<Vec<_>>>()?;
+    Some(HubLine::Present(addrs))
+}
+
+/// Bus address 1-16 (firmware/shared/protocol/protocol.h)
+fn hub_addr(text: &str) -> Option<u8> {
+    text.trim()
+        .parse()
+        .ok()
+        .filter(|addr| (1..=16).contains(addr))
+}
+
+/// Note for control ID 0 (firmware/pico/config/midi_config.h)
+const MIDI_BASE_NOTE: u8 = 36;
+
+/// One control report as the hub sends it over MIDI (firmware plan §11):
+/// channel = address - 1; keys and pushes are notes from MIDI_BASE_NOTE,
+/// pots, faders and encoders are CCs numbered by control ID.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HubInput {
+    pub addr: u8,
+    pub control_id: u8,
+    /// "note": value 1 pressed / 0 released; "cc": the raw CC value
+    pub kind: &'static str,
+    pub value: u8,
+}
+
+pub fn parse_hub_midi(message: &[u8]) -> Option<HubInput> {
+    let [status, data1, data2] = *message else {
+        return None;
+    };
+    let addr = (status & 0x0F) + 1;
+    let (kind, control_id, value) = match status & 0xF0 {
+        0x80 => ("note", data1.checked_sub(MIDI_BASE_NOTE)?, 0),
+        0x90 => (
+            "note",
+            data1.checked_sub(MIDI_BASE_NOTE)?,
+            u8::from(data2 > 0),
+        ),
+        0xB0 => ("cc", data1, data2),
+        _ => return None,
+    };
+    (control_id < 16).then_some(HubInput {
+        addr,
+        control_id,
+        kind,
+        value,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -222,5 +301,62 @@ mod tests {
         let mut dirs = vec!["13_2_Rel1", "15_2_Rel1", "9_1_Rel1"];
         dirs.sort_by_key(|d| natural_key(d));
         assert_eq!(dirs, ["9_1_Rel1", "13_2_Rel1", "15_2_Rel1"]);
+    }
+
+    #[test]
+    fn hub_presence_lines() {
+        assert_eq!(
+            parse_hub_line("bus: module 5 present\r"),
+            Some(HubLine::Module {
+                addr: 5,
+                present: true
+            })
+        );
+        assert_eq!(
+            parse_hub_line("bus: module 16 absent"),
+            Some(HubLine::Module {
+                addr: 16,
+                present: false
+            })
+        );
+        assert_eq!(
+            parse_hub_line("bus: sweeps/s 412, last sweep 2410 us, present [5,6], uart ovr 0 fe 0 brk 0 ring 0 rx 9 echo 4"),
+            Some(HubLine::Present(vec![5, 6]))
+        );
+        assert_eq!(
+            parse_hub_line("bus: sweeps/s 60, last sweep 16000 us, present [], uart ovr 0"),
+            Some(HubLine::Present(vec![]))
+        );
+        assert_eq!(parse_hub_line("bus: module 17 present"), None);
+        assert_eq!(parse_hub_line("bus: module 0 present"), None);
+        assert_eq!(
+            parse_hub_line("bus: addr 5 ok 10 timeout 0 crc 0 bad 0"),
+            None
+        );
+        assert_eq!(parse_hub_line("hub v0.1.0 up 12s"), None);
+    }
+
+    #[test]
+    fn hub_midi_messages() {
+        let input = |addr, control_id, kind, value| HubInput {
+            addr,
+            control_id,
+            kind,
+            value,
+        };
+        assert_eq!(
+            parse_hub_midi(&[0x94, 36, 100]),
+            Some(input(5, 0, "note", 1))
+        );
+        assert_eq!(parse_hub_midi(&[0x94, 39, 0]), Some(input(5, 3, "note", 0)));
+        assert_eq!(
+            parse_hub_midi(&[0x80, 51, 0]),
+            Some(input(1, 15, "note", 0))
+        );
+        assert_eq!(parse_hub_midi(&[0xBF, 6, 65]), Some(input(16, 6, "cc", 65)));
+        assert_eq!(parse_hub_midi(&[0x90, 35, 100]), None);
+        assert_eq!(parse_hub_midi(&[0x90, 52, 100]), None);
+        assert_eq!(parse_hub_midi(&[0xE0, 0, 64]), None);
+        assert_eq!(parse_hub_midi(&[0xF8]), None);
     }
 }

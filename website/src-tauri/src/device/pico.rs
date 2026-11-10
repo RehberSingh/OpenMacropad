@@ -11,13 +11,14 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 use tauri::ipc::Channel;
 
+use super::hub::log_port;
 use super::images::Source;
 use super::parse::{decode_bcd_version, is_rp2040_uf2};
 use super::{Events, FlashError, FlashEvent};
 
 /// RP2040 boot ROM, and the hub firmware's development VID:PID (ADR 0007)
 const BOOTSEL_ID: (u16, u16) = (0x2E8A, 0x0003);
-const HUB_ID: (u16, u16) = (0x1209, 0x0001);
+pub const HUB_ID: (u16, u16) = (0x1209, 0x0001);
 
 const POLL_EVERY: Duration = Duration::from_millis(500);
 const REBOOT_WAIT: Duration = Duration::from_secs(8);
@@ -73,17 +74,7 @@ fn wait_for(limit: Duration, mut done: impl FnMut() -> bool) -> bool {
 /// Opening the hub's serial port at 1200 baud asks it to restart into BOOTSEL
 /// (the Arduino convention). Hub firmware that does not handle it ignores it.
 fn touch_1200() {
-    let Ok(ports) = serialport::available_ports() else {
-        return;
-    };
-    let mut matching: Vec<_> = ports
-        .into_iter()
-        .filter(|port| matches!(&port.port_type, serialport::SerialPortType::UsbPort(usb) if (usb.vid, usb.pid) == HUB_ID))
-        .map(|port| port.port_name)
-        .collect();
-    // macOS lists every port twice; the call-out device is the one to open
-    matching.sort_by_key(|name| !name.contains("/cu."));
-    if let Some(name) = matching.first() {
+    if let Some(name) = log_port() {
         if let Ok(port) = serialport::new(name.as_str(), 1200)
             .timeout(Duration::from_millis(200))
             .open()
