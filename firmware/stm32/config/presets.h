@@ -41,7 +41,7 @@ typedef struct {
     uint8_t source; /* BoardAnalogId */
     uint8_t control_id;
     uint8_t control_type; /* PROTO_TYPE_POT or PROTO_TYPE_FADER */
-    uint8_t invert;       /* 1: reverse the travel. Faders TBD until the Phase 6 bench (O11). */
+    uint8_t invert;       /* 1: reverse the travel. Every fader is reversed (O11). */
 } PresetAnalog;
 
 typedef struct {
