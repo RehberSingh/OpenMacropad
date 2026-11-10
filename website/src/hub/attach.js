@@ -120,8 +120,8 @@ export function setHubModuleAttached(id, attached) {
     placeHubShadow(entry, slot);
     gsap.killTweensOf(entry.hubShadowFade);
     entry.hubShadow.position.copy(entry.holder.position).setY(0.0002);
-    const { x, z } = slot.position;
-    state.hubTimeline.to(entry.holder.position, { x, y: 0, z, duration: shiftDuration, ease: shiftEase }, shiftAt);
+    const { x, y, z } = slot.position;
+    state.hubTimeline.to(entry.holder.position, { x, y, z, duration: shiftDuration, ease: shiftEase }, shiftAt);
     state.hubTimeline.to(entry.holder.scale, { x: 1, y: 1, z: 1, duration: 0.2 }, shiftAt);
     state.hubTimeline.to(entry.root.rotation, { x: rest.angle, z: 0, duration: shiftDuration, ease: motion.travel }, shiftAt);
     state.hubTimeline.to(entry.root.position, { x: rest.position.x, y: rest.position.y, z: rest.position.z, duration: shiftDuration, ease: motion.travel }, shiftAt);
