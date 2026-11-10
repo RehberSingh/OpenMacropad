@@ -17,22 +17,26 @@
 #define ADC_CLOCK_MHZ 16u
 /* ADC cycles x2 each channel is sampled for: 160.5, the longest the G0 offers. */
 #define ADC_SAMPLE_CYCLES_X2 321u
-/* Hardware oversampling ratio: 16 (averaged back to 12 bits) or 1 (off). */
+/* Hardware oversampling ratio: 16 (sum kept in 16 bits, 0-65520) or 1 (off). */
 #define ADC_OVERSAMPLING 16u
 /* us: every channel must be refreshed within one input tick. */
 #define ADC_REFRESH_MAX_US 1000u
 /* ms: boot waits this long at most for the first full conversion sequence. */
 #define ADC_FIRST_SEQUENCE_TIMEOUT_MS 5u
 
-/* Pot filter (§9.4), in 12-bit LSB. One 7-bit step is about 31 LSB. */
-#define POT_HYSTERESIS_LSB 8u  /* past a step's edge before the value moves */
-#define POT_ENDPOINT_LSB   48u /* at each end of travel, read as 0 or 127 */
+/* Pot filter (§9.4), in 16x-oversampled LSBs (16 units = 1 12-bit ADC LSB;
+ * full scale is 65520, one 7-bit step is ~500 units). */
+#define POT_HYSTERESIS_LSB (8u * 16u)  /* past a step's edge before the value moves */
+#define POT_ENDPOINT_LSB   (48u * 16u) /* at each end of pot travel, read as 0 or 127 */
 _Static_assert(POT_ENDPOINT_LSB >= POT_HYSTERESIS_LSB, "pot ends would be unreachable");
-/* An audio-taper fader is linearized before the filter, which stretches its
- * ADC noise up to ~9x at the slow end: 24 LSB of travel covers +-2 LSB of raw
- * noise there and is still less than one step. */
-#define POT_TAPER_HYSTERESIS_LSB 24u
-_Static_assert(POT_ENDPOINT_LSB >= POT_TAPER_HYSTERESIS_LSB, "fader ends would be unreachable");
+/* Audio-taper faders apply hysteresis in both raw and linearized space, so
+ * 3 12-bit LSBs (48 oversampled units) covers +-3 12-bit LSBs of raw noise at
+ * the steep bottom end without inflating reversal lag at the top. A wider
+ * endpoint zone (144 12-bit travel LSBs, ~2.1 mm on a 60 mm fader, ~21 raw
+ * 12-bit LSBs at the bottom) ensures 0 is reached despite end resistance. */
+#define POT_TAPER_HYSTERESIS_LSB (3u * 16u)
+#define POT_TAPER_ENDPOINT_LSB   (144u * 16u)
+_Static_assert(POT_TAPER_ENDPOINT_LSB >= POT_TAPER_HYSTERESIS_LSB, "fader ends would be unreachable");
 
 /* TIM1/TIM3 encoder input filter (ICxF, 0-15): 15 = 8 samples at 16 MHz / 32,
  * so a pulse shorter than 16 us is ignored. Mechanical bounce is handled by

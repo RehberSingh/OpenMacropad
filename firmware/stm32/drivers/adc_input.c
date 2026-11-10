@@ -98,7 +98,7 @@ void AdcInput_Init(const uint8_t *sources, uint8_t count)
 #if ADC_OVERSAMPLING == 16u
         .OversamplingMode = ENABLE,
         .Oversampling = {.Ratio = ADC_OVERSAMPLING_RATIO_16,
-                         .RightBitShift = ADC_RIGHTBITSHIFT_4, /* sum of 16 back to 12 bits */
+                         .RightBitShift = ADC_RIGHTBITSHIFT_NONE, /* keep full 16-sample sum (0-65520) */
                          .TriggeredMode = ADC_TRIGGEREDMODE_SINGLE_TRIGGER},
 #else
         .OversamplingMode = DISABLE,

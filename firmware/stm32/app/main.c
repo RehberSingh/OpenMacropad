@@ -76,7 +76,7 @@ static void analog_init(void)
             preset->analog[i].taper == PRESET_TAPER_AUDIO ? POT_TAPER_AUDIO : POT_TAPER_LINEAR;
         PotFilter_Init(&pot_filters[i], preset->analog[i].invert != 0u, taper,
                        taper == POT_TAPER_AUDIO ? POT_TAPER_HYSTERESIS_LSB : POT_HYSTERESIS_LSB,
-                       POT_ENDPOINT_LSB);
+                       taper == POT_TAPER_AUDIO ? POT_TAPER_ENDPOINT_LSB : POT_ENDPOINT_LSB);
     }
     AdcInput_Init(sources, preset->analog_count);
     analog_sample();
