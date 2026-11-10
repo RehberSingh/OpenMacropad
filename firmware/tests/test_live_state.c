@@ -136,6 +136,126 @@ static void test_updates_leave_the_other_fields_alone(void)
     TEST_ASSERT_EQUAL_INT16(0, live.encoder[0]);
 }
 
+/* ---- Analog: pots and faders (Phase 5) ---- */
+
+static void test_analog_publishes_values_and_sets_the_flag(void)
+{
+    LiveState_Init(&live, 3u);
+    const uint16_t seq0 = live.seq;
+    const uint8_t values[4] = {0u, 42u, 100u, 127u};
+    LiveState_SetAnalog(&live, values, 4u);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(values, live.analog, 4u);
+    TEST_ASSERT_EQUAL_HEX8(LIVE_STATE_FLAG_ANALOG, live.flags);
+    TEST_ASSERT_EQUAL_UINT16((uint16_t)(seq0 + 2u), live.seq);
+    /* Slots past the preset's count stay "not wired". */
+    for (unsigned i = 4u; i < LIVE_STATE_ANALOG_SLOTS; i++) {
+        TEST_ASSERT_EQUAL_HEX8(LIVE_STATE_ANALOG_NONE, live.analog[i]);
+    }
+    TEST_ASSERT_EQUAL_HEX16(0u, live.pressed);
+}
+
+static void test_analog_seq_moves_only_on_a_change(void)
+{
+    LiveState_Init(&live, 5u);
+    uint8_t values[3] = {10u, 20u, 30u};
+    LiveState_SetAnalog(&live, values, 3u);
+    const uint16_t seq1 = live.seq;
+    for (unsigned i = 0; i < 100u; i++) {
+        LiveState_SetAnalog(&live, values, 3u);
+    }
+    TEST_ASSERT_EQUAL_UINT16(seq1, live.seq);
+
+    values[2] = 31u;
+    LiveState_SetAnalog(&live, values, 3u);
+    TEST_ASSERT_EQUAL_UINT16((uint16_t)(seq1 + 2u), live.seq);
+    TEST_ASSERT_EQUAL_HEX8(31u, live.analog[2]);
+}
+
+/* Zero is a real value: the first publish of all-zero pots still sets the flag. */
+static void test_analog_first_publish_counts_even_if_zero(void)
+{
+    LiveState_Init(&live, 3u);
+    const uint8_t zeros[4] = {0u, 0u, 0u, 0u};
+    LiveState_SetAnalog(&live, zeros, 4u);
+    TEST_ASSERT_EQUAL_HEX8(LIVE_STATE_FLAG_ANALOG, live.flags);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(zeros, live.analog, 4u);
+}
+
+static void test_analog_and_pressed_leave_each_other_alone(void)
+{
+    LiveState_Init(&live, 6u);
+    const uint8_t values[4] = {1u, 2u, 3u, 4u};
+    LiveState_SetPressed(&live, 0x0081u);
+    LiveState_SetAnalog(&live, values, 4u);
+    TEST_ASSERT_EQUAL_HEX16(0x0081u, live.pressed);
+    LiveState_SetPressed(&live, 0u);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(values, live.analog, 4u);
+    TEST_ASSERT_EQUAL_HEX8(LIVE_STATE_FLAG_ANALOG, live.flags);
+    TEST_ASSERT_EQUAL_INT16(0, live.encoder[0]);
+}
+
+static void test_encoders_publish_totals_and_set_the_flag(void)
+{
+    LiveState_Init(&live, 2u);
+    const uint16_t seq0 = live.seq;
+    const int16_t totals[4] = {0, -5, 32767, -32768};
+    LiveState_SetEncoders(&live, totals, 4u);
+    TEST_ASSERT_EQUAL_INT16_ARRAY(totals, live.encoder, 4u);
+    TEST_ASSERT_EQUAL_HEX8(LIVE_STATE_FLAG_ENCODER, live.flags);
+    TEST_ASSERT_EQUAL_UINT16((uint16_t)(seq0 + 2u), live.seq);
+    for (unsigned i = 0; i < LIVE_STATE_ANALOG_SLOTS; i++) {
+        TEST_ASSERT_EQUAL_HEX8(LIVE_STATE_ANALOG_NONE, live.analog[i]);
+    }
+}
+
+static void test_encoder_seq_moves_only_on_a_change(void)
+{
+    LiveState_Init(&live, 5u);
+    int16_t totals[4] = {1, 2, 3, 4};
+    LiveState_SetEncoders(&live, totals, 4u);
+    const uint16_t seq1 = live.seq;
+    for (unsigned i = 0; i < 100u; i++) {
+        LiveState_SetEncoders(&live, totals, 4u);
+    }
+    TEST_ASSERT_EQUAL_UINT16(seq1, live.seq);
+    totals[3] = -4;
+    LiveState_SetEncoders(&live, totals, 4u);
+    TEST_ASSERT_EQUAL_UINT16((uint16_t)(seq1 + 2u), live.seq);
+    TEST_ASSERT_EQUAL_INT16(-4, live.encoder[3]);
+}
+
+/* Preset 6 has keys, pots and encoders: all three live side by side. */
+static void test_all_three_kinds_together(void)
+{
+    LiveState_Init(&live, 6u);
+    const uint8_t values[4] = {9u, 8u, 7u, 6u};
+    const int16_t totals[4] = {-1, 0, 1, 2};
+    LiveState_SetPressed(&live, 0x1001u);
+    LiveState_SetAnalog(&live, values, 4u);
+    LiveState_SetEncoders(&live, totals, 4u);
+    TEST_ASSERT_EQUAL_HEX16(0x1001u, live.pressed);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(values, live.analog, 4u);
+    TEST_ASSERT_EQUAL_INT16_ARRAY(totals, live.encoder, 4u);
+    TEST_ASSERT_EQUAL_HEX8(LIVE_STATE_FLAG_ANALOG | LIVE_STATE_FLAG_ENCODER, live.flags);
+    TEST_ASSERT_EQUAL_UINT(0u, live.seq % 2u);
+}
+
+/* analog[] and encoder[] are in control-ID order because every preset lists
+ * its pots, faders and encoders in ascending control-ID order. */
+static void test_every_preset_lists_analog_and_encoders_in_id_order(void)
+{
+    for (unsigned p = 0; p < PRESET_COUNT; p++) {
+        const PresetDescriptor *preset = g_all_presets[p];
+        TEST_ASSERT_TRUE(preset->analog_count <= LIVE_STATE_ANALOG_SLOTS);
+        for (unsigned i = 1; i < preset->analog_count; i++) {
+            TEST_ASSERT_TRUE(preset->analog[i].control_id > preset->analog[i - 1u].control_id);
+        }
+        for (unsigned i = 1; i < preset->encoder_count; i++) {
+            TEST_ASSERT_TRUE(preset->encoders[i].control_id > preset->encoders[i - 1u].control_id);
+        }
+    }
+}
+
 /* ---- Cell -> control-ID mapping, every preset (ADR 0006 §3) ---- */
 
 #define NONE (-1)
@@ -219,6 +339,14 @@ int main(void)
     RUN_TEST(test_seq_wraps_and_stays_even);
     RUN_TEST(test_pressed_round_trips);
     RUN_TEST(test_updates_leave_the_other_fields_alone);
+    RUN_TEST(test_analog_publishes_values_and_sets_the_flag);
+    RUN_TEST(test_analog_seq_moves_only_on_a_change);
+    RUN_TEST(test_analog_first_publish_counts_even_if_zero);
+    RUN_TEST(test_analog_and_pressed_leave_each_other_alone);
+    RUN_TEST(test_every_preset_lists_analog_and_encoders_in_id_order);
+    RUN_TEST(test_encoders_publish_totals_and_set_the_flag);
+    RUN_TEST(test_encoder_seq_moves_only_on_a_change);
+    RUN_TEST(test_all_three_kinds_together);
     RUN_TEST(test_each_cell_sets_exactly_its_control_id);
     RUN_TEST(test_all_cells_give_every_matrix_control);
     RUN_TEST(test_keys16_left_to_right_top_to_bottom_is_bits_0_to_15);

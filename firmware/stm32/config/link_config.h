@@ -20,5 +20,6 @@
 /* NVIC priorities (0 = highest on Cortex-M0+). The bus RX must never wait. */
 #define IRQ_PRIO_USART2 0u
 #define IRQ_PRIO_TIM14  1u
+#define IRQ_PRIO_EXTI   2u /* EXTI encoders: a few us per edge, below the bus and timebase */
 
 #endif /* LINK_CONFIG_H */

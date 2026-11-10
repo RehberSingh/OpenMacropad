@@ -66,10 +66,14 @@ PRESET_CHECKS(KEYS8_POT4_ENC4);
      {BOARD_ENC4, (first) + 3u}}
 
 #define POTS(first)                                                                                \
-    {{BOARD_POT1, (first) + 0u, PROTO_TYPE_POT, 0u},                                               \
-     {BOARD_POT2, (first) + 1u, PROTO_TYPE_POT, 0u},                                               \
-     {BOARD_POT3, (first) + 2u, PROTO_TYPE_POT, 0u},                                               \
-     {BOARD_POT4, (first) + 3u, PROTO_TYPE_POT, 0u}}
+    {                                                                                              \
+        {BOARD_POT1, (first) + 0u, PROTO_TYPE_POT, 0u, PRESET_TAPER_LINEAR},                       \
+            {BOARD_POT2, (first) + 1u, PROTO_TYPE_POT, 0u, PRESET_TAPER_LINEAR},                   \
+            {BOARD_POT3, (first) + 2u, PROTO_TYPE_POT, 0u, PRESET_TAPER_LINEAR},                   \
+        {                                                                                          \
+            BOARD_POT4, (first) + 3u, PROTO_TYPE_POT, 0u, PRESET_TAPER_LINEAR                      \
+        }                                                                                          \
+    }
 
 /* ---- Presets ---- */
 
@@ -117,7 +121,7 @@ const PresetDescriptor g_preset_keys8_fader1_enc4 = {
     .analog_count = KEYS8_FADER1_ENC4_ANALOG,
     .encoder_count = KEYS8_FADER1_ENC4_ENCODERS,
     .cells = {PUSH_COLUMN(9u), KEY_COLUMN(2, 0u), KEY_COLUMN(3, 4u)},
-    .analog = {{BOARD_FADER3, 8u, PROTO_TYPE_FADER, 0u}},
+    .analog = {{BOARD_FADER3, 8u, PROTO_TYPE_FADER, 1u, PRESET_TAPER_AUDIO}},
     .encoders = ENCODERS(9u),
 };
 
@@ -130,9 +134,9 @@ const PresetDescriptor g_preset_enc4_fader3 = {
     .analog_count = ENC4_FADER3_ANALOG,
     .encoder_count = ENC4_FADER3_ENCODERS,
     .cells = {PUSH_COLUMN(3u)},
-    .analog = {{BOARD_FADER1, 0u, PROTO_TYPE_FADER, 0u},
-               {BOARD_FADER2, 1u, PROTO_TYPE_FADER, 0u},
-               {BOARD_FADER3, 2u, PROTO_TYPE_FADER, 0u}},
+    .analog = {{BOARD_FADER1, 0u, PROTO_TYPE_FADER, 1u, PRESET_TAPER_AUDIO},
+               {BOARD_FADER2, 1u, PROTO_TYPE_FADER, 1u, PRESET_TAPER_AUDIO},
+               {BOARD_FADER3, 2u, PROTO_TYPE_FADER, 1u, PRESET_TAPER_AUDIO}},
     .encoders = ENCODERS(3u),
 };
 

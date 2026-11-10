@@ -108,12 +108,15 @@ static void derive(const uint8_t rows[PRESET_ROW_COUNT], Derived *d)
     for (unsigned row = 0; row < PRESET_ROW_COUNT; row++) {
         if (rows[row] == ROW_FADER) {
             /* Physical rows 2, 3, 4 hold Fader1, Fader2, Fader3. */
-            d->analog[d->analog_count++] = (PresetAnalog){(uint8_t)(BOARD_FADER1 + row - 1u),
-                                                          (uint8_t)next_id++, PROTO_TYPE_FADER, 0u};
+            d->analog[d->analog_count++] =
+                (PresetAnalog){.source = (uint8_t)(BOARD_FADER1 + row - 1u),
+                               .control_id = (uint8_t)next_id++,
+                               .control_type = PROTO_TYPE_FADER};
         } else if (rows[row] == ROW_POTS) {
             for (unsigned p = 0; p < 4u; p++) {
-                d->analog[d->analog_count++] = (PresetAnalog){
-                    (uint8_t)(BOARD_POT1 + p), (uint8_t)next_id++, PROTO_TYPE_POT, 0u};
+                d->analog[d->analog_count++] = (PresetAnalog){.source = (uint8_t)(BOARD_POT1 + p),
+                                                              .control_id = (uint8_t)next_id++,
+                                                              .control_type = PROTO_TYPE_POT};
             }
         }
     }
@@ -321,14 +324,27 @@ static void test_col1_gives_pushes_only_in_encoder_presets(void)
     }
 }
 
-static void test_analog_inputs_start_uninverted(void)
+static void test_faders_are_inverted_audio_taper_and_pots_are_not(void)
 {
-    /* Fader direction is decided on the Phase 6 bench (O11). */
+    /* Every fader read backwards on the Phase 6 bench (O11), and the
+     * RS6011DP6003 is an audio-taper part. */
     for (unsigned i = 0; i < PRESET_COUNT; i++) {
         for (unsigned a = 0; a < g_all_presets[i]->analog_count; a++) {
-            TEST_ASSERT_EQUAL_UINT8(0u, g_all_presets[i]->analog[a].invert);
+            const PresetAnalog *in = &g_all_presets[i]->analog[a];
+            const bool fader = in->control_type == PROTO_TYPE_FADER;
+            TEST_ASSERT_EQUAL_UINT8(fader ? 1u : 0u, in->invert);
+            TEST_ASSERT_EQUAL_UINT8(fader ? PRESET_TAPER_AUDIO : PRESET_TAPER_LINEAR, in->taper);
         }
     }
+}
+
+static void test_only_enc2_and_enc3_are_inverted(void)
+{
+    /* Measured on the Phase 6 bench: Enc2 and Enc3 counted backwards. */
+    TEST_ASSERT_EQUAL_UINT8(0u, g_board_encoders[BOARD_ENC1].invert);
+    TEST_ASSERT_EQUAL_UINT8(1u, g_board_encoders[BOARD_ENC2].invert);
+    TEST_ASSERT_EQUAL_UINT8(1u, g_board_encoders[BOARD_ENC3].invert);
+    TEST_ASSERT_EQUAL_UINT8(0u, g_board_encoders[BOARD_ENC4].invert);
 }
 
 int main(void)
@@ -341,6 +357,7 @@ int main(void)
     RUN_TEST(test_tables_follow_the_id_rule_from_row_types);
     RUN_TEST(test_ids_are_contiguous_and_unique_per_type);
     RUN_TEST(test_col1_gives_pushes_only_in_encoder_presets);
-    RUN_TEST(test_analog_inputs_start_uninverted);
+    RUN_TEST(test_faders_are_inverted_audio_taper_and_pots_are_not);
+    RUN_TEST(test_only_enc2_and_enc3_are_inverted);
     return UNITY_END();
 }

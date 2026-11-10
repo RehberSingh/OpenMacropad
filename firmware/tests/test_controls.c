@@ -4,8 +4,10 @@
 #include <stdint.h>
 
 #include "controls.h"
+#include "encoder_accum.h"
 #include "frame.h"
 #include "presets.h"
+#include "test_rng.h"
 #include "unity.h"
 
 #define SAMPLES 5u
@@ -257,6 +259,131 @@ static void test_fader_presets_report_fader_type(void)
     }
 }
 
+/* Pots and faders of each preset, written out from plan §4.2 and ADR 0006 §4
+ * rather than from presets.c: first control ID, count and type. */
+static const struct {
+    uint8_t first_id;
+    uint8_t count;
+    uint8_t type;
+} expected_analog[PRESET_COUNT] = {
+    {0u, 0u, PROTO_TYPE_NONE},  /* 1 KEYS16 */
+    {0u, 0u, PROTO_TYPE_NONE},  /* 2 KEYS12_ENC4 */
+    {12u, 4u, PROTO_TYPE_POT},  /* 3 KEYS12_POT4: Pot1..Pot4 -> 12..15 */
+    {8u, 1u, PROTO_TYPE_FADER}, /* 4 KEYS8_FADER1_ENC4: Fader3 -> 8 */
+    {0u, 3u, PROTO_TYPE_FADER}, /* 5 ENC4_FADER3: Fader1..Fader3 -> 0..2 */
+    {8u, 4u, PROTO_TYPE_POT},   /* 6 KEYS8_POT4_ENC4: Pot1..Pot4 -> 8..11 */
+};
+
+static void test_pots_and_faders_report_their_ids_and_types_on_every_preset(void)
+{
+    for (unsigned p = 0; p < PRESET_COUNT; p++) {
+        const unsigned count = expected_analog[p].count;
+        init(g_all_presets[p], &fake_inputs);
+        for (unsigned i = 0; i < PRESET_MAX_ANALOG; i++) {
+            analog[i] = (uint8_t)(10u + 30u * i);
+        }
+
+        /* First poll after boot: every pot or fader, in control-ID order. */
+        TEST_ASSERT_EQUAL_size_t(count, fill_and_ack());
+        for (unsigned i = 0; i < count; i++) {
+            assert_report(&reports[i], (uint8_t)(expected_analog[p].first_id + i),
+                          expected_analog[p].type, (uint8_t)(10u + 30u * i));
+        }
+        TEST_ASSERT_EQUAL_size_t(0u, fill());
+
+        /* Then only the one that moved. */
+        if (count > 0u) {
+            const unsigned last = count - 1u;
+            analog[last] = 127u;
+            TEST_ASSERT_EQUAL_size_t(1u, fill_and_ack());
+            assert_report(&reports[0], (uint8_t)(expected_analog[p].first_id + last),
+                          expected_analog[p].type, 127u);
+            TEST_ASSERT_EQUAL_size_t(0u, fill());
+        }
+    }
+}
+
+/* Encoders of each preset, from plan §4.2 and ADR 0006 §4: Enc1..Enc4 left to
+ * right take four consecutive IDs starting here, or there are none. */
+static const int expected_first_encoder_id[PRESET_COUNT] = {-1, 12, -1, 9, 3, 12};
+
+static void test_encoders_report_their_ids_on_every_preset(void)
+{
+    for (unsigned p = 0; p < PRESET_COUNT; p++) {
+        const int first = expected_first_encoder_id[p];
+        init(g_all_presets[p], &fake_inputs);
+        settle();
+        TEST_ASSERT_EQUAL_UINT8(first < 0 ? 0u : 4u, g_all_presets[p]->encoder_count);
+        for (unsigned i = 0; i < PRESET_MAX_ENCODERS; i++) {
+            pending[i] = (i % 2u) == 0u ? (int32_t)(i + 1u) : -(int32_t)(i + 1u);
+        }
+        const size_t n = fill_and_ack();
+        if (first < 0) {
+            TEST_ASSERT_EQUAL_size_t(0u, n);
+            continue;
+        }
+        TEST_ASSERT_EQUAL_size_t(4u, n);
+        for (unsigned i = 0; i < 4u; i++) {
+            const int delta = (i % 2u) == 0u ? (int)(i + 1u) : -(int)(i + 1u);
+            assert_report(&reports[i], (uint8_t)(first + (int)i), PROTO_TYPE_ENC,
+                          Proto_EncDeltaToByte(delta));
+            TEST_ASSERT_EQUAL_INT32(0, pending[i]);
+        }
+        TEST_ASSERT_EQUAL_size_t(0u, fill());
+    }
+}
+
+/* ---- Real accumulators behind the hooks ---- */
+
+static EncoderAccum accums[PRESET_MAX_ENCODERS];
+
+static int32_t accum_pending(void *ctx, uint8_t index)
+{
+    (void)ctx;
+    return EncoderAccum_Pending(&accums[index]);
+}
+
+static void accum_consume(void *ctx, uint8_t index, int32_t detents)
+{
+    (void)ctx;
+    EncoderAccum_Consume(&accums[index], detents);
+}
+
+/* Ten fast full turns each way (36 detents a turn, 2 counts each) read off a
+ * wrapping hardware counter between polls of random spacing: the ENC deltas
+ * the hub receives add up to exactly +-360 detents (Phase 6 gate). */
+static void test_ten_fast_turns_add_up_to_exactly_360_detents(void)
+{
+    static const ControlsInputs inputs = {fake_analog, accum_pending, accum_consume, NULL};
+    TestRng rng;
+    TestRng_Seed(&rng, 360u);
+    for (int dir = 1; dir >= -1; dir -= 2) {
+        init(&g_preset_keys12_enc4, &inputs);
+        settle();
+        uint16_t counter = 0xFFF0u; /* wraps during the turn */
+        EncoderAccum_Init(&accums[1], ENC_COUNTS_PER_DETENT, false, counter);
+        int32_t counts_left = 10 * 36 * (int32_t)ENC_COUNTS_PER_DETENT;
+        int32_t received = 0;
+        while (counts_left > 0 || EncoderAccum_Pending(&accums[1]) != 0) {
+            /* Up to 400 counts (200 detents) between two polls. */
+            int32_t chunk = (int32_t)TestRng_Below(&rng, 401u);
+            chunk = chunk > counts_left ? counts_left : chunk;
+            counts_left -= chunk;
+            counter = (uint16_t)(counter + (uint16_t)(dir * chunk));
+            EncoderAccum_UpdateCounter(&accums[1], counter);
+
+            const size_t n = fill_and_ack();
+            for (size_t i = 0; i < n; i++) {
+                TEST_ASSERT_EQUAL_UINT8(13u, reports[i].control_id); /* Enc2 */
+                TEST_ASSERT_EQUAL_UINT8(PROTO_TYPE_ENC, reports[i].control_type);
+                received += Proto_EncByteToDelta(reports[i].value);
+            }
+        }
+        TEST_ASSERT_EQUAL_INT32(dir * 360, received);
+        TEST_ASSERT_EQUAL_INT16(dir * 360, EncoderAccum_Total(&accums[1]));
+    }
+}
+
 static void test_encoder_delta_is_clamped_and_the_rest_carried(void)
 {
     init(&g_preset_keys12_enc4, &fake_inputs);
@@ -337,6 +464,9 @@ int main(void)
     RUN_TEST(test_tap_between_polls_is_press_then_release);
     RUN_TEST(test_analog_reports_on_first_poll_then_only_on_change);
     RUN_TEST(test_fader_presets_report_fader_type);
+    RUN_TEST(test_pots_and_faders_report_their_ids_and_types_on_every_preset);
+    RUN_TEST(test_encoders_report_their_ids_on_every_preset);
+    RUN_TEST(test_ten_fast_turns_add_up_to_exactly_360_detents);
     RUN_TEST(test_encoder_delta_is_clamped_and_the_rest_carried);
     RUN_TEST(test_reply_too_small_keeps_the_rest_due);
     RUN_TEST(test_keys_and_pushes_share_ids_with_encoders_without_clashing);

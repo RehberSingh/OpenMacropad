@@ -107,7 +107,7 @@ typedef struct {
     uint8_t pin_a;   /* BoardPinRole */
     uint8_t pin_b;   /* BoardPinRole */
     uint8_t backend; /* EncoderBackend */
-    uint8_t invert;  /* 1: flip direction so clockwise is positive. TBD until the Phase 6 bench. */
+    uint8_t invert;  /* 1: flip direction so clockwise is positive (Phase 6 bench). */
 } BoardEncoder;
 
 extern const BoardEncoder g_board_encoders[BOARD_ENCODER_COUNT];
