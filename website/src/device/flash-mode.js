@@ -393,7 +393,7 @@ function renderPrimary() {
 
 function eventText(event) {
   const name = { key: 'Key', encoder: 'Enc', pot: 'Pot', fader: 'Fader', button: 'Key' }[event.kind] || 'Control';
-  if (event.type === CONTROL_TYPES.KEY || event.type === CONTROL_TYPES.ENC_PUSH) return `${name} ${event.controlId} ${event.value ? '↓' : '↑'}`;
+  if (event.type === CONTROL_TYPES.KEY) return `${name} ${event.controlId} ${event.value ? '↓' : '↑'}`;
   if (event.type === CONTROL_TYPES.ENC) return `${name} ${event.controlId} ${event.value > 0 ? '+' : ''}${event.value}`;
   return `${name} ${event.controlId} = ${event.value}`;
 }

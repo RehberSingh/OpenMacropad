@@ -239,11 +239,8 @@ export function createSimPanel(sim, { onScenario }) {
           reading.textContent = String(total);
           sim.sendLive(control.id, CONTROL_TYPES.ENC, delta);
         };
-        const push = plainButton('Push', `Push ${name}`);
-        push.className = 'sim-push';
-        holdable(push, () => sim.sendLive(control.id, CONTROL_TYPES.ENC_PUSH, 1), () => sim.sendLive(control.id, CONTROL_TYPES.ENC_PUSH, 0));
-        const box = el('div', 'control-stepper');
-        box.append(plainButton('−', `Turn ${name} anticlockwise`, () => turn(-1)), push, plainButton('+', `Turn ${name} clockwise`, () => turn(1)));
+        const box = el('div', 'control-stepper sim-turn');
+        box.append(plainButton('−', `Turn ${name} anticlockwise`, () => turn(-1)), plainButton('+', `Turn ${name} clockwise`, () => turn(1)));
         values.append(row(name, box, reading));
       } else {
         const reading = el('output', 'control-reading', '64');

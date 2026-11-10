@@ -152,23 +152,28 @@ try {
 
   const pressed = await page.evaluate(async () => {
     const { sim } = window.__macropad;
-    sim.sendLive(0, 1, 1);
-    sim.sendLive(12, 4, 3);
-    sim.sendLive(13, 5, 1);
     const { shownTarget } = await import('/src/device/target.js');
     const { partStates } = await import('/src/models/interactive-parts.js');
     const target = shownTarget();
+    const pushed = target.controlNodes.get(13);
+    const before = pushed.position.toArray();
+    sim.sendLive(0, 1, 1);
+    sim.sendLive(12, 4, 3);
+    sim.sendLive(13, 5, 1);
     await new Promise((resolve) => setTimeout(resolve, 400));
     const key = partStates.get(target.controlNodes.get(0)).isPressed;
     const enc = partStates.get(target.controlNodes.get(12)).controlOffset;
+    const pushMoved = pushed.position.toArray().some((value, i) => value !== before[i]);
     sim.sendLive(0, 1, 0);
     sim.sendLive(13, 5, 0);
-    return { key, enc };
+    return { key, enc, pushMoved };
   });
   assert.equal(pressed.key, true);
   assert(Math.abs(pressed.enc + 30 * Math.PI / 180) < 1e-6, `Encoder turned 3 detents clockwise, got ${pressed.enc}`);
+  assert.equal(pressed.pushMoved, false, 'An encoder push does nothing on the model');
   await page.waitForTimeout(300);
   assert(await page.locator('.flash-live-chip').count() >= 3);
+  assert.equal(await page.locator('.flash-live-chip', { hasText: 'Enc 13' }).count(), 0, 'Encoder pushes are not listed');
   console.log('PASS live input moves the model and lists events');
   assert.equal(await page.evaluate(async () => {
     const { setSetting } = await import('/src/ui/settings.js');

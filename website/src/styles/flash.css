@@ -642,7 +642,8 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-.control-stepper .sim-push { border-inline: 1px solid var(--panel-border); font-size: 11px; font-weight: 500; }
+.control-stepper.sim-turn { grid-template-columns: 1fr 1fr; }
+.control-stepper.sim-turn button + button { border-left: 1px solid var(--panel-border); }
 .sim-panel .control-panel-hint { margin: 0; }
 
 /* ---- Narrow windows: the panel becomes a bottom sheet --------------------- */
