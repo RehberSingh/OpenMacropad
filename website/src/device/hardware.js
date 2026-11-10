@@ -66,7 +66,8 @@ export async function createHardwareSource() {
   if (typeof window.__TAURI_INTERNALS__?.invoke !== 'function') return null;
   const listeners = new Set();
   const liveListeners = new Set();
-  let snapshot = { probes: [], pico: null };
+  const hubListeners = new Set();
+  let snapshot = { probes: [], pico: null, hubModules: null };
   let images = { modules: {}, hub: { version: '', size: null } };
   let previousLive = null;
 
@@ -84,6 +85,9 @@ export async function createHardwareSource() {
     },
     onLive(listener) {
       liveListeners.add(listener);
+    },
+    onHubInput(listener) {
+      hubListeners.add(listener);
     },
     images() {
       return images;
@@ -117,11 +121,17 @@ export async function createHardwareSource() {
       previousLive = event.live;
       return;
     }
+    if (event.kind === 'hubInput') {
+      hubListeners.forEach((listener) => listener(event.input));
+      return;
+    }
     if (event.kind === 'probes') {
       snapshot = { ...snapshot, probes: event.probes };
       if (!event.probes.some((probe) => probe.target?.liveState)) previousLive = null;
     } else if (event.kind === 'pico') {
       snapshot = { ...snapshot, pico: event.pico };
+    } else if (event.kind === 'hubModules') {
+      snapshot = { ...snapshot, hubModules: event.modules };
     }
     listeners.forEach((listener) => listener(snapshot));
   };

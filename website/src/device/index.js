@@ -13,6 +13,7 @@ import { updateHubToggleUI } from '../hub/hud.js';
 import { setHubConnected } from '../hub/connect.js';
 import { createHubFirmware, renderHubFirmware } from './hub-firmware.js';
 import { hubJob, onHubJobChange, resetHubJob, startHubFlash } from './hub-flash.js';
+import { hubBusModules, syncHubModules } from './hub-modules.js';
 import { setupLiveInput } from './live-input.js';
 import { moduleName, presetForDip } from './presets.js';
 import { createSimPanel } from './sim-panel.js';
@@ -28,6 +29,11 @@ let seenModuleSession = 0;
 let picoSeen = false;
 let connectionPanel = null;
 let hubRetry = null;
+let hubRunningSince = 0;
+
+// How long the hub view waits for the hub's first list of modules before it
+// opens with the preview layout
+const HUB_MODULES_WAIT_MS = 1500;
 
 function buildSettingsSection() {
   const tab = document.createElement('button');
@@ -110,9 +116,13 @@ function moduleToast() {
 function onHubChange() {
   const present = devices.hub.state !== 'none' || hubJob.state === 'running';
   state.hubAvailable = devices.hub.state === 'running' || hubJob.state === 'running';
+  const modules = hubBusModules();
   state.hubDeviceStatus = hubJob.state === 'running' ? 'Updating…'
     : devices.hub.state === 'bootsel' ? 'Bootloader mode'
-    : devices.hub.state === 'running' ? 'Connected · preview layout' : 'No hub connected';
+    : devices.hub.state !== 'running' ? 'No hub connected'
+    : modules ? `Connected · ${modules.length} module${modules.length === 1 ? '' : 's'}` : 'Connected · preview layout';
+  if (devices.hub.state !== 'running') hubRunningSince = 0;
+  else if (!hubRunningSince) hubRunningSince = performance.now();
   updateHubToggleUI();
   document.body.classList.toggle('pico-present', present);
   if (present && !picoSeen) {
@@ -130,13 +140,16 @@ function onHubChange() {
   }
   if (devices.hub.state !== 'none' && ['idle', 'running'].includes(hubJob.state) && toastShowing('hub')) updateToast('hub', hubToast());
   renderHubFirmware();
+  // After any disconnect above, so an unplugged Pico leaves the view first
+  syncHubModules();
 }
 
 // The hub view needs every model loaded; a Pico plugged in at startup waits
 function connectHub() {
   clearTimeout(hubRetry);
   if (devices.hub.state !== 'running' || hubJob.state === 'running' || state.hubConnected) return;
-  if (!state.modelsReady || state.hubTimeline) {
+  const waitingForModules = !hubBusModules() && performance.now() - hubRunningSince < HUB_MODULES_WAIT_MS;
+  if (!state.modelsReady || state.hubTimeline || waitingForModules) {
     hubRetry = setTimeout(connectHub, 250);
     return;
   }

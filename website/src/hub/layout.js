@@ -33,8 +33,8 @@ export function hubRestPose(record) {
   record.hubRestPose = { angle, position };
   return record.hubRestPose;
 }
-// Modules the hub reports as plugged in. On real hardware the Raspberry Pi sends
-// these attach / detach events over USB CDC; for now the tray simulates them.
+// Modules the hub reports as plugged in. In the desktop app a running hub's bus
+// fills this (device/hub-modules.js); otherwise the Demo bus tray does.
 export const hubAttachedIds = new Set();
 
 export function hubRecords() {

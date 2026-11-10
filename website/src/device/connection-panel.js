@@ -1,6 +1,7 @@
 // Persistent hardware details complement the transient detection popups.
 import { devices, onDevicesChange } from './devices.js';
 import { hubImage, hubJob, hubNeedsInstall, onHubJobChange, startHubFlash } from './hub-flash.js';
+import { hubModulesText } from './hub-modules.js';
 import { liveInputStatus, onLiveStatusChange } from './live-input.js';
 import { closeFlashMode, flashing, openFlashMode } from './flash-mode.js';
 import { modelForPreset, moduleName, presetByName, presetForDip } from './presets.js';
@@ -111,7 +112,7 @@ export function createConnectionPanel(overlay, openHub) {
       : hub.state === 'running' ? `Connected · v${hub.version || 'unknown'}` : 'No hub connected');
     text('hub-detail', hubJob.state === 'failed' ? hubJob.message
       : hub.state === 'bootsel' ? 'Install hub firmware to start using this Pico.'
-      : hub.state === 'running' ? 'Module detection is not available yet. The hub view shows a preview layout.'
+      : hub.state === 'running' ? (hubModulesText() ? `On the bus: ${hubModulesText()}.` : 'Waiting for the hub to list its modules. The hub view shows a preview layout.')
       : updating ? 'Keep the Pico plugged in while it restarts.' : 'Plug the Pico into USB. Hold BOOTSEL while plugging in to install firmware.');
     find('device-hub').disabled = hub.state !== 'running' || updating;
     find('device-install').hidden = !updating && hubJob.state !== 'failed' && !hubNeedsInstall();
