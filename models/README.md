@@ -1,18 +1,13 @@
 # 3D Models & Enclosure Files
 
-This directory contains the physical enclosure, faceplate, and structural 3D models (STLs, STEPs, and CAD archives) for the OpenMacropad modules.
+Nothing is published here yet. This folder is reserved for the printable and CAD
+files of the module enclosures: faceplates, bases, knobs, fader caps and the
+mechanical parts every module shares.
 
-## Directory Structure
+There are 16 module designs, Macropad 1 to Macropad 16. They share one footprint
+(92.2 × 107.2 mm) and one PCB, and differ in which controls the faceplate
+carries.
 
-- **`module-01/`**: 3D print STLs and CAD files for Module 1 (16 Clicky Keys deck).
-  - *e.g., Faceplate, Base Enclosure, Keycap accessories.*
-- **`module-02/`**: 3D print STLs and CAD files for Module 2 (12 Keys + 4 Rotary Encoders).
-  - *e.g., Faceplate, Base Enclosure, Knobs.*
-- **`module-03/`**: 3D print STLs and CAD files for Module 3 (12 Keys + 4 Potentiometers).
-  - *e.g., Faceplate, Base Enclosure, Potentiometer Knobs.*
-- **`module-04/`**: 3D print STLs and CAD files for Module 4 (3 Linear Slide Faders + 4 Rotary Encoders).
-  - *e.g., Faceplate, Studio Console Base Enclosure, Fader Caps, Knobs.*
-- **`shared/`**: Common mechanical hardware parts (magnets, interlock clips, feet, fasteners).
-
-> [!NOTE]
-> WebGL 3D models used by the Three.js interactive canvas are kept separately inside [`website/public/models/`](../website/public/models/) as lightweight `.glb` files.
+The `.glb` models the website shows are a separate thing and live in
+[`website/public/models/`](../website/public/models/). They are made for
+viewing, not for printing.
