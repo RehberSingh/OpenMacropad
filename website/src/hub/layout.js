@@ -16,6 +16,8 @@ const HUB_SEAM_M = 0.0004;
 export const HUB_SLIDE_M = 0.06;
 export const HUB_JOIN_DURATION = 0.5;
 export const HUB_JOIN_STAGGER = 0.2;
+// Most modules in a single landscape row
+const HUB_MAX_ROW = 6;
 // Back edge of each module rests this far off the table, like keyboard feet
 const HUB_TILT_RISE_M = 0.02;
 const X_AXIS = new THREE.Vector3(1, 0, 0);
@@ -50,7 +52,8 @@ export function computeHubLayout() {
   const count = Math.max(records.length, 1);
   const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
   // One row on landscape screens; two rows (back and front) on portrait phones
-  const cols = aspect < 1 && count > 2 ? Math.ceil(count / 2) : count;
+  // or once a single row would shrink modules too far for their labels
+  const cols = (aspect < 1 && count > 2) || count > HUB_MAX_ROW ? Math.ceil(count / 2) : count;
   const rows = Math.ceil(count / cols);
   const cellW = Math.max(...cells.map((record) => record.flat.size.x));
   const cellD = Math.max(...cells.map((record) => record.flat.size.z));

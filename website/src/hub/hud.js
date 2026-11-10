@@ -21,6 +21,7 @@ import { state } from '../state.js';
 export const hubLabelEls = new Map();
 const hubChipEls = new Map();
 const hubLabelAnchor = new THREE.Vector3();
+const hubLabelEdge = new THREE.Vector3();
 
 export function renderHubLabels() {
   if (!hubLabelsEl) return;
@@ -31,7 +32,8 @@ export function renderHubLabels() {
     el.className = 'hub-label';
     el.innerHTML =
       `<span class="hub-label-name"><span class="hub-label-dot"></span>${model.name}</span>` +
-      `<span class="hub-label-detail">${model.detail}</span>`;
+      // Wrap between items ("4 keys · 1 fader"), never inside one
+      `<span class="hub-label-detail">${model.detail.split(' · ').map((item) => item.replaceAll(' ', '\u00a0')).join(' · ')}</span>`;
     hubLabelsEl.appendChild(el);
     hubLabelEls.set(model.id, el);
   });
@@ -50,12 +52,18 @@ export function updateHubLabelPositions() {
     hubLabelAnchor
       .set(0, behind ? record.flat.height : 0, (behind ? -0.5 : 0.5) * record.flat.size.z)
       .sub(record.flat.rootPosition);
+    hubLabelEdge.copy(hubLabelAnchor).setX(hubLabelAnchor.x + record.flat.size.x * 0.5);
     record.root.localToWorld(hubLabelAnchor);
+    record.root.localToWorld(hubLabelEdge);
     hubLabelAnchor.project(camera);
+    hubLabelEdge.project(camera);
     const x = rect.left + (hubLabelAnchor.x * 0.5 + 0.5) * rect.width;
     const y = rect.top + (-hubLabelAnchor.y * 0.5 + 0.5) * rect.height;
     const shift = behind ? 'calc(-100% - 10px)' : '10px';
     el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, ${shift})`;
+    // Long details wrap under their own module instead of running into the next
+    const width = `${Math.round(Math.abs(hubLabelEdge.x - hubLabelAnchor.x) * rect.width)}px`;
+    if (el.style.getPropertyValue('--slot-width') !== width) el.style.setProperty('--slot-width', width);
   });
   if (hubEmptyEl && hubBay.visible) {
     hubLabelAnchor.set(0, 0, state.hubLayout.bay.z).project(camera);

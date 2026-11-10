@@ -145,8 +145,11 @@ try {
       const { setHubModuleAttached } = await import('/src/hub/attach.js');
       setHubModuleAttached('Macropad 2 Assembly', true);
       (await import('/src/hub/connect.js')).setHubConnected(false);
+      window.__hubState = (await import('/src/state.js')).state;
     });
-    await page.waitForTimeout(1800);
+    // Modules leave one after another, so the exit takes longer with more of them
+    await page.waitForFunction(() => !window.__hubState.hubTimeline, null, { timeout: 15000 });
+    await page.evaluate(() => { delete window.__hubState; });
     assert(await page.evaluate(async () => {
       const c = await import('/src/models/carousel.js');
       return [...c.loadedModels.values()].filter((r) => r.holder.visible).length === 1
