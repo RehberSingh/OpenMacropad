@@ -22,6 +22,9 @@ const LOG_BAUD: u32 = 115_200;
 const READ_TIMEOUT: Duration = Duration::from_millis(100);
 const IDLE_WAIT: Duration = Duration::from_millis(500);
 const MIDI_RETRY: Duration = Duration::from_secs(1);
+/// How long the last list of modules stands while the log is gone: a hub
+/// that browns out and restarts is back with a new list within about 1.5 s
+const LIST_HOLD: Duration = Duration::from_secs(3);
 /// A log line is far shorter; anything longer is not a line
 const LINE_MAX: usize = 512;
 
@@ -108,6 +111,9 @@ struct Link {
     presence: Presence,
     midi: Option<MidiInputConnection<()>>,
     midi_tried: Option<Instant>,
+    /// When the log went away while a list of modules stood
+    lost_at: Option<Instant>,
+    listed: bool,
 }
 
 impl Link {
@@ -118,12 +124,30 @@ impl Link {
             presence: Presence::default(),
             midi: None,
             midi_tried: None,
+            lost_at: None,
+            listed: false,
         }
     }
 
-    fn close(&mut self, events: &Events) {
-        *self = Self::new();
-        events.hub_modules(None);
+    /// Lets go of the log and MIDI. The last list stands for LIST_HOLD, so
+    /// a hub that restarts keeps its modules on screen.
+    fn close(&mut self) {
+        self.log = None;
+        self.line.clear();
+        self.presence = Presence::default();
+        self.midi = None;
+        self.midi_tried = None;
+        if self.listed && self.lost_at.is_none() {
+            self.lost_at = Some(Instant::now());
+        }
+    }
+
+    fn expire_list(&mut self, events: &Events) {
+        if self.lost_at.is_some_and(|lost| lost.elapsed() >= LIST_HOLD) {
+            self.lost_at = None;
+            self.listed = false;
+            events.hub_modules(None);
+        }
     }
 
     /// Reads what the log has sent; false when the port failed
@@ -148,7 +172,12 @@ impl Link {
             }
             if let Some(line) = parse_hub_line(&String::from_utf8_lossy(&self.line)) {
                 self.presence.apply(line);
-                events.hub_modules(self.presence.modules());
+                // Until the first summary after (re)opening, the old list stands
+                if let Some(modules) = self.presence.modules() {
+                    self.lost_at = None;
+                    self.listed = true;
+                    events.hub_modules(Some(modules));
+                }
             }
             self.line.clear();
         }
@@ -162,15 +191,16 @@ pub fn spawn(events: Events, installing: Arc<AtomicBool>) {
         .spawn(move || {
             let mut link = Link::new();
             loop {
+                link.expire_list(&events);
                 if installing.load(Ordering::Relaxed) {
-                    link.close(&events);
+                    link.close();
                     thread::sleep(IDLE_WAIT);
                     continue;
                 }
                 // While the log is open, a failed read is what notices an unplug
                 if link.log.is_none() {
                     let Some(port) = log_port() else {
-                        link.close(&events);
+                        link.close();
                         thread::sleep(IDLE_WAIT);
                         continue;
                     };
@@ -188,7 +218,7 @@ pub fn spawn(events: Events, installing: Arc<AtomicBool>) {
                 if link.log.is_none() {
                     thread::sleep(IDLE_WAIT);
                 } else if !link.read_log(&events) {
-                    link.close(&events);
+                    link.close();
                 }
             }
         })

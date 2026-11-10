@@ -304,7 +304,8 @@ try {
   assert.equal(await page.evaluate(() => document.body.classList.contains('hub-mode')), false);
   await page.keyboard.press('Escape');
   await page.evaluate(() => window.__macropad.sim.unplugPico());
-  await page.waitForTimeout(1200);
+  // Past the grace a running hub gets for a brownout restart, so the next plug is new
+  await page.waitForTimeout(3000);
   console.log('PASS BOOTSEL installs without opening the hub preview');
 
 
@@ -360,6 +361,23 @@ try {
   await page.waitForFunction(() => !document.body.classList.contains('hub-mode'));
   await page.waitForTimeout(1500);
   console.log('PASS the hub view shows the modules on the bus and their MIDI moves them');
+
+  // A hub that drops off USB for a moment (a brownout restart) keeps the hub view and its modules
+  await page.evaluate(() => window.__macropad.sim.setHubModules([5]));
+  await page.evaluate(async () => (await import('/src/hub/connect.js')).setHubConnected(true));
+  await page.waitForFunction(() => document.body.classList.contains('hub-mode'));
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => window.__macropad.sim.unplugPico());
+  await page.waitForTimeout(600);
+  await page.evaluate(() => window.__macropad.sim.plugPico('running', '0.1.0'));
+  await page.waitForTimeout(800);
+  assert(await page.evaluate(() => document.body.classList.contains('hub-mode')), 'a blip keeps the hub view');
+  assert.deepEqual(await attached(), ['Macropad 5 Assembly']);
+  await page.evaluate(() => window.__macropad.sim.setHubModules(null));
+  await page.evaluate(async () => (await import('/src/hub/connect.js')).setHubConnected(false));
+  await page.waitForFunction(() => !document.body.classList.contains('hub-mode'));
+  await page.waitForTimeout(1500);
+  console.log('PASS a hub that restarts in under a second keeps the hub view');
 
   // Settings > Hardware: auto flash mode skips the popup
   await page.evaluate(async () => (await import('/src/ui/settings.js')).setSetting('autoFlashMode', true));

@@ -21,6 +21,9 @@ export const G030_FLASH_KB = 64;
 // this long before it counts as gone, so a wobbly SWD contact cannot flicker
 const SETTLE_MS = 300;
 const GRACE_MS = 250;
+// A running hub that drops off USB this long keeps its place: a Pico that
+// browns out restarts and is back in well under a second
+const HUB_GRACE_MS = 2500;
 
 const sources = new Map();
 const listeners = new Set();
@@ -29,6 +32,8 @@ const hubInputListeners = new Set();
 
 let settleTimer = null;
 let graceTimer = null;
+let hubLostAt = 0;
+let hubGraceTimer = null;
 let session = 0;
 
 // What the UI reads
@@ -88,6 +93,27 @@ function pickSnapshot() {
   };
 }
 
+function nextHub(hub) {
+  const seen = hub
+    ? { state: hub.mode, version: hub.version || null, modules: hub.mode === 'running' ? hub.modules : null, source: hub.source }
+    : { state: 'none', version: null, modules: null, source: null };
+  if (seen.state !== 'none') {
+    hubLostAt = 0;
+    clearTimeout(hubGraceTimer);
+    hubGraceTimer = null;
+    return seen;
+  }
+  if (devices.hub.state !== 'running') return seen;
+  if (!hubLostAt) {
+    hubLostAt = performance.now();
+    hubGraceTimer = setTimeout(() => {
+      hubGraceTimer = null;
+      update();
+    }, HUB_GRACE_MS);
+  }
+  return performance.now() - hubLostAt < HUB_GRACE_MS ? devices.hub : seen;
+}
+
 function sameBoard(a, b) {
   return a.source === b.source && a.probe?.id === b.probe?.id && a.target?.uid === b.target?.uid;
 }
@@ -96,9 +122,7 @@ function update() {
   const next = pickSnapshot();
   const current = devices.module;
 
-  devices.hub = next.hub
-    ? { state: next.hub.mode, version: next.hub.version || null, modules: next.hub.mode === 'running' ? next.hub.modules : null, source: next.hub.source }
-    : { state: 'none', version: null, modules: null, source: null };
+  devices.hub = nextHub(next.hub);
 
   if (next.module.state === 'ready') {
     clearTimeout(graceTimer);
