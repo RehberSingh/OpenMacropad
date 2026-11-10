@@ -43,6 +43,7 @@ website/pipeline/
 pipeline/
 reports/
 /Models/
+website/Models/
 misc/
 
 # KiCad EDA temporary & backup files

@@ -3,7 +3,6 @@
 // the pointer gestures do.
 import { gsap } from 'gsap';
 import { playEncoderDetentSound, playFaderSlideGrain, playPotentiometerGrain } from '../audio/controls.js';
-import { playSwitchSound } from '../audio/switch.js';
 import { DEG2RAD } from '../core/util.js';
 import { controlRange, setControlOffset } from '../interaction/control-values.js';
 import { pressKey, releaseKey } from '../interaction/gestures.js';
@@ -15,7 +14,6 @@ import { shownTarget } from './target.js';
 
 // EC11E18244AU: 36 detents per turn (ADR 0002)
 const ENCODER_DETENT = 10 * DEG2RAD;
-const PUSH_TRAVEL_M = 0.0012;
 const RECENT = 6;
 
 const listeners = new Set();
@@ -32,10 +30,6 @@ function clearLiveInput() {
     tweens.get(node)?.kill();
     if (!part) continue;
     if (part.isPressed) releaseKey(node, part);
-    if (part.definition.type === 'encoder') {
-      gsap.killTweensOf(node.position, 'y');
-      node.position.y = part.basePosition.y;
-    }
   }
   drivenNodes.clear();
   pendingSounds.forEach((tween) => tween.kill());
@@ -94,17 +88,6 @@ function tweenOffset(node, part, to, duration) {
   }));
 }
 
-function pushEncoder(node, part, pressed) {
-  const base = part.basePosition.y;
-  gsap.killTweensOf(node.position, 'y');
-  gsap.to(node.position, {
-    y: pressed ? base - PUSH_TRAVEL_M : base,
-    duration: pressed ? 0.05 : 0.12,
-    ease: pressed ? 'power2.out' : 'back.out(2)',
-  });
-  playSwitchSound(part.definition, pressed ? 'down' : 'up', node);
-}
-
 function absoluteOffset(part, value) {
   const [min, max] = controlRange(part.definition);
   const t = Math.max(0, Math.min(127, value)) / 127;
@@ -124,8 +107,6 @@ function apply(event) {
   if (event.type === CONTROL_TYPES.KEY && (type === 'key' || type === 'button')) {
     if (event.value) pressKey(node, part);
     else releaseKey(node, part);
-  } else if (event.type === CONTROL_TYPES.ENC_PUSH && type === 'encoder') {
-    pushEncoder(node, part, Boolean(event.value));
   } else if (event.type === CONTROL_TYPES.ENC && type === 'encoder') {
     const delta = Math.max(-127, Math.min(127, event.value | 0));
     const steps = Math.min(Math.abs(delta), 4);

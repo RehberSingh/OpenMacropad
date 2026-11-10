@@ -225,9 +225,8 @@ export function createSimulator() {
       live({ controlId, type, value });
     },
     tapKey(controlId) {
-      const type = this.controlType(controlId) === 'encoder' ? CONTROL_TYPES.ENC_PUSH : CONTROL_TYPES.KEY;
-      this.sendLive(controlId, type, 1);
-      setTimeout(() => this.sendLive(controlId, type, 0), 140);
+      this.sendLive(controlId, CONTROL_TYPES.KEY, 1);
+      setTimeout(() => this.sendLive(controlId, CONTROL_TYPES.KEY, 0), 140);
     },
     controls() {
       const preset = presetByName(probe?.target?.onChip?.preset);
@@ -244,10 +243,8 @@ export function createSimulator() {
         if (!controls.length) return;
         const control = controls[Math.floor(Math.random() * controls.length)];
         if (control.type === 'key') this.tapKey(control.id);
-        else if (control.type === 'encoder') {
-          if (Math.random() < 0.2) this.tapKey(control.id);
-          else this.sendLive(control.id, CONTROL_TYPES.ENC, Math.random() < 0.5 ? -2 : 2);
-        } else {
+        else if (control.type === 'encoder') this.sendLive(control.id, CONTROL_TYPES.ENC, Math.random() < 0.5 ? -2 : 2);
+        else {
           const previous = values.get(control.id) ?? 64;
           const next = Math.max(0, Math.min(127, previous + Math.round((Math.random() - 0.5) * 60)));
           values.set(control.id, next);

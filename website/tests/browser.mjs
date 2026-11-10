@@ -145,8 +145,11 @@ try {
       const { setHubModuleAttached } = await import('/src/hub/attach.js');
       setHubModuleAttached('Macropad 2 Assembly', true);
       (await import('/src/hub/connect.js')).setHubConnected(false);
+      window.__hubState = (await import('/src/state.js')).state;
     });
-    await page.waitForTimeout(1800);
+    // Modules leave one after another, so the exit takes longer with more of them
+    await page.waitForFunction(() => !window.__hubState.hubTimeline, null, { timeout: 15000 });
+    await page.evaluate(() => { delete window.__hubState; });
     assert(await page.evaluate(async () => {
       const c = await import('/src/models/carousel.js');
       return [...c.loadedModels.values()].filter((r) => r.holder.visible).length === 1
@@ -216,6 +219,13 @@ try {
     await isolated.waitForFunction(() => !document.querySelector('#error-display').hidden, null, { timeout: 90000 });
     assert.equal(await isolated.evaluate(() => window.__macropad.modelId), 'Macropad 1 Assembly');
     await isolated.close();
+  });
+  await check('two-digit module links open that module, not module 1', async () => {
+    const linked = await browser.newPage({ reducedMotion: 'reduce' });
+    await linked.goto(`${url}/?debug#module-11-exploded`);
+    await ready(linked);
+    assert.equal(await linked.evaluate(() => window.__macropad.modelId), 'Macropad 11 Assembly');
+    await linked.close();
   });
   await check('fifth-module colors survive reload and manifest reorder', async () => {
     const dynamic = await browser.newPage({ reducedMotion: 'reduce' });

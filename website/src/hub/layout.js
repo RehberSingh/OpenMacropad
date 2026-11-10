@@ -16,6 +16,8 @@ const HUB_SEAM_M = 0.0004;
 export const HUB_SLIDE_M = 0.06;
 export const HUB_JOIN_DURATION = 0.5;
 export const HUB_JOIN_STAGGER = 0.2;
+// Most modules in a single landscape row
+const HUB_MAX_ROW = 6;
 // Back edge of each module rests this far off the table, like keyboard feet
 const HUB_TILT_RISE_M = 0.02;
 const X_AXIS = new THREE.Vector3(1, 0, 0);
@@ -50,39 +52,41 @@ export function computeHubLayout() {
   const count = Math.max(records.length, 1);
   const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
   // One row on landscape screens; two rows (back and front) on portrait phones
-  const cols = aspect < 1 && count > 2 ? Math.ceil(count / 2) : count;
+  // or once a single row would shrink modules too far for their labels
+  const cols = (aspect < 1 && count > 2) || count > HUB_MAX_ROW ? Math.ceil(count / 2) : count;
   const rows = Math.ceil(count / cols);
   const cellW = Math.max(...cells.map((record) => record.flat.size.x));
   const cellD = Math.max(...cells.map((record) => record.flat.size.z));
   const height = Math.max(...cells.map((record) => record.flat.height));
   const tilt = Math.asin(Math.min(HUB_TILT_RISE_M / cellD, 1));
-  // Depth along the table and top height once tilted about the front edge
-  const run = cellD * Math.cos(tilt) + height * Math.sin(tilt);
-  const rise = cellD * Math.sin(tilt) + height * Math.cos(tilt);
-  // Tilting pulls the back edge forward; shift slots so the assembly stays centred
-  const zShift = cellD * 0.5 + (height * Math.sin(tilt) - cellD * Math.cos(tilt)) * 0.5;
+  // Rows continue one slope, like one backplane: each back row starts where the
+  // bottom of the row in front of it ends
+  const step = cellD + HUB_SEAM_M;
+  const slope = (rows - 1) * step + cellD;
+  // Depth along the table and top height of the whole tilted assembly
+  const run = slope * Math.cos(tilt) + height * Math.sin(tilt);
+  const rise = slope * Math.sin(tilt) + height * Math.cos(tilt);
+  // Front row's front bottom edge, placed so the assembly stays centred
+  const frontEdgeZ = (slope * Math.cos(tilt) - height * Math.sin(tilt)) * 0.5;
 
   const slots = new Map();
   records.forEach((record, i) => {
     const row = Math.floor(i / cols);
     const col = i % cols;
     const rowCount = Math.min(cols, records.length - row * cols);
+    const fromFront = rows - 1 - row;
     slots.set(record.id, {
       position: new THREE.Vector3(
         (col - (rowCount - 1) / 2) * (cellW + HUB_SEAM_M),
-        0,
-        (row - (rows - 1) / 2) * (run + HUB_SEAM_M) - zShift,
+        fromFront * step * Math.sin(tilt),
+        frontEdgeZ - fromFront * step * Math.cos(tilt) - cellD * 0.5,
       ),
       // Back-row labels go behind the module so they never sit on the front row
       labelBehind: rows > 1 && row < rows - 1,
     });
   });
 
-  const size = new THREE.Vector3(
-    cols * cellW + (cols - 1) * HUB_SEAM_M,
-    rise,
-    rows * run + (rows - 1) * HUB_SEAM_M,
-  );
+  const size = new THREE.Vector3(cols * cellW + (cols - 1) * HUB_SEAM_M, rise, run);
 
   return {
     cols,

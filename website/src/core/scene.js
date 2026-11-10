@@ -212,42 +212,55 @@ export function invalidateShadows() {
 }
 
 const casterMatrices = new WeakMap();
+const casters = [];
 let shadowFrame = 0;
 let lastCasterCount = -1;
+// Movement since the last shadow render that still counts as standing still:
+// 0.1 mm, or a rotation/scale term this small (well under 0.1 mm across a module)
+const SHADOW_MOVE_M = 0.0001;
+const SHADOW_TURN = 0.001;
 
 // Re-renders the shadow map only when a visible shadow caster moved, appeared or
-// disappeared since the previous frame. Comparing ~100 world matrices is far
-// cheaper than a depth pass over every module's geometry.
+// disappeared since the shadow map was last drawn. Comparing ~100 world matrices
+// is far cheaper than a depth pass over every module's geometry. The idle float
+// drifts a few millimetres a second, so it redraws every few frames, not every one.
 export function updateShadowsIfMoved() {
   shadowFrame++;
   scene.updateMatrixWorld();
   let moved = false;
-  let count = 0;
+  casters.length = 0;
   scene.traverseVisible((object) => {
     if (!object.isMesh || !object.castShadow) return;
-    count++;
+    casters.push(object);
+    if (moved) return;
     const elements = object.matrixWorld.elements;
     const cached = casterMatrices.get(object);
-    if (!cached) {
-      casterMatrices.set(object, { matrix: Float64Array.from(elements), frame: shadowFrame });
+    if (!cached || cached.frame !== shadowFrame - 1) {
       moved = true;
       return;
     }
-    if (cached.frame !== shadowFrame - 1) moved = true;
     cached.frame = shadowFrame;
     for (let i = 0; i < 16; i++) {
-      if (cached.matrix[i] !== elements[i]) {
-        cached.matrix.set(elements);
+      const limit = i >= 12 ? SHADOW_MOVE_M : SHADOW_TURN;
+      if (Math.abs(cached.matrix[i] - elements[i]) > limit) {
         moved = true;
         break;
       }
     }
   });
-  if (count !== lastCasterCount) {
-    lastCasterCount = count;
+  if (casters.length !== lastCasterCount) {
+    lastCasterCount = casters.length;
     moved = true;
   }
-  if (moved) renderer.shadowMap.needsUpdate = true;
+  if (!moved) return;
+  // The shadow map is about to show every caster where it is now
+  renderer.shadowMap.needsUpdate = true;
+  casters.forEach((object) => {
+    const cached = casterMatrices.get(object);
+    if (cached) cached.matrix.set(object.matrixWorld.elements);
+    else casterMatrices.set(object, { matrix: Float64Array.from(object.matrixWorld.elements), frame: shadowFrame });
+    casterMatrices.get(object).frame = shadowFrame;
+  });
 }
 
 export function positionLightsAndShadows(size, maxDim, floorY = -maxDim * 0.58) {

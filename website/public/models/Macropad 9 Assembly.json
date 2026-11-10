@@ -1,0 +1,173 @@
+{
+  "model": "Macropad 9 Assembly",
+  "sourceUnits": "m",
+  "upAxis": "+Y",
+  "explodeLayers": true,
+  "parts": [
+    {
+      "match": "^Enc_",
+      "type": "encoder",
+      "pivot": "bbox_center",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "detents": false,
+        "limit_deg": null
+      }
+    },
+    {
+      "match": "^Pot_",
+      "type": "pot",
+      "pivot": "bbox_center",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "limit_deg": [
+          0,
+          270
+        ]
+      }
+    },
+    {
+      "match": "^Fader_",
+      "type": "fader",
+      "pivot": "bbox_bottom_center",
+      "motion": {
+        "kind": "translate",
+        "axis": "x",
+        "travel_mm": 60,
+        "duration": 0.15
+      }
+    }
+  ],
+  "interactive": [
+    {
+      "name": "Enc_01",
+      "type": "encoder",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "detents": false,
+        "limit_deg": null
+      },
+      "originalName": "Body1.019"
+    },
+    {
+      "name": "Enc_02",
+      "type": "encoder",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "detents": false,
+        "limit_deg": null
+      },
+      "originalName": "Body1.017"
+    },
+    {
+      "name": "Enc_03",
+      "type": "encoder",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "detents": false,
+        "limit_deg": null
+      },
+      "originalName": "Body1.009"
+    },
+    {
+      "name": "Enc_04",
+      "type": "encoder",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "detents": false,
+        "limit_deg": null
+      },
+      "originalName": "Body1.007"
+    },
+    {
+      "name": "Pot_01",
+      "type": "pot",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "limit_deg": [
+          0,
+          270
+        ]
+      },
+      "originalName": "Body1.015"
+    },
+    {
+      "name": "Pot_02",
+      "type": "pot",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "limit_deg": [
+          0,
+          270
+        ]
+      },
+      "originalName": "Body1.013"
+    },
+    {
+      "name": "Pot_03",
+      "type": "pot",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "limit_deg": [
+          0,
+          270
+        ]
+      },
+      "originalName": "Body1.011"
+    },
+    {
+      "name": "Pot_04",
+      "type": "pot",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "limit_deg": [
+          0,
+          270
+        ]
+      },
+      "originalName": "Body1.005"
+    },
+    {
+      "name": "Fader_01",
+      "type": "fader",
+      "motion": {
+        "kind": "translate",
+        "axis": "x",
+        "travel_mm": 60,
+        "duration": 0.15
+      },
+      "originalName": "Body1.020"
+    },
+    {
+      "name": "Fader_02",
+      "type": "fader",
+      "motion": {
+        "kind": "translate",
+        "axis": "x",
+        "travel_mm": 60,
+        "duration": 0.15
+      },
+      "originalName": "Body1.021"
+    }
+  ]
+}

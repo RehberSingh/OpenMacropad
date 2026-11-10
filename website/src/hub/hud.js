@@ -30,8 +30,7 @@ export function renderHubLabels() {
     const el = document.createElement('div');
     el.className = 'hub-label';
     el.innerHTML =
-      `<span class="hub-label-name"><span class="hub-label-dot"></span>${model.name}</span>` +
-      `<span class="hub-label-detail">${model.detail}</span>`;
+      `<span class="hub-label-name"><span class="hub-label-dot"></span>${model.name}</span>`;
     hubLabelsEl.appendChild(el);
     hubLabelEls.set(model.id, el);
   });

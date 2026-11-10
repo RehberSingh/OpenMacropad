@@ -1,0 +1,267 @@
+{
+  "model": "Macropad 15 Assembly",
+  "sourceUnits": "m",
+  "upAxis": "+Y",
+  "explodeLayers": true,
+  "parts": [
+    {
+      "match": "^Key_",
+      "type": "key",
+      "pivot": "bbox_bottom_center",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      }
+    },
+    {
+      "match": "^Enc_",
+      "type": "encoder",
+      "pivot": "bbox_center",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "detents": false,
+        "limit_deg": null
+      }
+    },
+    {
+      "match": "^Pot_",
+      "type": "pot",
+      "pivot": "bbox_center",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "limit_deg": [
+          0,
+          270
+        ]
+      }
+    }
+  ],
+  "interactive": [
+    {
+      "name": "Key_01",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.021",
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)"
+    },
+    {
+      "name": "Key_02",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.020",
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)"
+    },
+    {
+      "name": "Key_03",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.015",
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)"
+    },
+    {
+      "name": "Key_04",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.014",
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)"
+    },
+    {
+      "name": "Key_05",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.013",
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)"
+    },
+    {
+      "name": "Key_06",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.012",
+      "switchVariant": "purple",
+      "switchFeel": "tactile",
+      "switchLabel": "Outemu Purple (Tactile)"
+    },
+    {
+      "name": "Key_07",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.019",
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
+    },
+    {
+      "name": "Key_08",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.018",
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
+    },
+    {
+      "name": "Key_09",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.017",
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
+    },
+    {
+      "name": "Key_10",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.016",
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
+    },
+    {
+      "name": "Key_11",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.023",
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
+    },
+    {
+      "name": "Key_12",
+      "type": "key",
+      "motion": {
+        "kind": "translate",
+        "axis": "-y",
+        "travel_mm": 3.5,
+        "duration": 0.08
+      },
+      "originalName": "Body1.022",
+      "switchVariant": "blue",
+      "switchFeel": "clicky",
+      "switchLabel": "Outemu Blue (Clicky)"
+    },
+    {
+      "name": "Enc_01",
+      "type": "encoder",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "detents": false,
+        "limit_deg": null
+      },
+      "originalName": "Body1.011"
+    },
+    {
+      "name": "Enc_02",
+      "type": "encoder",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "detents": false,
+        "limit_deg": null
+      },
+      "originalName": "Body1.005"
+    },
+    {
+      "name": "Pot_01",
+      "type": "pot",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "limit_deg": [
+          0,
+          270
+        ]
+      },
+      "originalName": "Body1.009"
+    },
+    {
+      "name": "Pot_02",
+      "type": "pot",
+      "motion": {
+        "kind": "rotate",
+        "axis": "y",
+        "mode": "drag",
+        "limit_deg": [
+          0,
+          270
+        ]
+      },
+      "originalName": "Body1.007"
+    }
+  ]
+}

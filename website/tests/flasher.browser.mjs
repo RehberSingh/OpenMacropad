@@ -22,6 +22,12 @@ try {
     window.__TAURI_INTERNALS__ = {};
     localStorage.setItem('macropad-debug-mode', 'true');
   });
+  // Every preset has a model now; drop Module 6's link so one still shows as a silhouette
+  await page.route('**/manifest.json', async (route) => {
+    const manifest = await (await route.fetch()).json();
+    manifest.modules.find((module) => module.firmwarePreset === 'keys8_pot4_enc4').firmwarePreset = null;
+    await route.fulfill({ json: manifest });
+  });
   await page.goto(url);
   await page.waitForFunction(() => document.querySelector('#loading.hidden') && window.__macropad?.sim, null, { timeout: 90000 });
   // A synchronous check: the module imports are resolved once, up front
@@ -57,6 +63,16 @@ try {
   assert.deepEqual([12, 13, 14, 15].map((id) => ids[id].slice(0, 4)), ['Enc_', 'Enc_', 'Enc_', 'Enc_']);
   assert(ids[0].startsWith('Key_'));
   console.log('PASS control IDs map to model parts', JSON.stringify(ids));
+
+  // Macropad 4: keys 0-7, then its fader, then the encoder row
+  const module4 = await page.evaluate(async () => {
+    const { loadedModels } = await import('/src/models/carousel.js');
+    const { controlMapForRecord } = await import('/src/device/target.js');
+    const map = controlMapForRecord(loadedModels.get('Macropad 4 Assembly'));
+    return [...map].map(([, node]) => node.name.slice(0, node.name.indexOf('_')));
+  });
+  assert.deepEqual(module4, [...Array(8).fill('Key'), 'Fader', ...Array(4).fill('Enc')]);
+  console.log('PASS Macropad 4 control IDs follow the keys8_fader1_enc4 layout');
 
   // Real hardware: LiveState records become one event per changed control
   const converted = await page.evaluate(async () => {
@@ -136,23 +152,28 @@ try {
 
   const pressed = await page.evaluate(async () => {
     const { sim } = window.__macropad;
-    sim.sendLive(0, 1, 1);
-    sim.sendLive(12, 4, 3);
-    sim.sendLive(13, 5, 1);
     const { shownTarget } = await import('/src/device/target.js');
     const { partStates } = await import('/src/models/interactive-parts.js');
     const target = shownTarget();
+    const pushed = target.controlNodes.get(13);
+    const before = pushed.position.toArray();
+    sim.sendLive(0, 1, 1);
+    sim.sendLive(12, 4, 3);
+    sim.sendLive(13, 5, 1);
     await new Promise((resolve) => setTimeout(resolve, 400));
     const key = partStates.get(target.controlNodes.get(0)).isPressed;
     const enc = partStates.get(target.controlNodes.get(12)).controlOffset;
+    const pushMoved = pushed.position.toArray().some((value, i) => value !== before[i]);
     sim.sendLive(0, 1, 0);
     sim.sendLive(13, 5, 0);
-    return { key, enc };
+    return { key, enc, pushMoved };
   });
   assert.equal(pressed.key, true);
   assert(Math.abs(pressed.enc + 30 * Math.PI / 180) < 1e-6, `Encoder turned 3 detents clockwise, got ${pressed.enc}`);
+  assert.equal(pressed.pushMoved, false, 'An encoder push does nothing on the model');
   await page.waitForTimeout(300);
   assert(await page.locator('.flash-live-chip').count() >= 3);
+  assert.equal(await page.locator('.flash-live-chip', { hasText: 'Enc 13' }).count(), 0, 'Encoder pushes are not listed');
   console.log('PASS live input moves the model and lists events');
   assert.equal(await page.evaluate(async () => {
     const { setSetting } = await import('/src/ui/settings.js');
