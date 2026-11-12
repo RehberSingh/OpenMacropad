@@ -347,7 +347,7 @@ mod imp {
 mod imp {
     use std::path::Path;
 
-    use windows::core::{Interface, BOOL, PWSTR};
+    use windows::core::{Interface, PWSTR};
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
     use windows::Win32::Media::Audio::{
@@ -497,12 +497,12 @@ mod imp {
         unsafe {
             match device {
                 Device::Output | Device::Input => endpoint_volume(matches!(device, Device::Input))?
-                    .SetMute(BOOL::from(mute), std::ptr::null())
+                    .SetMute(mute, std::ptr::null())
                     .map_err(|e| e.to_string()),
                 Device::App(app) => {
                     for session in sessions(app)? {
                         session
-                            .SetMute(BOOL::from(mute), std::ptr::null())
+                            .SetMute(mute, std::ptr::null())
                             .map_err(|e| e.to_string())?;
                     }
                     Ok(())
