@@ -18,6 +18,7 @@ typedef struct {
     uint8_t reply_addr; /* 0: answer with the polled address */
     int cut_after;      /* stop after this many bytes (-1: send all) */
     uint8_t raw_count;  /* nonzero: send this n_reports byte verbatim */
+    uint32_t late_us;   /* answers this much later than REPLY_START_US */
     ProtoReport reports[PROTO_MAX_REPORTS];
     size_t n;
 } FakeModule;
@@ -80,7 +81,7 @@ static uint8_t run_transaction(void)
             reply[len - 1u] ^= 0x01u;
         }
         const size_t send = m->cut_after >= 0 ? (size_t)m->cut_after : len;
-        now_us += REPLY_START_US;
+        now_us += REPLY_START_US + m->late_us;
         for (size_t i = 0; i < send && in_transaction(); i++) {
             now_us += PROTO_BYTE_TIME_US;
             PollSched_OnByte(&sched, reply[i], now_us);
@@ -134,6 +135,44 @@ static void test_first_byte_timeout_then_guard(void)
     const uint32_t t1 = t0 + T_FIRST_BYTE_TIMEOUT_US;
     TEST_ASSERT_FALSE(PollSched_NextRequest(&sched, t1 + T_GUARD_US - 1u, request));
     TEST_ASSERT_TRUE(PollSched_NextRequest(&sched, t1 + T_GUARD_US, request));
+}
+
+/* Runs transactions until addr is polled. */
+static void poll_address(uint8_t addr)
+{
+    for (unsigned i = 0; i < 2u * PROTO_ADDR_MAX; i++) {
+        if (run_transaction() == addr) {
+            return;
+        }
+    }
+    TEST_FAIL_MESSAGE("address never polled");
+}
+
+static void test_longest_reply_start_is_kept_per_address(void)
+{
+    /* The fake timestamps a byte when its stop bit is in. */
+    const uint32_t on_time_us = REPLY_START_US + PROTO_BYTE_TIME_US;
+    modules[3].online = true;
+    poll_address(3);
+    TEST_ASSERT_EQUAL_UINT32(on_time_us, PollSched_AddrStats(&sched, 3u)->max_reply_start_us);
+
+    modules[3].late_us = 120u;
+    poll_address(3);
+    TEST_ASSERT_EQUAL_UINT32(on_time_us + 120u,
+                             PollSched_AddrStats(&sched, 3u)->max_reply_start_us);
+
+    modules[3].late_us = 0u;
+    poll_address(3);
+    TEST_ASSERT_EQUAL_UINT32(on_time_us + 120u,
+                             PollSched_AddrStats(&sched, 3u)->max_reply_start_us);
+
+    /* A garbled reply says nothing about the module's timing. */
+    modules[3].late_us = 500u;
+    modules[3].bad_crc = true;
+    poll_address(3);
+    TEST_ASSERT_EQUAL_UINT32(on_time_us + 120u,
+                             PollSched_AddrStats(&sched, 3u)->max_reply_start_us);
+    TEST_ASSERT_EQUAL_UINT32(0u, PollSched_AddrStats(&sched, 4u)->max_reply_start_us);
 }
 
 static void test_sweep_polls_present_addresses_then_one_probe(void)
@@ -390,6 +429,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_probes_every_address_round_robin_when_nothing_is_present);
     RUN_TEST(test_first_byte_timeout_then_guard);
+    RUN_TEST(test_longest_reply_start_is_kept_per_address);
     RUN_TEST(test_sweep_polls_present_addresses_then_one_probe);
     RUN_TEST(test_all_present_means_no_probe);
     RUN_TEST(test_three_misses_drop_a_module);

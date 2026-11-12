@@ -49,6 +49,10 @@ static void finish_reply(PollSched *sched, uint32_t now_us)
     const uint8_t addr = sched->addr;
     sched->stats.replies++;
     sched->addr_stats[addr].ok++;
+    const uint32_t reply_start_us = sched->first_byte_us - sched->sent_us;
+    if (reply_start_us > sched->addr_stats[addr].max_reply_start_us) {
+        sched->addr_stats[addr].max_reply_start_us = reply_start_us;
+    }
     sched->misses[addr] = 0;
     if (!sched->present[addr]) {
         sched->present[addr] = true;
@@ -194,6 +198,7 @@ void PollSched_SendDone(PollSched *sched, uint32_t now_us)
     }
     RespParser_Begin(&sched->parser, sched->addr);
     sched->state = POLL_STATE_WAIT_FIRST_BYTE;
+    sched->sent_us = now_us;
     sched->deadline_us = now_us + sched->config.first_byte_timeout_us;
     sched->frame_deadline_set = false;
 }

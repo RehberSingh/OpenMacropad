@@ -143,9 +143,12 @@ static bool summary_line(BusMonitor *mon, const PollSched *sched, const BusUartC
         mon->summary_cursor++;
         if (PollSched_IsPresent(sched, addr)) {
             const PollAddrStats *s = PollSched_AddrStats(sched, addr);
-            (void)snprintf(buf, size, "bus: addr %u ok %lu timeout %lu crc %lu bad %lu",
-                           (unsigned)addr, (unsigned long)s->ok, (unsigned long)s->timeouts,
-                           (unsigned long)s->crc_errors, (unsigned long)s->bad_frames);
+            (void)snprintf(
+                buf, size,
+                "bus: addr %u ok %lu timeout %lu crc %lu bad %lu, reply start max %lu us",
+                (unsigned)addr, (unsigned long)s->ok, (unsigned long)s->timeouts,
+                (unsigned long)s->crc_errors, (unsigned long)s->bad_frames,
+                (unsigned long)s->max_reply_start_us);
             return true;
         }
     }

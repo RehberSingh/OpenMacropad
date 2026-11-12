@@ -139,6 +139,7 @@ static void test_summary_then_one_line_per_present_module(void)
     sched.addr_stats[12].timeouts = 1u;
     sched.addr_stats[12].crc_errors = 0u;
     mon.logged[12] = sched.addr_stats[12]; /* already reported */
+    sched.addr_stats[3].max_reply_start_us = 412u;
     uart.framing_errors = 2u;
     uart.rx_bytes = 37u;
     uart.echo_bytes = 1188u;
@@ -151,9 +152,11 @@ static void test_summary_then_one_line_per_present_module(void)
                              "fe 2 brk 0 ring 0 rx 37 echo 1188",
                              line);
     TEST_ASSERT_TRUE(next(SUMMARY_US));
-    TEST_ASSERT_EQUAL_STRING("bus: addr 3 ok 1234 timeout 0 crc 0 bad 0", line);
+    TEST_ASSERT_EQUAL_STRING("bus: addr 3 ok 1234 timeout 0 crc 0 bad 0, reply start max 412 us",
+                             line);
     TEST_ASSERT_TRUE(next(SUMMARY_US));
-    TEST_ASSERT_EQUAL_STRING("bus: addr 12 ok 99 timeout 1 crc 0 bad 0", line);
+    TEST_ASSERT_EQUAL_STRING("bus: addr 12 ok 99 timeout 1 crc 0 bad 0, reply start max 0 us",
+                             line);
     TEST_ASSERT_FALSE(next(SUMMARY_US));
 
     /* Once per period. */
