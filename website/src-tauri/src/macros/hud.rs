@@ -226,8 +226,7 @@ mod imp {
     pub fn show(window: &tauri::WebviewWindow) {
         if let Some(ns) = ns_window(window) {
             unsafe {
-                let animator: &AnyObject = msg_send![ns, animator];
-                let _: () = msg_send![animator, setAlphaValue: 1.0f64];
+                let _: () = msg_send![ns, setAlphaValue: 1.0f64];
                 let _: () = msg_send![ns, orderFrontRegardless];
             }
         }
