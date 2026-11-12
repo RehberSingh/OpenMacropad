@@ -54,7 +54,8 @@ add_library(stm32_core STATIC
     "${FIRMWARE_DIR}/stm32/core/live_state.c"
     "${FIRMWARE_DIR}/stm32/core/pot_filter.c"
     "${FIRMWARE_DIR}/stm32/core/quadrature.c"
-    "${FIRMWARE_DIR}/stm32/core/slave_link.c")
+    "${FIRMWARE_DIR}/stm32/core/slave_link.c"
+    "${FIRMWARE_DIR}/stm32/core/stack_watermark.c")
 target_include_directories(stm32_core PUBLIC "${FIRMWARE_DIR}/stm32/core")
 target_link_libraries(stm32_core PUBLIC stm32_config PRIVATE first_party_warnings)
 
@@ -92,6 +93,7 @@ macropad_add_test(test_encoder_accum LIBRARIES stm32_core)
 macropad_add_test(test_controls LIBRARIES stm32_core)
 macropad_add_test(test_live_state LIBRARIES stm32_core)
 macropad_add_test(test_slave_link LIBRARIES stm32_core)
+macropad_add_test(test_stack_watermark LIBRARIES stm32_core)
 macropad_add_test(test_poll_sched LIBRARIES pico_core)
 macropad_add_test(test_midi_xlate LIBRARIES pico_core)
 macropad_add_test(test_bus_monitor LIBRARIES pico_core)

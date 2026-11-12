@@ -32,6 +32,7 @@
 #include "reset_cause.h"
 #include "rs485.h"
 #include "slave_link.h"
+#include "stack_paint.h"
 #include "timebase.h"
 #include "watchdog.h"
 
@@ -151,6 +152,7 @@ int main(void)
 {
     /* First thing: never let the bus see a LOW or floating TX (ADR 0005 §2). */
     BusTx_HoldHigh();
+    StackPaint_Init(); /* Debug builds: stack high-water mark (§9.11) */
 
     if (HAL_Init() != HAL_OK) {
         Error_Handler();
@@ -239,6 +241,7 @@ int main(void)
                 encoders_sample();
                 LiveState_SetEncoders(&g_live, encoder_totals, ACTIVE_PRESET->encoder_count);
             }
+            g_diag.stack_used_bytes = StackPaint_Update();
         }
 
         uint8_t frame[PROTO_RESPONSE_MAX_LEN];

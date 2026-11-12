@@ -81,6 +81,7 @@ set(FIRMWARE_SOURCES
     core/pot_filter.c
     core/quadrature.c
     core/slave_link.c
+    core/stack_watermark.c
     drivers/adc_input.c
     drivers/bus_tx.c
     drivers/clock.c
@@ -95,6 +96,7 @@ set(FIRMWARE_SOURCES
     drivers/matrix.c
     drivers/reset_cause.c
     drivers/rs485.c
+    drivers/stack_paint.c
     drivers/timebase.c
     drivers/watchdog.c
 )

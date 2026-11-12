@@ -21,6 +21,9 @@ _Static_assert(IWDG_TIMEOUT_MS *IWDG_COUNTS_PER_MS <= 0xFFFu, "IWDG reload is 12
 #define INPUT_TICK_MS    1u /* ms between matrix scans; one debounce sample each (plan §9.2) */
 #define DEBOUNCE_SAMPLES 5u /* consecutive opposite samples before a key changes state (§9.3) */
 #define MATRIX_SETTLE_US 5u /* us between driving a row LOW and reading the columns (§9.3) */
+/* Debug builds: painted words checked for the stack high-water mark per input
+ * tick (§9.11). ~1650 free words take ~50 ticks; 32 words cost ~10 us at -Og. */
+#define STACK_SCAN_WORDS 32u
 
 /* ADC1 for pots and faders (§9.4). It runs from SYSCLK (HSI16, Clock_Init) undivided. */
 #define ADC_CLOCK_MHZ 16u
