@@ -7,6 +7,7 @@
 
 #define HUB_HEARTBEAT_TOGGLE_MS 500u  /* ms between GP25 toggles: 1 Hz blink */
 #define HUB_STATUS_LINE_MS      1000u /* ms between CDC heartbeat lines */
+#define HUB_WATCHDOG_MS         500u  /* ms without a refresh before the watchdog resets (§10.6) */
 
 /* Bus polling (plan §8.8, §10.3). Values to confirm on the Phase 7 bench. */
 #define T_FIRST_BYTE_TIMEOUT_US 2000u /* us: request sent -> first reply byte */

@@ -1,8 +1,12 @@
-/* Hub firmware, Phase 4: USB MIDI + CDC, GP25 heartbeat, and the RS-485 bus:
- * the poll scheduler sweeps addresses 1-16, tracks presence and reports on the
- * CDC log, and every report in a reply becomes MIDI (plan §11). */
+/* Hub firmware: USB MIDI + CDC, GP25 heartbeat, and the RS-485 bus: the poll
+ * scheduler sweeps addresses 1-16, tracks presence and reports on the CDC log,
+ * and every report in a reply becomes MIDI (plan §11). The watchdog is
+ * refreshed last in every pass; the reset cause is logged whenever a terminal
+ * opens the CDC port. */
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "pico/time.h"
 #include "tusb.h"
@@ -15,6 +19,7 @@
 #include "poll_sched.h"
 #include "usb_descriptors.h"
 #include "usb_midi.h"
+#include "watchdog.h"
 
 #include "hub_config.h"
 
@@ -141,6 +146,48 @@ static void bench_testbyte_task(void)
 }
 #endif
 
+/* Logs the last reset cause each time a terminal opens the CDC port, so a
+ * monitor attached after boot still sees why the hub restarted. */
+static void reset_cause_task(void)
+{
+    static bool was_connected;
+    const bool connected = tud_cdc_connected();
+    if (connected && !was_connected) {
+        char line[96];
+        (void)snprintf(line, sizeof(line), "hub: last reset: %s", Watchdog_ResetCause());
+        CdcLog_Line(line);
+    }
+    was_connected = connected;
+}
+
+#ifndef NDEBUG
+/* Debug builds: "fault hang" typed on the CDC port stops the superloop, so the
+ * watchdog must reset the hub (Phase 7 gate). Release builds never read the
+ * port. */
+static void debug_command_task(void)
+{
+    static char line[16];
+    static size_t len;
+    while (tud_cdc_available() > 0u) {
+        const int32_t c = tud_cdc_read_char();
+        if (c != '\r' && c != '\n') {
+            if (len < sizeof(line) - 1u) {
+                line[len++] = (char)c;
+            }
+            continue;
+        }
+        line[len] = '\0';
+        len = 0;
+        if (strcmp(line, "fault hang") == 0) {
+            CdcLog_Line("hub: fault hang, waiting for the watchdog");
+            for (;;) {
+                /* only the watchdog refresh stops */
+            }
+        }
+    }
+}
+#endif
+
 int main(void)
 {
     /* GP0 must idle HIGH before anything else runs (ADR 0005 §2). */
@@ -165,9 +212,15 @@ int main(void)
     uint32_t last_toggle_ms = 0u;
     uint32_t last_status_ms = 0u;
 
+    Watchdog_Start();
+
     for (;;) {
         tud_task();
         UsbMidi_DrainOut();
+        reset_cause_task();
+#ifndef NDEBUG
+        debug_command_task();
+#endif
 #if defined(HUB_BENCH_SILENT)
         /* Bench build: the hub never transmits (idle A-B measurement). */
         bench_listen_task();
@@ -199,5 +252,8 @@ int main(void)
                            (unsigned long)(now_ms / 1000u), mode);
             CdcLog_Line(line);
         }
+
+        /* Last, so any task that stops returning starves the watchdog (§10.6). */
+        Watchdog_Refresh();
     }
 }
