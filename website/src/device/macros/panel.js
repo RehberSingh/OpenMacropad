@@ -16,6 +16,7 @@ import {
   DEFAULT_PROFILE, api, canRedo, canUndo, effectiveBinding, emit, mutate, newId, onStoreChange,
   platform, profile, profileForApp, profileName, redo, refreshStatus, replaceConfig, store, undo,
 } from './store.js';
+import { mixerTakesPick, mixerView, stopMixer } from './mixer.js';
 import { templateBindings, templateForApp } from './templates.js';
 
 const STATUS_POLL_MS = 1500;
@@ -277,6 +278,36 @@ function exportDialog() {
   text.focus();
 }
 
+const POPUP_POSITIONS = {
+  auto: 'Where the system shows its own',
+  topRight: 'Top right',
+  topCenter: 'Top center',
+  center: 'Center',
+  bottomCenter: 'Bottom center',
+};
+
+function popupSettings() {
+  const hud = { enabled: true, actions: true, position: 'auto', ...(store.config.settings.hud || {}) };
+  const edit = (fn) => mutate((config) => { config.settings.hud = { ...hud, ...(config.settings.hud || {}) }; fn(config.settings.hud); });
+  return h('div', { class: 'macro-settings-group' },
+    h('div', { class: 'macro-add-group' }, 'Pop-up'),
+    checkbox(hud.enabled, (on) => edit((s) => { s.enabled = on; }), 'Show a pop-up when a control changes something'),
+    hud.enabled ? checkbox(hud.actions, (on) => edit((s) => { s.actions = on; }), 'Also for windows, apps, layers and the like (not only levels)') : null,
+    hud.enabled ? h('div', { class: 'macro-row' },
+      field('Where', select(POPUP_POSITIONS, hud.position, (position) => edit((s) => { s.position = position; }))),
+      h('button', { class: 'macro-btn subtle small', type: 'button', onclick: () => api.hudPreview(hud) }, 'Preview')) : null);
+}
+
+function viewTabs() {
+  const tab = (view, label) => h('button', {
+    class: `macro-view-tab${store.view === view ? ' selected' : ''}`, type: 'button', role: 'tab',
+    'aria-selected': String(store.view === view),
+    onclick: () => { store.view = view; emit('ui'); },
+  }, label);
+  return h('div', { class: 'macro-view-tabs', role: 'tablist', 'aria-label': 'View' },
+    tab('controls', 'Controls'), tab('mixer', 'Mixer'));
+}
+
 function settingsView() {
   const settings = store.config.settings;
   const status = store.status;
@@ -298,7 +329,8 @@ function settingsView() {
         onclick: () => { addingLayer = true; emit('ui'); },
       }, icon('plus'), 'Add a layer'),
       h('button', { class: 'macro-btn subtle', type: 'button', onclick: exportDialog }, 'Import or export…'),
-      h('button', { class: 'macro-btn subtle', type: 'button', onclick: () => api.stopAll() }, icon('stop'), 'Stop running macros')));
+      h('button', { class: 'macro-btn subtle', type: 'button', onclick: () => api.stopAll() }, icon('stop'), 'Stop running macros')),
+    popupSettings());
 }
 
 // ---------------------------------------------------------------------------
@@ -321,11 +353,14 @@ function renderMain() {
   if (!ui.main || !store.config) return;
   if (!store.config.profiles.some((p) => p.id === store.profileId)) store.profileId = 'default';
   preserveFocus(ui.scroll, () => {
+    const mixer = store.view === 'mixer';
+    if (!mixer) stopMixer();
     ui.main.replaceChildren(...[
+      viewTabs(),
       appTabs(),
       profileSettingsOpen && store.profileId !== DEFAULT_PROFILE ? profileSettings() : null,
       layerBar(),
-      store.selection ? bindingEditor() : overview((selection) => select_(selection)),
+      mixer ? mixerView() : store.selection ? bindingEditor() : overview((selection) => select_(selection)),
     ].filter(Boolean));
     ui.settings.replaceChildren(settingsView());
   });
@@ -353,6 +388,7 @@ function render(reason) {
 
 function select_(selection) {
   const { label, moduleName } = controlLabel(selection.addr, selection.control);
+  store.view = 'controls';
   store.selection = { ...selection, label, moduleName };
   profileSettingsOpen = false;
   scrollToEditor = true;
@@ -396,6 +432,7 @@ export function closeMacros() {
   cancelRecording();
   open = false;
   state.macrosMode = false;
+  stopMixer();
   clearInterval(poll);
   poll = null;
   document.body.classList.remove('macros-mode');
@@ -418,6 +455,7 @@ export function setMacrosAvailable(available) {
 
 export function selectControl(control) {
   if (!open) return false;
+  if (store.view === 'mixer' && mixerTakesPick(control)) return true;
   select_(control);
   return true;
 }

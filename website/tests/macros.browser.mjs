@@ -57,6 +57,13 @@ try {
           ];
           case 'macros_icon': return null;
           case 'macros_test': fake.tests.push(args); return null;
+          case 'macros_mixer': return {
+            output: { volume: 0.5, muted: false }, input: { volume: 0.8, muted: false }, brightness: 0.7,
+            apps: [{ id: 'com.spotify.client', name: 'Spotify', path: '/Applications/Spotify.app', pids: [42], playing: true, volume: 1, muted: false, peak: 0.3, error: null }],
+            devices: [{ name: 'MacBook Air Speakers', input: false, default: true }, { name: 'MacBook Air Microphone', input: true, default: true }],
+          };
+          case 'macros_mixer_set': (fake.mixer ||= []).push(args); return null;
+          case 'macros_shortcuts': return ['Focus on', 'Lights off'];
           case 'macros_set_enabled': fake.config.enabled = args.enabled; fake.notices?.({ kind: 'state', enabled: args.enabled, layers: [], locked: null }); return null;
           default: return null;
         }
@@ -161,12 +168,69 @@ try {
     const { openMacros } = await import('/src/device/macros/panel.js');
     openMacros({ addr: 4, control: 8, kind: 'fader' });
   });
-  await page.locator('[data-focus-key="valueTarget"]').waitFor();
-  assert.equal(await page.locator('[data-focus-key="valueTarget"]').inputValue(), 'volume');
-  await page.locator('[data-focus-key="valueTarget"]').selectOption('zones');
+  await page.locator('[data-focus-key="valueTarget:volume"]').waitFor();
+  assert.equal(await page.locator('[data-focus-key="valueTarget:volume"]').getAttribute('aria-pressed'), 'true');
+  await page.locator('[data-focus-key="valueTarget:zones"]').click();
   assert.equal(await page.locator('.macro-zone-title').count(), 3);
   await shot(page, 'macros-fader');
   console.log('PASS a fader offers volume and zones');
+
+  // The same fader on the app in front's volume, then on brightness
+  await page.locator('[data-focus-key="valueTarget:appVolume"]').click();
+  await page.locator('.macro-app-choice .macro-chip.selected', { hasText: 'App in front' }).waitFor();
+  await page.locator('[data-focus-key="valueTarget:brightness"]').click();
+  await page.waitForTimeout(400);
+  config = await saved();
+  assert.deepEqual(config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 8).value, { type: 'brightness' });
+  console.log('PASS a fader can drive the app in front or brightness');
+
+  // A key moves the window in front: the layout tiles
+  await page.evaluate(async () => {
+    const { openMacros } = await import('/src/device/macros/panel.js');
+    openMacros({ addr: 4, control: 0, kind: 'key' });
+  });
+  await page.locator('.macro-tile', { hasText: 'Move window' }).click();
+  await page.locator('.macro-window-tile[aria-label="Right half"]').click();
+  await page.waitForTimeout(400);
+  config = await saved();
+  const windowKey = config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 0);
+  assert.deepEqual(windowKey.triggers[0].actions[0], { type: 'window', op: 'rightHalf', frame: null });
+  await shot(page, 'macros-window');
+  console.log('PASS a key snaps the window with the layout tiles');
+
+  // An encoder becomes a volume dial in one click
+  await page.evaluate(async () => {
+    const { openMacros } = await import('/src/device/macros/panel.js');
+    openMacros({ addr: 4, control: 12, kind: 'encoder' });
+  });
+  await page.locator('.macro-dials .macro-chip', { hasText: /^Volume$/ }).click();
+  await page.waitForTimeout(400);
+  config = await saved();
+  const dial = config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 12);
+  assert.deepEqual(dial.triggers.map((t) => [t.on, t.actions[0].type, t.actions[0].value]), [['turnCw', 'volume', 3], ['turnCcw', 'volume', -3], ['press', 'volume', 0]]);
+  console.log('PASS an encoder becomes a volume dial in one click');
+
+  // The Mixer: an app's level moves now, and goes on a fader
+  await page.locator('.macro-view-tab', { hasText: 'Mixer' }).click();
+  const spotify = page.locator('.macro-mixer-row', { hasText: 'Spotify' });
+  await spotify.waitFor();
+  await spotify.locator('.macro-mixer-range').fill('40');
+  await page.waitForFunction(() => window.__fakeMacros.mixer?.some((m) => m.volume === 0.4 && m.target.app?.mac === 'com.spotify.client'));
+  await spotify.locator('.macro-mixer-assign').click();
+  await page.locator('.macro-banner.learn').waitFor();
+  await shot(page, 'macros-mixer');
+  await page.evaluate(async () => {
+    const { selectControl } = await import('/src/device/macros/panel.js');
+    selectControl({ addr: 4, control: 9, kind: 'fader' });
+  });
+  await page.locator('.macro-banner', { hasText: 'now sets Spotify' }).waitFor();
+  await page.waitForTimeout(400);
+  config = await saved();
+  const mixed = config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 9);
+  assert.equal(mixed.value.type, 'appVolume');
+  assert.equal(mixed.value.app.mac, 'com.spotify.client');
+  await page.locator('.macro-view-tab', { hasText: 'Controls' }).click();
+  console.log('PASS the Mixer moves an app now and puts it on a fader');
 
   // A fired notice rings the control
   await page.locator('.macro-binding-head [aria-label="Done"]').click();

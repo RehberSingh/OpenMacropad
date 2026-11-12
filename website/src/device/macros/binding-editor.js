@@ -1,9 +1,9 @@
 // The editor for one control: what it does when pressed, held, turned and so
 // on, each with its list of actions, or what a pot or fader drives. A control
 // with nothing set shows a blank binding that is saved on the first edit.
-import { actionList, setBindingSource } from './action-list.js';
+import { actionList, appChoice, setBindingSource } from './action-list.js';
 import { openAppPicker } from './app-picker.js';
-import { OVERLAPS, VALUE_TARGETS, describeBinding } from './catalog.js';
+import { DIALS, OVERLAPS, VALUE_TARGETS, describeBinding, isFrontApp, makeDial } from './catalog.js';
 import { controlLabel, controlsForAddress, controlsForRecord, visibleRecords } from './controls.js';
 import { checkbox, field, h, icon, iconButton, numberInput, select, textInput } from './dom.js';
 import {
@@ -55,7 +55,35 @@ function removeBinding() {
 }
 
 function needsTarget(actions) {
-  return actions.some((a) => NEEDS_TARGET.has(a.type) || ['repeat'].includes(a.type) && needsTarget(a.actions || []));
+  return actions.some((a) => NEEDS_TARGET.has(a.type)
+    || a.type === 'window'
+    || (a.type === 'app' || a.type === 'appVolume') && isFrontApp(a.app)
+    || a.type === 'repeat' && needsTarget(a.actions || []));
+}
+
+const FRONT = () => ({ name: '', mac: '', win: '', path: '' });
+
+function applyDial(kind, app) {
+  editBinding((b) => makeDial(b, kind, app));
+}
+
+function dialPresets(binding) {
+  const turns = binding.triggers.filter((t) => (t.on === 'turnCw' || t.on === 'turnCcw') && !t.with);
+  const empty = turns.every((t) => !t.actions.length);
+  return h('div', { class: `macro-dials${empty ? '' : ' compact'}` },
+    h('span', { class: 'macro-field-label' }, empty ? 'Make it a dial for' : 'Or make it a dial for'),
+    h('div', { class: 'macro-chip-row' },
+      Object.entries(DIALS).map(([kind, [label]]) => h('button', {
+        class: 'macro-chip', type: 'button',
+        onclick: () => {
+          if (kind !== 'appVolume') { applyDial(kind); return; }
+          openAppPicker({
+            title: 'Which app’s volume?',
+            frontOption: true,
+            onPick: (app) => applyDial(kind, app),
+          });
+        },
+      }, label))));
 }
 
 // Runs the actions; keys and clicks wait a moment so they land in the app
@@ -189,6 +217,7 @@ function moreOptions(binding, sel, own) {
 
 function keyEditor(binding, sel) {
   return [
+    binding.kind === 'encoder' ? dialPresets(binding) : null,
     ...binding.triggers.map((trigger, i) => section(binding, trigger, i, sel)),
     addTriggerChips(binding),
   ];
@@ -213,24 +242,25 @@ function evenZones(count) {
 function valueEditor(binding, sel) {
   const plat = platform();
   const target = binding.value?.type || 'none';
-  const targets = { ...VALUE_TARGETS };
-  if (plat !== 'windows') delete targets.appVolume;
   const setTarget = (type) => editBinding((b) => {
     if (type === 'none') b.value = null;
     else if (type === 'midiCc') b.value = { type, channel: sel.addr, cc: sel.control };
-    else if (type === 'appVolume') b.value = { type, app: { name: '', mac: '', win: '', path: '' } };
+    else if (type === 'appVolume') b.value = { type, app: FRONT() };
     else if (type === 'zones') b.value = { type, zones: evenZones(3) };
     else b.value = { type };
   });
   const parts = [
-    field('Controls', select(targets, target, setTarget, { 'data-focus-key': 'valueTarget' })),
+    h('div', { class: 'macro-field' },
+      h('span', { class: 'macro-field-label' }, 'Controls'),
+      h('div', { class: 'macro-chip-row', role: 'group', 'aria-label': 'Controls' },
+        Object.entries(VALUE_TARGETS).map(([type, label]) => h('button', {
+          class: `macro-chip${target === type ? ' selected' : ''}`, type: 'button', 'aria-pressed': String(target === type),
+          'data-focus-key': `valueTarget:${type}`,
+          onclick: () => setTarget(type),
+        }, label)))),
   ];
   if (target === 'appVolume') {
-    const app = binding.value.app;
-    parts.push(field('App', h('button', {
-      class: 'macro-app-btn', type: 'button',
-      onclick: () => openAppPicker({ onPick: (picked) => editBinding((b) => { b.value.app = picked; }) }),
-    }, icon('app'), app?.name || 'Choose an app…')));
+    parts.push(appChoice(binding.value.app, (picked) => editBinding((b) => { b.value.app = picked; })));
   }
   if (target === 'midiCc') {
     parts.push(h('div', { class: 'macro-row' },
@@ -257,8 +287,10 @@ function valueEditor(binding, sel) {
       h('button', { class: 'macro-btn subtle', type: 'button', onclick: () => editBinding((b) => { b.value.zones = evenZones(b.value.zones.length); }) }, 'Space evenly')));
   }
   if (target !== 'none') parts.push(checkbox(binding.invert, (on) => editBinding((b) => { b.invert = on; }), 'Reverse direction'));
-  if (target === 'volume' || target === 'micVolume') {
-    parts.push(h('p', { class: 'macro-note' }, 'Follows the control’s position; turning it up also unmutes.'));
+  if (target === 'volume' || target === 'micVolume' || target === 'appVolume') {
+    parts.push(h('p', { class: 'macro-note' }, target === 'appVolume' && isFrontApp(binding.value.app)
+      ? 'Sets whichever app is in front; turning it up also unmutes.'
+      : 'Follows the control’s position; turning it up also unmutes.'));
   }
   return parts;
 }

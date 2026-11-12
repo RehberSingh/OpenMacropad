@@ -2,28 +2,38 @@
 // config.rs), with how the editor names, groups and summarises them.
 import { chordLabel, keyLabel } from './keys.js';
 
-export const GROUPS = ['Keyboard', 'Text', 'Media & audio', 'Mouse', 'Apps & web', 'Scripts', 'MIDI', 'Flow', 'Macropad'];
+export const GROUPS = ['Keyboard', 'Text', 'Media & audio', 'Windows & display', 'Apps & web', 'System', 'Mouse', 'Shortcuts & scripts', 'MIDI', 'Flow', 'Macropad'];
 
-// `only` limits an action to one system; `make` builds a new one
+const NO_APP = () => ({ name: '', mac: '', win: '', path: '' });
+
+// `only` limits an action to one system; `make` builds a new one; `hint`
+// says in a few words what it is for, in the add menu
 export const ACTIONS = {
   keys: { label: 'Keyboard shortcut', group: 'Keyboard', make: () => ({ type: 'keys', modifiers: [], key: '' }) },
   holdKeys: { label: 'Hold keys while pressed', group: 'Keyboard', make: () => ({ type: 'holdKeys', modifiers: ['shift'], key: '' }) },
   keyDown: { label: 'Key down', group: 'Keyboard', make: () => ({ type: 'keyDown', key: 'Shift' }) },
   keyUp: { label: 'Key up', group: 'Keyboard', make: () => ({ type: 'keyUp', key: 'Shift' }) },
   text: { label: 'Type text', group: 'Text', make: () => ({ type: 'text', text: '', paste: false }) },
+  clipboard: { label: 'Copy to clipboard', group: 'Text', hint: 'Puts text on the clipboard', make: () => ({ type: 'clipboard', text: '' }) },
   media: { label: 'Media key', group: 'Media & audio', make: () => ({ type: 'media', key: 'playPause' }) },
   volume: { label: 'System volume', group: 'Media & audio', make: () => ({ type: 'volume', mode: 'change', value: 5 }) },
+  appVolume: { label: 'App volume', group: 'Media & audio', hint: 'One app louder, quieter or muted', make: () => ({ type: 'appVolume', app: NO_APP(), mode: 'change', value: 5 }) },
   mic: { label: 'Microphone', group: 'Media & audio', make: () => ({ type: 'mic', mode: 'toggleMute', value: 0 }) },
-  appVolume: { label: 'App volume', group: 'Media & audio', only: 'windows', make: () => ({ type: 'appVolume', app: { name: '', mac: '', win: '', path: '' }, mode: 'change', value: 5 }) },
+  audioDevice: { label: 'Switch audio device', group: 'Media & audio', hint: 'Speakers, headphones, mic', make: () => ({ type: 'audioDevice', input: false, name: '' }) },
+  window: { label: 'Move window', group: 'Windows & display', hint: 'Halves, thirds, other display', make: () => ({ type: 'window', op: 'leftHalf', frame: null }) },
+  brightness: { label: 'Display brightness', group: 'Windows & display', make: () => ({ type: 'brightness', mode: 'change', value: 10 }) },
+  launchApp: { label: 'Open app', group: 'Apps & web', make: () => ({ type: 'launchApp', app: NO_APP() }) },
+  app: { label: 'Quit, hide or show an app', group: 'Apps & web', make: () => ({ type: 'app', op: 'toggle', app: NO_APP() }) },
+  open: { label: 'Open website, file or folder', group: 'Apps & web', make: () => ({ type: 'open', target: 'https://' }) },
+  http: { label: 'Web request', group: 'Apps & web', hint: 'Home Assistant, webhooks', make: () => ({ type: 'http', method: 'POST', url: 'http://', body: '', headers: [] }) },
+  system: { label: 'System', group: 'System', hint: 'Lock, sleep, screenshot, dark mode…', make: () => ({ type: 'system', op: 'lockScreen' }) },
+  notify: { label: 'Show a message', group: 'System', hint: 'In the pop-up', make: () => ({ type: 'notify', title: '', message: '' }) },
   mouseClick: { label: 'Mouse click', group: 'Mouse', make: () => ({ type: 'mouseClick', button: 'left', count: 1 }) },
   mouseScroll: { label: 'Scroll', group: 'Mouse', make: () => ({ type: 'mouseScroll', x: 0, y: 3 }) },
   mouseMove: { label: 'Move pointer', group: 'Mouse', make: () => ({ type: 'mouseMove', x: 0, y: 0, relative: true }) },
-  launchApp: { label: 'Open app', group: 'Apps & web', make: () => ({ type: 'launchApp', app: { name: '', mac: '', win: '', path: '' } }) },
-  open: { label: 'Open website, file or folder', group: 'Apps & web', make: () => ({ type: 'open', target: 'https://' }) },
-  http: { label: 'Web request', group: 'Apps & web', make: () => ({ type: 'http', method: 'POST', url: 'http://', body: '', headers: [] }) },
-  shell: { label: 'Run command', group: 'Scripts', make: () => ({ type: 'shell', command: '', shell: 'default' }) },
-  appleScript: { label: 'AppleScript', group: 'Scripts', only: 'macos', make: () => ({ type: 'appleScript', script: 'tell application "Finder" to activate' }) },
-  appleShortcut: { label: 'Run a Shortcut', group: 'Scripts', only: 'macos', make: () => ({ type: 'appleShortcut', name: '' }) },
+  appleShortcut: { label: 'Run a Shortcut', group: 'Shortcuts & scripts', only: 'macos', hint: 'From the Shortcuts app', make: () => ({ type: 'appleShortcut', name: '', input: '' }) },
+  appleScript: { label: 'AppleScript', group: 'Shortcuts & scripts', only: 'macos', make: () => ({ type: 'appleScript', script: 'tell application "Finder" to activate' }) },
+  shell: { label: 'Run command', group: 'Shortcuts & scripts', make: () => ({ type: 'shell', command: '', shell: 'default' }) },
   midi: { label: 'Send MIDI', group: 'MIDI', make: () => ({ type: 'midi', kind: 'cc', channel: 1, number: 1, value: 127 }) },
   delay: { label: 'Wait', group: 'Flow', make: () => ({ type: 'delay', ms: 100 }) },
   repeat: { label: 'Repeat', group: 'Flow', make: () => ({ type: 'repeat', count: 2, actions: [] }) },
@@ -34,6 +44,93 @@ export const ACTIONS = {
   profile: { label: 'Lock profile', group: 'Macropad', make: () => ({ type: 'profile', mode: 'toggle', id: 'default' }) },
   toggleMacros: { label: 'Turn macros on/off', group: 'Macropad', make: () => ({ type: 'toggleMacros' }) },
 };
+
+const level = (type, value, extra = {}) => ({ type, mode: 'change', value, ...extra });
+const mute = (type, extra = {}) => ({ type, mode: 'toggleMute', value: 0, ...extra });
+
+// One click makes an encoder a dial for something: both turns, and the push
+// where it means something. [label, (app) => [right, left, push]]
+export const DIALS = {
+  volume: ['Volume', () => [[level('volume', 3)], [level('volume', -3)], [mute('volume')]]],
+  appVolume: ['App volume', (app) => [[level('appVolume', 3, { app })], [level('appVolume', -3, { app })], [mute('appVolume', { app })]]],
+  brightness: ['Brightness', () => [[level('brightness', 6)], [level('brightness', -6)], null]],
+  mic: ['Microphone', () => [[level('mic', 5)], [level('mic', -5)], [mute('mic')]]],
+  tracks: ['Tracks', () => [[{ type: 'media', key: 'next' }], [{ type: 'media', key: 'previous' }], [{ type: 'media', key: 'playPause' }]]],
+  scroll: ['Scroll', () => [[{ type: 'mouseScroll', x: 0, y: 2 }], [{ type: 'mouseScroll', x: 0, y: -2 }], null]],
+  zoom: ['Zoom', () => [[{ type: 'keys', modifiers: ['primary'], key: '=' }], [{ type: 'keys', modifiers: ['primary'], key: '-' }], [{ type: 'keys', modifiers: ['primary'], key: '0' }]]],
+  undo: ['Undo history', () => [[{ type: 'keys', modifiers: ['primary', 'shift'], key: 'z' }], [{ type: 'keys', modifiers: ['primary'], key: 'z' }], null]],
+};
+
+// Makes an encoder's binding a dial (DIALS)
+export function makeDial(binding, kind, app) {
+  const [cw, ccw, push] = DIALS[kind][1](app);
+  const set = (on, actions) => {
+    const trigger = binding.triggers.find((t) => t.on === on && !t.with);
+    if (trigger) trigger.actions = actions;
+    else binding.triggers.push({ on, actions, overlap: 'queue', repeat: null, with: null });
+  };
+  set('turnCw', cw);
+  set('turnCcw', ccw);
+  if (push) {
+    // With a hold or double tap the short press waits: it is a tap
+    set(binding.triggers.some((t) => t.on === 'hold' || t.on === 'doubleTap') ? 'tap' : 'press', push);
+  }
+  if (['volume', 'appVolume', 'brightness', 'mic'].includes(kind)) binding.acceleration = true;
+}
+
+// Window layouts as fractions of the screen [x, y, w, h], for the picker's
+// little screens; the rest are listed by name
+const T = 1 / 3;
+export const WINDOW_LAYOUTS = {
+  leftHalf: ['Left half', [0, 0, 0.5, 1]],
+  rightHalf: ['Right half', [0.5, 0, 0.5, 1]],
+  topHalf: ['Top half', [0, 0, 1, 0.5]],
+  bottomHalf: ['Bottom half', [0, 0.5, 1, 0.5]],
+  topLeft: ['Top left', [0, 0, 0.5, 0.5]],
+  topRight: ['Top right', [0.5, 0, 0.5, 0.5]],
+  bottomLeft: ['Bottom left', [0, 0.5, 0.5, 0.5]],
+  bottomRight: ['Bottom right', [0.5, 0.5, 0.5, 0.5]],
+  leftThird: ['Left third', [0, 0, T, 1]],
+  centerThird: ['Center third', [T, 0, T, 1]],
+  rightThird: ['Right third', [2 * T, 0, T, 1]],
+  leftTwoThirds: ['Left two thirds', [0, 0, 2 * T, 1]],
+  rightTwoThirds: ['Right two thirds', [T, 0, 2 * T, 1]],
+  maximize: ['Maximize', [0, 0, 1, 1]],
+  almostMaximize: ['Almost maximize', [0.05, 0.05, 0.9, 0.9]],
+  center: ['Center', [0.25, 0.2, 0.5, 0.6]],
+};
+
+export const WINDOW_OTHERS = {
+  restore: 'Restore',
+  nextDisplay: 'Next display',
+  previousDisplay: 'Previous display',
+  minimize: 'Minimize',
+  fullScreen: 'Full screen',
+  close: 'Close window',
+  custom: 'Custom…',
+};
+
+export const APP_OPS = { toggle: 'Show, or hide when in front', quit: 'Quit', hide: 'Hide', hideOthers: 'Hide all others' };
+
+// System actions, with the names each system gives them
+export function systemOps(platform) {
+  const win = platform === 'windows';
+  return {
+    lockScreen: 'Lock screen',
+    sleep: 'Sleep',
+    displaySleep: 'Turn display off',
+    screenSaver: 'Screen saver',
+    showDesktop: 'Show desktop',
+    missionControl: win ? 'Task view' : 'Mission Control',
+    darkMode: 'Dark mode on/off',
+    keepAwake: 'Keep awake on/off',
+    screenshotArea: 'Screenshot of an area',
+    screenshotWindow: 'Screenshot of a window',
+    screenshotScreen: 'Screenshot of the screen',
+    screenshotTools: win ? 'Snipping Tool' : 'Screenshot toolbar',
+    emptyTrash: win ? 'Empty Recycle Bin' : 'Empty Trash',
+  };
+}
 
 export function actionAvailable(type, platform) {
   const only = ACTIONS[type]?.only;
@@ -101,13 +198,20 @@ export function triggerLabel(trigger) {
 export const VALUE_TARGETS = {
   none: 'Nothing',
   volume: 'System volume',
+  appVolume: 'App volume',
   micVolume: 'Microphone level',
-  appVolume: 'App volume (Windows)',
+  brightness: 'Display brightness',
   midiCc: 'MIDI CC',
   zones: 'Zones',
 };
 
-function appName(app) {
+// An app reference that names no app means the one in front
+export function isFrontApp(app) {
+  return !app?.mac && !app?.win && !app?.name;
+}
+
+function appName(app, front = 'the app in front') {
+  if (isFrontApp(app) && front) return front;
   return app?.name || app?.mac || app?.win || 'an app';
 }
 
@@ -134,15 +238,30 @@ export function describeAction(action, platform = 'macos') {
     case 'volume':
     case 'mic':
     case 'appVolume': {
-      const what = action.type === 'volume' ? 'Volume' : action.type === 'mic' ? 'Mic' : `${appName(action.app)} volume`;
+      const what = action.type === 'volume' ? 'Volume' : action.type === 'mic' ? 'Mic' : isFrontApp(action.app) ? 'Front app volume' : `${appName(action.app)} volume`;
       if (action.mode === 'set') return `${what} ${action.value}%`;
       if (action.mode === 'change') return `${what} ${action.value >= 0 ? '+' : ''}${action.value}%`;
       return `${what}: ${LEVEL_MODES[action.mode].toLowerCase()}`;
     }
+    case 'brightness':
+      return action.mode === 'set' ? `Brightness ${action.value}%` : `Brightness ${action.value >= 0 ? '+' : ''}${action.value}%`;
+    case 'window': return action.op === 'custom'
+      ? 'Window layout'
+      : `Window: ${(WINDOW_LAYOUTS[action.op]?.[0] || WINDOW_OTHERS[action.op] || action.op).toLowerCase()}`;
+    case 'app': {
+      const name = appName(action.app);
+      return { toggle: `Show/hide ${name}`, quit: `Quit ${name}`, hide: `Hide ${name}`, hideOthers: `Hide all but ${name}` }[action.op] || name;
+    }
+    case 'system': return systemOps(platform)[action.op] || action.op;
+    case 'audioDevice': return action.name
+      ? `${action.input ? 'Input' : 'Output'}: ${truncate(action.name, 28)}`
+      : `Next ${action.input ? 'input' : 'output'} device`;
+    case 'notify': return action.title || action.message ? `Show “${truncate(action.title || action.message, 28)}”` : 'No message yet';
+    case 'clipboard': return action.text ? `Copy “${truncate(action.text, 28)}”` : 'No text yet';
     case 'mouseClick': return `${action.count > 1 ? `${action.count}× ` : ''}${action.button} click`;
     case 'mouseScroll': return `Scroll ${[action.y && `${action.y > 0 ? 'down' : 'up'} ${Math.abs(action.y)}`, action.x && `${action.x > 0 ? 'right' : 'left'} ${Math.abs(action.x)}`].filter(Boolean).join(', ') || '0'}`;
     case 'mouseMove': return action.relative ? `Move pointer ${action.x}, ${action.y}` : `Pointer to ${action.x}, ${action.y}`;
-    case 'launchApp': return `Open ${appName(action.app)}`;
+    case 'launchApp': return `Open ${appName(action.app, null)}`;
     case 'open': return `Open ${truncate(action.target.replace(/^https?:\/\//, ''))}`;
     case 'http': return `${action.method} ${truncate(action.url.replace(/^https?:\/\//, ''), 30)}`;
     case 'shell': return action.command ? `$ ${truncate(action.command)}` : 'No command yet';
@@ -172,7 +291,7 @@ export function describeBinding(binding, platform = 'macos') {
     const target = binding.value?.type;
     if (!target) return 'Nothing';
     if (target === 'midiCc') return `MIDI CC ${binding.value.cc}`;
-    if (target === 'appVolume') return `${appName(binding.value.app)} volume`;
+    if (target === 'appVolume') return isFrontApp(binding.value.app) ? 'Front app volume' : `${appName(binding.value.app)} volume`;
     if (target === 'zones') return `${binding.value.zones.length} zones`;
     return VALUE_TARGETS[target];
   }

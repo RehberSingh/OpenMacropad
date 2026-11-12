@@ -48,8 +48,9 @@ function appIcon(src) {
   return img;
 }
 
-// Opens over the editor; onPick gets an AppRef
-export function openAppPicker({ title = 'Choose an app', onPick }) {
+// Opens over the editor; onPick gets an AppRef. `frontOption` offers "the
+// app in front" first: an AppRef naming no app.
+export function openAppPicker({ title = 'Choose an app', onPick, frontOption = false }) {
   const plat = platform();
   const overlay = h('div', { class: 'macro-picker-backdrop' });
   const close = () => {
@@ -87,6 +88,12 @@ export function openAppPicker({ title = 'Choose an app', onPick }) {
     const query = search.value.trim().toLowerCase();
     const shown = apps.filter((entry) => !query || entry.name.toLowerCase().includes(query) || entry.id.toLowerCase().includes(query));
     list.replaceChildren();
+    if (frontOption && !query) {
+      list.append(h('button', {
+        class: 'macro-picker-item', type: 'button', role: 'option',
+        onclick: () => { close(); onPick({ name: '', mac: '', win: '', path: '' }); },
+      }, icon('app'), h('span', { class: 'macro-picker-name' }, 'The app in front'), h('span', { class: 'macro-picker-id' }, 'whichever it is')));
+    }
     if (!shown.length) list.append(h('p', { class: 'macro-empty' }, 'No app matches. Enter it below.'));
     let section = null;
     const visible = [];

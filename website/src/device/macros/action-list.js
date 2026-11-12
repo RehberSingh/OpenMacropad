@@ -4,15 +4,15 @@
 // through `locate(binding)`, so an edit always lands on the saved binding.
 import { openAppPicker } from './app-picker.js';
 import {
-  ACTIONS, GROUPS, LAYER_MODES, LEVEL_MODES, MEDIA_KEYS, PROFILE_MODES, SHELLS,
-  actionAvailable, describeAction,
+  ACTIONS, APP_OPS, GROUPS, LAYER_MODES, LEVEL_MODES, MEDIA_KEYS, PROFILE_MODES, SHELLS,
+  WINDOW_LAYOUTS, WINDOW_OTHERS, actionAvailable, describeAction, isFrontApp, systemOps,
 } from './catalog.js';
 import { checkbox, field, h, icon, iconButton, numberInput, select, textInput } from './dom.js';
 import {
   KEY_GROUPS, chordLabel, isModifierEvent, keyAvailable, keyFromEvent, keyLabel,
   modifierLabel, modifierName, modifiersFromEvent, sequenceToActions, sortModifiers,
 } from './keys.js';
-import { editBinding, emit, platform, store } from './store.js';
+import { api, editBinding, emit, platform, store } from './store.js';
 
 // Rows open across redraws, by path
 const expanded = new Set();
@@ -20,7 +20,9 @@ const specialOpen = new Set();
 // A shortcut just added starts recording at once
 let autoRecord = null;
 // The common actions, as tiles in an empty list
-const QUICK = ['keys', 'text', 'launchApp', 'open', 'media', 'volume'];
+const QUICK = ['keys', 'text', 'launchApp', 'window', 'media', 'volume'];
+// Lists the editor asks the system for once, then keeps
+const lists = { shortcuts: null, devices: null };
 let dragging = null; // { listKey, index }
 let recorder = null; // { stop() }
 
@@ -169,6 +171,101 @@ function appField(app, onPick, label = 'App') {
   }, icon('app'), name || 'Choose an app…'));
 }
 
+// Fetches a list once and redraws when it comes
+function loadList(name, fetch) {
+  if (lists[name] !== null) return lists[name];
+  lists[name] = 'loading';
+  fetch().then((value) => { lists[name] = value; }, () => { lists[name] = []; }).finally(() => emit('ui'));
+  return 'loading';
+}
+
+function refreshList(name) {
+  lists[name] = null;
+  emit('ui');
+}
+
+// An app, or "App in front" for whichever app is in front when it runs
+export function appChoice(app, onPick, { label = 'App', front = true } = {}) {
+  const inFront = front && isFrontApp(app);
+  const name = app?.name || app?.mac || app?.win;
+  return field(label, h('div', { class: 'macro-app-choice' },
+    front ? h('button', {
+      class: `macro-chip${inFront ? ' selected' : ''}`, type: 'button', 'aria-pressed': String(inFront),
+      onclick: () => onPick({ name: '', mac: '', win: '', path: '' }),
+    }, 'App in front') : null,
+    h('button', {
+      class: `macro-app-btn${front && !inFront ? ' chosen' : ''}`, type: 'button',
+      onclick: () => openAppPicker({ title: 'Choose an app', onPick }),
+    }, icon('app'), !inFront && name ? name : 'Choose an app…')));
+}
+
+// The layouts as little screens with the window's part filled in
+function windowPicker(action, update, path) {
+  const tile = (op, label, [x, y, w, hgt]) => h('button', {
+    class: `macro-window-tile${action.op === op ? ' selected' : ''}`, type: 'button', title: label, 'aria-label': label,
+    'aria-pressed': String(action.op === op), 'data-focus-key': `${path}:w:${op}`,
+    onclick: () => update((a) => { a.op = op; a.frame = null; }),
+  }, h('span', { class: 'macro-window-screen' },
+    h('span', { class: 'macro-window-area', style: `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${hgt * 100}%` })));
+  const frame = action.frame || { x: 0, y: 0, w: 50, h: 100 };
+  const pct = (prop, label) => field(label, numberInput(frame[prop], (value) => update((a) => {
+    a.frame = { ...(a.frame || frame), [prop]: Math.max(0, Math.min(100, Math.round(value))) };
+  }, `${path}:f${prop}`), { min: 0, max: 100, 'data-focus-key': `${path}:f${prop}` }));
+  return [
+    h('div', { class: 'macro-window-grid', role: 'group', 'aria-label': 'Layout' },
+      Object.entries(WINDOW_LAYOUTS).map(([op, [label, rect]]) => tile(op, label, rect))),
+    h('div', { class: 'macro-chip-row', role: 'group', 'aria-label': 'More' },
+      Object.entries(WINDOW_OTHERS).map(([op, label]) => h('button', {
+        class: `macro-chip${action.op === op ? ' selected' : ''}`, type: 'button', 'aria-pressed': String(action.op === op),
+        onclick: () => update((a) => { a.op = op; a.frame = op === 'custom' ? frame : null; }),
+      }, label))),
+    action.op === 'custom' ? h('div', { class: 'macro-row macro-frame-row' },
+      tile('custom', 'Custom', [frame.x / 100, frame.y / 100, frame.w / 100, frame.h / 100]),
+      pct('x', 'Left %'), pct('y', 'Top %'), pct('w', 'Width %'), pct('h', 'Height %')) : null,
+    h('p', { class: 'macro-note' }, 'Moves the window in front, on the display it is on.'),
+  ];
+}
+
+function chipChoice(options, value, onPick, label) {
+  return h('div', { class: 'macro-chip-row', role: 'group', 'aria-label': label },
+    Object.entries(options).map(([key, text]) => h('button', {
+      class: `macro-chip${value === key ? ' selected' : ''}`, type: 'button', 'aria-pressed': String(value === key),
+      onclick: () => onPick(key),
+    }, text)));
+}
+
+function shortcutFields(action, update, path, text) {
+  const names = loadList('shortcuts', api.shortcuts);
+  const picker = Array.isArray(names) && names.length
+    ? select(Object.fromEntries([['', 'Choose a shortcut…'], ...(names.includes(action.name) || !action.name ? [] : [[action.name, `${action.name} (not found)`]]), ...names.map((n) => [n, n])]),
+      action.name, (name) => update((a) => { a.name = name; }), { 'data-focus-key': `${path}:name` })
+    : text('name', { placeholder: names === 'loading' ? 'Loading your shortcuts…' : 'As named in the Shortcuts app' });
+  return [
+    field('Shortcut', h('div', { class: 'macro-row' }, picker,
+      iconButton('undo', 'Reload the list', () => refreshList('shortcuts')))),
+    field('Input (optional)', text('input', { placeholder: 'Text handed to the shortcut' })),
+    h('div', { class: 'macro-row' },
+      h('button', { class: 'macro-btn subtle small', type: 'button', onclick: () => api.test([{ type: 'open', target: 'shortcuts://' }]) }, 'Open Shortcuts'),
+      h('button', { class: 'macro-btn subtle small', type: 'button', onclick: () => api.test([{ type: 'open', target: 'shortcuts://create-shortcut' }]) }, icon('plus'), 'New shortcut')),
+    h('p', { class: 'macro-note' }, 'Anything Shortcuts can do — HomeKit, Focus, Messages, apps’ own actions — a control can run.'),
+  ];
+}
+
+function deviceFields(action, update, path) {
+  const mixer = loadList('devices', api.mixer);
+  const devices = (mixer?.devices || []).filter((d) => d.input === action.input);
+  const options = { '': `Next ${action.input ? 'input' : 'output'} (goes round them all)` };
+  devices.forEach((d) => { options[d.name] = d.name; });
+  if (action.name && !(action.name in options)) options[action.name] = `${action.name} (not connected)`;
+  return [
+    chipChoice({ output: 'Output', input: 'Input' }, action.input ? 'input' : 'output',
+      (kind) => update((a) => { a.input = kind === 'input'; a.name = ''; }), 'Output or input'),
+    field('Device', h('div', { class: 'macro-row' },
+      select(options, action.name, (name) => update((a) => { a.name = name; }), { 'data-focus-key': `${path}:device` }),
+      iconButton('undo', 'Reload the list', () => refreshList('devices')))),
+  ];
+}
+
 function levelFields(action, update, path) {
   return [
     field('Do', select(LEVEL_MODES, action.mode, (mode) => update((a) => { a.mode = mode; }), { 'data-focus-key': `${path}:mode` })),
@@ -221,10 +318,41 @@ function fieldsFor(action, update, locate, path) {
       return levelFields(action, update, path);
     case 'appVolume':
       return [
-        appField(action.app, (app) => update((a) => { a.app = app; })),
+        appChoice(action.app, (app) => update((a) => { a.app = app; })),
         ...levelFields(action, update, path),
-        h('p', { class: 'macro-note' }, 'Windows only: the app’s slider in the volume mixer. It must be playing sound.'),
+        h('p', { class: 'macro-note' }, plat === 'macos'
+          ? 'macOS asks once to let OpenMacropad handle app sound (Screen & System Audio Recording).'
+          : 'The app’s slider in the Windows volume mixer.'),
       ];
+    case 'brightness':
+      return [
+        field('Do', select({ change: 'Change by', set: 'Set to' }, action.mode, (mode) => update((a) => { a.mode = mode; }), { 'data-focus-key': `${path}:mode` })),
+        field(action.mode === 'set' ? 'Level (%)' : 'By (percentage points)', numberInput(action.value, (value) => update((a) => { a.value = Math.round(value); }, path), {
+          min: action.mode === 'set' ? 0 : -100, max: 100, 'data-focus-key': `${path}:value`,
+        })),
+        h('p', { class: 'macro-note' }, plat === 'macos'
+          ? 'The display under the pointer: built-in and Apple displays.'
+          : 'The display under the pointer: laptop screens and monitors with DDC/CI.'),
+      ];
+    case 'window':
+      return windowPicker(action, update, path);
+    case 'app':
+      return [
+        chipChoice(APP_OPS, action.op, (op) => update((a) => { a.op = op; }), 'What to do'),
+        appChoice(action.app, (app) => update((a) => { a.app = app; })),
+      ];
+    case 'system':
+      return [chipChoice(systemOps(plat), action.op, (op) => update((a) => { a.op = op; }), 'System action'),
+        ['darkMode', 'emptyTrash'].includes(action.op) && plat === 'macos'
+          ? h('p', { class: 'macro-note' }, 'macOS asks once before OpenMacropad may do this.') : null];
+    case 'audioDevice':
+      return deviceFields(action, update, path);
+    case 'notify':
+      return [field('Title', text('title', { placeholder: 'Recording', maxlength: 60 })),
+        field('Message', text('message', { placeholder: 'Optional second line', maxlength: 120 })),
+        h('p', { class: 'macro-note' }, 'Shows in the pop-up, like a volume change does.')];
+    case 'clipboard':
+      return [field('Text', area('text', { rows: 3, placeholder: 'Copied when the control runs' }))];
     case 'mouseClick':
       return [h('div', { class: 'macro-row' },
         field('Button', select({ left: 'Left', right: 'Right', middle: 'Middle' }, action.button, (button) => update((a) => { a.button = button; }), { 'data-focus-key': `${path}:button` })),
@@ -266,7 +394,7 @@ function fieldsFor(action, update, locate, path) {
       return [field('Script', area('script', { rows: 4, class: 'macro-input macro-textarea macro-code' })),
         h('p', { class: 'macro-note' }, 'macOS asks once before a script may control each app.')];
     case 'appleShortcut':
-      return [field('Shortcut name', text('name', { placeholder: 'As named in the Shortcuts app' }))];
+      return shortcutFields(action, update, path, text);
     case 'midi':
       return [
         h('div', { class: 'macro-row' },
@@ -337,13 +465,13 @@ function addMenu(onAdd, onRecord) {
     list.replaceChildren();
     GROUPS.forEach((group) => {
       const items = Object.entries(ACTIONS).filter(([type, def]) => def.group === group && actionAvailable(type, plat)
-        && (!query || def.label.toLowerCase().includes(query) || group.toLowerCase().includes(query)));
+        && (!query || `${def.label} ${def.hint || ''} ${group}`.toLowerCase().includes(query)));
       if (!items.length) return;
       list.append(h('div', { class: 'macro-add-group' }, group));
       items.forEach(([, def]) => list.append(h('button', {
         class: 'macro-add-item', type: 'button', role: 'menuitem',
         onclick: () => { close(); onAdd(def.make()); },
-      }, def.label)));
+      }, h('span', {}, def.label), def.hint ? h('span', { class: 'macro-add-hint' }, def.hint) : null)));
       if (group === 'Keyboard' && onRecord && (!query || 'record typing'.includes(query))) {
         list.append(h('button', { class: 'macro-add-item', type: 'button', role: 'menuitem', onclick: () => { close(); onRecord(); } }, 'Record what I type…'));
       }
@@ -474,6 +602,7 @@ const TILE_LABELS = {
   keys: 'Shortcut',
   text: 'Type text',
   launchApp: 'Open app',
+  window: 'Move window',
   open: 'Open website',
   media: 'Media key',
   volume: 'Volume',

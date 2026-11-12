@@ -18,6 +18,8 @@ export const store = {
   layer: '',
   // { addr, control, kind, label, moduleName } or null
   selection: null,
+  // 'controls' or 'mixer'
+  view: 'controls',
   log: [],
   saveError: null,
 };
@@ -228,4 +230,8 @@ export const api = {
   setEnabled: (enabled) => invoke('macros_set_enabled', { enabled }),
   setLayers: (layers, locked) => invoke('macros_set_layers', { layers, locked }),
   setAutostart: (enabled) => invoke('macros_set_autostart', { enabled }),
+  mixer: () => invoke('macros_mixer'),
+  mixerSet: (target, { volume = null, muted = null } = {}) => invoke('macros_mixer_set', { target, volume, muted }),
+  shortcuts: () => invoke('macros_shortcuts'),
+  hudPreview: (settings) => invoke('hud_preview', { settings }),
 };
