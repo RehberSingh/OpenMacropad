@@ -57,6 +57,7 @@ pub struct Settings {
     /// Windows: the MIDI output port (e.g. a loopMIDI port) that MIDI actions
     /// use; on macOS they always use the app's virtual port
     pub midi_out_port: String,
+    pub hud: HudSettings,
 }
 
 impl Default for Settings {
@@ -65,8 +66,41 @@ impl Default for Settings {
             close_to_tray: true,
             midi_passthrough: false,
             midi_out_port: String::new(),
+            hud: HudSettings::default(),
         }
     }
+}
+
+/// The pop-up that shows what a control did
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HudSettings {
+    pub enabled: bool,
+    /// Besides levels: window moves, apps, layers and the like
+    pub actions: bool,
+    pub position: HudPosition,
+}
+
+impl Default for HudSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            actions: true,
+            position: HudPosition::Auto,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum HudPosition {
+    /// Where the system shows its own: top right on macOS, bottom on Windows
+    #[default]
+    Auto,
+    TopRight,
+    TopCenter,
+    Center,
+    BottomCenter,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -218,6 +252,7 @@ pub enum ValueTarget {
     AppVolume {
         app: AppRef,
     },
+    Brightness,
     MidiCc {
         channel: u8,
         cc: u8,
@@ -317,6 +352,79 @@ pub enum LevelMode {
     ToggleMute,
 }
 
+/// Where the window in front goes
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum WindowOp {
+    LeftHalf,
+    RightHalf,
+    TopHalf,
+    BottomHalf,
+    LeftThird,
+    CenterThird,
+    RightThird,
+    LeftTwoThirds,
+    RightTwoThirds,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+    Maximize,
+    AlmostMaximize,
+    Center,
+    /// Back to where it was before the last move
+    Restore,
+    NextDisplay,
+    PreviousDisplay,
+    Minimize,
+    FullScreen,
+    Close,
+    /// `frame`, in percent of the screen
+    Custom,
+}
+
+/// Part of the screen, in percent from the top left
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Frame {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum AppOp {
+    Quit,
+    Hide,
+    /// Brings it to the front, or hides it when it is already there
+    Toggle,
+    /// Hides every app but this one
+    HideOthers,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum SystemOp {
+    LockScreen,
+    Sleep,
+    DisplaySleep,
+    ScreenSaver,
+    ShowDesktop,
+    /// Mission Control on macOS, Task view on Windows
+    MissionControl,
+    DarkMode,
+    EmptyTrash,
+    ScreenshotArea,
+    ScreenshotWindow,
+    ScreenshotScreen,
+    /// The system's screenshot tools (macOS toolbar, Windows Snipping Tool)
+    ScreenshotTools,
+    /// Keeps the computer and display awake until run again
+    KeepAwake,
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum MidiKind {
@@ -401,6 +509,9 @@ pub enum Action {
     /// macOS only: runs a Shortcuts shortcut by name
     AppleShortcut {
         name: String,
+        /// Handed to the shortcut as its input
+        #[serde(default)]
+        input: String,
     },
     Http {
         #[serde(default = "get")]
@@ -465,6 +576,44 @@ pub enum Action {
         mode: LevelMode,
         #[serde(default)]
         value: i32,
+    },
+    Brightness {
+        mode: LevelMode,
+        #[serde(default)]
+        value: i32,
+    },
+    /// Moves, resizes or otherwise handles the window in front
+    Window {
+        op: WindowOp,
+        #[serde(default)]
+        frame: Option<Frame>,
+    },
+    /// An app, or the one in front when it names none
+    App {
+        op: AppOp,
+        #[serde(default)]
+        app: AppRef,
+    },
+    System {
+        op: SystemOp,
+    },
+    /// Makes a device the default; an empty name moves to the next one
+    AudioDevice {
+        #[serde(default)]
+        input: bool,
+        #[serde(default)]
+        name: String,
+    },
+    /// Shows a message in the pop-up
+    Notify {
+        #[serde(default)]
+        title: String,
+        #[serde(default)]
+        message: String,
+    },
+    /// Puts text on the clipboard
+    Clipboard {
+        text: String,
     },
     /// Stops every macro that is running
     StopAll,

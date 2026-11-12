@@ -8,7 +8,7 @@ edition = "2021"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
 probe-rs = "0.29"
 nusb = "0.1"
 serialport = "4"
@@ -25,8 +25,10 @@ tauri-plugin-autostart = "2"
 objc2 = "0.6"
 core-foundation = "0.10"
 objc2-foundation = { version = "0.3", features = ["NSValue", "NSString", "NSArray", "NSURL", "NSData", "NSDictionary", "NSGeometry", "NSBundle"] }
-objc2-app-kit = { version = "0.3", features = ["NSWorkspace", "NSRunningApplication", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSGraphics", "NSGraphicsContext", "objc2-core-foundation", "objc2-core-graphics"] }
+objc2-app-kit = { version = "0.3", features = ["NSScreen", "NSWorkspace", "NSRunningApplication", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSGraphics", "NSGraphicsContext", "objc2-core-foundation", "objc2-core-graphics"] }
 
 [target.'cfg(windows)'.dependencies]
 png = "0.17"
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_System_ProcessStatus", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com", "Win32_UI_Shell", "Win32_Graphics_Gdi", "Win32_System_Com_StructuredStorage", "Win32_Devices_FunctionDiscovery", "Win32_UI_Shell_PropertiesSystem", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_Security"] }
+# For the interface macro (control.rs: the default audio device)
+windows-core = "0.62"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_System_ProcessStatus", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com", "Win32_UI_Shell", "Win32_Graphics_Gdi", "Win32_System_Com_StructuredStorage", "Win32_Devices_FunctionDiscovery", "Win32_UI_Shell_PropertiesSystem", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_Security", "Win32_Devices_Display", "Win32_Graphics_Dwm", "Win32_System_Shutdown", "Win32_System_Power"] }

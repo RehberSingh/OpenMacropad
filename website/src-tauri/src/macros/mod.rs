@@ -7,11 +7,15 @@
 
 mod config;
 mod context;
+mod control;
+mod display;
 mod engine;
+pub mod hud;
 mod keys;
 mod midi_out;
 mod runner;
 mod system;
+mod window;
 #[cfg(target_os = "macos")]
 mod tap;
 
@@ -64,6 +68,12 @@ pub enum Notice {
     },
 }
 
+/// Device and shortcut names as typed: case and spacing do not matter
+fn matches_name(name: &str, wanted: &str) -> bool {
+    let flat = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+    flat(name) == flat(wanted)
+}
+
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -100,6 +110,16 @@ impl Shared {
         }
     }
 
+    /// The layer in force, in the pop-up
+    fn show_layer(&self) {
+        let top = lock(&self.layers).last().cloned();
+        let message = match top {
+            Some(name) => hud::Message::new("layer", name).detail("Layer"),
+            None => hud::Message::new("layer", "Base layer"),
+        };
+        hud::show(&self.config().settings.hud, message);
+    }
+
     fn notify_state(&self) {
         let enabled = self.enabled();
         self.notify(Notice::State {
@@ -131,6 +151,8 @@ impl Shared {
         }
         *self.config.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(config);
         self.notify_state();
+        let message = hud::Message::new("macro", if enabled { "Macros on" } else { "Macros off" });
+        hud::show(&self.config().settings.hud, message);
     }
 
     /// Calls back with the on/off state whenever it changes (the tray menu)
@@ -169,6 +191,7 @@ impl Shared {
     fn layer_push(&self, name: &str) {
         lock(&self.layers).push(name.to_string());
         self.notify_state();
+        self.show_layer();
     }
 
     fn layer_remove(&self, name: &str) {
@@ -179,6 +202,7 @@ impl Shared {
             }
         }
         self.notify_state();
+        self.show_layer();
     }
 
     fn layer_toggle(&self, name: &str) {
@@ -191,11 +215,13 @@ impl Shared {
             }
         }
         self.notify_state();
+        self.show_layer();
     }
 
     fn layer_set(&self, name: Option<&str>) {
         *lock(&self.layers) = name.map(|n| vec![n.to_string()]).unwrap_or_default();
         self.notify_state();
+        self.show_layer();
     }
 
     fn lock_profile(&self, mode: ProfileMode, id: &str) {
@@ -204,6 +230,13 @@ impl Shared {
             *locked = runner::profile_mode_applies(mode, locked.as_deref(), id);
         }
         self.notify_state();
+        let config = self.config();
+        let message = match lock(&self.locked).as_deref() {
+            Some(id) => hud::Message::new("profile", config.profiles.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default())
+                .detail("Profile locked"),
+            None => hud::Message::new("profile", "Follows the app in front"),
+        };
+        hud::show(&config.settings.hud, message);
     }
 
     fn send_midi(&self, message: &[u8]) -> Result<(), String> {
@@ -596,6 +629,119 @@ pub fn macros_set_layers(state: State<'_, MacroState>, layers: Vec<String>, lock
     *lock(&state.shared.layers) = layers;
     *lock(&state.shared.locked) = locked;
     state.shared.notify_state();
+}
+
+/// The pop-up window asks for its messages
+#[tauri::command]
+pub fn hud_watch(channel: Channel<hud::Message>) {
+    hud::watch(channel);
+}
+
+/// Shows a message in the pop-up now (the editor's preview)
+#[tauri::command]
+pub fn hud_preview(settings: config::HudSettings) {
+    hud::show(&settings, hud::Message::new("volume", "Volume").level(0.6, false));
+}
+
+/// Everything the mixer shows: the output and input, the apps using sound,
+/// the devices to pick from
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Mixer {
+    output: Option<Level>,
+    input: Option<Level>,
+    brightness: Option<f32>,
+    apps: Vec<system::AudioApp>,
+    devices: Vec<control::AudioDevice>,
+}
+
+#[derive(Serialize)]
+pub struct Level {
+    volume: f32,
+    muted: bool,
+}
+
+#[tauri::command]
+pub async fn macros_mixer() -> Result<Mixer, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let level = |device| system::read(&device).ok().map(|(volume, muted)| Level { volume, muted });
+        Mixer {
+            output: level(system::Device::Output),
+            input: level(system::Device::Input),
+            brightness: display::brightness().ok(),
+            apps: system::audio_apps(),
+            devices: control::audio_devices(),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// What the mixer moves: "output", "input", "brightness" or an app
+#[derive(serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum MixerTarget {
+    Output,
+    Input,
+    Brightness,
+    App { app: config::AppRef },
+    Device { name: String, input: bool },
+}
+
+#[tauri::command]
+pub async fn macros_mixer_set(
+    target: MixerTarget,
+    volume: Option<f32>,
+    muted: Option<bool>,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let device = match target {
+            MixerTarget::Brightness => return volume.map_or(Ok(()), display::set_brightness),
+            MixerTarget::Device { name, input } => return control::set_audio_device(&name, input),
+            MixerTarget::Output => system::Device::Output,
+            MixerTarget::Input => system::Device::Input,
+            MixerTarget::App { app } => system::Device::App(app),
+        };
+        if let Some(volume) = volume {
+            system::set_level(&device, volume)?;
+        }
+        if let Some(muted) = muted {
+            system::apply_level(&device, if muted { config::LevelMode::Mute } else { config::LevelMode::Unmute }, 0)?;
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// The user's Shortcuts, by name (macOS)
+#[tauri::command]
+pub async fn macros_shortcuts() -> Result<Vec<String>, String> {
+    if !cfg!(target_os = "macos") {
+        return Ok(Vec::new());
+    }
+    tauri::async_runtime::spawn_blocking(|| {
+        let output = std::process::Command::new("shortcuts")
+            .arg("list")
+            .output()
+            .map_err(|e| format!("Shortcuts: {e}"))?;
+        let mut names: Vec<String> = String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .map(|l| l.trim().to_string())
+            .filter(|l| !l.is_empty())
+            .collect();
+        names.sort_by_key(|n| n.to_lowercase());
+        Ok(names)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Lets the system sleep again and puts every app back at full level
+pub fn release_system() {
+    control::release();
+    #[cfg(target_os = "macos")]
+    tap::release_all();
 }
 
 #[tauri::command]

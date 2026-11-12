@@ -1,0 +1,174 @@
+/* The pop-up a control shows when it changes something (popup.html): the
+   window behind it is the system's own translucent material, so the page is
+   transparent and only draws the content. */
+
+:root {
+  --popup-text: #1d1d1f;
+  --popup-soft: rgba(29, 29, 31, 0.62);
+  --popup-track: rgba(29, 29, 31, 0.14);
+  --popup-fill: #1d1d1f;
+  --popup-tint: rgba(255, 255, 255, 0.18);
+  --popup-icon-bg: rgba(29, 29, 31, 0.08);
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --popup-text: #f5f5f7;
+    --popup-soft: rgba(245, 245, 247, 0.66);
+    --popup-track: rgba(255, 255, 255, 0.2);
+    --popup-fill: #f5f5f7;
+    --popup-tint: rgba(0, 0, 0, 0.12);
+    --popup-icon-bg: rgba(255, 255, 255, 0.12);
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  color: var(--popup-text);
+  user-select: none;
+  cursor: default;
+  -webkit-font-smoothing: antialiased;
+}
+
+.popup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 0 16px 0 12px;
+  border-radius: 18px;
+  /* Windows' acrylic is lighter than macOS's material: a tint evens them */
+  background: var(--popup-tint);
+}
+
+.popup-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--popup-icon-bg);
+}
+
+.popup-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.popup-icon img {
+  width: 36px;
+  height: 36px;
+}
+
+.popup-icon.image {
+  background: none;
+}
+
+.popup-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.popup.message .popup-body {
+  gap: 2px;
+}
+
+.popup-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.popup.message .popup-line {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+
+.popup-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.popup-detail {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--popup-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.popup-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--popup-track);
+  overflow: hidden;
+}
+
+.popup.message .popup-bar {
+  display: none;
+}
+
+.popup-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--popup-fill);
+  transition: width 90ms ease-out, opacity 120ms;
+}
+
+.popup.muted .popup-fill {
+  opacity: 0.35;
+}
+
+.popup.changed .popup-icon,
+.popup.changed .popup-line {
+  animation: popup-in 180ms ease-out;
+}
+
+@keyframes popup-in {
+  from {
+    opacity: 0.2;
+    transform: translateY(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popup-fill {
+    transition: none;
+  }
+
+  .popup.changed .popup-icon,
+  .popup.changed .popup-line {
+    animation: none;
+  }
+}

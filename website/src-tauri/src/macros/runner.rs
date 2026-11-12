@@ -13,11 +13,12 @@ use std::time::{Duration, Instant};
 use enigo::{Axis, Button, Coordinate, Direction, Enigo, Keyboard, Mouse, Settings};
 
 use super::config::{
-    Action, AppRef, AutoRepeat, LayerMode, LevelMode, MediaKey, MidiKind, Modifier, MouseButton,
-    Overlap, ProfileMode, ShellKind,
+    Action, AppRef, AutoRepeat, LayerMode, LevelMode, MediaKey, MidiKind, Modifier,
+    MouseButton, Overlap, ProfileMode, ShellKind, SystemOp,
 };
+use super::hud::Message;
 use super::system::{self, Device};
-use super::{keys, midi_out, Notice, Shared};
+use super::{context, control, display, hud, keys, midi_out, window, Notice, Shared};
 
 /// Where a run came from, for the messages the editor shows
 #[derive(Clone, Copy, Debug, Default)]
@@ -285,6 +286,14 @@ impl Run<'_> {
     }
 
     fn action(&mut self, action: &Action, state_key: &str) -> Step {
+        self.perform(action, state_key)?;
+        if let Some(message) = feedback(action) {
+            hud::show(&self.shared.config().settings.hud, message);
+        }
+        Ok(())
+    }
+
+    fn perform(&mut self, action: &Action, state_key: &str) -> Step {
         match action {
             Action::Keys { modifiers, key } => {
                 let (mods, key) = Self::chord(modifiers, key)?;
@@ -392,14 +401,22 @@ impl Run<'_> {
                     Err("AppleScript runs only on macOS".into())
                 }
             }
-            Action::AppleShortcut { name } => {
-                if cfg!(target_os = "macos") {
-                    let mut cmd = Command::new("shortcuts");
-                    cmd.arg("run").arg(name);
-                    self.script(cmd)
-                } else {
-                    Err("Shortcuts run only on macOS".into())
+            Action::AppleShortcut { name, input } => {
+                if !cfg!(target_os = "macos") {
+                    return Err("Shortcuts run only on macOS".into());
                 }
+                let mut cmd = Command::new("shortcuts");
+                cmd.arg("run").arg(name);
+                // Shortcuts takes its input as a file
+                let file = (!input.is_empty()).then(|| {
+                    let path = std::env::temp_dir().join(format!("openmacropad-input-{}.txt", std::process::id()));
+                    std::fs::write(&path, input).map(|_| path)
+                });
+                if let Some(file) = &file {
+                    let path = file.as_ref().map_err(|e| format!("Shortcut input: {e}"))?;
+                    cmd.arg("--input-path").arg(path);
+                }
+                self.script(cmd)
             }
             Action::Http { method, url, body, headers } => http(method, url, body, headers),
             Action::Midi { kind, channel, number, value } => {
@@ -455,6 +472,18 @@ impl Run<'_> {
             Action::AppVolume { app, mode, value } => {
                 system::apply_level(&Device::App(app.clone()), *mode, *value)
             }
+            Action::Brightness { mode, value } => display::apply(*mode, *value),
+            Action::Window { op, frame } => window::apply(*op, *frame),
+            Action::App { op, app } => control::app(*op, app),
+            Action::System { op } => control::system(*op),
+            Action::AudioDevice { input, name } => {
+                let name = if name.is_empty() { control::next_device(*input)? } else { name.clone() };
+                control::set_audio_device(&name, *input)
+            }
+            Action::Notify { .. } => Ok(()),
+            Action::Clipboard { text } => arboard::Clipboard::new()
+                .and_then(|mut c| c.set_text(text.clone()))
+                .map_err(|e| format!("Clipboard: {e}")),
             Action::StopAll => {
                 self.shared.stop_all();
                 Ok(())
@@ -594,7 +623,7 @@ pub fn open(target: &str) -> Step {
     }
 }
 
-fn launch(app: &AppRef) -> Step {
+pub fn launch(app: &AppRef) -> Step {
     if cfg!(target_os = "macos") {
         let mut command = Command::new("open");
         if !app.mac.is_empty() {
@@ -668,6 +697,10 @@ pub fn value_actions(target: &super::config::ValueTarget, value: u8) -> Vec<Acti
             mode: LevelMode::Set,
             value: percent,
         }],
+        ValueTarget::Brightness => vec![Action::Brightness {
+            mode: LevelMode::Set,
+            value: percent,
+        }],
         ValueTarget::MidiCc { channel, cc } => vec![Action::Midi {
             kind: MidiKind::Cc,
             channel: *channel,
@@ -675,6 +708,98 @@ pub fn value_actions(target: &super::config::ValueTarget, value: u8) -> Vec<Acti
             value,
         }],
         ValueTarget::Zones { .. } => Vec::new(),
+    }
+}
+
+fn level_message(device: Device, icon: &'static str) -> Option<Message> {
+    let (level, muted) = system::read(&device).ok()?;
+    let image = system::app_path(&device).and_then(|p| context::icon_for_path(&p));
+    Some(Message::new(icon, system::name(&device)).level(level, muted).image(image))
+}
+
+fn app_name(app: &AppRef) -> String {
+    if !app.name.is_empty() {
+        return app.name.clone();
+    }
+    if app.mac.is_empty() && app.win.is_empty() {
+        return context::frontmost(false).map(|a| a.name).unwrap_or_default();
+    }
+    app.mac.clone() + &app.win
+}
+
+fn app_icon(app: &AppRef) -> Option<String> {
+    let path = if app.path.is_empty() {
+        context::frontmost(false)?.path
+    } else {
+        app.path.clone()
+    };
+    context::icon_for_path(&path)
+}
+
+fn short(text: &str, length: usize) -> String {
+    let flat: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if flat.chars().count() > length {
+        flat.chars().take(length - 1).collect::<String>() + "…"
+    } else {
+        flat
+    }
+}
+
+/// What the pop-up shows once an action has run; keys, typing, the mouse and
+/// the like show nothing, since what they do is in plain sight
+fn feedback(action: &Action) -> Option<Message> {
+    match action {
+        Action::Volume { .. } => level_message(Device::Output, "volume"),
+        Action::Mic { .. } => level_message(Device::Input, "mic"),
+        Action::AppVolume { app, .. } => level_message(Device::App(app.clone()), "volume"),
+        Action::Brightness { .. } => display::brightness()
+            .ok()
+            .map(|level| Message::new("brightness", "Brightness").level(level, false)),
+        Action::Media { key } => match key {
+            MediaKey::PlayPause => Some(Message::new("playPause", "Play/Pause")),
+            MediaKey::Next => Some(Message::new("next", "Next track")),
+            MediaKey::Previous => Some(Message::new("previous", "Previous track")),
+            MediaKey::Stop => Some(Message::new("stop", "Stop")),
+            // The system shows its own for the volume keys
+            _ => None,
+        },
+        Action::Window { op, .. } => Some(Message::new("window", window::label(*op))),
+        Action::App { op, app } => Some(
+            Message::new("app", app_name(app))
+                .detail(control::app_label(*op))
+                .image(app_icon(app)),
+        ),
+        Action::LaunchApp { app } => Some(Message::new("app", app_name(app)).detail("Opening").image(app_icon(app))),
+        Action::System { op } => match op {
+            // The screen goes, or the system's own screenshot UI comes up
+            SystemOp::LockScreen
+            | SystemOp::Sleep
+            | SystemOp::DisplaySleep
+            | SystemOp::ScreenSaver
+            | SystemOp::ScreenshotArea
+            | SystemOp::ScreenshotWindow
+            | SystemOp::ScreenshotScreen
+            | SystemOp::ScreenshotTools => None,
+            SystemOp::KeepAwake => Some(
+                Message::new("awake", "Keep awake").detail(if control::awake() { "On" } else { "Off" }),
+            ),
+            SystemOp::DarkMode => Some(Message::new("darkMode", "Appearance changed")),
+            other => Some(Message::new("system", control::system_label(*other))),
+        },
+        Action::AudioDevice { input, .. } => {
+            let name = control::audio_devices()
+                .into_iter()
+                .find(|d| d.input == *input && d.default)
+                .map(|d| d.name)
+                .unwrap_or_default();
+            Some(Message::new(if *input { "mic" } else { "output" }, name).detail(if *input { "Input" } else { "Output" }))
+        }
+        Action::Notify { title, message } => {
+            Some(Message::new("message", if title.is_empty() { "OpenMacropad" } else { title }).detail(message.clone()))
+        }
+        Action::Clipboard { text } => Some(Message::new("clipboard", "Copied").detail(short(text, 40))),
+        Action::AppleShortcut { name, .. } => Some(Message::new("shortcut", name.clone()).detail("Shortcut")),
+        _ => None,
     }
 }
 

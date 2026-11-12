@@ -101,6 +101,9 @@ fn main() {
             let resources = app.path().resource_dir().ok();
             app.manage(device::DeviceState::new(resources, Some(Box::new(sink))));
             build_tray(app.handle(), shared)?;
+            if let Err(err) = macros::hud::init(app.handle()) {
+                eprintln!("[macros] pop-up: {err}");
+            }
             if std::env::args().any(|arg| arg == HIDDEN_ARG) {
                 hide_window(app.handle());
             }
@@ -108,6 +111,9 @@ fn main() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() != "main" {
+                    return;
+                }
                 let state = window.state::<macros::MacroState>();
                 if state.shared().config().settings.close_to_tray {
                     api.prevent_close();
@@ -131,14 +137,21 @@ fn main() {
             macros::macros_stop_all,
             macros::macros_set_enabled,
             macros::macros_set_layers,
-            macros::macros_set_autostart
+            macros::macros_set_autostart,
+            macros::macros_mixer,
+            macros::macros_mixer_set,
+            macros::macros_shortcuts,
+            macros::hud_watch,
+            macros::hud_preview
         ])
         .build(tauri::generate_context!())
         .expect("error while building OpenMacropad")
         .run(|app, event| {
             // Clicking the Dock icon brings the hidden window back
-            if let RunEvent::Reopen { .. } = event {
-                show_window(app);
+            match event {
+                RunEvent::Reopen { .. } => show_window(app),
+                RunEvent::Exit => macros::release_system(),
+                _ => {}
             }
         });
 }

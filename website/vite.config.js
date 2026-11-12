@@ -14,6 +14,8 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    // The desktop app also has the pop-up a control shows (src/popup/)
+    rollupOptions: desktop ? { input: { main: 'index.html', popup: 'popup.html' } } : undefined,
   },
   server: {
     port: 3000,
