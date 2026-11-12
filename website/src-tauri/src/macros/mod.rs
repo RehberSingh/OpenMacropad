@@ -811,6 +811,24 @@ mod system_checks {
         println!("trusted: {}", system::accessibility_trusted(false));
     }
 
+    /// Lists what the Mixer and the new actions read, changing nothing
+    #[test]
+    #[ignore]
+    fn reads_devices_displays_and_apps() {
+        let devices = control::audio_devices();
+        println!("devices: {devices:?}");
+        assert!(devices.iter().any(|d| !d.input && d.default));
+        let brightness = display::brightness();
+        println!("brightness: {brightness:?}");
+        if let Ok(level) = brightness {
+            display::set_brightness(level).unwrap();
+        }
+        let apps = system::audio_apps();
+        println!("apps using sound: {:?}", apps.iter().map(|a| (&a.name, a.playing)).collect::<Vec<_>>());
+        #[cfg(target_os = "macos")]
+        println!("screens: {:?}", window::screens_for_test());
+    }
+
     fn system_volume() -> Result<f32, String> {
         // Set to what it already is, so the check changes nothing
         let device = system::Device::Output;

@@ -169,6 +169,11 @@ pub fn label(op: WindowOp) -> &'static str {
     }
 }
 
+#[cfg(test)]
+pub fn screens_for_test() -> Vec<Rect> {
+    imp::screens()
+}
+
 pub fn apply(op: WindowOp, frame: Option<Frame>) -> Result<(), String> {
     let window = imp::Front::get()?;
     match op {
@@ -232,40 +237,88 @@ mod imp {
 
     extern "C" {
         static _dispatch_main_q: c_void;
-        fn dispatch_sync_f(queue: *const c_void, context: *mut c_void, work: extern "C" fn(*mut c_void));
+        fn dispatch_async_f(queue: *const c_void, context: *mut c_void, work: extern "C" fn(*mut c_void));
     }
 
-    /// The usable part of each display (without the menu bar and Dock), read
-    /// on the main thread as AppKit wants
-    pub fn screens() -> Vec<Rect> {
-        extern "C" fn read(context: *mut c_void) {
-            let out = unsafe { &mut *(context as *mut Vec<Rect>) };
-            let mtm = unsafe { MainThreadMarker::new_unchecked() };
-            let screens = NSScreen::screens(mtm);
-            let Some(main) = screens.iter().next() else {
-                return;
-            };
-            // AppKit counts up from the bottom of the main display
-            let top = main.frame().size.height;
-            for screen in screens.iter() {
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct CgRect {
+        origin: Point,
+        size: Size,
+    }
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    extern "C" {
+        fn CGGetActiveDisplayList(max: u32, displays: *mut u32, count: *mut u32) -> i32;
+        fn CGDisplayBounds(display: u32) -> CgRect;
+        fn CGMainDisplayID() -> u32;
+    }
+
+    /// How long to wait for the main thread before guessing the menu bar
+    const MAIN_THREAD_WAIT: std::time::Duration = std::time::Duration::from_millis(400);
+    const MENU_BAR: f64 = 25.0;
+
+    fn visible_frames() -> Vec<Rect> {
+        let mtm = unsafe { MainThreadMarker::new_unchecked() };
+        let screens = NSScreen::screens(mtm);
+        let Some(main) = screens.iter().next() else {
+            return Vec::new();
+        };
+        // AppKit counts up from the bottom of the main display
+        let top = main.frame().size.height;
+        screens
+            .iter()
+            .map(|screen| {
                 let f = screen.visibleFrame();
-                out.push(Rect {
+                Rect {
                     x: f.origin.x,
                     y: top - (f.origin.y + f.size.height),
                     w: f.size.width,
                     h: f.size.height,
-                });
+                }
+            })
+            .collect()
+    }
+
+    /// Whole displays less the menu bar, for when AppKit can't be asked
+    fn display_bounds() -> Vec<Rect> {
+        let mut ids = [0u32; 16];
+        let mut count = 0u32;
+        unsafe {
+            if CGGetActiveDisplayList(16, ids.as_mut_ptr(), &mut count) != 0 {
+                return Vec::new();
             }
+            let main = CGMainDisplayID();
+            ids[..count as usize]
+                .iter()
+                .map(|&id| {
+                    let b = CGDisplayBounds(id);
+                    let bar = if id == main { MENU_BAR } else { 0.0 };
+                    Rect { x: b.origin.x, y: b.origin.y + bar, w: b.size.w, h: b.size.h - bar }
+                })
+                .collect()
         }
-        let mut list: Vec<Rect> = Vec::new();
+    }
+
+    /// The usable part of each display (without the menu bar and Dock). AppKit
+    /// wants the main thread for it; should that be busy, the displays' own
+    /// bounds do
+    pub fn screens() -> Vec<Rect> {
+        extern "C" fn read(context: *mut c_void) {
+            let tx = unsafe { Box::from_raw(context as *mut std::sync::mpsc::Sender<Vec<Rect>>) };
+            let _ = tx.send(visible_frames());
+        }
         if MainThreadMarker::new().is_some() {
-            read(&mut list as *mut _ as *mut c_void);
-        } else {
-            unsafe {
-                dispatch_sync_f(&_dispatch_main_q, &mut list as *mut _ as *mut c_void, read);
-            }
+            return visible_frames();
         }
-        list
+        let (tx, rx) = std::sync::mpsc::channel::<Vec<Rect>>();
+        unsafe {
+            dispatch_async_f(&_dispatch_main_q, Box::into_raw(Box::new(tx)) as *mut c_void, read);
+        }
+        match rx.recv_timeout(MAIN_THREAD_WAIT) {
+            Ok(list) if !list.is_empty() => list,
+            _ => display_bounds(),
+        }
     }
 
     unsafe fn copy(element: CFTypeRef, name: &str) -> Option<CFTypeRef> {
@@ -542,6 +595,24 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Snaps the window in front left and back; run by hand with a Finder
+    /// window in front: `cargo test snaps -- --ignored`
+    #[test]
+    #[ignore]
+    fn snaps_the_front_window() {
+        let before = imp::Front::get().unwrap().frame().unwrap();
+        apply(WindowOp::LeftHalf, None).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let left = imp::Front::get().unwrap().frame().unwrap();
+        println!("before {before:?} left half {left:?}");
+        apply(WindowOp::Restore, None).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let after = imp::Front::get().unwrap().frame().unwrap();
+        println!("restored {after:?}");
+        assert_eq!(left.x, 0.0);
+        assert_eq!(after, before);
+    }
 
     const SCREEN: Rect = Rect { x: 0.0, y: 25.0, w: 1200.0, h: 775.0 };
     const SECOND: Rect = Rect { x: 1200.0, y: 0.0, w: 1920.0, h: 1080.0 };

@@ -802,4 +802,39 @@ mod checks {
         let _ = player.kill();
         assert!(peak > 0.0, "the IO proc saw no sound");
     }
+
+    /// The mixer path: an app's processes found by owner, a tap while it is
+    /// turned down, none once it is back at 100%
+    #[test]
+    #[ignore]
+    fn turns_an_app_down_and_back() {
+        let tone = std::env::temp_dir().join("openmacropad-tap.aiff");
+        let _ = std::process::Command::new("say")
+            .args(["-o", tone.to_str().unwrap(), "testing app volume through the mixer for a few seconds of speech"])
+            .status();
+        let mut player = std::process::Command::new("afplay")
+            .args(["-v", "0.02", tone.to_str().unwrap()])
+            .spawn()
+            .unwrap();
+        thread::sleep(Duration::from_millis(400));
+        let owner = apps()
+            .into_iter()
+            .chain(processes_by_app().into_values().map(|(o, p)| AudioApp {
+                id: o.id, name: o.name, path: o.path, pids: p.iter().map(|p| p.pid as u32).collect(),
+                playing: false, volume: 1.0, muted: false, peak: 0.0, error: None,
+            }))
+            .find(|a| a.pids.contains(&player.id()))
+            .expect("afplay belongs to no app");
+        println!("afplay belongs to {} ({})", owner.name, owner.id);
+        let app = AppRef { name: owner.name.clone(), mac: owner.id.clone(), win: String::new(), path: owner.path.clone() };
+        set_volume(&app, 0.5).unwrap();
+        thread::sleep(Duration::from_millis(1200));
+        let listed = apps().into_iter().find(|a| a.id == owner.id).unwrap();
+        println!("listed at {} peak {}", listed.volume, listed.peak);
+        assert_eq!(listed.volume, 0.5);
+        assert!(listed.peak > 0.0, "no sound through the tap");
+        set_volume(&app, 1.0).unwrap();
+        assert!(mixer().as_ref().is_none_or(|m| m.levels.is_empty()), "the tap stayed at 100%");
+        let _ = player.kill();
+    }
 }
