@@ -33,6 +33,7 @@ set(HUB_SOURCES
     drivers/led.c
     drivers/usb_descriptors.c
     drivers/usb_midi.c
+    drivers/watchdog.c
 )
 
 add_executable(hub ${HUB_SOURCES})
@@ -57,6 +58,7 @@ target_link_libraries(hub PRIVATE
     hardware_irq
     hardware_sync
     hardware_uart
+    hardware_watchdog
     tinyusb_device
 )
 

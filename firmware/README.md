@@ -95,7 +95,9 @@ bit. Change it, then reset or power-cycle the module.
 | 3 | 4 |
 | … | binary value of the switches, up to 15 |
 
-Two modules on the same address show up as CRC errors in the hub's log.
+Two modules on the same address garble each other's replies. The hub's log then
+adds "error burst: two modules on one DIP address?" to that address's error line,
+usually within two seconds.
 
 ## Module LEDs
 
@@ -103,9 +105,16 @@ Two modules on the same address show up as CRC errors in the hub's log.
 |---|---|
 | Green | Heartbeat, blinks once a second |
 | Yellow | Blips each time the module answers the hub |
-| Red | Error: flashes quickly and the module stops answering |
+| Red | Flashes quickly: the module hit an error and stops answering. It resets itself within half a second (Release builds). Solid for 2 s at boot: the watchdog reset the module |
 
 All three light briefly at boot as a lamp test.
+
+## Watchdogs
+
+Both chips run a watchdog that is reloaded at the end of every main-loop pass and
+paused while a debugger halts the core. A module resets 424–488 ms after its loop
+stops (the spread is the tolerance of its internal clock), then comes back at its
+DIP address with no help. The hub resets after 500 ms and enumerates on USB again.
 
 ## Build
 
@@ -164,13 +173,24 @@ chip can stay in its built-in bootloader.
 - **Module:** there is no log. `g_diag` (see [`stm32/core/diag.h`](./stm32/core/diag.h))
   holds counters for bus errors, timings and the reset cause, read over SWD with
   GDB. The VS Code launch configuration "STM32: attach" opens them without
-  resetting the chip.
+  resetting the chip. Debug builds also measure the deepest stack use
+  (`stack_used_bytes`) and stop at a breakpoint in `Error_Handler`.
+- **Fault tests (Debug builds):** `--target fault-hang` stops the main loop so the
+  watchdog must reset the module, `fault-error` calls the error handler and
+  `fault-init` resets the module into an init failure. For example
+  `cmake --build --preset keys16-debug --target fault-hang`. Each writes a code
+  over SWD to `0x20000020` (see
+  [`stm32/drivers/fault_inject.h`](./stm32/drivers/fault_inject.h)); Release
+  builds ignore it.
 - **Live state:** the module keeps a 32-byte record of its pressed keys, analog
   values and encoder totals at the start of RAM (`0x20000000`, see
   [`stm32/core/live_state.h`](./stm32/core/live_state.h)). The desktop app reads
   it over SWD to move the 3D model.
-- **Hub:** open its USB serial port. It prints a line when a module appears or
-  disappears, an error line per address, and a bus summary once a second.
+- **Hub:** open its USB serial port. It prints why it last reset when the port
+  opens, a line when a module appears or disappears, an error line per address,
+  and a bus summary once a second followed by each module's totals since boot and
+  its longest reply start. In a Debug build, typing `fault hang` stops its main
+  loop so the watchdog must reset it.
 
 The repository's `.vscode/` folder has tasks for every build, flash and test
 step above.
@@ -192,7 +212,5 @@ documents, which are kept outside the repository.
 
 ## Not done yet
 
-- Neither microcontroller starts a watchdog. A module that hits its error
-  handler stays there, flashing the red LED, until it is reset.
 - The hub does not restart into BOOTSEL on request, so updating it means
   holding the BOOTSEL button.

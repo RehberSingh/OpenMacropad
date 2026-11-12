@@ -3,10 +3,14 @@
  *
  *   - presence changes: reported at once
  *   - errors per address (timeout, CRC, bad frame): at most one line per
- *     address per error_period_us, with the counts since the last line
+ *     address per error_period_us, with the counts since the last line. A line
+ *     goes out as soon as its address may send one, so it covers at most one
+ *     period. dup_hint_errors or more CRC and bad-frame errors in one line add
+ *     the duplicate-address hint: two modules answering at once garble most
+ *     replies, while noise garbles one now and then (plan §9.6, R8).
  *   - every summary_period_us: one summary line (sweeps per second, last sweep
  *     time, present modules, UART errors), then one counter line per present
- *     module
+ *     module (totals since boot, and the longest reply start seen)
  * No layout information is ever logged. The desktop app reads the presence
  * lines and the summary's "present [..]" list to show the modules on the bus
  * (website/src-tauri/src/device/parse.rs): keep those formats. */
@@ -34,6 +38,7 @@ typedef struct {
 typedef struct {
     uint32_t summary_period_us;
     uint32_t error_period_us;
+    uint32_t dup_hint_errors; /* CRC + bad-frame errors in one line that add the hint */
 } BusMonitorConfig;
 
 typedef struct {

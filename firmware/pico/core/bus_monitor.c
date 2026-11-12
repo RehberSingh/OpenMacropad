@@ -72,10 +72,12 @@ static bool error_line(BusMonitor *mon, const PollSched *sched, uint32_t now_us,
             !reached(now_us, mon->last_error_line_us[addr] + mon->config.error_period_us)) {
             continue;
         }
+        const uint32_t garbled = crc + bad;
+        const bool burst = garbled != 0u && garbled >= mon->config.dup_hint_errors;
         (void)snprintf(buf, size, "bus: addr %u errors: timeout +%lu crc +%lu bad +%lu%s",
                        (unsigned)addr, (unsigned long)timeouts, (unsigned long)crc,
                        (unsigned long)bad,
-                       crc != 0u ? " (CRC errors: two modules on one DIP address?)" : "");
+                       burst ? " (error burst: two modules on one DIP address?)" : "");
         *logged = *now;
         mon->last_error_line_us[addr] = now_us;
         mon->error_line_sent[addr] = true;
@@ -141,9 +143,12 @@ static bool summary_line(BusMonitor *mon, const PollSched *sched, const BusUartC
         mon->summary_cursor++;
         if (PollSched_IsPresent(sched, addr)) {
             const PollAddrStats *s = PollSched_AddrStats(sched, addr);
-            (void)snprintf(buf, size, "bus: addr %u ok %lu timeout %lu crc %lu bad %lu",
-                           (unsigned)addr, (unsigned long)s->ok, (unsigned long)s->timeouts,
-                           (unsigned long)s->crc_errors, (unsigned long)s->bad_frames);
+            (void)snprintf(
+                buf, size,
+                "bus: addr %u ok %lu timeout %lu crc %lu bad %lu, reply start max %lu us",
+                (unsigned)addr, (unsigned long)s->ok, (unsigned long)s->timeouts,
+                (unsigned long)s->crc_errors, (unsigned long)s->bad_frames,
+                (unsigned long)s->max_reply_start_us);
             return true;
         }
     }

@@ -31,6 +31,8 @@
  *   - READONLY section keywords removed so binutils < 2.38 (GCC 10) also links it
  *   - .live_state (NOLOAD) pinned to the start of RAM: the desktop app reads
  *     it over SWD at 0x20000000 (ADR 0008)
+ *   - .fault_inject (NOLOAD) right after it, at 0x20000020: the fault-* build
+ *     targets write it over SWD (drivers/fault_inject.h)
  ******************************************************************************
  */
 
@@ -143,6 +145,18 @@ SECTIONS
 
   ASSERT(ADDR(.live_state) == ORIGIN(RAM), "LiveState must sit at the start of RAM (ADR 0008)")
   ASSERT(SIZEOF(.live_state) == 32, "LiveState must be exactly 32 bytes (ADR 0008)")
+
+  /* Fault injection word (drivers/fault_inject.h). NOLOAD, so a code written
+     just before a reset survives it. Its address is part of the fault-* build
+     targets. */
+  .fault_inject (NOLOAD) :
+  {
+    KEEP(*(.fault_inject))
+    . = ALIGN(4);
+  } >RAM
+
+  ASSERT(ADDR(.fault_inject) == ORIGIN(RAM) + 32, "fault_inject must follow LiveState at 0x20000020")
+  ASSERT(SIZEOF(.fault_inject) == 4, "fault_inject must be one word")
 
   /* Used by the startup to initialize data */
   _sidata = LOADADDR(.data);

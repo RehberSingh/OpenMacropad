@@ -4,7 +4,8 @@
  * interrupts and turned into detents every 1 ms, RS-485 link answering polls
  * with every changed control, yellow blip per reply, 1 Hz green heartbeat,
  * pressed controls, analog values and encoder counts published in LiveState
- * for the desktop app (ADR 0008). No watchdog yet. */
+ * for the desktop app (ADR 0008), and the IWDG refreshed last in every pass
+ * (red LED on for 2 s after a watchdog reset). */
 #include <stddef.h>
 #include <stdint.h>
 
@@ -22,6 +23,7 @@
 #include "encoder_exti.h"
 #include "encoder_tim.h"
 #include "error_handler.h"
+#include "fault_inject.h"
 #include "led.h"
 #include "link_config.h"
 #include "live_state.h"
@@ -30,10 +32,11 @@
 #include "reset_cause.h"
 #include "rs485.h"
 #include "slave_link.h"
+#include "stack_paint.h"
 #include "timebase.h"
+#include "watchdog.h"
 
-/* Diagnostic counters, read over SWD (ADR 0007 §3). The red LED uses
- * reset_cause in Phase 7. */
+/* Diagnostic counters, read over SWD (ADR 0007 §3). */
 Diag g_diag;
 
 /* Live input record for the desktop app, read over SWD at 0x20000000 while
@@ -149,6 +152,7 @@ int main(void)
 {
     /* First thing: never let the bus see a LOW or floating TX (ADR 0005 §2). */
     BusTx_HoldHigh();
+    StackPaint_Init(); /* Debug builds: stack high-water mark (§9.11) */
 
     if (HAL_Init() != HAL_OK) {
         Error_Handler();
@@ -159,6 +163,13 @@ int main(void)
 
     Led_Init();
     lamp_test();
+    /* Red for 2 s after a watchdog reset (§9.8). The superloop turns it off,
+     * so the module answers polls again at once instead of after 2 s. */
+    const bool watchdog_red = (g_diag.reset_cause & RESET_CAUSE_IWDG) != 0u;
+    if (watchdog_red) {
+        Led_Set(LED_RED, true);
+    }
+    const uint32_t watchdog_red_start_ms = HAL_GetTick();
 
     /* The address is read once and latched until reset (plan §9.6). */
     const uint8_t address = DipInput_ReadAddress();
@@ -180,12 +191,18 @@ int main(void)
     const ReqParserTiming timing = {T_RESYNC_IDLE_US, T_QUIET_US, T_IDLE_BEFORE_REQUEST_US};
     SlaveLink_Init(&link, address, &timing, Controls_ReportSource(&controls), &g_diag);
     Rs485_Init(&g_diag);
+    FaultInject_AtInit(); /* Debug builds: a provoked init failure (Phase 7 gate) */
+
+    if (!Watchdog_Start()) {
+        Error_Handler();
+    }
 
     uint32_t last_toggle_ms = HAL_GetTick();
     uint32_t last_scan_ms = HAL_GetTick();
     uint16_t live_cells = 0; /* debounced cells last published in g_live */
     uint32_t blip_start_ms = 0;
     bool blip_on = false;
+    bool red_on = watchdog_red;
     uint32_t check_start_ms = HAL_GetTick();
     uint32_t check_start_us = Timebase_NowUs();
 
@@ -224,6 +241,7 @@ int main(void)
                 encoders_sample();
                 LiveState_SetEncoders(&g_live, encoder_totals, ACTIVE_PRESET->encoder_count);
             }
+            g_diag.stack_used_bytes = StackPaint_Update();
         }
 
         uint8_t frame[PROTO_RESPONSE_MAX_LEN];
@@ -251,6 +269,10 @@ int main(void)
             blip_on = false;
             Led_Set(LED_YELLOW, false);
         }
+        if (red_on && (uint32_t)(now_ms - watchdog_red_start_ms) >= WATCHDOG_RED_MS) {
+            red_on = false;
+            Led_Set(LED_RED, false);
+        }
         /* Timebase sanity check (task 3.2): us counted per 1000 SysTick ms,
          * scaled by the ms that actually passed (a reply can delay the check). */
         const uint32_t check_ms = now_ms - check_start_ms;
@@ -263,5 +285,10 @@ int main(void)
         }
 
         Diag_Max(&g_diag.max_loop_us, Timebase_NowUs() - loop_start_us);
+
+        FaultInject_Poll(); /* Debug builds: forced hang or error (Phase 7 gate) */
+
+        /* Last, so any task that stops returning starves the watchdog (§9.2). */
+        Watchdog_Refresh();
     }
 }

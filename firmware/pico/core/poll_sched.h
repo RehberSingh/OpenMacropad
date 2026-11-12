@@ -69,6 +69,10 @@ typedef struct {
     uint32_t timeouts;
     uint32_t crc_errors;
     uint32_t bad_frames;
+    /* Longest SendDone -> first byte of a valid reply, in us: the module's reply
+     * start plus one byte time plus our RX latency. T_FIRST_BYTE_TIMEOUT must
+     * stay above it (plan §8.8, Phase 7 timing tuning). */
+    uint32_t max_reply_start_us;
 } PollAddrStats;
 
 typedef enum {
@@ -85,6 +89,7 @@ typedef struct {
     uint8_t state; /* PollState */
     uint8_t addr;  /* address of the current transaction */
     uint32_t deadline_us;
+    uint32_t sent_us; /* SendDone of the current transaction */
     uint32_t first_byte_us;
     bool frame_deadline_set;
     RespParser parser;
