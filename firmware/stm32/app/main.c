@@ -23,6 +23,7 @@
 #include "encoder_exti.h"
 #include "encoder_tim.h"
 #include "error_handler.h"
+#include "fault_inject.h"
 #include "led.h"
 #include "link_config.h"
 #include "live_state.h"
@@ -188,6 +189,7 @@ int main(void)
     const ReqParserTiming timing = {T_RESYNC_IDLE_US, T_QUIET_US, T_IDLE_BEFORE_REQUEST_US};
     SlaveLink_Init(&link, address, &timing, Controls_ReportSource(&controls), &g_diag);
     Rs485_Init(&g_diag);
+    FaultInject_AtInit(); /* Debug builds: a provoked init failure (Phase 7 gate) */
 
     if (!Watchdog_Start()) {
         Error_Handler();
@@ -280,6 +282,8 @@ int main(void)
         }
 
         Diag_Max(&g_diag.max_loop_us, Timebase_NowUs() - loop_start_us);
+
+        FaultInject_Poll(); /* Debug builds: forced hang or error (Phase 7 gate) */
 
         /* Last, so any task that stops returning starves the watchdog (§9.2). */
         Watchdog_Refresh();

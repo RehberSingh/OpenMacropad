@@ -88,6 +88,7 @@ set(FIRMWARE_SOURCES
     drivers/encoder_exti.c
     drivers/encoder_tim.c
     drivers/error_handler.c
+    drivers/fault_inject.c
     drivers/gpio_map.c
     drivers/irq_handlers.c
     drivers/led.c
@@ -161,13 +162,39 @@ if(NOT MODULE_PRESET STREQUAL "all")
             DEPENDS ${fw_target}
             USES_TERMINAL
             VERBATIM)
+        # Phase 7 bench: write a fault code (drivers/fault_inject.h) into the
+        # running module over SWD. Debug images act on it, Release images
+        # ignore it. fault-init resets the chip so init meets the code. Writing
+        # DHCSR last drops OpenOCD's debug enable, which outlives the session,
+        # so a Debug image's Error_Handler breakpoint falls through to the red
+        # strobe instead of halting a core no debugger is watching.
+        set(FAULT_INJECT_ADDRESS 0x20000020) # FAULT_INJECT_ADDRESS
+        set(FAULT_CODE_hang 0x48414E47)      # FAULT_INJECT_HANG
+        set(FAULT_CODE_error 0x4552524F)     # FAULT_INJECT_ERROR
+        set(FAULT_CODE_init 0x494E4954)      # FAULT_INJECT_INIT
+        set(FAULT_RESET_hang "")
+        set(FAULT_RESET_error "")
+        set(FAULT_RESET_init -c "reset run")
+        foreach(fault hang error init)
+            add_custom_target(fault-${fault}
+                COMMAND "${OPENOCD_EXECUTABLE}"
+                    -f interface/stlink.cfg
+                    -f target/stm32g0x.cfg
+                    -c "init"
+                    -c "mww ${FAULT_INJECT_ADDRESS} ${FAULT_CODE_${fault}}"
+                    ${FAULT_RESET_${fault}}
+                    -c "mww 0xE000EDF0 0xA05F0000"
+                    -c "shutdown"
+                USES_TERMINAL
+                VERBATIM)
+        endforeach()
         add_custom_target(read-option-bytes
             COMMAND "${CMAKE_COMMAND}" "-DOPENOCD=${OPENOCD_EXECUTABLE}"
                 -P "${CMAKE_CURRENT_LIST_DIR}/cmake/read_option_bytes.cmake"
             USES_TERMINAL
             VERBATIM)
     else()
-        foreach(ocd_target flash read-option-bytes)
+        foreach(ocd_target flash read-option-bytes fault-hang fault-error fault-init)
             add_custom_target(${ocd_target}
                 COMMAND "${CMAKE_COMMAND}" -E echo
                     "OpenOCD not found: put it on PATH or set OPENOCD_EXECUTABLE"
