@@ -1,0 +1,458 @@
+// An editable list of actions: rows that open into their fields, drag (or
+// arrow buttons) to reorder, an add menu by group, and a key recorder. Lists
+// nest (Repeat, Toggle, Cycle hold lists of their own). Each list is reached
+// through `locate(binding)`, so an edit always lands on the saved binding.
+import { openAppPicker } from './app-picker.js';
+import {
+  ACTIONS, GROUPS, LAYER_MODES, LEVEL_MODES, MEDIA_KEYS, PROFILE_MODES, SHELLS,
+  actionAvailable, describeAction,
+} from './catalog.js';
+import { checkbox, field, h, icon, iconButton, numberInput, select, textInput } from './dom.js';
+import {
+  KEY_GROUPS, chordLabel, isModifierEvent, keyAvailable, keyFromEvent, keyLabel,
+  modifierLabel, modifierName, modifiersFromEvent, sequenceToActions, sortModifiers,
+} from './keys.js';
+import { editBinding, emit, platform, store } from './store.js';
+
+// Rows open across redraws, by path
+const expanded = new Set();
+let dragging = null; // { listKey, index }
+let recorder = null; // { stop() }
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+// ---------------------------------------------------------------------------
+// Key recording
+// ---------------------------------------------------------------------------
+
+function stopRecording() {
+  recorder?.stop();
+  recorder = null;
+}
+
+// Records one shortcut: modifiers show as they go down, the first other key
+// ends it. Escape on its own cancels (Escape is in the key list).
+function recordChord(button, onDone) {
+  stopRecording();
+  const plat = platform();
+  button.classList.add('recording');
+  button.textContent = 'Press keys…';
+  const onKey = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const mods = modifiersFromEvent(event, plat);
+    if (event.type === 'keyup') return;
+    if (isModifierEvent(event)) {
+      button.textContent = `${chordLabel(mods, '', plat) || ''} …`;
+      return;
+    }
+    const key = keyFromEvent(event);
+    if (event.key === 'Escape' && !mods.length) {
+      stopRecording();
+      onDone(null);
+      return;
+    }
+    if (!key) return;
+    stopRecording();
+    onDone({ modifiers: mods, key });
+  };
+  const onPointer = (event) => {
+    if (event.target === button) return;
+    stopRecording();
+    onDone(null);
+  };
+  window.addEventListener('keydown', onKey, true);
+  window.addEventListener('keyup', onKey, true);
+  window.addEventListener('pointerdown', onPointer, true);
+  recorder = {
+    stop() {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('keyup', onKey, true);
+      window.removeEventListener('pointerdown', onPointer, true);
+      button.classList.remove('recording');
+    },
+  };
+}
+
+// Records keys until stopped: plain typing becomes text, the rest shortcuts
+function recordSequence(button, onDone) {
+  stopRecording();
+  const plat = platform();
+  const events = [];
+  button.classList.add('recording');
+  const label = button.querySelector('.macro-btn-text');
+  label.textContent = 'Stop recording';
+  const onKey = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (isModifierEvent(event)) return;
+    const key = keyFromEvent(event);
+    if (!key) return;
+    const mods = modifiersFromEvent(event, plat);
+    const char = event.key && [...event.key].length === 1 ? event.key : null;
+    events.push({ time: performance.now(), key, mods, char });
+    label.textContent = `Stop recording (${events.length})`;
+  };
+  window.addEventListener('keydown', onKey, true);
+  recorder = {
+    stop() {
+      window.removeEventListener('keydown', onKey, true);
+      button.classList.remove('recording');
+      onDone(sequenceToActions(events));
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Field editors
+// ---------------------------------------------------------------------------
+
+function keyOptions(current) {
+  const plat = platform();
+  const node = h('select', { class: 'macro-select macro-key-select', 'aria-label': 'Pick a key' });
+  node.append(h('option', { value: '' }, 'Pick a key…'));
+  KEY_GROUPS.forEach(([group, keys]) => {
+    const available = keys.filter((key) => keyAvailable(key, plat));
+    if (!available.length) return;
+    const optgroup = h('optgroup', { label: group });
+    available.forEach((key) => optgroup.append(h('option', { value: key }, keyLabel(key))));
+    node.append(optgroup);
+  });
+  node.value = KEY_GROUPS.some(([, keys]) => keys.includes(current)) ? current : '';
+  return node;
+}
+
+function chordEditor(action, update, path) {
+  const plat = platform();
+  const mods = plat === 'macos' ? ['primary', 'alt', 'shift', 'ctrl'] : ['primary', 'alt', 'shift', 'meta'];
+  const toggles = h('div', { class: 'macro-mods', role: 'group', 'aria-label': 'Modifiers' },
+    mods.map((mod) => h('button', {
+      class: `macro-mod${action.modifiers.includes(mod) ? ' on' : ''}`,
+      type: 'button',
+      title: modifierName(mod, plat),
+      'aria-pressed': String(action.modifiers.includes(mod)),
+      onclick: () => update((a) => {
+        a.modifiers = a.modifiers.includes(mod) ? a.modifiers.filter((m) => m !== mod) : sortModifiers([...a.modifiers, mod]);
+      }),
+    }, modifierLabel(mod, plat))));
+  const recordBtn = h('button', {
+    class: 'macro-record-key', type: 'button', 'data-focus-key': `${path}:rec`,
+    onclick: (event) => recordChord(event.currentTarget, (chord) => {
+      if (chord) update((a) => { a.modifiers = sortModifiers(chord.modifiers); a.key = chord.key; });
+      else emit('ui');
+    }),
+  }, action.key ? keyLabel(action.key) : 'Record key');
+  const picker = keyOptions(action.key);
+  picker.addEventListener('change', () => update((a) => { a.key = picker.value; }));
+  return h('div', { class: 'macro-chord' },
+    h('div', { class: 'macro-chord-preview' }, chordLabel(action.modifiers, action.key, plat) || '—'),
+    toggles,
+    h('div', { class: 'macro-row' }, recordBtn, picker),
+    h('p', { class: 'macro-note' }, plat === 'macos'
+      ? '⌘ here means Command on a Mac and Ctrl on Windows, so the macro works on both.'
+      : 'Ctrl here means Ctrl on Windows and Command on a Mac, so the macro works on both.'));
+}
+
+function appField(app, onPick, label = 'App') {
+  const name = app?.name || app?.mac || app?.win;
+  return field(label, h('button', {
+    class: 'macro-app-btn', type: 'button',
+    onclick: () => openAppPicker({ title: 'Choose an app', onPick }),
+  }, icon('app'), name || 'Choose an app…'));
+}
+
+function levelFields(action, update, path) {
+  return [
+    field('Do', select(LEVEL_MODES, action.mode, (mode) => update((a) => { a.mode = mode; }), { 'data-focus-key': `${path}:mode` })),
+    action.mode === 'set' || action.mode === 'change'
+      ? field(action.mode === 'set' ? 'Level (%)' : 'By (percentage points)', numberInput(action.value, (value) => update((a) => { a.value = Math.round(value); }, path), {
+        min: action.mode === 'set' ? 0 : -100, max: 100, 'data-focus-key': `${path}:value`,
+      }))
+      : null,
+  ];
+}
+
+function fieldsFor(action, update, locate, path) {
+  const plat = platform();
+  const text = (prop, attrs = {}) => textInput(action[prop], (value) => update((a) => { a[prop] = value; }, `${path}:${prop}`), { 'data-focus-key': `${path}:${prop}`, ...attrs });
+  const area = (prop, attrs = {}) => h('textarea', {
+    class: 'macro-input macro-textarea', spellcheck: false, 'data-focus-key': `${path}:${prop}`, ...attrs,
+    oninput: (e) => update((a) => { a[prop] = e.target.value; }, `${path}:${prop}`),
+  }, action[prop] || '');
+  const number = (prop, attrs = {}) => numberInput(action[prop], (value) => update((a) => { a[prop] = value; }, `${path}:${prop}`), { 'data-focus-key': `${path}:${prop}`, ...attrs });
+
+  switch (action.type) {
+    case 'keys':
+    case 'holdKeys':
+      return [chordEditor(action, update, path), action.type === 'holdKeys'
+        ? h('p', { class: 'macro-note' }, 'Stays down until you let go of the control.') : null];
+    case 'keyDown':
+    case 'keyUp': {
+      const options = { Shift: 'Shift', Ctrl: plat === 'macos' ? 'Control' : 'Ctrl', Alt: plat === 'macos' ? 'Option' : 'Alt', Meta: plat === 'macos' ? 'Command' : 'Windows key' };
+      const isMod = action.key in options;
+      return [
+        field('Key', select({ ...options, other: 'Another key…' }, isMod ? action.key : 'other', (value) => update((a) => { a.key = value === 'other' ? 'a' : value; }), { 'data-focus-key': `${path}:key` })),
+        isMod ? null : field('Other key', (() => {
+          const picker = keyOptions(action.key);
+          const input = text('key', { placeholder: 'a, 1, F13…', maxlength: 24 });
+          picker.addEventListener('change', () => picker.value && update((a) => { a.key = picker.value; }));
+          return h('div', { class: 'macro-row' }, input, picker);
+        })()),
+        h('p', { class: 'macro-note' }, 'Pair a Key down with a Key up on another trigger. Stop all macros lets go of keys left down.'),
+      ];
+    }
+    case 'text':
+      return [
+        field('Text', area('text', { rows: 3, placeholder: 'Hello, world' })),
+        checkbox(action.paste, (paste) => update((a) => { a.paste = paste; }), 'Paste it (fast, for long text; puts your clipboard back after)'),
+      ];
+    case 'media':
+      return [field('Key', select(MEDIA_KEYS, action.key, (key) => update((a) => { a.key = key; }), { 'data-focus-key': `${path}:key` }))];
+    case 'volume':
+    case 'mic':
+      return levelFields(action, update, path);
+    case 'appVolume':
+      return [
+        appField(action.app, (app) => update((a) => { a.app = app; })),
+        ...levelFields(action, update, path),
+        h('p', { class: 'macro-note' }, 'Windows only: the app’s slider in the volume mixer. It must be playing sound.'),
+      ];
+    case 'mouseClick':
+      return [h('div', { class: 'macro-row' },
+        field('Button', select({ left: 'Left', right: 'Right', middle: 'Middle' }, action.button, (button) => update((a) => { a.button = button; }), { 'data-focus-key': `${path}:button` })),
+        field('Clicks', select({ 1: 'Single', 2: 'Double', 3: 'Triple' }, String(action.count), (count) => update((a) => { a.count = Number(count); }), { 'data-focus-key': `${path}:count` })))];
+    case 'mouseScroll':
+      return [h('div', { class: 'macro-row' },
+        field('Down (lines)', number('y', { step: 1 })),
+        field('Right (lines)', number('x', { step: 1 }))),
+      h('p', { class: 'macro-note' }, 'Negative values scroll up or left.')];
+    case 'mouseMove':
+      return [h('div', { class: 'macro-row' }, field('X', number('x')), field('Y', number('y'))),
+        checkbox(action.relative, (relative) => update((a) => { a.relative = relative; }), 'From where the pointer is now')];
+    case 'launchApp':
+      return [appField(action.app, (app) => update((a) => { a.app = app; })),
+        h('p', { class: 'macro-note' }, 'Opens it, or brings it to the front when it is already open.')];
+    case 'open':
+      return [field('Website, file or folder', text('target', { placeholder: 'https://… or /Users/…' }))];
+    case 'http':
+      return [
+        h('div', { class: 'macro-row' },
+          field('Method', select({ GET: 'GET', POST: 'POST', PUT: 'PUT', PATCH: 'PATCH', DELETE: 'DELETE' }, action.method, (method) => update((a) => { a.method = method; }), { 'data-focus-key': `${path}:method` })),
+          field('URL', text('url', { placeholder: 'http://homeassistant.local:8123/api/…' }))),
+        field('Headers', h('textarea', {
+          class: 'macro-input macro-textarea', rows: 2, spellcheck: false, 'data-focus-key': `${path}:headers`, placeholder: 'Authorization: Bearer …',
+          oninput: (e) => update((a) => {
+            a.headers = e.target.value.split('\n').map((line) => line.split(/:(.*)/s)).filter(([name]) => name?.trim())
+              .map(([name, value]) => ({ name: name.trim(), value: (value || '').trim() }));
+          }, `${path}:headers`),
+        }, (action.headers || []).map((hd) => `${hd.name}: ${hd.value}`).join('\n')), 'One per line'),
+        ['POST', 'PUT', 'PATCH'].includes(action.method) ? field('Body', area('body', { rows: 3, placeholder: '{"entity_id": "light.desk"}' })) : null,
+      ];
+    case 'shell':
+      return [
+        field('Shell', select(SHELLS[plat] || SHELLS.macos, action.shell, (shell) => update((a) => { a.shell = shell; }), { 'data-focus-key': `${path}:shell` })),
+        field('Command', area('command', { rows: 3, class: 'macro-input macro-textarea macro-code', placeholder: plat === 'windows' ? 'Start-Process notepad' : 'open -a Calculator' })),
+        h('p', { class: 'macro-note' }, 'The next action waits for it to finish (up to a minute).'),
+      ];
+    case 'appleScript':
+      return [field('Script', area('script', { rows: 4, class: 'macro-input macro-textarea macro-code' })),
+        h('p', { class: 'macro-note' }, 'macOS asks once before a script may control each app.')];
+    case 'appleShortcut':
+      return [field('Shortcut name', text('name', { placeholder: 'As named in the Shortcuts app' }))];
+    case 'midi':
+      return [
+        h('div', { class: 'macro-row' },
+          field('Message', select({ note: 'Note', cc: 'Control change', program: 'Program change' }, action.kind, (kind) => update((a) => { a.kind = kind; }), { 'data-focus-key': `${path}:kind` })),
+          field('Channel', number('channel', { min: 1, max: 16 }))),
+        h('div', { class: 'macro-row' },
+          field(action.kind === 'cc' ? 'Controller' : action.kind === 'note' ? 'Note' : 'Program', number('number', { min: 0, max: 127 })),
+          action.kind === 'program' ? null : field(action.kind === 'note' ? 'Velocity' : 'Value', number('value', { min: 0, max: 127 }))),
+        h('p', { class: 'macro-note' }, plat === 'macos'
+          ? 'Goes out on the “OpenMacropad” MIDI port your DAW lists.'
+          : 'Goes out on the port chosen in Macro settings (for example a loopMIDI port).'),
+      ];
+    case 'delay':
+      return [field('Milliseconds', number('ms', { min: 0, max: 600000, step: 10 }))];
+    case 'repeat':
+      return [field('Times', number('count', { min: 1, max: 10000 })),
+        nested('Repeat these', (b) => locate(b).actions, `${path}/actions`)];
+    case 'toggle':
+      return [nested('First time', (b) => locate(b).a, `${path}/a`), nested('Next time', (b) => locate(b).b, `${path}/b`)];
+    case 'cycle':
+      return [
+        ...action.steps.map((_, i) => nested(`Step ${i + 1}`, (b) => locate(b).steps[i], `${path}/s${i}`, action.steps.length > 1
+          ? () => update((a) => { a.steps.splice(i, 1); }) : null)),
+        h('button', { class: 'macro-btn subtle', type: 'button', onclick: () => update((a) => { a.steps.push([]); }) }, icon('plus'), 'Add step'),
+      ];
+    case 'layer': {
+      const layers = store.config.layers;
+      return [
+        field('Do', select(LAYER_MODES, action.mode, (mode) => update((a) => { a.mode = mode; }), { 'data-focus-key': `${path}:mode` })),
+        action.mode === 'clear' ? null : field('Layer', layers.length
+          ? select(Object.fromEntries([['', 'Choose…'], ...layers.map((l) => [l, l])]), action.name, (name) => update((a) => { a.name = name; }), { 'data-focus-key': `${path}:name` })
+          : h('p', { class: 'macro-note' }, 'Add a layer with the + next to Base first.')),
+      ];
+    }
+    case 'profile':
+      return [
+        field('Do', select(PROFILE_MODES, action.mode, (mode) => update((a) => { a.mode = mode; }), { 'data-focus-key': `${path}:mode` })),
+        action.mode === 'follow' ? null : field('Profile', select(
+          Object.fromEntries(store.config.profiles.map((p) => [p.id, p.name])), action.id, (id) => update((a) => { a.id = id; }), { 'data-focus-key': `${path}:id` })),
+      ];
+    case 'stopAll':
+      return [h('p', { class: 'macro-note' }, 'Stops every running macro and lets go of keys they hold.')];
+    case 'toggleMacros':
+      return [h('p', { class: 'macro-note' }, 'This control keeps working while macros are off, so it can turn them back on.')];
+    default:
+      return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Lists
+// ---------------------------------------------------------------------------
+
+function nested(title, locate, path, onRemove = null) {
+  return h('div', { class: 'macro-nested' },
+    h('div', { class: 'macro-nested-head' }, h('span', {}, title),
+      onRemove ? iconButton('trash', `Remove ${title.toLowerCase()}`, onRemove) : null),
+    actionList(locate, path, { compact: true }));
+}
+
+function addMenu(onAdd) {
+  const plat = platform();
+  const menu = h('div', { class: 'macro-add-menu', role: 'menu' });
+  const search = h('input', { class: 'macro-input', type: 'search', placeholder: 'Find an action…', 'aria-label': 'Find an action' });
+  const list = h('div', { class: 'macro-add-list' });
+  const draw = () => {
+    const query = search.value.trim().toLowerCase();
+    list.replaceChildren();
+    GROUPS.forEach((group) => {
+      const items = Object.entries(ACTIONS).filter(([type, def]) => def.group === group && actionAvailable(type, plat)
+        && (!query || def.label.toLowerCase().includes(query) || group.toLowerCase().includes(query)));
+      if (!items.length) return;
+      list.append(h('div', { class: 'macro-add-group' }, group));
+      items.forEach(([type, def]) => list.append(h('button', {
+        class: 'macro-add-item', type: 'button', role: 'menuitem',
+        onclick: () => { close(); onAdd(def.make()); },
+      }, def.label)));
+    });
+  };
+  const close = () => {
+    menu.remove();
+    window.removeEventListener('pointerdown', outside, true);
+  };
+  const outside = (event) => { if (!menu.contains(event.target)) close(); };
+  search.addEventListener('input', draw);
+  search.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') { event.stopPropagation(); close(); }
+    if (event.key === 'Enter') list.querySelector('.macro-add-item')?.click();
+  });
+  menu.append(search, list);
+  draw();
+  setTimeout(() => window.addEventListener('pointerdown', outside, true));
+  return { menu, focus: () => search.focus() };
+}
+
+function row(action, index, count, locate, path, listKey) {
+  const key = `${path}/${index}`;
+  const open = expanded.has(key);
+  const plat = platform();
+  const listEdit = (fn) => editBinding((b) => fn(locate(b)));
+  const update = (fn, coalesce) => editBinding((b) => fn(locate(b)[index]), coalesce ? { coalesce } : undefined);
+  const unavailable = !actionAvailable(action.type, plat);
+  const node = h('div', {
+    class: `macro-action${open ? ' open' : ''}${unavailable ? ' unavailable' : ''}`,
+    draggable: false,
+    ondragover: (event) => {
+      if (!dragging || dragging.listKey !== listKey) return;
+      event.preventDefault();
+      node.classList.add('drop');
+    },
+    ondragleave: () => node.classList.remove('drop'),
+    ondrop: (event) => {
+      node.classList.remove('drop');
+      if (!dragging || dragging.listKey !== listKey) return;
+      event.preventDefault();
+      const from = dragging.index;
+      dragging = null;
+      if (from === index) return;
+      listEdit((list) => { const [moved] = list.splice(from, 1); list.splice(index, 0, moved); });
+    },
+  });
+  const grip = h('span', {
+    class: 'macro-grip', title: 'Drag to reorder', draggable: true,
+    ondragstart: (event) => {
+      dragging = { listKey, index };
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', String(index));
+      node.classList.add('dragging');
+    },
+    ondragend: () => { dragging = null; node.classList.remove('dragging'); },
+  }, icon('grip'));
+  const head = h('div', { class: 'macro-action-head' },
+    grip,
+    h('button', {
+      class: 'macro-action-title', type: 'button', 'aria-expanded': String(open), 'data-focus-key': `${key}:head`,
+      onclick: () => { if (open) expanded.delete(key); else expanded.add(key); emit('ui'); },
+    },
+    h('span', { class: 'macro-action-type' }, ACTIONS[action.type]?.label || action.type),
+    h('span', { class: 'macro-action-summary' }, unavailable ? `Not on ${plat === 'macos' ? 'macOS' : 'Windows'} · ${describeAction(action, plat)}` : describeAction(action, plat))),
+    h('div', { class: 'macro-action-tools' },
+      iconButton('up', 'Move up', () => listEdit((list) => { list.splice(index - 1, 0, list.splice(index, 1)[0]); }), { disabled: index === 0 }),
+      iconButton('down', 'Move down', () => listEdit((list) => { list.splice(index + 1, 0, list.splice(index, 1)[0]); }), { disabled: index === count - 1 }),
+      iconButton('copy', 'Duplicate', () => listEdit((list) => { list.splice(index + 1, 0, clone(action)); })),
+      iconButton('trash', 'Remove', () => { expanded.delete(key); listEdit((list) => { list.splice(index, 1); }); })));
+  node.append(head);
+  if (open) node.append(h('div', { class: 'macro-action-body' }, fieldsFor(action, update, (b) => locate(b)[index], key)));
+  return node;
+}
+
+// The list at `locate(binding)`
+export function actionList(locate, path, { compact = false } = {}) {
+  const binding = currentBinding();
+  const actions = (binding && locate(binding)) || [];
+  const listKey = path;
+  const wrap = h('div', { class: `macro-actions${compact ? ' compact' : ''}` });
+  actions.forEach((action, index) => wrap.append(row(action, index, actions.length, locate, path, listKey)));
+  if (!actions.length && !compact) wrap.append(h('p', { class: 'macro-empty' }, 'No actions yet.'));
+  const add = (action) => {
+    expanded.add(`${path}/${actions.length}`);
+    editBinding((b) => locate(b).push(action));
+  };
+  const addBtn = h('button', { class: 'macro-btn subtle', type: 'button' }, icon('plus'), h('span', { class: 'macro-btn-text' }, 'Add action'));
+  addBtn.addEventListener('click', () => {
+    const { menu, focus } = addMenu(add);
+    addBtn.after(menu);
+    focus();
+  });
+  const recordBtn = compact ? null : h('button', {
+    class: 'macro-btn subtle', type: 'button', title: 'Type keys to record them as actions',
+    onclick: (event) => {
+      const button = event.currentTarget;
+      if (button.classList.contains('recording')) { stopRecording(); return; }
+      recordSequence(button, (recorded) => {
+        if (recorded.length) editBinding((b) => locate(b).push(...recorded));
+        else emit('ui');
+      });
+    },
+  }, icon('record'), h('span', { class: 'macro-btn-text' }, 'Record keys'));
+  wrap.append(h('div', { class: 'macro-list-tools' }, addBtn, recordBtn));
+  return wrap;
+}
+
+// The binding the list edits, or the blank one it becomes on the first edit
+let bindingSource = () => null;
+export function setBindingSource(source) {
+  bindingSource = source;
+}
+function currentBinding() {
+  return bindingSource();
+}
+
+export function cancelRecording() {
+  stopRecording();
+}
+

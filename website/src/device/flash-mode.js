@@ -527,6 +527,8 @@ function waitForHubIdle() {
 
 export async function openFlashMode() {
   if (state.flashMode || !panel) return;
+  // The Macros panel shares this slot and gives it up
+  window.dispatchEvent(new CustomEvent('macropad:flash-mode'));
   if (settingsOpen) setSettingsOpen(false);
   selection = 'auto';
   const fromHub = state.hubConnected;

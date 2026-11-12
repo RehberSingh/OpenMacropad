@@ -14,6 +14,7 @@ import {
 } from './core/scene.js';
 import { setupTheme } from './core/theme.js';
 import { renderHubLabels, renderHubTray, updateHubLabelPositions } from './hub/hud.js';
+import { runFrameHooks } from './core/frame-hooks.js';
 import { hubAttachedIds } from './hub/layout.js';
 import { setupHubStage, singleShadowFade, updateHubBay } from './hub/stage.js';
 import { gestures, setupGestures } from './interaction/gestures.js';
@@ -81,6 +82,7 @@ function animate(timeMs) {
   renderer.render(scene, camera);
   updateLayerCalloutsPositions();
   updateHubLabelPositions();
+  runFrameHooks(timeMs);
   frameProfile?.record(timeMs, performance.now() - cpuStart, renderer, scene, shadowUpdate);
 }
 
