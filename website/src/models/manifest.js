@@ -55,7 +55,7 @@ export let MODULE_INFO_DATA = [
       {
         heading: 'Controller & Interconnect',
         description:
-          'Powered by a dual-core RP2040 microcontroller running QMK/VIAL firmware. Features 4 customizable memory layers, USB-C connectivity, and side docking bus pins.',
+          'An STM32G030 microcontroller on the module PCB scans the 4×4 diode matrix and reports every key change over an RS-485 bus. The Raspberry Pi Pico hub polls each module and presents them to the computer as one class-compliant USB MIDI device.',
       },
     ],
     highlights: [
@@ -63,7 +63,7 @@ export let MODULE_INFO_DATA = [
       'Outemu Red linear switches (smooth 45g actuation)',
       'Kailh hot-swappable MX switch sockets',
       'Bambu Matte Ivory PLA acoustic-damped case',
-      'QMK & VIAL real-time GUI macro remapping',
+      'Class-compliant USB MIDI notes through the Pico hub',
     ],
     tags: ['Blender', 'Photoshop', 'Unreal Engine', 'Dev Shortcuts', 'Streaming Deck'],
   },
@@ -78,7 +78,7 @@ export let MODULE_INFO_DATA = [
     stats: [
       { label: 'Controls', value: '12 Keys + 4 Enc' },
       { label: 'Switches', value: 'Outemu Blue' },
-      { label: 'Encoders', value: '24-Detent + Click' },
+      { label: 'Encoders', value: '36-Detent + Click' },
       { label: 'Footprint', value: '92.2 × 107.2 mm' },
     ],
     sections: [
@@ -90,12 +90,12 @@ export let MODULE_INFO_DATA = [
       {
         heading: 'Quad Stepped Encoders',
         description:
-          'Four 24-detent digital rotary encoders topped with knurled aluminum knobs and laser-etched index indicators. Each encoder features an integrated pushbutton switch for secondary modes.',
+          'Four 36-detent digital rotary encoders topped with knurled aluminum knobs and laser-etched index indicators. Each encoder features an integrated pushbutton switch for secondary modes.',
       },
       {
         heading: 'Docking & Hardware Bus',
         description:
-          'Standardized 92.2 × 107.2 mm footprint with magnetic edge interlock. Gold-plated ENIG PCB pads ensure reliable power and signal distribution across modular assemblies.',
+          'Standardized 92.2 × 107.2 mm footprint with magnetic edge interlock. RJ45 patch cables carry power and the RS-485 data bus between the modules and the Raspberry Pi Pico hub.',
       },
     ],
     highlights: [
@@ -103,7 +103,7 @@ export let MODULE_INFO_DATA = [
       '4 precision rotary encoders with knurled aluminum knobs',
       'Pushbutton encoder switches for dual-mode navigation',
       'Dedicated timeline scrub, zoom, and volume rotation',
-      'Full QMK/VIAL encoder layer mapping',
+      'Encoder turns sent as relative MIDI CC, pushes as notes',
     ],
     tags: ['CAD / Fusion 360', 'DaVinci Resolve', 'Timeline Scrub', 'Audio Zoom', 'Figma'],
   },
@@ -135,7 +135,7 @@ export let MODULE_INFO_DATA = [
       {
         heading: 'Analog Filtering Subsystem',
         description:
-          'Hardware RC filtering and 12-bit ADC oversampling on the RP2040 core guarantee noise-free, jitter-free analog control value transmission over USB-MIDI and HID.',
+          'The STM32G030 on the module samples each pot with its 12-bit ADC and 16× hardware oversampling, then applies hysteresis so a resting knob sends nothing. Values reach the computer as 7-bit USB MIDI control changes through the Pico hub.',
       },
     ],
     highlights: [
@@ -143,7 +143,7 @@ export let MODULE_INFO_DATA = [
       '4 smooth 300° continuous analog potentiometers',
       'Rotary position indicator mark with live drag feedback',
       '12-bit high-resolution analog ADC oversampling',
-      'USB-MIDI CC & HID gamepad analog axis output',
+      'Absolute USB MIDI CC output, 0–127 per pot',
     ],
     tags: ['Ableton Live', 'Color Grading', 'Analog Synth CC', 'Lightroom Sliders', 'MIDI'],
   },
@@ -175,7 +175,7 @@ export let MODULE_INFO_DATA = [
       {
         heading: 'Rotary Encoders',
         description:
-          'Four 24-detent rotary encoders with knurled aluminum knobs and an integrated pushbutton for scrubbing, zoom, panning and layer changes.',
+          'Four 36-detent rotary encoders with knurled aluminum knobs and an integrated pushbutton for scrubbing, zoom, panning and layer changes.',
       },
     ],
     highlights: [
@@ -221,7 +221,7 @@ export let MODULE_INFO_DATA = [
       '3 precision 60mm linear slide potentiometers',
       '4 stepped rotary encoders with pushbutton click',
       'Dual-tier studio console faceplate angle',
-      'Mackie Control & MIDI CC volume channel mapping',
+      'MIDI CC output for volume and channel mapping',
       'OBS Studio / Premiere Pro / DaVinci mixer integration',
     ],
     tags: ['OBS Studio', 'Broadcast Audio', 'Premiere Pro', 'Mixer Faders', 'DAW Volume'],
@@ -237,7 +237,7 @@ export let MODULE_INFO_DATA = [
     stats: [
       { label: 'Controls', value: '16 Controls' },
       { label: 'Switches', value: 'Blue + Purple' },
-      { label: 'Encoders', value: '24-Detent + Click' },
+      { label: 'Encoders', value: '36-Detent + Click' },
       { label: 'Footprint', value: '92.2 × 107.2 mm' },
     ],
     sections: [
@@ -249,7 +249,7 @@ export let MODULE_INFO_DATA = [
       {
         heading: 'Rotary Encoders',
         description:
-          'Four 24-detent rotary encoders with knurled aluminum knobs and an integrated pushbutton for scrubbing, zoom, panning and layer changes.',
+          'Four 36-detent rotary encoders with knurled aluminum knobs and an integrated pushbutton for scrubbing, zoom, panning and layer changes.',
       },
       {
         heading: 'Analog Potentiometers',
@@ -293,7 +293,7 @@ export let MODULE_INFO_DATA = [
       {
         heading: 'Docking & Hardware Bus',
         description:
-          'Standardized 92.2 × 107.2 mm footprint with magnetic edge interlock. Gold-plated ENIG PCB pads ensure reliable power and signal distribution across modular assemblies.',
+          'Standardized 92.2 × 107.2 mm footprint with magnetic edge interlock. RJ45 patch cables carry power and the RS-485 data bus between the modules and the Raspberry Pi Pico hub.',
       },
     ],
     highlights: [
@@ -331,7 +331,7 @@ export let MODULE_INFO_DATA = [
       {
         heading: 'Rotary Encoders',
         description:
-          'Four 24-detent rotary encoders with knurled aluminum knobs and an integrated pushbutton for scrubbing, zoom, panning and layer changes.',
+          'Four 36-detent rotary encoders with knurled aluminum knobs and an integrated pushbutton for scrubbing, zoom, panning and layer changes.',
       },
     ],
     highlights: [
@@ -354,7 +354,7 @@ export let MODULE_INFO_DATA = [
     stats: [
       { label: 'Controls', value: '10 Controls' },
       { label: 'Fader Stroke', value: '60 mm' },
-      { label: 'Encoders', value: '24-Detent + Click' },
+      { label: 'Encoders', value: '36-Detent + Click' },
       { label: 'Footprint', value: '92.2 × 107.2 mm' },
     ],
     sections: [
@@ -366,7 +366,7 @@ export let MODULE_INFO_DATA = [
       {
         heading: 'Rotary Encoders',
         description:
-          'Four 24-detent rotary encoders with knurled aluminum knobs and an integrated pushbutton for scrubbing, zoom, panning and layer changes.',
+          'Four 36-detent rotary encoders with knurled aluminum knobs and an integrated pushbutton for scrubbing, zoom, panning and layer changes.',
       },
       {
         heading: 'Analog Potentiometers',
@@ -410,7 +410,7 @@ export let MODULE_INFO_DATA = [
       {
         heading: 'Docking & Hardware Bus',
         description:
-          'Standardized 92.2 × 107.2 mm footprint with magnetic edge interlock. Gold-plated ENIG PCB pads ensure reliable power and signal distribution across modular assemblies.',
+          'Standardized 92.2 × 107.2 mm footprint with magnetic edge interlock. RJ45 patch cables carry power and the RS-485 data bus between the modules and the Raspberry Pi Pico hub.',
       },
     ],
     highlights: [
@@ -448,7 +448,7 @@ export let MODULE_INFO_DATA = [
       {
         heading: 'Rotary Encoders',
         description:
-          'Four 24-detent rotary encoders with knurled aluminum knobs and an integrated pushbutton for scrubbing, zoom, panning and layer changes.',
+          'Four 36-detent rotary encoders with knurled aluminum knobs and an integrated pushbutton for scrubbing, zoom, panning and layer changes.',
       },
     ],
     highlights: [
@@ -487,7 +487,7 @@ export let MODULE_INFO_DATA = [
       {
         heading: 'Docking & Hardware Bus',
         description:
-          'Standardized 92.2 × 107.2 mm footprint with magnetic edge interlock. Gold-plated ENIG PCB pads ensure reliable power and signal distribution across modular assemblies.',
+          'Standardized 92.2 × 107.2 mm footprint with magnetic edge interlock. RJ45 patch cables carry power and the RS-485 data bus between the modules and the Raspberry Pi Pico hub.',
       },
     ],
     highlights: [
@@ -508,7 +508,7 @@ export let MODULE_INFO_DATA = [
     stats: [
       { label: 'Controls', value: '16 Controls' },
       { label: 'Switches', value: 'Blue + Purple' },
-      { label: 'Encoders', value: '24-Detent + Click' },
+      { label: 'Encoders', value: '36-Detent + Click' },
       { label: 'Footprint', value: '92.2 × 107.2 mm' },
     ],
     sections: [
@@ -520,7 +520,7 @@ export let MODULE_INFO_DATA = [
       {
         heading: 'Dual Rotary Encoders',
         description:
-          'Two 24-detent rotary encoders with knurled aluminum knobs and an integrated pushbutton for scrubbing, zoom, panning and layer changes.',
+          'Two 36-detent rotary encoders with knurled aluminum knobs and an integrated pushbutton for scrubbing, zoom, panning and layer changes.',
       },
       {
         heading: 'Analog Potentiometers',
@@ -564,7 +564,7 @@ export let MODULE_INFO_DATA = [
       {
         heading: 'Dual Rotary Encoders',
         description:
-          'Two 24-detent rotary encoders with knurled aluminum knobs and an integrated pushbutton for scrubbing, zoom, panning and layer changes.',
+          'Two 36-detent rotary encoders with knurled aluminum knobs and an integrated pushbutton for scrubbing, zoom, panning and layer changes.',
       },
     ],
     highlights: [
@@ -586,7 +586,7 @@ export let MODULE_INFO_DATA = [
     stats: [
       { label: 'Controls', value: '16 Controls' },
       { label: 'Switches', value: 'Blue + Purple' },
-      { label: 'Encoders', value: '24-Detent + Click' },
+      { label: 'Encoders', value: '36-Detent + Click' },
       { label: 'Footprint', value: '92.2 × 107.2 mm' },
     ],
     sections: [
@@ -598,7 +598,7 @@ export let MODULE_INFO_DATA = [
       {
         heading: 'Dual Rotary Encoders',
         description:
-          'Two 24-detent rotary encoders with knurled aluminum knobs and an integrated pushbutton for scrubbing, zoom, panning and layer changes.',
+          'Two 36-detent rotary encoders with knurled aluminum knobs and an integrated pushbutton for scrubbing, zoom, panning and layer changes.',
       },
       {
         heading: 'Analog Potentiometers',
@@ -642,7 +642,7 @@ export let MODULE_INFO_DATA = [
       {
         heading: 'Dual Rotary Encoders',
         description:
-          'Two 24-detent rotary encoders with knurled aluminum knobs and an integrated pushbutton for scrubbing, zoom, panning and layer changes.',
+          'Two 36-detent rotary encoders with knurled aluminum knobs and an integrated pushbutton for scrubbing, zoom, panning and layer changes.',
       },
     ],
     highlights: [

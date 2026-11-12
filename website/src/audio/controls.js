@@ -167,7 +167,7 @@ export function playEndStopSound(controlType = 'pot', node = null, definition = 
   const dest = createVoiceTarget(ctx, getControlPan(node, definition));
 
   if (controlType === 'fader') {
-    // Cushioned felt/rubber bumper + metal fader lever hitting end of 40mm travel slot
+    // Cushioned felt/rubber bumper + metal fader lever hitting end of 60mm travel slot
     triggerModalResonator(ctx, dest, {
       startTime: now,
       attack: 0.0008,
@@ -243,7 +243,7 @@ export function playFaderSlideGrain(speedNorm, node = null, definition = null) {
   const now = ctx.currentTime + 0.001;
   const dest = createVoiceTarget(ctx, getControlPan(node, definition));
 
-  // Dual-band 40mm studio fader: warm felt dust-strip + metallic dual-rail carbon wiper
+  // Dual-band 60mm studio fader: warm felt dust-strip + metallic dual-rail carbon wiper
   const velvetFreq = 540 + clamped * 580;
   const railFreq = 1580 + clamped * 1350;
   const gain = 0.024 + clamped * 0.072;

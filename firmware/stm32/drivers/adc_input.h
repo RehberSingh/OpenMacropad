@@ -8,10 +8,11 @@
 
 #include <stdint.h>
 
+#include "app_config.h"
 #include "board_pins.h"
 
-/* Latest 12-bit result of each sequence entry, written by DMA. A global so a
- * debugger can watch it (task 5.1). */
+/* Latest 16x-oversampled result (0-65520) of each sequence entry, written by
+ * DMA. A global so a debugger can watch it (task 5.1). */
 extern volatile uint16_t g_adc_samples[BOARD_ADC_CHANNEL_COUNT];
 
 /* Sets the inputs' pins to analog, calibrates ADC1, starts the sequence
@@ -20,10 +21,14 @@ extern volatile uint16_t g_adc_samples[BOARD_ADC_CHANNEL_COUNT];
  * Calls Error_Handler on failure. */
 void AdcInput_Init(const uint8_t *sources, uint8_t count);
 
-/* Latest 12-bit sample (0-4095) of sequence entry index. */
+/* Latest sample on the 16x-oversampled scale (0-65520) of sequence entry index. */
 static inline uint16_t AdcInput_Sample(uint8_t index)
 {
+#if ADC_OVERSAMPLING == 16u
     return g_adc_samples[index];
+#else
+    return (uint16_t)(g_adc_samples[index] * 16u);
+#endif
 }
 
 #endif /* ADC_INPUT_H */

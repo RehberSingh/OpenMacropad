@@ -1,14 +1,11 @@
-# Printed Circuit Board (PCB) Files
+# PCB Files
 
-This directory holds the single PCB design file for each individual hardware module in the modular macropad system.
+Nothing is published here yet. This folder is reserved for the KiCad design
+files of the two boards:
 
-## Directory Structure
-
-- **`module-01/`**: Single PCB file for Module 1 (16 Mechanical Keys).
-- **`module-02/`**: Single PCB file for Module 2 (12 Keys + 4 Rotary Encoders).
-- **`module-03/`**: Single PCB file for Module 3 (12 Keys + 4 Potentiometers).
-- **`module-04/`**: Single PCB file for Module 4 (3 Linear Slide Faders + 4 Rotary Encoders).
-- **`main-controller/`**: Single PCB file for the central controller / dock bus PCB.
-
-> [!NOTE]
-> Per hardware design guidelines, each module folder holds the primary PCB design file (`.kicad_pcb` or board file) for that module.
+- **Module PCB.** One board for every module. The same layout takes keys,
+  encoders, pots and faders, and which of them are fitted decides the module
+  (see the [presets](../firmware/README.md#module-presets)). It carries an
+  STM32G030C8T6 and the RJ45 jacks for power and the RS-485 bus.
+- **Hub PCB.** Carries the Raspberry Pi Pico that polls the modules and connects
+  to the computer over USB.

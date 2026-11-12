@@ -51,10 +51,13 @@ endif()
 
 # Release keeps -g: debug info stays in the ELF only (not in flash) and lets GDB
 # read the diag counters over SWD (ADR 0007 §3).
-set(CMAKE_C_FLAGS_DEBUG_INIT "-Og -g3")
-set(CMAKE_C_FLAGS_RELEASE_INIT "-Os -g -DNDEBUG")
-set(CMAKE_ASM_FLAGS_DEBUG_INIT "-g3")
-set(CMAKE_ASM_FLAGS_RELEASE_INIT "-g")
+# Set outright, not through the *_INIT variables: CMake appends its GNU defaults
+# to those (-g for Debug, -O3 -DNDEBUG for Release) and the last option wins,
+# which turned -Os into -O3 and -g3 into -g. FORCE also corrects existing build trees.
+set(CMAKE_C_FLAGS_DEBUG "-Og -g3" CACHE STRING "C flags for Debug builds" FORCE)
+set(CMAKE_C_FLAGS_RELEASE "-Os -g -DNDEBUG" CACHE STRING "C flags for Release builds" FORCE)
+set(CMAKE_ASM_FLAGS_DEBUG "-g3" CACHE STRING "ASM flags for Debug builds" FORCE)
+set(CMAKE_ASM_FLAGS_RELEASE "-g" CACHE STRING "ASM flags for Release builds" FORCE)
 
 set(CMAKE_EXECUTABLE_SUFFIX_C ".elf")
 set(CMAKE_EXECUTABLE_SUFFIX_ASM ".elf")

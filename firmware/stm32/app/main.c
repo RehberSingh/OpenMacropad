@@ -76,7 +76,7 @@ static void analog_init(void)
             preset->analog[i].taper == PRESET_TAPER_AUDIO ? POT_TAPER_AUDIO : POT_TAPER_LINEAR;
         PotFilter_Init(&pot_filters[i], preset->analog[i].invert != 0u, taper,
                        taper == POT_TAPER_AUDIO ? POT_TAPER_HYSTERESIS_LSB : POT_HYSTERESIS_LSB,
-                       POT_ENDPOINT_LSB);
+                       taper == POT_TAPER_AUDIO ? POT_TAPER_ENDPOINT_LSB : POT_ENDPOINT_LSB);
     }
     AdcInput_Init(sources, preset->analog_count);
     analog_sample();
@@ -233,12 +233,12 @@ int main(void)
             uint32_t first_byte_us;
             if (Rs485_Send(frame, frame_len, &first_byte_us)) {
                 SlaveLink_ReplySent(&link, first_byte_us);
-            }
 #ifndef MACROPAD_BENCH_PROBES
-            Led_Set(LED_YELLOW, true);
-            blip_on = true;
-            blip_start_ms = HAL_GetTick();
+                Led_Set(LED_YELLOW, true);
+                blip_on = true;
+                blip_start_ms = HAL_GetTick();
 #endif
+            }
         }
         g_diag.rx_ring_overflows = Rs485_RxOverflows();
 

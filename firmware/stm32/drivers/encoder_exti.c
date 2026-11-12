@@ -54,6 +54,12 @@ void EncoderExti_Init(uint8_t encoder)
     ExtiEncoder *enc = &encoders[encoder];
     const BoardPin *pin_a = &g_board_pins[board->pin_a];
     const BoardPin *pin_b = &g_board_pins[board->pin_b];
+
+    /* An encoder set up earlier can share an EXTI vector with this one and
+     * already have it enabled. Interrupts stay off until `lines` holds the new
+     * pins: an edge on a line missing from it would never be cleared. */
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
     init_pin(pin_a, &enc->port_a, &enc->mask_a);
     init_pin(pin_b, &enc->port_b, &enc->mask_b);
 
@@ -63,6 +69,7 @@ void EncoderExti_Init(uint8_t encoder)
     enc->counts = 0;
     active |= (uint8_t)(1u << encoder);
     lines |= (uint16_t)(enc->mask_a | enc->mask_b);
+    __set_PRIMASK(primask);
 
     const IRQn_Type vectors[2] = {vector_for(pin_a->pin), vector_for(pin_b->pin)};
     for (unsigned i = 0; i < 2u; i++) {
