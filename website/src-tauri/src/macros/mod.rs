@@ -12,6 +12,8 @@ mod keys;
 mod midi_out;
 mod runner;
 mod system;
+#[cfg(target_os = "macos")]
+mod tap;
 
 use std::collections::HashMap;
 use std::path::PathBuf;

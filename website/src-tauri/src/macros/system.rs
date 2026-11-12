@@ -1,7 +1,10 @@
 //! What macros need from the system beyond keys and the mouse: the output and
 //! input levels (CoreAudio on macOS, the Windows Core Audio endpoints and
-//! sessions on Windows) and, on macOS, the Accessibility permission without
-//! which every synthetic key is silently dropped.
+//! sessions on Windows), each app's level (a tap on macOS, tap.rs; the
+//! session volume on Windows) and, on macOS, the Accessibility permission
+//! without which every synthetic key is silently dropped.
+
+use serde::Serialize;
 
 use super::config::{AppRef, LevelMode};
 
@@ -9,13 +12,74 @@ use super::config::{AppRef, LevelMode};
 pub enum Device {
     Output,
     Input,
-    /// Windows only: one app's mixer slider
-    #[cfg_attr(not(windows), allow(dead_code))]
+    /// One app's level; an AppRef naming no app means the app in front
     App(AppRef),
+}
+
+/// An app that uses sound, as the mixer lists it
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioApp {
+    /// Bundle identifier on macOS, program file name on Windows
+    pub id: String,
+    pub name: String,
+    pub path: String,
+    pub pids: Vec<u32>,
+    /// Making sound right now
+    pub playing: bool,
+    pub volume: f32,
+    pub muted: bool,
+    /// Loudest sample since the last look, 0–1 (0 when not known)
+    pub peak: f32,
+    pub error: Option<String>,
+}
+
+/// The app an App device means: the one in front when it names none
+fn resolve(device: &Device) -> Result<Device, String> {
+    match device {
+        Device::App(app) if app.mac.is_empty() && app.win.is_empty() => {
+            let front = super::context::frontmost(false).ok_or("No app is in front")?;
+            Ok(Device::App(AppRef {
+                mac: if cfg!(target_os = "macos") { front.id.clone() } else { String::new() },
+                win: if cfg!(windows) { front.id.clone() } else { String::new() },
+                name: front.name,
+                path: front.path,
+            }))
+        }
+        other => Ok(other.clone()),
+    }
+}
+
+/// The level and mute of a device, 0–1, for the pop-up
+pub fn read(device: &Device) -> Result<(f32, bool), String> {
+    let device = resolve(device)?;
+    Ok((imp::volume(&device)?, imp::muted(&device).unwrap_or(false)))
+}
+
+/// The name a device goes by in the pop-up
+pub fn name(device: &Device) -> String {
+    match resolve(device) {
+        Ok(Device::App(app)) => app.name,
+        Ok(Device::Input) => "Microphone".into(),
+        _ => "Volume".into(),
+    }
+}
+
+/// The app's path, for its icon in the pop-up
+pub fn app_path(device: &Device) -> Option<String> {
+    match resolve(device) {
+        Ok(Device::App(app)) if !app.path.is_empty() => Some(app.path),
+        _ => None,
+    }
+}
+
+pub fn audio_apps() -> Vec<AudioApp> {
+    imp::audio_apps()
 }
 
 /// Applies a level action: percentages for Set and Change
 pub fn apply_level(device: &Device, mode: LevelMode, value: i32) -> Result<(), String> {
+    let device = &resolve(device)?;
     match mode {
         LevelMode::Set => set_level(device, value as f32 / 100.0),
         LevelMode::Change => {
@@ -33,6 +97,7 @@ pub fn apply_level(device: &Device, mode: LevelMode, value: i32) -> Result<(), S
 
 /// Sets the level, 0–1; raising it unmutes, as the volume keys do
 pub fn set_level(device: &Device, level: f32) -> Result<(), String> {
+    let device = &resolve(device)?;
     let level = level.clamp(0.0, 1.0);
     imp::set_volume(device, level)?;
     if level > 0.0 && imp::muted(device).unwrap_or(false) {
@@ -58,7 +123,8 @@ mod imp {
     use core_foundation::dictionary::{CFDictionary, CFDictionaryRef};
     use core_foundation::string::{CFString, CFStringRef};
 
-    use super::Device;
+    use super::super::tap;
+    use super::{AudioApp, Device};
 
     #[repr(C)]
     struct Address {
@@ -135,7 +201,7 @@ mod imp {
         let (selector, scope) = match device {
             Device::Output => (DEFAULT_OUTPUT, SCOPE_OUTPUT),
             Device::Input => (DEFAULT_INPUT, SCOPE_INPUT),
-            Device::App(_) => return Err("macOS has no per-app volume".into()),
+            Device::App(_) => unreachable!("app levels go through the tap"),
         };
         let address = Address {
             selector,
@@ -161,6 +227,9 @@ mod imp {
     }
 
     pub fn volume(device: &Device) -> Result<f32, String> {
+        if let Device::App(app) = device {
+            return tap::volume(app);
+        }
         let (id, scope) = device_id(device)?;
         let address = Address {
             selector: VIRTUAL_MAIN_VOLUME,
@@ -206,6 +275,9 @@ mod imp {
     }
 
     pub fn set_volume(device: &Device, level: f32) -> Result<(), String> {
+        if let Device::App(app) = device {
+            return tap::set_volume(app, level);
+        }
         let (id, scope) = device_id(device)?;
         let address = Address {
             selector: VIRTUAL_MAIN_VOLUME,
@@ -265,6 +337,9 @@ mod imp {
     }
 
     pub fn muted(device: &Device) -> Result<bool, String> {
+        if let Device::App(app) = device {
+            return tap::muted(app);
+        }
         let (id, scope) = device_id(device)?;
         let address = mute_address(scope);
         let mut value = 0u32;
@@ -291,6 +366,9 @@ mod imp {
     }
 
     pub fn set_mute(device: &Device, mute: bool) -> Result<(), String> {
+        if let Device::App(app) = device {
+            return tap::set_mute(app, mute);
+        }
         let (id, scope) = device_id(device)?;
         let address = mute_address(scope);
         let value = u32::from(mute);
@@ -323,6 +401,10 @@ mod imp {
         }
     }
 
+    pub fn audio_apps() -> Vec<AudioApp> {
+        tap::apps()
+    }
+
     /// Whether macOS lets this app send input; `prompt` shows the system's
     /// own dialog the first time
     pub fn accessibility_trusted(prompt: bool) -> bool {
@@ -350,9 +432,11 @@ mod imp {
     use windows::core::{Interface, PWSTR};
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
+    use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
     use windows::Win32::Media::Audio::{
-        eCapture, eConsole, eRender, IAudioSessionControl2, IAudioSessionManager2, IMMDevice,
-        IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator,
+        eCapture, eConsole, eRender, AudioSessionStateActive, IAudioSessionControl2,
+        IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator, ISimpleAudioVolume,
+        MMDeviceEnumerator,
     };
     use windows::Win32::System::Com::{
         CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED,
@@ -363,7 +447,7 @@ mod imp {
     };
 
     use super::super::config::AppRef;
-    use super::Device;
+    use super::{AudioApp, Device};
 
     fn com() {
         // Already initialised on this thread is fine too
@@ -391,7 +475,7 @@ mod imp {
         }
     }
 
-    fn process_file_name(pid: u32) -> Option<String> {
+    fn process_path(pid: u32) -> Option<String> {
         unsafe {
             let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
             let mut buffer = [0u16; 1024];
@@ -404,11 +488,85 @@ mod imp {
             );
             let _ = CloseHandle(process);
             ok.ok()?;
-            let path = String::from_utf16_lossy(&buffer[..len as usize]);
-            Path::new(&path)
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
+            Some(String::from_utf16_lossy(&buffer[..len as usize]))
         }
+    }
+
+    fn process_file_name(pid: u32) -> Option<String> {
+        let path = process_path(pid)?;
+        Path::new(&path)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+    }
+
+    /// Every app with a mixer session on the output, its sessions as one
+    pub fn audio_apps() -> Vec<AudioApp> {
+        let mut apps: Vec<AudioApp> = Vec::new();
+        let Ok(manager) = endpoint(false).and_then(|device| unsafe {
+            device
+                .Activate::<IAudioSessionManager2>(CLSCTX_ALL, None)
+                .map_err(|e| e.to_string())
+        }) else {
+            return apps;
+        };
+        unsafe {
+            let Ok(list) = manager.GetSessionEnumerator() else {
+                return apps;
+            };
+            for i in 0..list.GetCount().unwrap_or(0) {
+                let Ok(control) = list.GetSession(i) else {
+                    continue;
+                };
+                let Ok(control2) = control.cast::<IAudioSessionControl2>() else {
+                    continue;
+                };
+                // System sounds
+                let pid = control2.GetProcessId().unwrap_or(0);
+                if pid == 0 {
+                    continue;
+                }
+                let Some(path) = process_path(pid) else {
+                    continue;
+                };
+                let id = Path::new(&path)
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                let Ok(volume) = control.cast::<ISimpleAudioVolume>() else {
+                    continue;
+                };
+                let playing = control.GetState().is_ok_and(|s| s == AudioSessionStateActive);
+                let peak = control
+                    .cast::<IAudioMeterInformation>()
+                    .and_then(|m| m.GetPeakValue())
+                    .unwrap_or(0.0);
+                let level = volume.GetMasterVolume().unwrap_or(1.0);
+                let muted = volume.GetMute().map(|m| m.as_bool()).unwrap_or(false);
+                if let Some(app) = apps.iter_mut().find(|a| a.id.eq_ignore_ascii_case(&id)) {
+                    app.pids.push(pid);
+                    app.playing |= playing;
+                    app.peak = app.peak.max(peak);
+                    continue;
+                }
+                let name = Path::new(&path)
+                    .file_stem()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| id.clone());
+                apps.push(AudioApp {
+                    id,
+                    name,
+                    path,
+                    pids: vec![pid],
+                    playing,
+                    volume: level,
+                    muted,
+                    peak,
+                    error: None,
+                });
+            }
+        }
+        apps.sort_by(|a, b| b.playing.cmp(&a.playing).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+        apps
     }
 
     /// Every mixer session of the app: browsers and games often have several

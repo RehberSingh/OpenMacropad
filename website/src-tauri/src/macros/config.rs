@@ -214,7 +214,7 @@ pub struct AutoRepeat {
 pub enum ValueTarget {
     Volume,
     MicVolume,
-    /// Windows only
+    /// An app's level; an empty app means the one in front
     AppVolume {
         app: AppRef,
     },
@@ -459,7 +459,7 @@ pub enum Action {
         #[serde(default)]
         value: i32,
     },
-    /// Windows only
+    /// An app's level; an empty app means the one in front
     AppVolume {
         app: AppRef,
         mode: LevelMode,

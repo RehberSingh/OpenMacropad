@@ -453,11 +453,7 @@ impl Run<'_> {
             Action::Volume { mode, value } => system::apply_level(&Device::Output, *mode, *value),
             Action::Mic { mode, value } => system::apply_level(&Device::Input, *mode, *value),
             Action::AppVolume { app, mode, value } => {
-                if cfg!(windows) {
-                    system::apply_level(&Device::App(app.clone()), *mode, *value)
-                } else {
-                    Err("Per-app volume works only on Windows".into())
-                }
+                system::apply_level(&Device::App(app.clone()), *mode, *value)
             }
             Action::StopAll => {
                 self.shared.stop_all();
