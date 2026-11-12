@@ -181,7 +181,7 @@ fn hub_addr(text: &str) -> Option<u8> {
 }
 
 /// Note for control ID 0 (firmware/pico/config/midi_config.h)
-const MIDI_BASE_NOTE: u8 = 36;
+pub const MIDI_BASE_NOTE: u8 = 36;
 
 /// One control report as the hub sends it over MIDI (firmware plan §11):
 /// channel = address - 1; keys and pushes are notes from MIDI_BASE_NOTE,
