@@ -8,6 +8,7 @@
 
 #define SUMMARY_US 1000000u
 #define ERROR_US   1000000u
+#define DUP_HINT   3u
 
 static BusMonitor mon;
 static PollSched sched;
@@ -17,7 +18,7 @@ static char line[160];
 void setUp(void)
 {
     const PollSchedConfig sched_config = {2000u, 1000u, 87u, 1000u, 3u, 1u};
-    const BusMonitorConfig config = {SUMMARY_US, ERROR_US};
+    const BusMonitorConfig config = {SUMMARY_US, ERROR_US, DUP_HINT};
     PollSched_Init(&sched, &sched_config);
     BusMonitor_Init(&mon, &config, 0u);
     uart = (BusUartCounters){0};
@@ -68,7 +69,7 @@ static void test_presence_queue_overflow_is_counted(void)
 static void test_error_lines_are_rate_limited_per_address(void)
 {
     /* Keep the summary out of the way. */
-    const BusMonitorConfig config = {100u * SUMMARY_US, ERROR_US};
+    const BusMonitorConfig config = {100u * SUMMARY_US, ERROR_US, DUP_HINT};
     BusMonitor_Init(&mon, &config, 0u);
 
     sched.addr_stats[4].timeouts = 2u;
@@ -86,11 +87,45 @@ static void test_error_lines_are_rate_limited_per_address(void)
     TEST_ASSERT_EQUAL_STRING("bus: addr 9 errors: timeout +0 crc +0 bad +1", line);
 }
 
-static void test_crc_errors_hint_at_duplicate_addresses(void)
+static void test_a_single_crc_error_gives_no_hint(void)
 {
     sched.addr_stats[2].crc_errors = 1u;
     TEST_ASSERT_TRUE(next(1u));
-    TEST_ASSERT_EQUAL_STRING("bus: addr 2 errors: timeout +0 crc +1 bad +0 (CRC errors: two "
+    TEST_ASSERT_EQUAL_STRING("bus: addr 2 errors: timeout +0 crc +1 bad +0", line);
+}
+
+static void test_an_error_burst_hints_at_duplicate_addresses(void)
+{
+    sched.addr_stats[2].crc_errors = 2u;
+    sched.addr_stats[2].bad_frames = 1u; /* a garbled address echo counts too */
+    TEST_ASSERT_TRUE(next(1u));
+    TEST_ASSERT_EQUAL_STRING("bus: addr 2 errors: timeout +0 crc +2 bad +1 (error burst: two "
+                             "modules on one DIP address?)",
+                             line);
+}
+
+static void test_timeouts_alone_give_no_hint(void)
+{
+    sched.addr_stats[2].timeouts = 50u; /* an unplugged module, not a duplicate */
+    TEST_ASSERT_TRUE(next(1u));
+    TEST_ASSERT_EQUAL_STRING("bus: addr 2 errors: timeout +50 crc +0 bad +0", line);
+}
+
+static void test_a_duplicate_address_is_hinted_within_two_error_periods(void)
+{
+    const BusMonitorConfig config = {100u * SUMMARY_US, ERROR_US, DUP_HINT};
+    BusMonitor_Init(&mon, &config, 0u);
+
+    /* The first garbled probe goes out alone, at once; the ones that pile up
+     * behind the rate limit make the burst. Probes of an absent address at
+     * ~70 sweeps/s over ~12 absent addresses come about 6 times a second. */
+    sched.addr_stats[7].crc_errors = 1u;
+    TEST_ASSERT_TRUE(next(1000u));
+    TEST_ASSERT_EQUAL_STRING("bus: addr 7 errors: timeout +0 crc +1 bad +0", line);
+    sched.addr_stats[7].crc_errors = 5u;
+    sched.addr_stats[7].bad_frames = 2u;
+    TEST_ASSERT_TRUE(next(1000u + ERROR_US));
+    TEST_ASSERT_EQUAL_STRING("bus: addr 7 errors: timeout +0 crc +4 bad +2 (error burst: two "
                              "modules on one DIP address?)",
                              line);
 }
@@ -160,7 +195,10 @@ int main(void)
     RUN_TEST(test_presence_changes_are_reported_at_once);
     RUN_TEST(test_presence_queue_overflow_is_counted);
     RUN_TEST(test_error_lines_are_rate_limited_per_address);
-    RUN_TEST(test_crc_errors_hint_at_duplicate_addresses);
+    RUN_TEST(test_a_single_crc_error_gives_no_hint);
+    RUN_TEST(test_an_error_burst_hints_at_duplicate_addresses);
+    RUN_TEST(test_timeouts_alone_give_no_hint);
+    RUN_TEST(test_a_duplicate_address_is_hinted_within_two_error_periods);
     RUN_TEST(test_summary_then_one_line_per_present_module);
     RUN_TEST(test_summary_with_nothing_present);
     RUN_TEST(test_presence_lines_come_before_the_summary);

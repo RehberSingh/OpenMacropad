@@ -22,5 +22,9 @@
 /* CDC bus log (plan §10.5). */
 #define HUB_BUS_SUMMARY_US 1000000u /* us between bus summary lines */
 #define HUB_BUS_ERROR_US   1000000u /* us: at most one error line per address per period */
+/* CRC + bad-frame errors at one address within one error line that add the
+ * duplicate-address hint. A duplicate garbles nearly every poll of its address
+ * (tens per second while present, several per second as probes while absent). */
+#define HUB_DUP_HINT_ERRORS 3u
 
 #endif /* HUB_CONFIG_H */

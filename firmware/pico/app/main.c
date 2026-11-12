@@ -205,7 +205,8 @@ int main(void)
     };
     PollSched_Init(&sched, &sched_config);
     MidiXlate_Init(&xlate);
-    const BusMonitorConfig monitor_config = {HUB_BUS_SUMMARY_US, HUB_BUS_ERROR_US};
+    const BusMonitorConfig monitor_config = {HUB_BUS_SUMMARY_US, HUB_BUS_ERROR_US,
+                                             HUB_DUP_HINT_ERRORS};
     BusMonitor_Init(&monitor, &monitor_config, time_us_32());
     BusUart_Start();
 
