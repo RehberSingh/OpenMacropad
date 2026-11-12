@@ -95,6 +95,7 @@ set(FIRMWARE_SOURCES
     drivers/reset_cause.c
     drivers/rs485.c
     drivers/timebase.c
+    drivers/watchdog.c
 )
 
 set(LINKER_SCRIPT "${CMAKE_CURRENT_LIST_DIR}/linker/STM32G030C8TX_FLASH.ld")

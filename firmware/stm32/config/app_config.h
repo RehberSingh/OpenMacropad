@@ -8,6 +8,15 @@
 #define REPLY_BLIP_MS          20u  /* ms the yellow LED stays on after each reply */
 #define DIP_SETTLE_MS          2u   /* ms between enabling the DIP pull-ups and reading them */
 #define TIMEBASE_CHECK_MS 1000u /* ms of SysTick over which diag.timebase_us_per_s is measured */
+#define WATCHDOG_RED_MS   2000u /* ms the red LED stays on at boot after a watchdog reset (§9.8) */
+
+/* IWDG (plan §9.1, §9.11): the LSI divided by 32 counts about once per ms. The
+ * LSI is 29.5-34 kHz over supply and temperature (datasheet), so 450 counts
+ * reset the chip 424-488 ms after the last refresh: always inside the 500 ms
+ * the Phase 7 gate allows. */
+#define IWDG_COUNTS_PER_MS 1u   /* LSI 32 kHz nominal / prescaler 32 */
+#define IWDG_TIMEOUT_MS    450u /* ms at the nominal LSI */
+_Static_assert(IWDG_TIMEOUT_MS *IWDG_COUNTS_PER_MS <= 0xFFFu, "IWDG reload is 12 bits");
 
 #define INPUT_TICK_MS    1u /* ms between matrix scans; one debounce sample each (plan §9.2) */
 #define DEBOUNCE_SAMPLES 5u /* consecutive opposite samples before a key changes state (§9.3) */
@@ -36,7 +45,8 @@ _Static_assert(POT_ENDPOINT_LSB >= POT_HYSTERESIS_LSB, "pot ends would be unreac
  * 12-bit LSBs at the bottom) ensures 0 is reached despite end resistance. */
 #define POT_TAPER_HYSTERESIS_LSB (3u * 16u)
 #define POT_TAPER_ENDPOINT_LSB   (144u * 16u)
-_Static_assert(POT_TAPER_ENDPOINT_LSB >= POT_TAPER_HYSTERESIS_LSB, "fader ends would be unreachable");
+_Static_assert(POT_TAPER_ENDPOINT_LSB >= POT_TAPER_HYSTERESIS_LSB,
+               "fader ends would be unreachable");
 
 /* TIM1/TIM3 encoder input filter (ICxF, 0-15): 15 = 8 samples at 16 MHz / 32,
  * so a pulse shorter than 16 us is ignored. Mechanical bounce is handled by
