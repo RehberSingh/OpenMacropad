@@ -12,6 +12,8 @@ mod display;
 mod engine;
 pub mod hud;
 mod keys;
+#[cfg(target_os = "macos")]
+mod main_thread;
 mod midi_out;
 mod runner;
 mod system;

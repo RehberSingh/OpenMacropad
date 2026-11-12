@@ -175,6 +175,15 @@ pub fn screens_for_test() -> Vec<Rect> {
 }
 
 pub fn apply(op: WindowOp, frame: Option<Frame>) -> Result<(), String> {
+    // Moving this app's own window must happen on the main thread
+    #[cfg(target_os = "macos")]
+    {
+        use super::main_thread;
+        if !main_thread::is_main() && main_thread::own_app_in_front() {
+            return main_thread::run(move || apply(op, frame))
+                .unwrap_or_else(|| Err("The window did not respond".into()));
+        }
+    }
     let window = imp::Front::get()?;
     match op {
         WindowOp::Minimize => return window.minimize(),
@@ -235,11 +244,6 @@ mod imp {
         fn AXValueGetValue(value: CFTypeRef, kind: u32, out: *mut c_void) -> bool;
     }
 
-    extern "C" {
-        static _dispatch_main_q: c_void;
-        fn dispatch_async_f(queue: *const c_void, context: *mut c_void, work: extern "C" fn(*mut c_void));
-    }
-
     #[repr(C)]
     #[derive(Clone, Copy)]
     struct CgRect {
@@ -254,8 +258,6 @@ mod imp {
         fn CGMainDisplayID() -> u32;
     }
 
-    /// How long to wait for the main thread before guessing the menu bar
-    const MAIN_THREAD_WAIT: std::time::Duration = std::time::Duration::from_millis(400);
     const MENU_BAR: f64 = 25.0;
 
     fn visible_frames() -> Vec<Rect> {
@@ -304,21 +306,9 @@ mod imp {
     /// wants the main thread for it; should that be busy, the displays' own
     /// bounds do
     pub fn screens() -> Vec<Rect> {
-        extern "C" fn read(context: *mut c_void) {
-            let tx = unsafe { Box::from_raw(context as *mut std::sync::mpsc::Sender<Vec<Rect>>) };
-            let _ = tx.send(visible_frames());
-        }
-        if MainThreadMarker::new().is_some() {
-            return visible_frames();
-        }
-        let (tx, rx) = std::sync::mpsc::channel::<Vec<Rect>>();
-        unsafe {
-            dispatch_async_f(&_dispatch_main_q, Box::into_raw(Box::new(tx)) as *mut c_void, read);
-        }
-        match rx.recv_timeout(MAIN_THREAD_WAIT) {
-            Ok(list) if !list.is_empty() => list,
-            _ => display_bounds(),
-        }
+        super::super::main_thread::run(visible_frames)
+            .filter(|list| !list.is_empty())
+            .unwrap_or_else(display_bounds)
     }
 
     unsafe fn copy(element: CFTypeRef, name: &str) -> Option<CFTypeRef> {

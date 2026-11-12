@@ -273,6 +273,14 @@ mod imp {
 
     pub fn app(op: AppOp, app: &AppRef) -> Result<(), String> {
         let found = running(app);
+        // Hiding or quitting this app itself is AppKit's to do on the main thread
+        let own = std::process::id() as i32;
+        let main_thread = super::super::main_thread::is_main();
+        if !main_thread && (found.iter().any(|a| a.processIdentifier() == own) || op == AppOp::HideOthers) {
+            let app = app.clone();
+            return super::super::main_thread::run(move || self::app(op, &app))
+                .unwrap_or_else(|| Err("OpenMacropad did not respond".into()));
+        }
         match op {
             AppOp::Quit => {
                 for a in &found {
