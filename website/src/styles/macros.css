@@ -282,27 +282,11 @@
 .macro-banner.warn > .macro-icon { color: var(--status-warn); }
 .macro-banner.error > .macro-icon { color: var(--status-error); }
 
-.macro-front {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 10px 12px;
-  border: 1px dashed var(--panel-border);
-  border-radius: var(--macro-radius);
-  font-size: 12px;
-}
-.macro-front-label { color: var(--macro-muted); }
-.macro-front-arrow { color: var(--macro-muted); }
-.macro-front .macro-btn { margin-left: auto; }
 .macro-app-label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; min-width: 0; }
 .macro-app-label > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .macro-app-icon { width: 20px; height: 20px; flex: none; object-fit: contain; }
 
 /* ---- Profiles and layers --------------------------------------------------- */
-.macro-profile-bar { display: flex; align-items: flex-end; gap: 6px; }
-.macro-profile-bar .macro-icon-btn { height: 34px; width: 34px; }
-.macro-profile-bar .macro-btn { min-height: 34px; }
 .macro-profile-settings, .macro-template {
   display: flex;
   flex-direction: column;
@@ -363,8 +347,8 @@
 .macro-binding { display: flex; flex-direction: column; gap: 12px; }
 .macro-binding-head { display: flex; align-items: flex-start; gap: 8px; }
 .macro-binding-title { flex: 1; min-width: 0; }
-.macro-binding-module { font-size: 12px; color: var(--macro-muted); }
-.macro-binding-title h3 { margin: 2px 0 0; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+.macro-binding-module { display: block; margin-top: 2px; font-size: 12px; color: var(--macro-muted); }
+.macro-binding-title h3 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
 .macro-binding-actions { display: flex; gap: 2px; }
 .macro-inherited {
   display: flex;
@@ -376,19 +360,6 @@
 }
 .macro-inherited p { margin: 0; }
 
-.macro-hint {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--status-warn) 14%, transparent);
-  font-size: 12px;
-  line-height: 1.4;
-}
-.macro-hint > span:not(.macro-icon) { flex: 1; }
-.macro-hint > .macro-icon { color: var(--status-warn); }
-
 .macro-trigger {
   display: flex;
   flex-direction: column;
@@ -398,8 +369,6 @@
   border-radius: 14px;
 }
 .macro-trigger-head { display: flex; align-items: center; gap: 8px; }
-.macro-trigger-select { width: auto; min-width: 140px; font-weight: 600; }
-.macro-trigger-help { flex: 1; min-width: 0; color: var(--macro-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .macro-trigger-head .macro-number { max-width: 72px; }
 .macro-zone-title { font-weight: 600; flex: 1; }
 .macro-trigger-options {
@@ -414,8 +383,6 @@
 .macro-add-trigger { width: auto; }
 .macro-timing { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
 .macro-timing:empty { display: none; }
-.macro-test { display: flex; gap: 6px; justify-content: flex-end; }
-.macro-test .macro-btn { min-height: 28px; font-size: 12px; }
 
 /* ---- Actions -------------------------------------------------------------- */
 .macro-actions { display: flex; flex-direction: column; gap: 6px; position: relative; }
@@ -429,8 +396,22 @@
 .macro-action.drop { border-color: var(--accent); box-shadow: 0 -2px 0 var(--accent); }
 .macro-action.dragging { opacity: 0.45; }
 .macro-action.unavailable .macro-action-summary { color: var(--status-warn); }
-.macro-action-head { display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 2px; }
-.macro-grip { display: grid; place-items: center; width: 22px; height: 30px; cursor: grab; color: var(--macro-muted); }
+.macro-action-head { display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 6px; }
+.macro-grip {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--macro-muted);
+  cursor: grab;
+  opacity: 0;
+}
+.macro-action:hover .macro-grip, .macro-grip:focus-visible { opacity: 1; }
+.macro-grip:focus-visible { outline: 2px solid var(--accent); }
 .macro-grip svg { stroke-width: 3; }
 .macro-action-title {
   flex: 1;
@@ -451,10 +432,9 @@
 .macro-action-title:focus-visible { outline: 2px solid var(--accent); }
 .macro-action-type { font-size: 11px; color: var(--macro-muted); }
 .macro-action-summary { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.macro-action-tools { display: flex; opacity: 0.55; transition: opacity var(--motion-fast) ease; }
-.macro-action:hover .macro-action-tools, .macro-action:focus-within .macro-action-tools { opacity: 1; }
-.macro-action-tools .macro-icon-btn { width: 26px; height: 26px; }
-.macro-action-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 12px 12px 26px; }
+.macro-action-remove { opacity: 0; width: 26px; height: 26px; }
+.macro-action:hover .macro-action-remove, .macro-action:focus-within .macro-action-remove { opacity: 1; }
+.macro-action-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 12px 12px; }
 
 .macro-actions.compact .macro-action { background: transparent; }
 .macro-nested {
@@ -504,17 +484,6 @@
 
 /* Shortcut editor */
 .macro-chord { display: flex; flex-direction: column; gap: 8px; }
-.macro-chord-preview {
-  align-self: flex-start;
-  min-width: 64px;
-  padding: 6px 12px;
-  border-radius: 9px;
-  background: var(--macro-tint-strong);
-  font-size: 16px;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-align: center;
-}
 .macro-mods { display: flex; gap: 4px; }
 .macro-mod {
   min-width: 42px;
@@ -529,19 +498,6 @@
   cursor: pointer;
 }
 .macro-mod.on { background: var(--text); color: var(--bg-center); border-color: var(--text); }
-.macro-record-key {
-  min-width: 120px;
-  height: 34px;
-  padding: 0 12px;
-  border: 1px dashed var(--panel-hover);
-  border-radius: 9px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.macro-record-key.recording { border-style: solid; border-color: var(--accent); color: var(--accent); animation: macro-blink 1.2s ease-in-out infinite; }
 .macro-key-select { flex: 1; min-width: 140px; }
 
 .macro-app-btn {
@@ -559,6 +515,90 @@
   cursor: pointer;
 }
 .macro-app-btn:hover { border-color: var(--panel-hover); }
+
+/* App tabs: which apps the macros below are for */
+.macro-app-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.macro-app-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 12px 0 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease;
+}
+.macro-app-tab:hover { border-color: var(--panel-hover); }
+.macro-app-tab.selected { background: var(--text); color: var(--bg-center); border-color: var(--text); }
+.macro-app-tab.off > span { text-decoration: line-through; opacity: 0.6; }
+.macro-app-tab .macro-app-icon { width: 20px; height: 20px; }
+.macro-app-tab.add, .macro-app-tab.suggest { border-style: dashed; color: var(--macro-muted); font-weight: 560; }
+.macro-app-tab.add:hover, .macro-app-tab.suggest:hover { color: var(--text); }
+.macro-tab-gear { display: inline-grid; margin-right: -4px; opacity: 0.6; }
+.macro-tab-gear.on, .macro-app-tab:hover .macro-tab-gear { opacity: 1; }
+.macro-tab-gear svg { width: 14px; height: 14px; }
+
+/* Sections per trigger */
+.macro-section-title { flex: 1; min-width: 0; margin: 0; font-size: 14px; font-weight: 650; display: flex; align-items: center; gap: 6px; }
+.macro-inline-select { width: auto; min-height: 28px; font-weight: 600; }
+.macro-test-btn { margin-left: auto; }
+.macro-add-triggers { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.macro-add-triggers > .macro-field-label { margin-right: 2px; }
+.macro-add-triggers .macro-chip { border-style: dashed; color: var(--macro-muted); }
+.macro-add-triggers .macro-chip:hover { color: var(--text); }
+.macro-add-triggers .macro-icon svg { width: 13px; height: 13px; }
+
+/* The common actions as tiles, while a list is empty */
+.macro-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; position: relative; }
+.macro-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 11px;
+  background: var(--macro-tint);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+.macro-tile:hover { background: var(--macro-tint-strong); border-color: var(--panel-hover); }
+.macro-tile:active { transform: scale(0.97); }
+.macro-tile.more { background: transparent; border-style: dashed; color: var(--macro-muted); }
+.macro-tile.recording { color: var(--status-error); border-color: var(--status-error); }
+.macro-tiles .macro-add-menu { grid-column: 1 / -1; }
+
+/* A shortcut: one field to click and press keys into */
+.macro-chord-field {
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 11px;
+  background: var(--macro-tint-strong);
+  color: inherit;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.macro-chord-field.empty { font-size: 13px; font-weight: 560; letter-spacing: 0; color: var(--macro-muted); border-style: dashed; background: transparent; }
+.macro-chord-field.recording { border: 1px solid var(--accent); color: var(--accent); background: transparent; font-size: 14px; letter-spacing: 0; animation: macro-blink 1.2s ease-in-out infinite; }
+
+.macro-more > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--macro-muted); width: max-content; }
+.macro-more > summary:hover { color: var(--text); }
+.macro-more[open] > summary { margin-bottom: 8px; }
+.macro-more-options { padding-top: 4px; }
+.macro-more-body { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: var(--macro-radius); background: var(--macro-tint); }
 
 /* ---- Pickers and dialogs --------------------------------------------------- */
 .macro-picker-backdrop {
@@ -701,3 +741,6 @@
 @media (prefers-reduced-motion: reduce) {
   .macro-marker.pulse .macro-marker-dot::after { animation-duration: 1ms; }
 }
+
+/* An open action shows its fields, not its summary as well */
+.macro-action.open .macro-action-summary { display: none; }

@@ -5,7 +5,6 @@ import { playUiClickSound } from '../../audio/ui.js';
 import { state } from '../../state.js';
 import { infoPaneOpen, setFlashPanelViewOffset, setInfoPaneOpen } from '../../ui/info-pane.js';
 import { setSettingsOpen, settingsOpen } from '../../ui/settings.js';
-import { devices } from '../devices.js';
 import { closeFlashMode } from '../flash-mode.js';
 import { cancelRecording } from './action-list.js';
 import { iconFor, openAppPicker } from './app-picker.js';
@@ -15,7 +14,7 @@ import { controlLabel, setMarkersShown, visibleRecords, addressForModelId } from
 import { checkbox, field, h, icon, iconButton, preserveFocus, select, textInput } from './dom.js';
 import {
   DEFAULT_PROFILE, api, canRedo, canUndo, effectiveBinding, emit, mutate, newId, onStoreChange,
-  platform, profile, profileForApp, redo, refreshStatus, replaceConfig, store, undo,
+  platform, profile, profileForApp, profileName, redo, refreshStatus, replaceConfig, store, undo,
 } from './store.js';
 import { templateBindings, templateForApp } from './templates.js';
 
@@ -64,39 +63,10 @@ function banners() {
       h('div', {}, h('strong', {}, 'Macros are off'), h('p', {}, 'Controls only move the model until you turn macros back on.')),
       h('button', { class: 'macro-btn primary', type: 'button', onclick: () => api.setEnabled(true) }, 'Turn on')));
   }
-  if (devices.hub.state !== 'running') {
-    list.push(h('div', { class: 'macro-banner info' }, icon('macro'),
-      h('div', {}, h('strong', {}, 'No hub connected'),
-        h('p', {}, 'Set macros up now; they run once the hub is plugged in, even with this window closed.'))));
-  }
   if (store.saveError) {
     list.push(h('div', { class: 'macro-banner error' }, icon('warn'), h('div', {}, h('strong', {}, 'Not saved'), h('p', {}, store.saveError))));
   }
   return list;
-}
-
-function frontLine() {
-  const app = store.lastApp;
-  const status = store.status;
-  const locked = status.locked ? profile(status.locked) : null;
-  if (locked) {
-    return h('div', { class: 'macro-front' }, icon('lock'),
-      h('span', {}, 'Locked to ', h('strong', {}, locked.name)),
-      h('button', { class: 'macro-link', type: 'button', onclick: () => api.setLayers(status.layers, null) }, 'Follow the app in front'));
-  }
-  if (!app) return h('div', { class: 'macro-front' }, h('span', {}, 'Switch to an app to see which profile it uses.'));
-  const own = profileForApp(app);
-  return h('div', { class: 'macro-front' },
-    h('span', { class: 'macro-front-label' }, 'Last app'),
-    appLabel(app),
-    h('span', { class: 'macro-front-arrow' }, '→'),
-    own
-      ? h('button', { class: 'macro-link', type: 'button', onclick: () => { store.profileId = own.id; emit('ui'); } }, own.name)
-      : h('span', {}, profile(DEFAULT_PROFILE).name),
-    own ? null : h('button', {
-      class: 'macro-btn subtle small', type: 'button',
-      onclick: () => createProfile({ name: app.name, mac: platform() === 'macos' ? app.id : '', win: platform() === 'windows' ? app.id : '', path: app.path }),
-    }, icon('plus'), `Profile for ${app.name}`));
 }
 
 function createProfile(app) {
@@ -116,17 +86,40 @@ function createProfile(app) {
   emit('ui');
 }
 
-function profileBar() {
-  const options = Object.fromEntries(store.config.profiles.map((p) => [p.id, p.id === DEFAULT_PROFILE ? `${p.name} (every app)` : `${p.name}${p.enabled ? '' : ' (off)'}`]));
-  return h('div', { class: 'macro-profile-bar' },
-    field('Profile', select(options, store.profileId, (id) => { store.profileId = id; profileSettingsOpen = false; emit('ui'); }, { 'data-focus-key': 'profile' })),
-    iconButton('gear', 'Profile settings', () => { profileSettingsOpen = !profileSettingsOpen; emit('ui'); }, {
-      class: `macro-icon-btn${profileSettingsOpen ? ' on' : ''}`, 'aria-expanded': String(profileSettingsOpen),
-    }),
+// One tab per profile: "All apps" first, then each app with its icon. The
+// selected tab's gear opens its settings; + adds an app.
+function appTabs() {
+  const tabs = store.config.profiles.map((p) => {
+    const selected = p.id === store.profileId;
+    const app = p.apps[0];
+    const src = app?.path ? iconFor(app.path) : null;
+    return h('button', {
+      class: `macro-app-tab${selected ? ' selected' : ''}${p.enabled ? '' : ' off'}`, type: 'button', role: 'tab',
+      'aria-selected': String(selected), title: p.enabled ? '' : 'Turned off',
+      onclick: () => {
+        if (selected && p.id !== DEFAULT_PROFILE) profileSettingsOpen = !profileSettingsOpen;
+        else profileSettingsOpen = false;
+        store.profileId = p.id;
+        emit('ui');
+      },
+    },
+    p.id === DEFAULT_PROFILE ? icon('macro') : src ? h('img', { class: 'macro-app-icon', src, alt: '' }) : icon('app'),
+    h('span', {}, profileName(p)),
+    selected && p.id !== DEFAULT_PROFILE ? h('span', { class: `macro-tab-gear${profileSettingsOpen ? ' on' : ''}`, title: 'Settings' }, icon('gear')) : null);
+  });
+  const last = store.lastApp;
+  const suggest = last && !profileForApp(last) ? h('button', {
+    class: 'macro-app-tab suggest', type: 'button',
+    title: `Give ${last.name} its own macros`,
+    onclick: () => createProfile({ name: last.name, mac: platform() === 'macos' ? last.id : '', win: platform() === 'windows' ? last.id : '', path: last.path }),
+  }, icon('plus'), h('span', {}, last.name)) : null;
+  return h('div', { class: 'macro-app-tabs', role: 'tablist', 'aria-label': 'Which apps' },
+    tabs,
+    suggest,
     h('button', {
-      class: 'macro-btn subtle', type: 'button',
-      onclick: () => openAppPicker({ title: 'New profile for…', onPick: createProfile }),
-    }, icon('plus'), 'App profile'));
+      class: 'macro-app-tab add', type: 'button', title: 'Macros for another app', 'aria-label': 'Add an app',
+      onclick: () => openAppPicker({ title: 'Macros for which app?', onPick: createProfile }),
+    }, icon('plus'), suggest ? null : h('span', {}, 'App')));
 }
 
 function profileSettings() {
@@ -138,19 +131,19 @@ function profileSettings() {
   const modules = [...new Set(visibleRecords().map((r) => addressForModelId(r.id)).filter((a) => a !== null))];
   let templateAddr = modules[0];
   return h('div', { class: 'macro-profile-settings' },
-    field('Name', textInput(p.name, (name) => edit((x) => { x.name = name; }, 'pname'), { 'data-focus-key': 'pname', maxlength: 40 })),
-    isDefault ? h('p', { class: 'macro-note' }, 'Used by every app without a profile of its own, and by any control an app profile leaves empty.') : [
+    isDefault ? null : field('Name', textInput(p.name, (name) => edit((x) => { x.name = name; }, 'pname'), { 'data-focus-key': 'pname', maxlength: 40 })),
+    isDefault ? null : [
       h('div', { class: 'macro-field-label' }, 'Apps'),
       ...p.apps.map((app, i) => h('div', { class: 'macro-profile-app' },
         appLabel(app),
         textInput(app.mac, (v) => edit((x) => { x.apps[i].mac = v.trim(); }, `mac${i}`), { placeholder: 'macOS bundle ID', 'aria-label': 'macOS bundle ID', 'data-focus-key': `mac${i}` }),
         textInput(app.win, (v) => edit((x) => { x.apps[i].win = v.trim(); }, `win${i}`), { placeholder: 'Windows program (.exe)', 'aria-label': 'Windows program', 'data-focus-key': `win${i}` }),
         iconButton('trash', 'Remove app', () => edit((x) => { x.apps.splice(i, 1); }), { disabled: p.apps.length === 1 }))),
-      h('p', { class: 'macro-note' }, `Fill in both to use the profile on ${plat === 'macos' ? 'Windows' : 'a Mac'} too.`),
+      h('p', { class: 'macro-note' }, `Fill in both to use these macros on ${plat === 'macos' ? 'Windows' : 'a Mac'} too.`),
       h('button', { class: 'macro-btn subtle', type: 'button', onclick: () => openAppPicker({ title: 'Add an app', onPick: (app) => edit((x) => { x.apps.push(app); }) }) }, icon('plus'), 'Add another app'),
       field('Only when the window title contains', textInput(p.titleContains, (v) => edit((x) => { x.titleContains = v; }, 'title'), { placeholder: 'e.g. YouTube (leave empty for any window)', 'data-focus-key': 'title' }),
         'For one site in a browser, or one document. Needs the Accessibility permission on macOS.'),
-      checkbox(p.enabled, (on) => edit((x) => { x.enabled = on; }), 'Profile on'),
+      checkbox(p.enabled, (on) => edit((x) => { x.enabled = on; }), 'On'),
     ],
     template && modules.length ? h('div', { class: 'macro-template' },
       h('strong', {}, `Starter ${template.app.name} shortcuts`),
@@ -167,13 +160,17 @@ function profileSettings() {
     h('div', { class: 'macro-row macro-profile-tools' },
       h('button', {
         class: 'macro-btn subtle', type: 'button',
-        onclick: () => {
-          const id = newId();
-          mutate((config) => { config.profiles.push({ ...JSON.parse(JSON.stringify(p)), id, name: `${p.name} copy`, apps: isDefault ? [] : p.apps }); });
-          store.profileId = id;
-          emit('ui');
-        },
-      }, icon('copy'), 'Duplicate'),
+        onclick: () => openAppPicker({
+          title: `Copy ${p.name}’s macros to…`,
+          onPick: (app) => {
+            const id = newId();
+            mutate((config) => { config.profiles.push({ ...JSON.parse(JSON.stringify(p)), id, name: app.name, apps: [app] }); });
+            store.profileId = id;
+            profileSettingsOpen = false;
+            emit('ui');
+          },
+        }),
+      }, icon('copy'), 'Copy to another app'),
       isDefault ? null : h('button', {
         class: 'macro-btn danger', type: 'button',
         onclick: () => {
@@ -182,10 +179,11 @@ function profileSettings() {
           profileSettingsOpen = false;
           emit('ui');
         },
-      }, icon('trash'), 'Delete profile')));
+      }, icon('trash'), `Remove ${p.name}`)));
 }
 
 function layerBar() {
+  if (!store.config.layers.length && !addingLayer) return null;
   const active = new Set(store.status.layers);
   const chip = (name, label) => h('button', {
     class: `macro-chip${store.layer === name ? ' selected' : ''}${active.has(name) ? ' live' : ''}`, type: 'button',
@@ -225,7 +223,7 @@ function layerBar() {
       store.layer = '';
       emit('ui');
     }) : null,
-    store.config.layers.length ? null : h('span', { class: 'macro-note inline' }, 'Layers give controls a second job, like Fn.'));
+    null);
 }
 
 function logView() {
@@ -295,6 +293,10 @@ function settingsView() {
         Object.fromEntries([['', 'None'], ...status.midiPorts.map((port) => [port, port])]), settings.midiOutPort,
         (port) => edit((s) => { s.midiOutPort = port; })), 'Windows has no virtual ports; loopMIDI makes one.'),
     h('div', { class: 'macro-row' },
+      h('button', {
+        class: 'macro-btn subtle', type: 'button', title: 'A second set of macros, switched on by a key (like Fn)',
+        onclick: () => { addingLayer = true; emit('ui'); },
+      }, icon('plus'), 'Add a layer'),
       h('button', { class: 'macro-btn subtle', type: 'button', onclick: exportDialog }, 'Import or export…'),
       h('button', { class: 'macro-btn subtle', type: 'button', onclick: () => api.stopAll() }, icon('stop'), 'Stop running macros')));
 }
@@ -306,7 +308,6 @@ function settingsView() {
 function renderStatus() {
   if (!ui.banners) return;
   ui.banners.replaceChildren(...banners());
-  ui.front.replaceChildren(frontLine());
   ui.enabled.checked = store.status.enabled;
   ui.enabled.closest('.macro-switch').title = store.status.enabled ? 'Macros on' : 'Macros off';
   toggleBtn.classList.toggle('off', !store.status.enabled);
@@ -321,8 +322,8 @@ function renderMain() {
   if (!store.config.profiles.some((p) => p.id === store.profileId)) store.profileId = 'default';
   preserveFocus(ui.scroll, () => {
     ui.main.replaceChildren(...[
-      profileBar(),
-      profileSettingsOpen ? profileSettings() : null,
+      appTabs(),
+      profileSettingsOpen && store.profileId !== DEFAULT_PROFILE ? profileSettings() : null,
       layerBar(),
       store.selection ? bindingEditor() : overview((selection) => select_(selection)),
     ].filter(Boolean));
@@ -450,12 +451,11 @@ export function setupMacroPanel(overlay, topControls) {
   ui.redo = iconButton('redo', 'Redo', redo);
   ui.close = iconButton('close', 'Close (Esc)', closeMacros, { class: 'macro-icon-btn macro-close' });
   ui.banners = h('div', { class: 'macro-banners' });
-  ui.front = h('div', {});
   ui.main = h('div', { class: 'macro-main' });
   ui.log = h('div', {});
   ui.settings = h('div', {});
   ui.scroll = h('div', { class: 'macro-scroll' },
-    ui.banners, ui.front, ui.main,
+    ui.banners, ui.main,
     h('details', { class: 'macro-section' }, h('summary', {}, 'Activity'), ui.log),
     h('details', { class: 'macro-section' }, h('summary', {}, 'Macro settings'), ui.settings));
   panel = h('aside', { class: 'macro-panel', id: 'macro-panel', 'aria-label': 'Macros', 'aria-hidden': 'true' },

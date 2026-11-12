@@ -16,12 +16,13 @@ import { editBinding, emit, platform, store } from './store.js';
 
 // Rows open across redraws, by path
 const expanded = new Set();
+const specialOpen = new Set();
+// A shortcut just added starts recording at once
+let autoRecord = null;
+// The common actions, as tiles in an empty list
+const QUICK = ['keys', 'text', 'launchApp', 'open', 'media', 'volume'];
 let dragging = null; // { listKey, index }
 let recorder = null; // { stop() }
-
-function clone(value) {
-  return JSON.parse(JSON.stringify(value));
-}
 
 // ---------------------------------------------------------------------------
 // Key recording
@@ -124,9 +125,24 @@ function keyOptions(current) {
   return node;
 }
 
+// One field: click it and press the keys. Keys a keyboard lacks, or that the
+// system takes first, are under "Special keys".
 function chordEditor(action, update, path) {
   const plat = platform();
   const mods = plat === 'macos' ? ['primary', 'alt', 'shift', 'ctrl'] : ['primary', 'alt', 'shift', 'meta'];
+  const label = chordLabel(action.modifiers, action.key, plat);
+  const recordBtn = h('button', {
+    class: `macro-chord-field${label ? '' : ' empty'}`, type: 'button', 'data-focus-key': `${path}:rec`,
+    title: plat === 'macos' ? '⌘ works as Ctrl on Windows' : 'Ctrl works as ⌘ on a Mac',
+    onclick: (event) => recordChord(event.currentTarget, (chord) => {
+      if (chord) update((a) => { a.modifiers = sortModifiers(chord.modifiers); a.key = chord.key; });
+      else emit('ui');
+    }),
+  }, label || 'Click, then press the keys');
+  if (autoRecord === path) {
+    autoRecord = null;
+    setTimeout(() => { if (recordBtn.isConnected) recordBtn.click(); });
+  }
   const toggles = h('div', { class: 'macro-mods', role: 'group', 'aria-label': 'Modifiers' },
     mods.map((mod) => h('button', {
       class: `macro-mod${action.modifiers.includes(mod) ? ' on' : ''}`,
@@ -137,22 +153,12 @@ function chordEditor(action, update, path) {
         a.modifiers = a.modifiers.includes(mod) ? a.modifiers.filter((m) => m !== mod) : sortModifiers([...a.modifiers, mod]);
       }),
     }, modifierLabel(mod, plat))));
-  const recordBtn = h('button', {
-    class: 'macro-record-key', type: 'button', 'data-focus-key': `${path}:rec`,
-    onclick: (event) => recordChord(event.currentTarget, (chord) => {
-      if (chord) update((a) => { a.modifiers = sortModifiers(chord.modifiers); a.key = chord.key; });
-      else emit('ui');
-    }),
-  }, action.key ? keyLabel(action.key) : 'Record key');
   const picker = keyOptions(action.key);
   picker.addEventListener('change', () => update((a) => { a.key = picker.value; }));
-  return h('div', { class: 'macro-chord' },
-    h('div', { class: 'macro-chord-preview' }, chordLabel(action.modifiers, action.key, plat) || '—'),
-    toggles,
-    h('div', { class: 'macro-row' }, recordBtn, picker),
-    h('p', { class: 'macro-note' }, plat === 'macos'
-      ? '⌘ here means Command on a Mac and Ctrl on Windows, so the macro works on both.'
-      : 'Ctrl here means Ctrl on Windows and Command on a Mac, so the macro works on both.'));
+  return h('div', { class: 'macro-chord' }, recordBtn,
+    h('details', { class: 'macro-more', open: specialOpen.has(path), ontoggle: (e) => { if (e.target.open) specialOpen.add(path); else specialOpen.delete(path); } },
+      h('summary', {}, 'Special keys'),
+      h('div', { class: 'macro-row' }, toggles, picker)));
 }
 
 function appField(app, onPick, label = 'App') {
@@ -185,9 +191,9 @@ function fieldsFor(action, update, locate, path) {
 
   switch (action.type) {
     case 'keys':
+      return [chordEditor(action, update, path)];
     case 'holdKeys':
-      return [chordEditor(action, update, path), action.type === 'holdKeys'
-        ? h('p', { class: 'macro-note' }, 'Stays down until you let go of the control.') : null];
+      return [chordEditor(action, update, path), h('p', { class: 'macro-note' }, 'Stays down until you let go of the control.')];
     case 'keyDown':
     case 'keyUp': {
       const options = { Shift: 'Shift', Ctrl: plat === 'macos' ? 'Control' : 'Ctrl', Alt: plat === 'macos' ? 'Option' : 'Alt', Meta: plat === 'macos' ? 'Command' : 'Windows key' };
@@ -321,7 +327,7 @@ function nested(title, locate, path, onRemove = null) {
     actionList(locate, path, { compact: true }));
 }
 
-function addMenu(onAdd) {
+function addMenu(onAdd, onRecord) {
   const plat = platform();
   const menu = h('div', { class: 'macro-add-menu', role: 'menu' });
   const search = h('input', { class: 'macro-input', type: 'search', placeholder: 'Find an action…', 'aria-label': 'Find an action' });
@@ -334,10 +340,13 @@ function addMenu(onAdd) {
         && (!query || def.label.toLowerCase().includes(query) || group.toLowerCase().includes(query)));
       if (!items.length) return;
       list.append(h('div', { class: 'macro-add-group' }, group));
-      items.forEach(([type, def]) => list.append(h('button', {
+      items.forEach(([, def]) => list.append(h('button', {
         class: 'macro-add-item', type: 'button', role: 'menuitem',
         onclick: () => { close(); onAdd(def.make()); },
       }, def.label)));
+      if (group === 'Keyboard' && onRecord && (!query || 'record typing'.includes(query))) {
+        list.append(h('button', { class: 'macro-add-item', type: 'button', role: 'menuitem', onclick: () => { close(); onRecord(); } }, 'Record what I type…'));
+      }
     });
   };
   const close = () => {
@@ -356,6 +365,13 @@ function addMenu(onAdd) {
   return { menu, focus: () => search.focus() };
 }
 
+function move(listEdit, from, to) {
+  listEdit((list) => {
+    if (to < 0 || to >= list.length) return;
+    list.splice(to, 0, list.splice(from, 1)[0]);
+  });
+}
+
 function row(action, index, count, locate, path, listKey) {
   const key = `${path}/${index}`;
   const open = expanded.has(key);
@@ -365,7 +381,6 @@ function row(action, index, count, locate, path, listKey) {
   const unavailable = !actionAvailable(action.type, plat);
   const node = h('div', {
     class: `macro-action${open ? ' open' : ''}${unavailable ? ' unavailable' : ''}`,
-    draggable: false,
     ondragover: (event) => {
       if (!dragging || dragging.listKey !== listKey) return;
       event.preventDefault();
@@ -378,12 +393,12 @@ function row(action, index, count, locate, path, listKey) {
       event.preventDefault();
       const from = dragging.index;
       dragging = null;
-      if (from === index) return;
-      listEdit((list) => { const [moved] = list.splice(from, 1); list.splice(index, 0, moved); });
+      if (from !== index) move(listEdit, from, index);
     },
   });
-  const grip = h('span', {
-    class: 'macro-grip', title: 'Drag to reorder', draggable: true,
+  // Drag it, or focus it and use the arrow keys
+  const grip = count > 1 ? h('button', {
+    class: 'macro-grip', type: 'button', title: 'Drag to reorder', 'aria-label': 'Reorder (arrow keys)', draggable: true,
     ondragstart: (event) => {
       dragging = { listKey, index };
       event.dataTransfer.effectAllowed = 'move';
@@ -391,7 +406,12 @@ function row(action, index, count, locate, path, listKey) {
       node.classList.add('dragging');
     },
     ondragend: () => { dragging = null; node.classList.remove('dragging'); },
-  }, icon('grip'));
+    onkeydown: (event) => {
+      if (event.key === 'ArrowUp') { event.preventDefault(); move(listEdit, index, index - 1); }
+      if (event.key === 'ArrowDown') { event.preventDefault(); move(listEdit, index, index + 1); }
+    },
+  }, icon('grip')) : null;
+  const summary = describeAction(action, plat);
   const head = h('div', { class: 'macro-action-head' },
     grip,
     h('button', {
@@ -399,12 +419,8 @@ function row(action, index, count, locate, path, listKey) {
       onclick: () => { if (open) expanded.delete(key); else expanded.add(key); emit('ui'); },
     },
     h('span', { class: 'macro-action-type' }, ACTIONS[action.type]?.label || action.type),
-    h('span', { class: 'macro-action-summary' }, unavailable ? `Not on ${plat === 'macos' ? 'macOS' : 'Windows'} · ${describeAction(action, plat)}` : describeAction(action, plat))),
-    h('div', { class: 'macro-action-tools' },
-      iconButton('up', 'Move up', () => listEdit((list) => { list.splice(index - 1, 0, list.splice(index, 1)[0]); }), { disabled: index === 0 }),
-      iconButton('down', 'Move down', () => listEdit((list) => { list.splice(index + 1, 0, list.splice(index, 1)[0]); }), { disabled: index === count - 1 }),
-      iconButton('copy', 'Duplicate', () => listEdit((list) => { list.splice(index + 1, 0, clone(action)); })),
-      iconButton('trash', 'Remove', () => { expanded.delete(key); listEdit((list) => { list.splice(index, 1); }); })));
+    h('span', { class: 'macro-action-summary' }, unavailable ? `Not on ${plat === 'macos' ? 'macOS' : 'Windows'} · ${summary}` : summary)),
+    iconButton('trash', 'Remove', () => { expanded.delete(key); listEdit((list) => { list.splice(index, 1); }); }, { class: 'macro-icon-btn macro-action-remove' }));
   node.append(head);
   if (open) node.append(h('div', { class: 'macro-action-body' }, fieldsFor(action, update, (b) => locate(b)[index], key)));
   return node;
@@ -415,33 +431,53 @@ export function actionList(locate, path, { compact = false } = {}) {
   const binding = currentBinding();
   const actions = (binding && locate(binding)) || [];
   const listKey = path;
+  const plat = platform();
   const wrap = h('div', { class: `macro-actions${compact ? ' compact' : ''}` });
   actions.forEach((action, index) => wrap.append(row(action, index, actions.length, locate, path, listKey)));
-  if (!actions.length && !compact) wrap.append(h('p', { class: 'macro-empty' }, 'No actions yet.'));
   const add = (action) => {
-    expanded.add(`${path}/${actions.length}`);
+    const key = `${path}/${actions.length}`;
+    expanded.add(key);
+    if (action.type === 'keys' || action.type === 'holdKeys') autoRecord = key;
     editBinding((b) => locate(b).push(action));
   };
-  const addBtn = h('button', { class: 'macro-btn subtle', type: 'button' }, icon('plus'), h('span', { class: 'macro-btn-text' }, 'Add action'));
-  addBtn.addEventListener('click', () => {
-    const { menu, focus } = addMenu(add);
-    addBtn.after(menu);
+  const recordTyping = (button) => {
+    if (button.classList.contains('recording')) { stopRecording(); return; }
+    recordSequence(button, (recorded) => {
+      if (recorded.length) editBinding((b) => locate(b).push(...recorded));
+      else emit('ui');
+    });
+  };
+  const openMenu = (anchor) => {
+    const { menu, focus } = addMenu(add, () => recordTyping(anchor));
+    anchor.after(menu);
     focus();
-  });
-  const recordBtn = compact ? null : h('button', {
-    class: 'macro-btn subtle', type: 'button', title: 'Type keys to record them as actions',
-    onclick: (event) => {
-      const button = event.currentTarget;
-      if (button.classList.contains('recording')) { stopRecording(); return; }
-      recordSequence(button, (recorded) => {
-        if (recorded.length) editBinding((b) => locate(b).push(...recorded));
-        else emit('ui');
-      });
-    },
-  }, icon('record'), h('span', { class: 'macro-btn-text' }, 'Record keys'));
-  wrap.append(h('div', { class: 'macro-list-tools' }, addBtn, recordBtn));
+  };
+
+  if (!actions.length && !compact) {
+    // Nothing yet: the common choices, one click each
+    const more = h('button', { class: 'macro-tile more', type: 'button' }, icon('plus'), h('span', { class: 'macro-btn-text' }, 'More…'));
+    more.addEventListener('click', () => openMenu(more));
+    wrap.append(h('div', { class: 'macro-tiles' },
+      QUICK.filter((type) => actionAvailable(type, plat)).map((type) => h('button', {
+        class: 'macro-tile', type: 'button', onclick: () => add(ACTIONS[type].make()),
+      }, TILE_LABELS[type] || ACTIONS[type].label)),
+      more));
+    return wrap;
+  }
+  const addBtn = h('button', { class: 'macro-btn subtle macro-add', type: 'button' }, icon('plus'), h('span', { class: 'macro-btn-text' }, compact ? 'Add' : 'Then…'));
+  addBtn.addEventListener('click', () => openMenu(addBtn));
+  wrap.append(h('div', { class: 'macro-list-tools' }, addBtn));
   return wrap;
 }
+
+const TILE_LABELS = {
+  keys: 'Shortcut',
+  text: 'Type text',
+  launchApp: 'Open app',
+  open: 'Open website',
+  media: 'Media key',
+  volume: 'Volume',
+};
 
 // The binding the list edits, or the blank one it becomes on the first edit
 let bindingSource = () => null;

@@ -76,7 +76,7 @@ try {
   await page.locator('#macro-toggle').click();
   await page.locator('.macro-panel.open').waitFor();
   assert.match(await page.locator('.macro-banners').textContent(), /Let OpenMacropad press keys/);
-  assert.match(await page.locator('.macro-front').textContent(), /Visual Studio Code/);
+  assert.match(await page.locator('.macro-app-tab.suggest').textContent(), /Visual Studio Code/);
   await shot(page, 'macros-open');
   console.log('PASS the panel opens with the permission banner and the last app');
 
@@ -95,46 +95,45 @@ try {
   assert.match(await page.locator('.macro-binding-title h3').textContent(), /Key 1/);
   console.log('PASS clicking a key on the model opens its editor');
 
-  // Add a shortcut and record ⇧⌘Z into it
-  await page.locator('.macro-list-tools .macro-btn', { hasText: 'Add action' }).first().click();
-  await page.locator('.macro-add-item', { hasText: 'Keyboard shortcut' }).click();
-  await page.locator('.macro-record-key').click();
+  // The Shortcut tile adds a shortcut that is already listening for keys
+  await page.locator('.macro-tile', { hasText: 'Shortcut' }).click();
+  await page.locator('.macro-chord-field.recording').waitFor();
   await page.keyboard.press('Meta+Shift+KeyZ');
-  await page.waitForFunction(() => document.querySelector('.macro-chord-preview')?.textContent === '⇧⌘Z');
+  await page.waitForFunction(() => document.querySelector('.macro-chord-field')?.textContent === '⇧⌘Z');
   await page.waitForFunction(() => window.__fakeMacros.saves.length > 0);
   let config = await saved();
   const binding = config.profiles[0].bindings[0];
   assert.deepEqual(binding.triggers[0].actions[0], { type: 'keys', modifiers: ['shift', 'primary'], key: 'z' });
   assert.equal(binding.addr, point.addr);
   await shot(page, 'macros-shortcut');
-  console.log('PASS a recorded shortcut saves as primary + shift + z');
+  console.log('PASS Shortcut tile, then the keys: saved as primary + shift + z');
 
-  // Test runs those actions
-  await page.locator('.macro-test .macro-btn', { hasText: /^Test$/ }).click();
+  // Test waits so the keys land in the app the user switches to
+  await page.locator('.macro-test-btn').first().click();
   const tests = await page.evaluate(() => window.__fakeMacros.tests);
   assert.equal(tests.at(-1).actions[0].key, 'z');
-  console.log('PASS Test sends the trigger’s actions');
+  assert.equal(tests.at(-1).delayMs, 3000);
+  console.log('PASS Test sends the actions after a moment to switch apps');
 
-  // A hold next to a press suggests Tap
-  await page.locator('.macro-add-trigger').selectOption('hold');
-  await page.locator('.macro-hint').waitFor();
-  await page.locator('.macro-hint .macro-btn').click();
-  await page.waitForFunction(() => !document.querySelector('.macro-hint'));
+  // Adding a hold turns the press into a tap
+  await page.locator('.macro-add-triggers .macro-chip', { hasText: 'Hold' }).click();
   await page.waitForTimeout(400);
   config = await saved();
   assert.deepEqual(config.profiles[0].bindings[0].triggers.map((t) => t.on), ['tap', 'hold']);
-  console.log('PASS adding a hold offers to switch Press to Tap');
+  assert.match(await page.locator('.macro-section-title').first().textContent(), /When tapped/);
+  await shot(page, 'macros-hold');
+  console.log('PASS adding Hold makes the short press a tap');
 
   // Undo brings the press back
   await page.locator('.macro-panel').click({ position: { x: 300, y: 30 } });
   await page.keyboard.press('Meta+z');
   await page.waitForTimeout(400);
   config = await saved();
-  assert.deepEqual(config.profiles[0].bindings[0].triggers.map((t) => t.on), ['press', 'hold']);
+  assert.deepEqual(config.profiles[0].bindings[0].triggers.map((t) => t.on), ['press']);
   console.log('PASS undo');
 
   // An app profile inherits the default macro until it overrides it
-  await page.locator('.macro-profile-bar .macro-btn', { hasText: 'App profile' }).click();
+  await page.locator('.macro-app-tab.add').click();
   await page.locator('.macro-picker-item', { hasText: 'Figma' }).click();
   await page.locator('.macro-inherited').waitFor();
   await shot(page, 'macros-inherited');
@@ -149,7 +148,7 @@ try {
   console.log('PASS an app profile inherits, then overrides one control');
 
   // Starter shortcuts for the app fill the module's other keys
-  await page.locator('.macro-profile-bar [aria-label="Profile settings"]').click();
+  await page.locator('.macro-app-tab.selected').click();
   await page.locator('.macro-template .macro-btn.primary').click();
   await page.waitForTimeout(400);
   config = await saved();
@@ -170,7 +169,7 @@ try {
   console.log('PASS a fader offers volume and zones');
 
   // A fired notice rings the control
-  await page.locator('.macro-binding [aria-label="Done"]').click();
+  await page.locator('.macro-binding-head [aria-label="Done"]').click();
   await page.evaluate(() => window.__fakeMacros.notices({ kind: 'fired', addr: 1, control: 0, on: 'press', name: '', profile: 'Default' }));
   await page.locator('.macro-marker.pulse').waitFor({ state: 'attached' });
   await page.locator('.macro-section summary', { hasText: 'Activity' }).click();

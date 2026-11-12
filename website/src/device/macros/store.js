@@ -117,6 +117,11 @@ export function replaceConfig(config) {
 // Lookups
 // ---------------------------------------------------------------------------
 
+// The default profile reads as "All apps" in the editor
+export function profileName(p) {
+  return p?.id === DEFAULT_PROFILE ? 'All apps' : p?.name || '';
+}
+
 export function profile(id = store.profileId) {
   return store.config?.profiles.find((p) => p.id === id) || null;
 }
