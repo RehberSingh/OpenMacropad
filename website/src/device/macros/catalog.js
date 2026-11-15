@@ -36,7 +36,7 @@ export const ACTIONS = {
   audioDevice: { label: 'Switch audio device', group: 'Media & audio', hint: 'Speakers, headphones, mic', make: () => ({ type: 'audioDevice', input: false, name: '' }) },
   window: { label: 'Move window', group: 'Windows & display', hint: 'Halves, thirds, other display', make: () => ({ type: 'window', op: 'leftHalf', frame: null }) },
   brightness: { label: 'Display brightness', group: 'Windows & display', make: () => ({ type: 'brightness', mode: 'change', value: 10 }) },
-  launchApp: { label: 'Open app', group: 'Apps & web', make: () => ({ type: 'launchApp', app: NO_APP() }) },
+  launchApp: { label: 'Open app', group: 'Apps & web', hint: 'Optionally in a window position', make: () => ({ type: 'launchApp', app: NO_APP(), window: null, frame: null }) },
   app: { label: 'Quit, hide or show an app', group: 'Apps & web', make: () => ({ type: 'app', op: 'toggle', app: NO_APP() }) },
   open: { label: 'Open website, file or folder', group: 'Apps & web', make: () => ({ type: 'open', target: 'https://' }) },
   http: { label: 'Web request', group: 'Apps & web', hint: 'Home Assistant, webhooks', make: () => ({ type: 'http', method: 'POST', url: 'http://', body: '', headers: [] }) },
@@ -143,6 +143,9 @@ export const WINDOW_OTHERS = {
   close: 'Close window',
   custom: 'Custom…',
 };
+
+// Where an app just opened can go: the layouts, and these
+export const OPEN_POSITIONS = { nextDisplay: 'Next display', fullScreen: 'Full screen', custom: 'Custom…' };
 
 export const APP_OPS = { toggle: 'Show, or hide when in front', quit: 'Quit', hide: 'Hide', hideOthers: 'Hide all others' };
 
@@ -295,7 +298,10 @@ export function describeAction(action, platform = 'macos') {
     case 'mouseClick': return `${action.count > 1 ? `${action.count}× ` : ''}${action.button} click`;
     case 'mouseScroll': return `Scroll ${[action.y && `${action.y > 0 ? 'down' : 'up'} ${Math.abs(action.y)}`, action.x && `${action.x > 0 ? 'right' : 'left'} ${Math.abs(action.x)}`].filter(Boolean).join(', ') || '0'}`;
     case 'mouseMove': return action.relative ? `Move pointer ${action.x}, ${action.y}` : `Pointer to ${action.x}, ${action.y}`;
-    case 'launchApp': return `Open ${appName(action.app, null)}`;
+    case 'launchApp': {
+      const where = action.window && (action.window === 'custom' ? 'custom position' : WINDOW_LAYOUTS[action.window]?.[0] || WINDOW_OTHERS[action.window]);
+      return `Open ${appName(action.app, null)}${where ? ` · ${where.toLowerCase()}` : ''}`;
+    }
     case 'open': return `Open ${truncate(action.target.replace(/^https?:\/\//, ''))}`;
     case 'http': return `${action.method} ${truncate(action.url.replace(/^https?:\/\//, ''), 30)}`;
     case 'shell': return action.command ? `$ ${truncate(action.command)}` : 'No command yet';

@@ -250,6 +250,31 @@ try {
   await shot(page, 'macros-window');
   console.log('PASS a key snaps the window with the layout tiles');
 
+  // Open an app, then put its window somewhere; the position is optional
+  await page.evaluate(async () => {
+    const { openMacros } = await import('/src/device/macros/panel.js');
+    openMacros({ addr: 4, control: 3, kind: 'key' });
+  });
+  await page.locator('.macro-tile.more').click();
+  await page.locator('.macro-add-menu input[type="search"]').fill('position');
+  await page.locator('.macro-add-item', { hasText: 'Open app in a position' }).click();
+  await page.locator('.macro-pill-btn.empty', { hasText: 'Choose app' }).click();
+  await page.locator('.macro-picker-item', { hasText: 'Figma' }).click();
+  await page.locator('.macro-window-tile[aria-label="Right two thirds"]').click();
+  await page.waitForTimeout(400);
+  config = await saved();
+  const placed = () => config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 3).triggers[0].actions[0];
+  assert.equal(placed().type, 'launchApp');
+  assert.equal(placed().app.mac, 'com.figma.Desktop');
+  assert.equal(placed().window, 'rightTwoThirds');
+  await shot(page, 'macros-open-placed');
+  await page.locator('[data-focus-key$=":where"]').selectOption('');
+  await page.waitForTimeout(400);
+  config = await saved();
+  assert.equal(placed().window, null);
+  assert.equal(await page.locator('.macro-window-grid').count(), 0);
+  console.log('PASS Open app can put the window in a position, or leave it where it was');
+
   // An encoder becomes a volume dial in one click
   await page.evaluate(async () => {
     const { openMacros } = await import('/src/device/macros/panel.js');

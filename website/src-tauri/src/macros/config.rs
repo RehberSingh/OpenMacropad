@@ -493,9 +493,14 @@ pub enum Action {
     Open {
         target: String,
     },
-    /// Opens the app, or brings it to the front
+    /// Opens the app, or brings it to the front, and can then put its
+    /// window in a layout
     LaunchApp {
         app: AppRef,
+        #[serde(default)]
+        window: Option<WindowOp>,
+        #[serde(default)]
+        frame: Option<Frame>,
     },
     Shell {
         command: String,
@@ -737,6 +742,18 @@ mod tests {
         let again: Config =
             serde_json::from_str(&serde_json::to_string(&config).unwrap()).unwrap();
         assert_eq!(again.profiles[0].bindings[0].triggers[0].on, TriggerOn::Tap);
+    }
+
+    #[test]
+    fn open_app_takes_an_optional_window_layout() {
+        let plain: Action =
+            serde_json::from_str(r#"{ "type": "launchApp", "app": { "name": "Figma", "mac": "com.figma.Desktop" } }"#).unwrap();
+        assert!(matches!(plain, Action::LaunchApp { window: None, frame: None, .. }));
+        let placed: Action = serde_json::from_str(
+            r#"{ "type": "launchApp", "app": { "name": "Figma" }, "window": "leftHalf", "frame": null }"#,
+        )
+        .unwrap();
+        assert!(matches!(placed, Action::LaunchApp { window: Some(WindowOp::LeftHalf), .. }));
     }
 
     #[test]

@@ -5,7 +5,7 @@
 // the saved binding.
 import { loadApps, openAppPicker } from './app-picker.js';
 import {
-  ACTIONS, APP_OPS, GROUPS, GROUP_META, LAYER_MODES, LEVEL_MODES, MEDIA_KEYS, PROFILE_MODES, SHELLS,
+  ACTIONS, APP_OPS, GROUPS, GROUP_META, LAYER_MODES, LEVEL_MODES, MEDIA_KEYS, OPEN_POSITIONS, PROFILE_MODES, SHELLS,
   WINDOW_LAYOUTS, WINDOW_OTHERS, actionAvailable, appRef, describeAction, isFrontApp, systemOps,
 } from './catalog.js';
 import { field, h, icon, iconButton, numberInput, popover, select, textInput } from './dom.js';
@@ -246,12 +246,15 @@ export function appChoice(app, onPick, { label = 'App', front = true } = {}) {
     }, icon('app'), !inFront && name ? name : 'Choose an app…')));
 }
 
-// The layouts as little screens with the window's part filled in
-function windowPicker(action, update, path) {
+// The layouts as little screens with the window's part filled in. `key` is
+// the field that holds the layout ("op" to move a window, "window" to place
+// an app just opened) and `others` the choices besides the layouts.
+function windowPicker(action, update, path, { key = 'op', others = WINDOW_OTHERS } = {}) {
+  const current = action[key];
   const tile = (op, label, [x, y, w, hgt]) => h('button', {
-    class: `macro-window-tile${action.op === op ? ' selected' : ''}`, type: 'button', title: label, 'aria-label': label,
-    'aria-pressed': String(action.op === op), 'data-focus-key': `${path}:w:${op}`,
-    onclick: () => update((a) => { a.op = op; a.frame = null; }),
+    class: `macro-window-tile${current === op ? ' selected' : ''}`, type: 'button', title: label, 'aria-label': label,
+    'aria-pressed': String(current === op), 'data-focus-key': `${path}:w:${op}`,
+    onclick: () => update((a) => { a[key] = op; a.frame = null; }),
   }, h('span', { class: 'macro-window-screen' },
     h('span', { class: 'macro-window-area', style: `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${hgt * 100}%` })));
   const frame = action.frame || { x: 0, y: 0, w: 50, h: 100 };
@@ -262,11 +265,11 @@ function windowPicker(action, update, path) {
     h('div', { class: 'macro-window-grid', role: 'group', 'aria-label': 'Layout' },
       Object.entries(WINDOW_LAYOUTS).map(([op, [label, rect]]) => tile(op, label, rect))),
     h('div', { class: 'macro-chip-row', role: 'group', 'aria-label': 'More' },
-      Object.entries(WINDOW_OTHERS).map(([op, label]) => h('button', {
-        class: `macro-chip${action.op === op ? ' selected' : ''}`, type: 'button', 'aria-pressed': String(action.op === op),
-        onclick: () => update((a) => { a.op = op; a.frame = op === 'custom' ? frame : null; }),
+      Object.entries(others).map(([op, label]) => h('button', {
+        class: `macro-chip${current === op ? ' selected' : ''}`, type: 'button', 'aria-pressed': String(current === op),
+        onclick: () => update((a) => { a[key] = op; a.frame = op === 'custom' ? frame : null; }),
       }, label))),
-    action.op === 'custom' ? h('div', { class: 'macro-row macro-frame-row' },
+    current === 'custom' ? h('div', { class: 'macro-row macro-frame-row' },
       tile('custom', 'Custom', [frame.x / 100, frame.y / 100, frame.w / 100, frame.h / 100]),
       pct('x', 'Left %'), pct('y', 'Top %'), pct('w', 'Width %'), pct('h', 'Height %')) : null,
   ];
@@ -316,6 +319,8 @@ function buildActionSentence(action, update, locate, path) {
     if (newOp === 'launch') {
       a.type = 'launchApp';
       a.app = app;
+      a.window = null;
+      a.frame = null;
     } else {
       a.type = 'app';
       a.op = newOp;
@@ -464,11 +469,25 @@ function buildActionSentence(action, update, locate, path) {
     case 'app': {
       const opVal = action.type === 'launchApp' ? 'launch' : action.op;
       const ops = { launch: 'Open / Focus', ...APP_OPS };
+      const launch = action.type === 'launchApp';
+      // Opening can also put the app's window somewhere; left out, it opens where it was
+      const positions = {
+        '': 'where it was',
+        ...Object.fromEntries(Object.entries(WINDOW_LAYOUTS).map(([k, [lbl]]) => [k, lbl.toLowerCase()])),
+        ...Object.fromEntries(Object.entries(OPEN_POSITIONS).map(([k, lbl]) => [k, lbl.toLowerCase()])),
+      };
       return {
         tokens: [
           pillSelect(ops, opVal, switchAppOp, { 'data-focus-key': `${path}:appop` }),
-          pillApp(action.app, (app) => update((a) => { a.app = app; }), { front: action.type !== 'launchApp' }),
+          pillApp(action.app, (app) => update((a) => { a.app = app; }), { front: !launch }),
+          launch ? h('span', { class: 'macro-sentence-unit' }, 'at') : null,
+          launch ? pillSelect(positions, action.window || '', (where) => update((a) => {
+            a.window = where || null;
+            a.frame = where === 'custom' ? (a.frame || { x: 0, y: 0, w: 50, h: 100 }) : null;
+            if (where) expanded.add(path);
+          }), { 'aria-label': 'Window position', 'data-focus-key': `${path}:where` }) : null,
         ],
+        details: launch && action.window ? windowPicker(action, update, path, { key: 'window', others: OPEN_POSITIONS }) : null,
       };
     }
 
@@ -773,6 +792,16 @@ function fillAddMenu(menu, close, onAdd, onRecord) {
       h('div', { class: 'macro-add-item-text' },
         h('span', { class: 'macro-add-item-label' }, def.label),
         def.hint ? h('span', { class: 'macro-add-hint' }, def.hint) : null))));
+      if (group === 'Apps & web' && (!query || 'open app in a position snap window layout place'.includes(query))) {
+        list.append(h('button', {
+          class: 'macro-add-item', type: 'button', role: 'menuitem',
+          onclick: () => { close(); onAdd({ ...ACTIONS.launchApp.make(), window: 'leftHalf' }); },
+        },
+        h('span', { class: 'macro-action-badge small', 'data-tone': meta.tone }, icon('window')),
+        h('div', { class: 'macro-add-item-text' },
+          h('span', { class: 'macro-add-item-label' }, 'Open app in a position'),
+          h('span', { class: 'macro-add-hint' }, 'Opens it, then snaps its window'))));
+      }
       if (group === 'Keyboard' && onRecord && (!query || 'record typing sequence'.includes(query))) {
         list.append(h('button', {
           class: 'macro-add-item', type: 'button', role: 'menuitem',
@@ -935,7 +964,7 @@ export function actionList(locate, path, { compact = false } = {}) {
 
   const add = (action) => {
     const key = `${path}/${actions.length}`;
-    if (action.type === 'window') expanded.add(key);
+    if (action.type === 'window' || action.type === 'launchApp' && action.window) expanded.add(key);
     if (action.type === 'keys' || action.type === 'holdKeys') autoRecord = key;
     editBinding((b) => locate(b).push(action));
   };

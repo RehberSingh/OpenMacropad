@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 use enigo::{Axis, Button, Coordinate, Direction, Enigo, Keyboard, Mouse, Settings};
 
 use super::config::{
-    Action, AppRef, AutoRepeat, LayerMode, LevelMode, MediaKey, MidiKind, Modifier,
-    MouseButton, Overlap, ProfileMode, ShellKind, SystemOp,
+    Action, AppRef, AutoRepeat, Frame, LayerMode, LevelMode, MediaKey, MidiKind, Modifier,
+    MouseButton, Overlap, ProfileMode, ShellKind, SystemOp, WindowOp,
 };
 use super::hud::Message;
 use super::system::{self, Device};
@@ -56,6 +56,11 @@ const SCRIPT_TIMEOUT: Duration = Duration::from_secs(60);
 const HTTP_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long the pasted text stays on the clipboard before the old one is back
 const PASTE_SETTLE: Duration = Duration::from_millis(350);
+/// How long an app just opened has to come to the front with a window to place
+const PLACE_WAIT: Duration = Duration::from_secs(8);
+const PLACE_POLL: Duration = Duration::from_millis(100);
+/// An app known only by its path cannot be told apart in front: it gets this long
+const PLACE_BLIND: Duration = Duration::from_millis(900);
 
 pub struct Runner {
     shared: Arc<Shared>,
@@ -209,6 +214,31 @@ impl Run<'_> {
             thread::sleep(SLICE.min(end.saturating_duration_since(Instant::now())));
         }
         Ok(())
+    }
+
+    /// Waits for the app just opened to be in front with a window, then puts
+    /// that window in the layout. A window still opening can refuse to move,
+    /// so it tries again until the time is up.
+    fn place(&self, app: &AppRef, op: WindowOp, frame: Option<Frame>) -> Step {
+        let id = if cfg!(target_os = "macos") { &app.mac } else { &app.win };
+        if id.is_empty() {
+            self.sleep(PLACE_BLIND)?;
+            return window::apply(op, frame);
+        }
+        let end = Instant::now() + PLACE_WAIT;
+        let mut last = format!("{} did not come to the front", app_name(app));
+        loop {
+            if context::frontmost(false).is_some_and(|front| app.matches(&front)) {
+                match window::apply(op, frame) {
+                    Ok(()) => return Ok(()),
+                    Err(err) => last = err,
+                }
+            }
+            if Instant::now() >= end {
+                return Err(last);
+            }
+            self.sleep(PLACE_POLL)?;
+        }
     }
 
     /// Sleeps up to `duration`, waking early when the control is let go
@@ -390,7 +420,13 @@ impl Run<'_> {
                 .move_mouse(*x, *y, if *relative { Coordinate::Rel } else { Coordinate::Abs })
                 .map_err(|e| format!("Mouse: {e}")),
             Action::Open { target } => open(target),
-            Action::LaunchApp { app } => launch(app),
+            Action::LaunchApp { app, window, frame } => {
+                launch(app)?;
+                match window {
+                    Some(op) => self.place(app, *op, *frame),
+                    None => Ok(()),
+                }
+            }
             Action::Shell { command, shell } => self.script(shell_command(*shell, command)),
             Action::AppleScript { script } => {
                 if cfg!(target_os = "macos") {
@@ -769,7 +805,11 @@ fn feedback(action: &Action) -> Option<Message> {
                 .detail(control::app_label(*op))
                 .image(app_icon(app)),
         ),
-        Action::LaunchApp { app } => Some(Message::new("app", app_name(app)).detail("Opening").image(app_icon(app))),
+        Action::LaunchApp { app, window, .. } => Some(
+            Message::new("app", app_name(app))
+                .detail(window.map_or_else(|| "Opening".to_string(), |op| format!("Opening · {}", window::label(op))))
+                .image(app_icon(app)),
+        ),
         Action::System { op } => match op {
             // The screen goes, or the system's own screenshot UI comes up
             SystemOp::LockScreen
