@@ -133,8 +133,12 @@ try {
   assert.deepEqual(config.profiles[0].bindings[0].triggers.map((t) => t.on), ['press']);
   console.log('PASS every trigger shows as a tab, an empty one with its tiles and settings');
 
-  // A step on the hold turns the press into a tap
+  // A step on the hold turns the press into a tap; the library asks how and how much
   await page.locator('.macro-tile', { hasText: 'Volume' }).click();
+  await page.locator('.macro-library-item', { hasText: 'Change by' }).click();
+  await page.locator('.macro-library-page-head', { hasText: 'Change it by' }).waitFor();
+  await shot(page, 'macros-library-form');
+  await page.locator('.macro-library-next', { hasText: 'Add step' }).click();
   await page.waitForTimeout(400);
   config = await saved();
   assert.deepEqual(config.profiles[0].bindings[0].triggers.map((t) => t.on), ['tap', 'hold']);
@@ -274,10 +278,10 @@ try {
     openMacros({ addr: 4, control: 3, kind: 'key' });
   });
   await page.locator('.macro-tile.more').click();
-  await page.locator('.macro-library input[type="search"]').fill('position');
-  await page.locator('.macro-add-item', { hasText: 'Open app in a position' }).click();
+  await page.locator('.macro-library input[type="search"]').fill('open app');
+  await page.locator('.macro-library-item').filter({ has: page.locator('.macro-add-item-label', { hasText: /^Open app$/ }) }).click();
   await page.locator('.macro-library-item', { hasText: 'Figma' }).click();
-  await page.locator('.macro-library-page-head', { hasText: 'Put Figma where?' }).waitFor();
+  await page.locator('.macro-library-page-head', { hasText: 'Where should Figma window go?' }).waitFor();
   await page.locator('.macro-library-item', { hasText: 'Right two thirds' }).click();
   await page.waitForTimeout(400);
   config = await saved();
@@ -475,6 +479,8 @@ try {
   await page.locator('.macro-list-tools .macro-add', { hasText: 'Add action' }).click();
   await page.locator('.macro-library input[type="search"]').fill('Focus on');
   await page.locator('.macro-add-item', { hasText: 'Run “Focus on”' }).click();
+  await page.locator('.macro-library-page-head', { hasText: 'Anything to pass “Focus on”?' }).waitFor();
+  await page.locator('.macro-library-next').click();
   await page.waitForTimeout(400);
   config = await saved();
   const flowBinding = config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 2);
@@ -482,6 +488,43 @@ try {
   assert.equal(flowBinding.triggers[0].actions[2].name, 'Focus on');
   await shot(page, 'macros-flow');
   console.log('PASS multi-step flow with Toggle card, Wait step, and direct Apple Shortcut search');
+
+  // Every action can be set up start to finish in the library
+  await page.evaluate(async () => {
+    const { openMacros } = await import('/src/device/macros/panel.js');
+    openMacros({ addr: 4, control: 6, kind: 'key' });
+  });
+  const types = await page.evaluate(async () => {
+    const { ACTIONS, actionAvailable } = await import('/src/device/macros/catalog.js');
+    return Object.keys(ACTIONS).filter((type) => actionAvailable(type, 'macos')).map((type) => [type, ACTIONS[type].label]);
+  });
+  for (const [type, label] of types) {
+    const opener = page.locator('.macro-tile.more');
+    if (await opener.count()) await opener.click();
+    else await page.locator('.macro-binding > .macro-card .macro-actions:not(.compact) > .macro-list-tools .macro-add').click();
+    await page.locator('.macro-library input[type="search"]').fill(label);
+    await page.locator('.macro-library-item').filter({ has: page.locator('.macro-add-item-label', { hasText: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`) }) }).first().click();
+    for (let guard = 0; guard < 8 && await page.locator('.macro-library').count(); guard++) {
+      const next = page.locator('.macro-library-next');
+      if (await page.locator('.macro-library-chord').count()) {
+        await page.locator('.macro-library-chord.recording').waitFor({ timeout: 3000 }).catch((e) => { console.log('STUCK', type, guard); throw e; });
+        await page.keyboard.press('KeyA');
+      } else if (await next.count()) {
+        await next.click();
+      } else {
+        await page.locator('.macro-library-list .macro-library-item').first().click();
+      }
+      await page.waitForTimeout(60);
+    }
+    assert.equal(await page.locator('.macro-library').count(), 0, `${type} finishes in the library`);
+  }
+  await page.waitForTimeout(400);
+  config = await saved();
+  const walked = config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 6).triggers[0].actions;
+  assert.deepEqual(walked.map((a) => a.type), types.map(([type]) => type));
+  assert(walked.every((a) => !Object.keys(a).some((key) => key.startsWith('_'))), 'no library-only keys are saved');
+  assert.deepEqual(walked.find((a) => a.type === 'keys'), { type: 'keys', modifiers: [], key: 'a' });
+  console.log(`PASS all ${types.length} actions can be set up start to finish in the library`);
 
   // Debug mode adds Delete every macro, which asks for a second click
   assert.equal(await page.locator('.macro-wipe').count(), 0, 'hidden outside debug mode');

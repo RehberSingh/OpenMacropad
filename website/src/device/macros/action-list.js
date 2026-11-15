@@ -29,6 +29,8 @@ let recorder = null; // { stop() }
 
 const FLOW_TYPES = new Set(['repeat', 'toggle', 'cycle']);
 
+const clone = (value) => JSON.parse(JSON.stringify(value));
+
 // Key down/up names for modifiers, as the shortcut's modifier on each system
 const MODIFIER_KEYS = {
   Shift: () => 'shift',
@@ -687,7 +689,6 @@ function buildFlowContainer(action, index, count, locate, path, listKey, grip, r
 let libraryGroup = GROUPS[0];
 const SEARCH_LIMIT = 8;
 const APP_ICON_BATCH = 60;
-const CUSTOM_FRAME = () => ({ x: 0, y: 0, w: 50, h: 100 });
 
 // One row: an icon (an app's own, once it loads), the label and a hint; a
 // chevron when picking it asks one more thing
@@ -715,42 +716,246 @@ function layoutVisual([x, y, w, hgt]) {
     h('span', { class: 'macro-window-area', style: `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${hgt * 100}%` }));
 }
 
-const MEDIA_ICONS = { playPause: 'play', next: 'next', stop: 'stop' };
+// ---------------------------------------------------------------------------
+// What the library asks before it adds each action, so every setting can be
+// chosen there. A step is one of:
+//   { title, options: (d) => [{ label, hint, icon | visual, set(d) } | { heading }] | null while loading }
+//   { title, app: { front } }   which app (sets d.app)
+//   { title, form: (d, refresh) => nodes }   fields typed in, then Next
+//   { title, record: true, note }   press the keys (sets d.modifiers, d.key)
+// `when(d)` skips a step that does not apply; a title can be (d) => text.
+// Keys starting with "_" are the library's own and are dropped at the end.
+// ---------------------------------------------------------------------------
 
-// Opens the library. With `start` (an action type that asks something
-// first), it opens on that question.
+const MEDIA_ICONS = { playPause: 'play', next: 'next', stop: 'stop' };
+const CUSTOM_FRAME = () => ({ x: 0, y: 0, w: 50, h: 100 });
+const FRAME_LABELS = { x: 'Left', y: 'Top', w: 'Width', h: 'Height' };
+const METHODS = { GET: 'GET', POST: 'POST', PUT: 'PUT', PATCH: 'PATCH', DELETE: 'DELETE' };
+const DELAYS = [[100, '100 ms'], [250, '250 ms'], [500, 'Half a second'], [1000, '1 second'], [2000, '2 seconds'], [5000, '5 seconds']];
+
+const pickFrom = (map, key, icons = {}, fallback = 'macro') => () => Object.entries(map)
+  .map(([value, label]) => ({ label, icon: icons[value] || fallback, set: (d) => { d[key] = value; } }));
+const area = (d, key, label, attrs = {}) => field(label, h('textarea', {
+  class: 'macro-input macro-textarea', rows: 4, spellcheck: false, ...attrs,
+  oninput: (e) => { d[key] = e.target.value; },
+}, d[key] || ''));
+const text = (d, key, label, attrs = {}) => cell(label, textInput(d[key], (v) => { d[key] = v; }, attrs), true);
+
+function actionFlows(plat) {
+  const mods = plat === 'macos'
+    ? { Shift: 'Shift', Ctrl: 'Control', Alt: 'Option', Meta: 'Command' }
+    : { Shift: 'Shift', Ctrl: 'Ctrl', Alt: 'Alt', Meta: 'Windows key' };
+  const singleKey = (verb) => [
+    { title: `Which key ${verb}?`, options: () => [
+      ...Object.entries(mods).map(([key, label]) => ({ label, icon: 'keyboard', set: (d) => { d.key = key; } })),
+      { label: 'Another key…', icon: 'keyboard', set: (d) => { d.key = ''; d._other = true; } },
+    ] },
+    { title: 'Which key?', when: (d) => d._other, form: (d) => {
+      const special = keyOptions(d.key);
+      special.addEventListener('change', () => { d.key = special.value; });
+      return [fieldGrid([cell('Key', textInput(d.key, (v) => { d.key = v; }, { placeholder: 'a, F13…' }))]), field('Or a special key', special)];
+    } },
+  ];
+  // Where a window goes: the layouts as pictures, then the rest
+  const layouts = (key, others, first = []) => () => [
+    ...first,
+    ...Object.entries(WINDOW_LAYOUTS).map(([op, [label, rect]]) => ({ label, visual: layoutVisual(rect), set: (d) => { d[key] = op; d.frame = null; } })),
+    ...Object.entries(others).map(([op, label]) => ({ label, icon: 'window', set: (d) => { d[key] = op; d.frame = op === 'custom' ? CUSTOM_FRAME() : null; } })),
+  ];
+  const frame = (key) => ({
+    title: 'Where exactly?', when: (d) => d[key] === 'custom',
+    form: (d) => [fieldGrid(Object.entries(FRAME_LABELS).map(([prop, label]) => cell(label,
+      unitInput(d.frame[prop], (v) => { d.frame[prop] = Math.max(0, Math.min(100, Math.round(v))); }, '%', { min: 0, max: 100 })))),
+    h('p', { class: 'macro-note' }, 'Of the screen the window is on.')],
+  });
+  const levels = (glyph, modes = LEVEL_MODES) => ({
+    title: 'Change it how?',
+    options: () => Object.entries(modes).map(([mode, label]) => ({
+      label, icon: glyph,
+      set: (d) => { d.mode = mode; d.value = mode === 'set' ? 50 : mode === 'change' ? (d.type === 'brightness' ? 10 : 5) : 0; },
+    })),
+  });
+  const amount = {
+    title: (d) => (d.mode === 'set' ? 'Set it to' : 'Change it by'), when: (d) => d.mode === 'set' || d.mode === 'change',
+    form: (d) => [fieldGrid([cell(d.mode === 'set' ? 'Level' : 'Amount', unitInput(d.value, (v) => { d.value = Math.round(v); }, '%',
+      { min: d.mode === 'set' ? 0 : -100, max: 100 }))]),
+    d.mode === 'change' ? h('p', { class: 'macro-note' }, 'Below zero turns it down.') : null],
+  };
+  const record = (title, note) => ({ title, record: true, note });
+  const devices = () => {
+    if (!lists.devices || lists.devices === 'loading') return null;
+    const all = lists.devices.devices || [];
+    return [false, true].flatMap((input) => [
+      { heading: input ? 'Input' : 'Output' },
+      { icon: input ? 'mic' : 'sound', label: `Next ${input ? 'input' : 'output'}`, hint: 'Each press moves on one', set: (d) => { d.input = input; d.name = ''; } },
+      ...all.filter((dev) => dev.input === input).map((dev) => ({ icon: input ? 'mic' : 'sound', label: dev.name, set: (d) => { d.input = input; d.name = dev.name; } })),
+    ]);
+  };
+  const scrollWays = [['Down', 'y', 1], ['Up', 'y', -1], ['Right', 'x', 1], ['Left', 'x', -1]];
+  const scrollAxis = (d) => (d.x ? 'x' : 'y');
+
+  return {
+    keys: [record('Press the shortcut')],
+    holdKeys: [record('Press the keys to hold', 'They stay down until you let go of the control.')],
+    keyDown: singleKey('goes down'),
+    keyUp: singleKey('comes up'),
+    text: [{ title: 'What should it type?', form: (d) => [
+      area(d, 'text', 'Text', { placeholder: 'Hello, world' }),
+      checkbox(d.paste, (on) => { d.paste = on; }, 'Paste it instead of typing (quicker for long text)'),
+    ] }],
+    clipboard: [{ title: 'What goes on the clipboard?', form: (d) => [area(d, 'text', 'Text', { placeholder: 'Hello, world' })] }],
+    media: [{ title: 'Which media key?', options: pickFrom(MEDIA_KEYS, 'key', MEDIA_ICONS, 'sound') }],
+    volume: [levels('sound'), amount],
+    mic: [levels('mic'), amount],
+    appVolume: [{ title: 'Whose volume?', app: { front: true } }, levels('sound'), amount],
+    brightness: [levels('sun', { change: 'Change by', set: 'Set to' }), amount],
+    audioDevice: [{ title: 'Switch to which device?', options: devices }],
+    window: [{ title: 'Move it where?', options: layouts('op', WINDOW_OTHERS) }, frame('op')],
+    launchApp: [
+      { title: 'Open which app?', app: { front: false } },
+      { title: (d) => `Where should ${d.app.name || 'its'} window go?`, options: layouts('window', OPEN_POSITIONS,
+        [{ label: 'Where it was', hint: 'Leave the window as it is', icon: 'app', set: (d) => { d.window = null; d.frame = null; } }]) },
+      frame('window'),
+    ],
+    app: [
+      { title: 'Do what to the app?', options: pickFrom(APP_OPS, 'op', {}, 'app') },
+      { title: (d) => `${APP_OPS[d.op]}: which app?`, app: { front: true } },
+    ],
+    open: [{ title: 'Open what?', form: (d) => [fieldGrid([text(d, 'target', 'Website, file or folder', { placeholder: 'https://… or /Users/…' })])] }],
+    http: [
+      { title: 'Which kind of request?', options: pickFrom(METHODS, 'method', {}, 'globe') },
+      { title: (d) => `${d.method} to where?`, form: (d) => [
+        fieldGrid([text(d, 'url', 'URL', { placeholder: 'http://homeassistant.local:8123/api/…' })]),
+        field('Headers (one per line)', h('textarea', {
+          class: 'macro-input macro-textarea', rows: 2, spellcheck: false, placeholder: 'Authorization: Bearer …',
+          oninput: (e) => {
+            d.headers = e.target.value.split('\n').map((line) => line.split(/:(.*)/s)).filter(([name]) => name?.trim())
+              .map(([name, value]) => ({ name: name.trim(), value: (value || '').trim() }));
+          },
+        }, (d.headers || []).map((hd) => `${hd.name}: ${hd.value}`).join('\n'))),
+        ['POST', 'PUT', 'PATCH'].includes(d.method) ? area(d, 'body', 'Body', { class: 'macro-input macro-textarea macro-code', rows: 3, placeholder: '{"entity_id": "light.desk"}' }) : null,
+      ] },
+    ],
+    system: [{ title: 'Which system action?', options: () => Object.entries(systemOps(plat))
+      .map(([op, label]) => ({ label, icon: op === 'lockScreen' ? 'lock' : 'system', set: (d) => { d.op = op; } })) }],
+    notify: [{ title: 'What should it say?', form: (d) => [fieldGrid([
+      text(d, 'title', 'Title', { placeholder: 'Title' }),
+      text(d, 'message', 'Message', { placeholder: 'Optional' }),
+    ])] }],
+    mouseClick: [{ title: 'Which click?', options: () => [
+      ['Left click', 'left', 1], ['Double click', 'left', 2], ['Triple click', 'left', 3], ['Right click', 'right', 1], ['Middle click', 'middle', 1],
+    ].map(([label, button, count]) => ({ label, icon: 'mouse', set: (d) => { d.button = button; d.count = count; } })) }],
+    mouseScroll: [
+      { title: 'Scroll which way?', options: () => scrollWays.map(([label, axis, sign]) => ({
+        label, icon: 'mouse', set: (d) => { d.x = 0; d.y = 0; d[axis] = sign * 3; },
+      })) },
+      { title: 'How far?', form: (d) => {
+        const axis = scrollAxis(d);
+        const sign = Math.sign(d[axis]) || 1;
+        return [fieldGrid([cell('Lines', numberInput(Math.abs(d[axis]), (v) => { d[axis] = sign * Math.max(1, Math.round(Math.abs(v))); }, { min: 1, max: 50 }))])];
+      } },
+    ],
+    mouseMove: [
+      { title: 'Move the pointer how?', options: () => [
+        { label: 'Move by', hint: 'From where it is', icon: 'mouse', set: (d) => { d.relative = true; } },
+        { label: 'Move to', hint: 'A point on the screen', icon: 'mouse', set: (d) => { d.relative = false; } },
+      ] },
+      { title: (d) => (d.relative ? 'Move it by' : 'Move it to'), form: (d) => [fieldGrid([
+        cell('X', unitInput(d.x, (v) => { d.x = Math.round(v); }, 'px')),
+        cell('Y', unitInput(d.y, (v) => { d.y = Math.round(v); }, 'px')),
+      ])] },
+    ],
+    appleShortcut: [
+      { title: 'Run which Shortcut?', options: () => Array.isArray(lists.shortcuts) && [
+        ...lists.shortcuts.map((name) => ({ icon: 'bolt', label: name, set: (d) => { d.name = name; } })),
+        { icon: 'text', label: 'Type the name in instead', always: true, set: (d) => { d.name = ''; } },
+      ] },
+      { title: (d) => (d.name ? `Anything to pass “${d.name}”?` : 'Which Shortcut?'), form: (d) => [fieldGrid([
+        d.name && lists.shortcuts?.includes?.(d.name) ? null : text(d, 'name', 'Shortcut name', { placeholder: 'Shortcut name' }),
+        text(d, 'input', 'Input', { placeholder: 'Optional' }),
+      ])] },
+    ],
+    appleScript: [{ title: 'What script?', form: (d) => [area(d, 'script', 'AppleScript', { class: 'macro-input macro-textarea macro-code', rows: 5 })] }],
+    shell: [
+      { title: 'In which shell?', options: pickFrom(SHELLS[plat] || SHELLS.macos, 'shell', {}, 'system') },
+      { title: 'What command?', form: (d) => [area(d, 'command', 'Command',
+        { class: 'macro-input macro-textarea macro-code', rows: 3, placeholder: plat === 'windows' ? 'Start-Process notepad' : 'open -a Calculator' })] },
+    ],
+    midi: [
+      { title: 'Which MIDI message?', options: pickFrom({ note: 'Note', cc: 'Control change (CC)', program: 'Program change' }, 'kind', {}, 'midi') },
+      { title: 'Which one?', form: (d) => [fieldGrid([
+        cell('Number', numberInput(d.number, (v) => { d.number = Math.max(0, Math.min(127, Math.round(v))); }, { min: 0, max: 127 })),
+        d.kind === 'program' ? null : cell('Value', numberInput(d.value, (v) => { d.value = Math.max(0, Math.min(127, Math.round(v))); }, { min: 0, max: 127 })),
+        cell('Channel', numberInput(d.channel, (v) => { d.channel = Math.max(1, Math.min(16, Math.round(v))); }, { min: 1, max: 16 })),
+      ])] },
+    ],
+    delay: [
+      { title: 'Wait how long?', options: () => [
+        ...DELAYS.map(([ms, label]) => ({ label, icon: 'clock', set: (d) => { d.ms = ms; } })),
+        { label: 'Another time…', icon: 'clock', set: (d) => { d._other = true; } },
+      ] },
+      { title: 'Wait how long?', when: (d) => d._other, form: (d) => [fieldGrid([cell('Time',
+        unitInput(d.ms, (v) => { d.ms = Math.max(0, Math.min(600000, Math.round(v))); }, 'ms', { min: 0, max: 600000, step: 50 }))])] },
+    ],
+    repeat: [{ title: 'Repeat how many times?', form: (d) => [fieldGrid([cell('Times',
+      numberInput(d.count, (v) => { d.count = Math.max(1, Math.round(v)); }, { min: 1, max: 10000 }))]),
+    h('p', { class: 'macro-note' }, 'Then add the steps it repeats inside it.')] }],
+    layer: [
+      { title: 'What should the layer do?', options: pickFrom(LAYER_MODES, 'mode', {}, 'layers') },
+      { title: 'Which layer?', when: (d) => d.mode !== 'clear', options: () => [
+        ...store.config.layers.map((name) => ({ label: name, icon: 'layers', set: (d) => { d.name = name; } })),
+        { label: 'A new layer…', icon: 'plus', always: true, set: (d) => { d._other = true; } },
+      ] },
+      { title: 'Name the layer', when: (d) => d._other, form: (d) => [fieldGrid([text(d, 'name', 'Layer', { placeholder: 'Layer name' })])] },
+    ],
+    profile: [
+      { title: 'What should it do?', options: pickFrom(PROFILE_MODES, 'mode', {}, 'app') },
+      { title: 'Which profile?', when: (d) => d.mode !== 'follow', options: () => store.config.profiles
+        .map((p) => ({ label: p.name, icon: 'app', set: (d) => { d.id = p.id; } })) },
+    ],
+  };
+}
+
+// Opens the library. With `start` (an action type), it opens on that action's
+// first question.
 function openLibrary(onAdd, onRecord, start = null) {
   const plat = platform();
+  const flows = actionFlows(plat);
   const overlay = h('div', { class: 'macro-picker-backdrop' });
   const onKey = (event) => {
     if (event.key !== 'Escape') return;
+    // The app picker opened over the library closes itself
+    if (overlay.nextElementSibling?.classList.contains('macro-picker-backdrop')) return;
     event.stopPropagation();
     event.preventDefault();
     // Escape steps back out of a question first
     if (pages.length) back(); else close();
   };
   function close() {
+    if (recorder) stopRecording();
     overlay.remove();
     document.removeEventListener('keydown', onKey, true);
   }
   const pick = (action) => { close(); onAdd(action); };
   const search = h('input', { class: 'macro-input', type: 'search', 'aria-label': 'Search' });
+  const searchBar = h('div', { class: 'macro-search' }, icon('search'), search);
   const rail = h('div', { class: 'macro-library-rail', role: 'tablist', 'aria-label': 'Categories' });
   const list = h('div', { class: 'macro-library-list' });
   const body = h('div', { class: 'macro-library-body' }, rail, list);
-  // The questions asked so far, the last one showing:
-  // { title, placeholder, items: () => rows, or null while they load }
+  // The questions asked so far, the last one showing: a list
+  // { title, placeholder, items() } or a form { title, form(refresh), next }
   const pages = [];
-  const open = (page) => { pages.push(page); search.value = ''; draw(); search.focus(); };
-  const back = () => { pages.pop(); search.value = ''; draw(); search.focus(); };
+  const focusPage = () => {
+    const page = pages.at(-1);
+    const first = page?.form ? list.querySelector('textarea, input:not([type="checkbox"])') : search;
+    first?.focus();
+  };
+  const open = (page) => { if (recorder) stopRecording(); pages.push(page); search.value = ''; draw(); focusPage(); };
+  const back = () => { if (recorder) stopRecording(); pages.pop(); search.value = ''; draw(); focusPage(); };
 
   const apps = () => (Array.isArray(lists.apps) ? lists.apps : null);
-  const positions = (others) => [
-    ...Object.entries(WINDOW_LAYOUTS).map(([op, [label, rect]]) => ({ op, label, visual: layoutVisual(rect) })),
-    ...Object.entries(others).map(([op, label]) => ({ op, label, icon: 'window' })),
-  ];
   // Which app: the one in front first where that makes sense, then each app,
-  // then typing one in for apps not on the list
+  // then the app picker, over the library, for one not on the list
   const appPage = (title, front, onApp) => ({
     title,
     placeholder: 'Search apps',
@@ -760,69 +965,74 @@ function openLibrary(onAdd, onRecord, start = null) {
         app: entry, label: entry.name, hint: entry.running ? 'Open now' : 'Installed', words: `${entry.name} ${entry.id}`,
         run: () => onApp(appRef(entry, plat)),
       })),
-      { icon: 'search', label: 'Not listed? Enter it yourself', always: true, run: () => { close(); openAppPicker({ title, frontOption: front, onPick: (app) => onAdd(appAction(app)) }); } },
+      { icon: 'search', label: 'Not listed? Enter it yourself', always: true, run: () => openAppPicker({ title, frontOption: front, onPick: onApp }) },
     ].filter(Boolean),
   });
-  // What an app typed in by hand (appPage's last row) becomes
-  let appAction = (app) => ({ ...ACTIONS.launchApp.make(), app });
-  const askApp = (title, front, make) => {
-    appAction = make;
-    open(appPage(title, front, (app) => pick(make(app))));
-  };
-  // entries: [{ op, label, icon or visual }]
-  const choicePage = (title, entries, onChoose) => ({
-    title,
-    placeholder: 'Search',
-    items: () => entries.map((entry) => ({ ...entry, words: entry.label, run: () => onChoose(entry.op) })),
-  });
-  const choose1 = (title, entries, make) => open(choicePage(title, entries, (op) => pick(make(op))));
 
-  // The actions that ask one thing (or two) before they are added
-  const CHOOSERS = {
-    launchApp: () => askApp('Open which app?', false, (app) => ({ ...ACTIONS.launchApp.make(), app })),
-    // The app, then where its window goes
-    placedApp: () => {
-      appAction = (app) => ({ ...ACTIONS.launchApp.make(), app, window: 'leftHalf' });
-      open(appPage('Open which app?', false, (app) => choose1(`Put ${app.name || 'it'} where?`, positions(OPEN_POSITIONS),
-        (op) => ({ ...ACTIONS.launchApp.make(), app, window: op, frame: op === 'custom' ? CUSTOM_FRAME() : null }))));
-    },
-    // Quit, hide or show, then which app
-    app: () => open(choicePage('Do what to the app?', Object.entries(APP_OPS).map(([op, label]) => ({ op, label, icon: 'app' })),
-      (op) => askApp(`${APP_OPS[op]}: which app?`, true, (app) => ({ type: 'app', op, app })))),
-    appVolume: () => askApp('Whose volume?', true, (app) => ({ ...ACTIONS.appVolume.make(), app })),
-    media: () => choose1('Which media key?', Object.entries(MEDIA_KEYS).map(([op, label]) => ({ op, label, icon: MEDIA_ICONS[op] || 'sound' })),
-      (key) => ({ type: 'media', key })),
-    system: () => choose1('Which system action?', Object.entries(systemOps(plat)).map(([op, label]) => ({ op, label, icon: op === 'lockScreen' ? 'lock' : 'system' })),
-      (op) => ({ type: 'system', op })),
-    window: () => choose1('Move it where?', positions(WINDOW_OTHERS),
-      (op) => ({ type: 'window', op, frame: op === 'custom' ? CUSTOM_FRAME() : null })),
-    appleShortcut: () => open({
-      title: 'Run which Shortcut?',
-      placeholder: 'Search Shortcuts',
-      items: () => Array.isArray(lists.shortcuts) && [
-        ...lists.shortcuts.map((name) => ({ icon: 'bolt', label: name, words: name, run: () => pick({ type: 'appleShortcut', name, input: '' }) })),
-        { icon: 'text', label: 'Type the name in instead', always: true, run: () => pick(ACTIONS.appleShortcut.make()) },
-      ],
-    }),
-    audioDevice: () => open({
-      title: 'Switch to which device?',
-      placeholder: 'Search devices',
-      items: () => {
-        if (!lists.devices || lists.devices === 'loading') return null;
-        const devices = lists.devices.devices || [];
-        return [false, true].flatMap((input) => [
-          { heading: input ? 'Input' : 'Output' },
-          { icon: input ? 'mic' : 'sound', label: `Next ${input ? 'input' : 'output'}`, hint: 'Each press moves on one', words: `next ${input ? 'input' : 'output'}`,
-            run: () => pick({ type: 'audioDevice', input, name: '' }) },
-          ...devices.filter((d) => d.input === input).map((d) => ({
-            icon: input ? 'mic' : 'sound', label: d.name, words: d.name, run: () => pick({ type: 'audioDevice', input, name: d.name }),
-          })),
-        ]);
-      },
-    }),
+  // Runs an action's questions from `from` on, then adds it
+  const finish = (d) => {
+    Object.keys(d).filter((key) => key.startsWith('_')).forEach((key) => delete d[key]);
+    pick(d);
   };
-  // Picks the action, or asks its question first
-  const choose = (type, make) => (CHOOSERS[type] ? CHOOSERS[type]() : pick(make()));
+  const applies = (step, d) => !step.when || step.when(d);
+  const advance = (steps, d, from) => {
+    const i = steps.findIndex((step, index) => index >= from && applies(step, d));
+    if (i < 0) finish(d);
+    else open(stepPage(steps, i, d));
+  };
+  const startFlow = (type, preset = {}, from = 0) => advance(flows[type] || [], { ...ACTIONS[type].make(), ...preset }, from);
+
+  const recordForm = (d, step, next, refresh) => {
+    const label = chordLabel(d.modifiers, d.key, plat);
+    const record = (button) => recordChord(button, (chord) => {
+      if (!chord) { refresh(); return; }
+      d.modifiers = sortModifiers(chord.modifiers);
+      d.key = chord.key;
+      next();
+    });
+    const button = h('button', {
+      class: `macro-input macro-chord-field macro-library-chord${d.key ? '' : ' empty'}`, type: 'button',
+      onclick: (event) => record(event.currentTarget),
+    }, label || 'Click, then press keys');
+    // Listens straight away until it has a key (Hold keys starts with Shift alone)
+    if (!d.key) setTimeout(() => { if (button.isConnected) record(button); });
+    return [
+      button,
+      h('p', { class: 'macro-note' }, step.note || (plat === 'macos' ? '⌘ works as Ctrl on Windows.' : 'Ctrl works as ⌘ on a Mac.')),
+      specialKeysDrawer(d, (fn) => { fn(d); refresh(); }, 'library'),
+    ];
+  };
+
+  const stepPage = (steps, i, d) => {
+    const step = steps[i];
+    const title = typeof step.title === 'function' ? step.title(d) : step.title;
+    // Each answer goes on a copy, so going back finds the earlier one as it was
+    const go = (fn) => {
+      const copy = clone(d);
+      fn(copy);
+      advance(steps, copy, i + 1);
+    };
+    if (step.app) return appPage(title, step.app.front, (app) => go((copy) => { copy.app = app; }));
+    if (step.options) {
+      return {
+        title,
+        placeholder: 'Search',
+        items: () => {
+          const options = step.options(d);
+          return options && options.map((option) => (option.heading ? option
+            : { ...option, words: `${option.label} ${option.hint || ''}`, run: () => go(option.set) }));
+        },
+      };
+    }
+    const draft = clone(d);
+    const later = () => steps.some((other, index) => index > i && applies(other, draft));
+    const next = () => advance(steps, draft, i + 1);
+    return {
+      title,
+      form: (refresh) => (step.record ? recordForm(draft, step, next, refresh) : step.form(draft, refresh)),
+      next: { label: () => (later() ? 'Next' : 'Add step'), run: next, disabled: () => step.record && !draft.key },
+    };
+  };
 
   const sections = () => {
     const out = GROUPS.map((group) => {
@@ -830,28 +1040,25 @@ function openLibrary(onAdd, onRecord, start = null) {
       const items = Object.entries(ACTIONS)
         .filter(([type, def]) => def.group === group && actionAvailable(type, plat))
         .map(([type, def]) => ({
-          icon: glyph, label: def.label, hint: def.hint, more: Boolean(CHOOSERS[type]),
-          words: `${def.label} ${def.hint || ''} ${group}`, run: () => choose(type, def.make),
+          icon: glyph, label: def.label, hint: def.hint, more: Boolean(flows[type]?.length),
+          words: `${def.label} ${def.hint || ''} ${group}`, run: () => startFlow(type),
         }));
       if (group === 'Keyboard' && onRecord) {
         items.push({ icon: 'record', label: 'Record typing', hint: 'Types and shortcuts with live timing', words: 'record typing keystroke sequence', run: () => { close(); onRecord(); } });
       }
-      if (group === 'Apps & web') {
-        items.push({ icon: 'window', label: 'Open app in a position', hint: 'Opens it, then snaps its window', more: true,
-          words: 'open app in a position snap window layout place', run: () => CHOOSERS.placedApp() });
-      }
       return { id: group, label: group, icon: glyph, items };
     }).filter((section) => section.items.length);
+    // An app or a Shortcut picked here skips the question that would ask for it
     if (apps()?.length) {
       out.push({ id: 'apps', label: 'Your apps', icon: 'app', items: apps().map((entry) => ({
-        app: entry, label: `Open ${entry.name}`, hint: entry.running ? 'Open now' : 'Installed', words: `open ${entry.name}`,
-        run: () => pick({ ...ACTIONS.launchApp.make(), app: appRef(entry, plat) }),
+        app: entry, label: `Open ${entry.name}`, hint: entry.running ? 'Open now' : 'Installed', words: `open ${entry.name}`, more: true,
+        run: () => startFlow('launchApp', { app: appRef(entry, plat) }, 1),
       })) });
     }
     if (plat === 'macos' && Array.isArray(lists.shortcuts) && lists.shortcuts.length) {
       out.push({ id: 'shortcuts', label: 'Apple Shortcuts', icon: 'bolt', items: lists.shortcuts.map((name) => ({
-        icon: 'bolt', label: `Run “${name}”`, hint: 'Apple Shortcut', words: `${name} shortcut`,
-        run: () => pick({ type: 'appleShortcut', name, input: '' }),
+        icon: 'bolt', label: `Run “${name}”`, hint: 'Apple Shortcut', words: `${name} shortcut`, more: true,
+        run: () => startFlow('appleShortcut', { name }, 1),
       })) });
     }
     return out;
@@ -859,13 +1066,22 @@ function openLibrary(onAdd, onRecord, start = null) {
 
   // Headings and the way out of a list (typing it in) always show
   const matches = (item, query) => !query || item.heading || item.always || item.words.toLowerCase().includes(query);
+  const pageHead = (title) => h('div', { class: 'macro-library-page-head' },
+    iconButton('back', 'Back', back, { class: 'macro-icon-btn macro-library-back' }),
+    h('strong', {}, title));
 
-  const drawPage = (page, query) => {
+  const drawForm = (page) => {
+    const disabled = page.next.disabled();
+    list.replaceChildren(pageHead(page.title),
+      h('div', { class: 'macro-library-form' }, page.form(() => { draw(); })),
+      h('div', { class: 'macro-library-actions' },
+        h('button', { class: 'macro-btn primary macro-library-next', type: 'button', disabled, onclick: page.next.run }, page.next.label())));
+  };
+
+  const drawList = (page, query) => {
     const items = page.items();
     const icons = [];
-    list.replaceChildren(h('div', { class: 'macro-library-page-head' },
-      iconButton('back', 'Back', back, { class: 'macro-icon-btn macro-library-back' }),
-      h('strong', {}, page.title)));
+    list.replaceChildren(pageHead(page.title));
     if (!items) {
       list.append(h('p', { class: 'macro-empty' }, 'Loading…'));
       return;
@@ -882,12 +1098,11 @@ function openLibrary(onAdd, onRecord, start = null) {
     const query = search.value.trim().toLowerCase();
     const page = pages.at(-1);
     body.classList.toggle('paged', Boolean(page));
-    search.placeholder = page ? page.placeholder : 'Search actions, apps and Shortcuts';
+    searchBar.hidden = Boolean(page?.form);
+    search.placeholder = page ? page.placeholder || 'Search' : 'Search actions, apps and Shortcuts';
     list.scrollTop = 0;
-    if (page) {
-      drawPage(page, query);
-      return;
-    }
+    if (page?.form) { drawForm(page); return; }
+    if (page) { drawList(page, query); return; }
     const all = sections();
     if (!all.some((section) => section.id === libraryGroup)) libraryGroup = all[0]?.id;
     rail.replaceChildren(...all.map((section) => {
@@ -911,8 +1126,9 @@ function openLibrary(onAdd, onRecord, start = null) {
     fillIcons(icons.slice(0, APP_ICON_BATCH));
   };
 
-  // Apps, Shortcuts and audio devices load in the background and show when they arrive
-  const redraw = () => { if (overlay.isConnected) draw(); };
+  // Apps, Shortcuts and audio devices load in the background and show when
+  // they arrive; a form being filled in is left alone
+  const redraw = () => { if (overlay.isConnected && !pages.at(-1)?.form) draw(); };
   if (lists.apps === null) {
     lists.apps = 'loading';
     loadApps().then((a) => { lists.apps = a || []; redraw(); }).catch(() => { lists.apps = []; redraw(); });
@@ -930,16 +1146,27 @@ function openLibrary(onAdd, onRecord, start = null) {
   search.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') list.querySelector('.macro-add-item')?.click();
   });
+  // Enter in a one-line field moves on, as Next does
+  list.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.target.tagName !== 'INPUT' || event.target.type === 'checkbox') return;
+    const next = list.querySelector('.macro-library-next');
+    if (next && !next.disabled) { event.preventDefault(); next.click(); }
+  });
   overlay.append(h('div', { class: 'macro-picker macro-library', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Add a step' },
     h('div', { class: 'macro-picker-head' }, h('h3', {}, 'Add a step'), iconButton('close', 'Close', close)),
-    h('div', { class: 'macro-search' }, icon('search'), search),
+    searchBar,
     body));
   overlay.addEventListener('pointerdown', (event) => { if (event.target === overlay) close(); });
   document.addEventListener('keydown', onKey, true);
   (document.querySelector('.macro-panel') || document.body).append(overlay);
-  if (start && CHOOSERS[start]) CHOOSERS[start]();
+  if (start) startFlow(start);
   else draw();
-  search.focus();
+  if (!pages.length) search.focus();
+}
+
+// Whether adding this action asks something first
+function asksFirst(type) {
+  return Boolean(actionFlows(platform())[type]?.length);
 }
 
 function move(listEdit, from, to) {
@@ -1050,7 +1277,8 @@ export function actionList(locate, path, { compact = false, ensure = null } = {}
     const key = `${path}/${actions.length}`;
     // A custom frame needs its numbers; a picked layout is set already
     if (action.type === 'window' && action.op === 'custom' || action.type === 'launchApp' && action.window === 'custom') expanded.add(key);
-    if (action.type === 'keys' || action.type === 'holdKeys') autoRecord = key;
+    // A shortcut with no keys yet listens for them as soon as it shows
+    if ((action.type === 'keys' || action.type === 'holdKeys') && !action.key) autoRecord = key;
     editBinding((b) => {
       ensure?.(b);
       locate(b).push(action);
@@ -1090,7 +1318,7 @@ export function actionList(locate, path, { compact = false, ensure = null } = {}
         QUICK.filter((type) => actionAvailable(type, plat)).map((type) => h('button', {
           class: 'macro-preset macro-tile', type: 'button',
           // A tile that asks something (which app, key or layout) asks it in the library
-          onclick: (event) => (ASKS.has(type) ? openMenu(event.currentTarget, type) : add(ACTIONS[type].make())),
+          onclick: (event) => (asksFirst(type) ? openMenu(event.currentTarget, type) : add(ACTIONS[type].make())),
         },
         icon(TILE_ICONS[type] || GROUP_META[ACTIONS[type]?.group]?.icon || 'macro'),
         h('span', { class: 'macro-preset-label' }, TILE_LABELS[type] || ACTIONS[type].label))),
@@ -1117,9 +1345,6 @@ export function actionList(locate, path, { compact = false, ensure = null } = {}
   wrap.append(tools);
   return wrap;
 }
-
-// The quick tiles that open the library on their question
-const ASKS = new Set(['launchApp', 'window', 'media']);
 
 const TILE_ICONS = {
   launchApp: 'app',
