@@ -596,6 +596,9 @@
 .macro-library-body.paged .macro-library-rail { display: none; }
 .macro-library-page-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 .macro-library-page-head strong { font-size: 14px; }
+.macro-library-item.selected { background: var(--macro-tint-strong); }
+.macro-library-check { flex: none; display: inline-grid; color: var(--text); }
+.macro-library-check svg { width: 16px; height: 16px; }
 .macro-library-form { display: flex; flex-direction: column; gap: 12px; padding: 4px 4px 0; }
 .macro-library-actions { display: flex; justify-content: flex-end; padding: 14px 4px 4px; }
 .macro-library-actions .macro-btn { min-width: 110px; justify-content: center; }
@@ -1206,3 +1209,26 @@
 .macro-action > .macro-fields, .macro-flow-card > .macro-fields { padding: 0 10px 10px; }
 .macro-action-note { padding: 0 10px 10px; }
 .macro-action-body { padding: 0 10px 10px; }
+
+/* ---- An action in a list: what it does in a line; clicking it changes it -- */
+.macro-action-summary {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.macro-action-summary:hover:not(:disabled) { background: var(--macro-tint-strong); }
+.macro-action-summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.macro-action-summary:disabled { cursor: default; }
+.macro-action-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.macro-action-text .macro-action-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

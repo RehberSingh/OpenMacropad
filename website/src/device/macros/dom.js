@@ -52,6 +52,7 @@ export const ICONS = {
   search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'),
   back: svg('<path d="m15 18-6-6 6-6"/>'),
   chevron: svg('<path d="m9 18 6-6-6-6"/>'),
+  check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   keyboard: svg('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'),
   text: svg('<path d="M4 7V5h16v2M10 19h4M12 5v14"/>'),
   sound: svg('<path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path d="M15.5 9.8a3 3 0 0 1 0 4.4M17.8 7.6a6.2 6.2 0 0 1 0 8.8"/>'),

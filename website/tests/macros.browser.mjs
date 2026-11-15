@@ -106,7 +106,7 @@ try {
   await page.locator('.macro-tile', { hasText: 'Shortcut' }).click();
   await page.locator('.macro-chord-field.recording').waitFor();
   await page.keyboard.press('Meta+Shift+KeyZ');
-  await page.waitForFunction(() => document.querySelector('.macro-chord-field')?.textContent === '⇧⌘Z');
+  await page.waitForFunction(() => document.querySelector('.macro-action .macro-action-name')?.textContent === '⇧⌘Z');
   await page.waitForFunction(() => window.__fakeMacros.saves.length > 0);
   let config = await saved();
   const binding = config.profiles[0].bindings[0];
@@ -145,15 +145,22 @@ try {
   assert.deepEqual(await page.locator('.macro-trigger-tab:not(.empty)').evaluateAll((tabs) => tabs.map((t) => t.dataset.trigger)), ['press', 'hold']);
   console.log('PASS a step on Hold makes the short press a tap');
 
-  // Typing a negative number keeps every keystroke where the caret is
-  await page.locator('.macro-fields input[data-focus-key$=":val"]').first().click();
+  // An action is one line; clicking it changes it in the library, its answers marked
+  assert.equal(await page.locator('.macro-action .macro-fields').count(), 0, 'no fields in the list');
+  await page.locator('.macro-action[data-action-type="volume"] .macro-action-summary').click();
+  await page.locator('.macro-library-item.selected', { hasText: 'Change by' }).waitFor();
+  await page.waitForTimeout(250);
+  await shot(page, 'macros-library-edit');
+  await page.locator('.macro-library-item', { hasText: 'Change by' }).click();
+  await page.locator('.macro-library-form input:not([type="checkbox"])').first().click();
   await page.keyboard.press('Meta+a');
   await page.keyboard.type('-12');
+  await page.locator('.macro-library-next', { hasText: 'Save' }).click();
   await page.waitForTimeout(400);
   config = await saved();
   assert.equal(config.profiles[0].bindings[0].triggers[1].actions[0].value, -12);
-  assert.equal(await page.locator('.macro-fields input[data-focus-key$=":val"]').first().inputValue(), '-12');
-  console.log('PASS a number field takes "-12" as typed');
+  assert.equal(await page.locator('.macro-action[data-action-type="volume"] .macro-action-name').textContent(), 'Volume -12%');
+  console.log('PASS clicking an action changes it in the library, "-12" typed as is');
 
   // The button that started recording typing stops it
   await page.locator('.macro-list-tools .macro-add').click();
@@ -257,7 +264,7 @@ try {
   await page.locator('[data-focus-key="valueTarget:appVolume"]').click();
   await page.locator('.macro-library-item', { hasText: 'The app in front' }).click();
   await page.locator('.macro-library-item', { hasText: 'Turns it up' }).click();
-  await page.locator('.macro-app-choice .macro-chip.selected', { hasText: 'App in front' }).waitFor();
+  await page.locator('.macro-card-title strong', { hasText: 'Volume of the app in front' }).waitFor();
   await page.locator('[data-focus-key="valueTarget:brightness"]').click();
   await page.locator('.macro-library-item', { hasText: 'Turns it down' }).click();
   await page.waitForTimeout(400);
@@ -302,7 +309,10 @@ try {
   assert.equal(placed().app.mac, 'com.figma.Desktop');
   assert.equal(placed().window, 'rightTwoThirds');
   await shot(page, 'macros-open-placed');
-  await page.locator('[data-focus-key$=":where"]').selectOption('');
+  await page.locator('.macro-action[data-action-type="launchApp"] .macro-action-summary').click();
+  await page.locator('.macro-library-item.selected', { hasText: 'Figma' }).click();
+  await page.locator('.macro-library-item.selected', { hasText: 'Right two thirds' }).waitFor();
+  await page.locator('.macro-library-item', { hasText: 'Where it was' }).click();
   await page.waitForTimeout(400);
   config = await saved();
   assert.equal(placed().window, null);
@@ -402,12 +412,16 @@ try {
   assert.deepEqual(await page.locator('.macro-trigger-tab').evaluateAll((tabs) => tabs.map((t) => t.dataset.trigger)),
     ['turn', 'pushTurn', 'press', 'hold', 'doubleTap', 'release']);
   assert.equal(await page.locator('.macro-trigger-tab.selected').getAttribute('data-trigger'), 'turn');
-  assert.equal(await page.locator('[data-focus-key="dialStep"]').inputValue(), '3');
+  assert.deepEqual(await page.locator('.macro-dial-way').allTextContents(), ['Volume +3%', 'Volume -3%']);
   await shot(page, 'macros-dial-card');
   const dialOf = async () => (await saved()).profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 12);
   const turnsOf = (binding, prefix = 'turn') => binding.triggers.filter((t) => t.on.startsWith(prefix));
-  await page.locator('[data-focus-key="dialStep"]').fill('5');
-  await page.locator('.macro-card-foot input[type="checkbox"]').first().check();
+  // Change opens the sheet again with how it is set now
+  await page.locator('.macro-dial-edit').click();
+  await page.locator('.macro-library-form input:not([type="checkbox"])').first().fill('5');
+  await page.locator('.macro-library-form input[type="checkbox"]').first().check();
+  await page.locator('.macro-library-next', { hasText: 'Next' }).click();
+  await page.locator('.macro-library-item.selected', { hasText: 'Mute / unmute' }).click();
   await page.waitForTimeout(400);
   let dialNow = await dialOf();
   assert.deepEqual(turnsOf(dialNow).map((t) => [t.on, t.actions[0].value]), [['turnCw', -5], ['turnCcw', 5]]);
@@ -429,7 +443,7 @@ try {
   assert.equal(await page.locator('.macro-action[data-action-type="volume"]').count(), 1);
   await shot(page, 'macros-encoder-custom');
   await page.locator('[data-focus-key="dial:volume"]').click();
-  assert.equal(await page.locator('[data-focus-key="dialStep"]').inputValue(), '5');
+  assert.equal(await page.locator('.macro-dial-way').first().textContent(), 'Volume -5%');
   console.log('PASS Custom edits each direction, and the preset comes back as it was');
 
   // Push & turn takes a dial of its own

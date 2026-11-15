@@ -3,7 +3,7 @@
 // and faders), then one card with a strip of what it reacts to (every
 // trigger, or zones along a fader's travel) over the steps for the one picked.
 // A control with nothing set shows a blank binding that is saved on the first edit.
-import { actionList, appChoice, openSetup, setBindingSource } from './action-list.js';
+import { actionList, openSetup, setBindingSource } from './action-list.js';
 import {
   DIALS, OVERLAPS, PUSH_TURNS, TRIGGER_HELP, TURNS, VALUE_TARGETS, describeAction, describeBinding, detectDial, isFrontApp, makeDial,
 } from './catalog.js';
@@ -357,62 +357,16 @@ function simpleDial(binding, pair) {
   return { kind: matched.kind, step: Math.abs(cw.value), reversed: cw.value < 0, app: cw.app };
 }
 
-// The preset's settings, and how Reverse direction flips it
-function dialSettings(binding, pair, dial) {
-  const edit = (fn, coalesce) => editBinding((b) => fn(pair.map((on) => b.triggers.find((t) => t.on === on && !t.with))), coalesce ? { coalesce } : undefined);
-  if (SWAP_DIALS.has(dial.kind)) {
-    const [presetCw, presetCcw] = DIALS[dial.kind][1]();
-    const plat = platform();
-    return {
-      fields: h('div', { class: 'macro-dial-ways' },
-        [[DIRECTIONS[0], dial.cw], [DIRECTIONS[1], dial.ccw]].map(([dir, action]) => h('span', { class: 'macro-dial-way' },
-          icon(dir.icon), h('span', {}, describeAction(action, plat))))),
-      reverse: (on) => edit(([cw, ccw]) => {
-        cw.actions = clone(on ? presetCcw : presetCw);
-        ccw.actions = clone(on ? presetCw : presetCcw);
-      }),
-    };
-  }
-  if (dial.kind === 'scroll') {
-    const setTurns = (axis, step, reversed, coalesce) => edit((triggers) => {
-      const value = reversed ? -step : step;
-      triggers.forEach((t, i) => {
-        const action = t.actions[0];
-        action.x = 0;
-        action.y = 0;
-        action[axis] = i === 0 ? value : -value;
-      });
-    }, coalesce);
-    return {
-      fields: fieldGrid([
-        cell('Direction', select({ y: 'Vertical', x: 'Horizontal' }, dial.axis, (axis) => setTurns(axis, dial.step, dial.reversed),
-          { 'data-focus-key': 'dialAxis' })),
-        cell('Lines per click', numberInput(dial.step, (v) => setTurns(dial.axis, Math.max(1, Math.min(50, Math.round(Math.abs(v)))), dial.reversed, 'dialStep'),
-          { min: 1, max: 50, 'data-focus-key': 'dialStep' })),
-      ]),
-      reverse: (on) => setTurns(dial.axis, dial.step, on),
-    };
-  }
-  const setTurns = (step, reversed, coalesce) => edit(([cw, ccw]) => {
-    cw.actions[0].value = reversed ? -step : step;
-    ccw.actions[0].value = -cw.actions[0].value;
-  }, coalesce);
-  return {
-    fields: [
-      dial.kind === 'appVolume' ? appChoice(dial.app, (picked) => editBinding((b) => {
-        // The push's mute follows the turns' app
-        const ons = pair === TURNS ? [...pair, 'press', 'tap'] : pair;
-        b.triggers.filter((t) => !t.with && ons.includes(t.on))
-          .forEach((t) => t.actions.forEach((a) => { if (a.type === 'appVolume') a.app = picked; }));
-      })) : null,
-      fieldGrid([cell('Step per click', unitInput(dial.step, (v) => setTurns(Math.max(1, Math.min(100, Math.round(Math.abs(v)))), dial.reversed, 'dialStep'), '%',
-        { min: 1, max: 100, 'data-focus-key': 'dialStep' }))]),
-    ],
-    reverse: (on) => setTurns(dial.step, on),
-  };
+// What each way does now, under the presets
+function dialWays(binding, pair) {
+  const plat = platform();
+  return h('div', { class: 'macro-dial-ways' },
+    pair.map((on, i) => {
+      const action = binding.triggers.find((t) => t.on === on && !t.with)?.actions[0];
+      return h('span', { class: 'macro-dial-way' }, icon(DIRECTIONS[i].icon), h('span', {}, action ? describeAction(action, plat) : 'Nothing'));
+    }));
 }
 
-// `fits` is the preset the turns are now, even while Custom shows them
 // What a preset's push does, and which way its two steps go
 const PUSH_LABELS = { volume: 'Mute / unmute', appVolume: 'Mute / unmute the app', mic: 'Mute / unmute the mic', tracks: 'Play / pause', zoom: 'Reset zoom' };
 const SWAP_WAYS = { tracks: ['Next track', 'Previous track'], zoom: ['Zoom in', 'Zoom out'], undo: ['Redo', 'Undo'] };
@@ -425,8 +379,8 @@ function dialSteps(kind, pair) {
   const push = pair === TURNS && DIALS[kind][1]()[2] ? {
     title: 'And when it is pushed?',
     options: () => [
-      { label: PUSH_LABELS[kind], icon: 'press', set: (d) => { d.push = true; } },
-      { label: 'Leave the push as it is', hint: 'Set it on the Press tab', icon: 'off', set: (d) => { d.push = false; } },
+      { label: PUSH_LABELS[kind], icon: 'press', active: (d) => d.push, set: (d) => { d.push = true; } },
+      { label: 'Leave the push as it is', hint: 'Set it on the Press tab', icon: 'off', active: (d) => !d.push, set: (d) => { d.push = false; } },
     ],
   } : null;
   const speed = (d) => checkbox(d.accel, (on) => { d.accel = on; }, 'Speed up when turned fast');
@@ -444,7 +398,7 @@ function dialSteps(kind, pair) {
   if (kind === 'scroll') {
     return [
       { title: 'Turning clockwise scrolls…', options: () => SCROLL_WAYS.map(([label, axis, reversed]) => ({
-        label, icon: 'mouse', set: (d) => { d.axis = axis; d.reversed = reversed; },
+        label, icon: 'mouse', active: (d) => d.axis === axis && d.reversed === reversed, set: (d) => { d.axis = axis; d.reversed = reversed; },
       })) },
       { title: 'How far each click?', form: (d) => [
         fieldGrid([cell('Lines per click', numberInput(d.step, (v) => { d.step = Math.max(1, Math.min(50, Math.round(Math.abs(v)))); }, { min: 1, max: 50 }))]),
@@ -454,7 +408,7 @@ function dialSteps(kind, pair) {
   }
   return [
     { title: 'Turning clockwise…', options: () => SWAP_WAYS[kind].map((label, i) => ({
-      label, icon: i ? 'ccw' : 'cw', set: (d) => { d.reversed = i === 1; },
+      label, icon: i ? 'ccw' : 'cw', active: (d) => d.reversed === (i === 1), set: (d) => { d.reversed = i === 1; },
     })) },
     push,
   ].filter(Boolean);
@@ -546,9 +500,13 @@ function dialCard(binding, sel, tab, strip) {
   const body = [dialGrid(binding, sel, tab, mode, dial, fits)];
   const foot = [];
   if (dial) {
-    const { fields, reverse } = dialSettings(binding, tab.pair, dial);
-    body.push(fields);
-    foot.push(checkbox(dial.reversed, reverse, 'Reverse direction'));
+    // Its settings are changed in the library's sheet, like an action's
+    body.push(dialWays(binding, tab.pair));
+    foot.push(
+      h('span', { class: 'macro-card-hint' }, binding.acceleration ? 'Speeds up when turned fast' : ''),
+      h('button', { class: 'macro-btn subtle small macro-dial-edit', type: 'button', onclick: () => openDialSetup(binding, tab, dial.kind, fits) },
+        icon('gear'), 'Change'),
+    );
   } else if (mode === 'custom') {
     const index = activeDirection.get(key) || 0;
     const direction = { ...DIRECTIONS[index], id: tab.pair[index] };
@@ -565,7 +523,8 @@ function dialCard(binding, sel, tab, strip) {
   } else {
     body.push(h('p', { class: 'macro-card-empty' }, 'Turning it does nothing. Pick a preset, or Custom to set each direction.'));
   }
-  if (mode !== 'none') foot.push(checkbox(binding.acceleration, (on) => editBinding((b) => { b.acceleration = on; }), 'Speed up when turned fast'));
+  // Custom turns are steps like any trigger's; their speed-up stays here
+  if (mode === 'custom') foot.push(checkbox(binding.acceleration, (on) => editBinding((b) => { b.acceleration = on; }), 'Speed up when turned fast'));
   return card(strip, body, foot.length ? foot : null);
 }
 
@@ -678,27 +637,23 @@ function valueCard(binding, sel) {
           }, 'Space evenly')),
       ]);
   }
+  // Its settings are changed in the library's sheet, like an action's
+  const change = h('button', { class: 'macro-btn subtle small macro-value-edit', type: 'button', onclick: () => openValueSetup(binding, sel, target) },
+    icon('gear'), 'Change');
+  const reversed = binding.invert ? 'Reversed' : '';
   if (target === 'midiCc') {
     return card(null, [
-      cardHead('midi', 'MIDI CC', 'Sends 0–127 as it moves'),
-      fieldGrid([
-        cell('Controller', numberInput(binding.value.cc, (v) => editBinding((b) => { b.value.cc = Math.max(0, Math.min(127, Math.round(v))); }, { coalesce: 'cc' }),
-          { min: 0, max: 127, 'data-focus-key': 'cc' })),
-        cell('Channel', numberInput(binding.value.channel, (v) => editBinding((b) => { b.value.channel = Math.max(1, Math.min(16, Math.round(v))); }, { coalesce: 'ch' }),
-          { min: 1, max: 16, 'data-focus-key': 'ch' })),
-      ]),
+      cardHead('midi', `MIDI CC ${binding.value.cc}`, `Channel ${binding.value.channel} · sends 0–127 as it moves`),
       travelBar(binding.invert, '0', '127'),
-    ], invert);
+    ], [h('span', { class: 'macro-card-hint' }, reversed), change]);
   }
-  const front = target === 'appVolume' && isFrontApp(binding.value.app);
-  const hint = target === 'brightness' ? 'Follows its position'
-    : front ? 'Sets whichever app is in front; up also unmutes'
-      : 'Follows its position; up also unmutes';
+  const app = binding.value.app;
+  const title = target === 'appVolume' ? (isFrontApp(app) ? 'Volume of the app in front' : `${app.name || app.mac || app.win} volume`) : VALUE_TARGETS[target];
+  const hint = target === 'brightness' ? 'Follows its position' : 'Follows its position; up also unmutes';
   return card(null, [
-    cardHead(LEVEL_ICONS[target], VALUE_TARGETS[target], hint),
-    target === 'appVolume' ? appChoice(binding.value.app, (picked) => editBinding((b) => { b.value.app = picked; })) : null,
+    cardHead(LEVEL_ICONS[target], title, hint),
     travelBar(binding.invert, '0%', '100%'),
-  ], invert);
+  ], [h('span', { class: 'macro-card-hint' }, reversed), change]);
 }
 
 // The questions a pot or fader target asks, about a draft
@@ -706,8 +661,8 @@ function valueCard(binding, sel) {
 function valueSteps(type, sel) {
   const moving = sel.kind === 'fader' ? 'Sliding it up' : 'Turning it clockwise';
   const way = { title: `${moving}…`, options: () => [
-    { label: type === 'midiCc' ? 'Sends higher values' : 'Turns it up', icon: 'up', set: (d) => { d.invert = false; } },
-    { label: type === 'midiCc' ? 'Sends lower values' : 'Turns it down', icon: 'down', set: (d) => { d.invert = true; } },
+    { label: type === 'midiCc' ? 'Sends higher values' : 'Turns it up', icon: 'up', active: (d) => !d.invert, set: (d) => { d.invert = false; } },
+    { label: type === 'midiCc' ? 'Sends lower values' : 'Turns it down', icon: 'down', active: (d) => d.invert, set: (d) => { d.invert = true; } },
   ] };
   if (type === 'appVolume') return [FRONT_APP_STEP, way];
   if (type === 'midiCc') {
@@ -725,31 +680,37 @@ function valueSteps(type, sel) {
   return [way];
 }
 
+// Asks a target's questions, starting from how it is set now when it is
+// that target already
+function openValueSetup(binding, sel, type) {
+  const target = binding.value?.type || 'none';
+  const now = type === target ? binding.value : {};
+  openSetup({
+    title: `${sel.kind === 'fader' ? 'Fader' : 'Pot'}: ${VALUE_TILES[type][0]}`,
+    steps: valueSteps(type, sel),
+    draft: {
+      type, app: now.app || FRONT(), cc: now.cc ?? sel.control, channel: now.channel ?? sel.addr,
+      invert: type === target ? binding.invert : false, count: 3,
+    },
+    onDone: (d) => editBinding((b) => {
+      if (d.type === 'none') b.value = null;
+      else if (d.type === 'midiCc') b.value = { type: 'midiCc', channel: d.channel, cc: d.cc };
+      else if (d.type === 'appVolume') b.value = { type: 'appVolume', app: d.app };
+      else if (d.type === 'zones') b.value = { type: 'zones', zones: evenZones(d.count) };
+      else b.value = { type: d.type };
+      if (d.type !== 'zones' && d.type !== 'none') b.invert = d.invert;
+    }),
+  });
+}
+
 function valueGrid(binding, sel) {
   const target = binding.value?.type || 'none';
-  const setTarget = (d) => editBinding((b) => {
-    if (d.type === 'none') b.value = null;
-    else if (d.type === 'midiCc') b.value = { type: 'midiCc', channel: d.channel, cc: d.cc };
-    else if (d.type === 'appVolume') b.value = { type: 'appVolume', app: d.app };
-    else if (d.type === 'zones') b.value = { type: 'zones', zones: evenZones(d.count) };
-    else b.value = { type: d.type };
-    if (d.type !== 'zones' && d.type !== 'none') b.invert = d.invert;
-  });
   return presetGrid('Drives', Object.entries(VALUE_TILES).map(([type, [label, glyph]]) => ({
     id: type, label, icon: glyph, selected: target === type,
     onclick: () => {
       // Zones again would throw away each zone's steps; Nothing has nothing to ask
       if (type === target && (type === 'zones' || type === 'none')) return;
-      const now = type === target ? binding.value : {};
-      openSetup({
-        title: `${sel.kind === 'fader' ? 'Fader' : 'Pot'}: ${label}`,
-        steps: valueSteps(type, sel),
-        draft: {
-          type, app: now.app || FRONT(), cc: now.cc ?? sel.control, channel: now.channel ?? sel.addr,
-          invert: type === target ? binding.invert : false, count: 3,
-        },
-        onDone: setTarget,
-      });
+      openValueSetup(binding, sel, type);
     },
   })), 'valueTarget');
 }
