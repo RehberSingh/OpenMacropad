@@ -39,6 +39,8 @@
 .top-icon-btn .macro-icon svg { width: 18px; height: 18px; }
 
 /* The panel takes the right side, as flash mode does */
+/* A little wider than flash mode's: tabs, presets and the action library need the room */
+.desktop-app { --macro-panel-w: 600px; }
 .macros-mode :is(#bottom-nav, #explode-scrubber, #layer-callouts, #left-nav, #right-nav, #base-color-arc, #faceplate-color-arc) {
   opacity: 0 !important;
   visibility: hidden !important;
@@ -46,8 +48,8 @@
 }
 .macros-mode :is(#color-toggle, #info-toggle) { opacity: 0.3; pointer-events: none; }
 @media (min-width: 861px) {
-  .macros-mode #camera-presets { right: calc(var(--flash-panel-w) + 24px + 16px); }
-  .macros-mode #hub-toggle { left: calc((100% - var(--flash-panel-w) - 24px) / 2); }
+  .macros-mode #camera-presets { right: calc(var(--macro-panel-w) + 24px + 16px); }
+  .macros-mode #hub-toggle { left: calc((100% - var(--macro-panel-w) - 24px) / 2); }
 }
 
 /* ---- Panel ---------------------------------------------------------------- */
@@ -56,7 +58,7 @@
   top: 24px;
   right: 24px;
   bottom: 24px;
-  width: var(--flash-panel-w);
+  width: var(--macro-panel-w);
   max-width: calc(100vw - 48px);
   display: flex;
   flex-direction: column;
