@@ -577,6 +577,22 @@ try {
   await page.locator('.macro-panel').click({ position: { x: 300, y: 30 } });
   console.log('PASS debug mode can delete every macro, after a second click');
 
+  // The module arrows stay under the model, left of the panel, to switch Macropad
+  const shownModel = () => page.evaluate(async () => (await import('/src/models/carousel.js')).currentModelId);
+  const before = await shownModel();
+  assert.equal(await page.locator('#explode-toggle').isVisible(), false);
+  const navBox = await page.locator('#bottom-nav').boundingBox();
+  const panelBox = await page.locator('.macro-panel').boundingBox();
+  assert(navBox.x + navBox.width < panelBox.x, 'the module arrows sit left of the panel');
+  await page.locator('#next-model').click();
+  await page.waitForFunction(async (id) => (await import('/src/models/carousel.js')).currentModelId !== id, before);
+  assert.equal(await page.locator('.macro-panel.open').count(), 1, 'the panel stays open');
+  await page.waitForTimeout(300);
+  await shot(page, 'macros-switch-module');
+  await page.locator('#prev-model').click();
+  await page.waitForFunction(async (id) => (await import('/src/models/carousel.js')).currentModelId === id, before);
+  console.log('PASS the module arrows switch Macropad with the panel open');
+
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.querySelector('.macro-panel.open'));

@@ -41,15 +41,21 @@
 /* The panel takes the right side, as flash mode does */
 /* A little wider than flash mode's: tabs, presets and the action library need the room */
 .desktop-app { --macro-panel-w: 600px; }
-.macros-mode :is(#bottom-nav, #explode-scrubber, #layer-callouts, #left-nav, #right-nav, #base-color-arc, #faceplate-color-arc) {
+.macros-mode :is(#explode-scrubber, #layer-callouts, #left-nav, #right-nav, #base-color-arc, #faceplate-color-arc) {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
 }
 .macros-mode :is(#color-toggle, #info-toggle) { opacity: 0.3; pointer-events: none; }
+/* The module dots and arrows stay, to switch Macropad while editing; exploding does not */
+.macros-mode #explode-toggle { display: none; }
 @media (min-width: 861px) {
   .macros-mode #camera-presets { right: calc(var(--macro-panel-w) + 24px + 16px); }
-  .macros-mode #hub-toggle { left: calc((100% - var(--macro-panel-w) - 24px) / 2); }
+  .macros-mode :is(#hub-toggle, #bottom-nav) { left: calc((100% - var(--macro-panel-w) - 24px) / 2); }
+}
+/* Narrow, the panel covers the bottom: ← and → still switch */
+@media (max-width: 860px) {
+  .macros-mode #bottom-nav { opacity: 0; visibility: hidden; pointer-events: none; }
 }
 
 /* ---- Panel ---------------------------------------------------------------- */
