@@ -114,8 +114,10 @@ export function makeDial(binding, kind, app, pair = TURNS) {
   set(pair[0], cw);
   set(pair[1], ccw);
   if (push) {
-    // With a hold or double tap the short press waits: it is a tap
-    set(binding.triggers.some((t) => t.on === 'hold' || t.on === 'doubleTap') ? 'tap' : 'press', push);
+    // Over the short press, whether it is a press or (waiting) a tap now
+    const press = binding.triggers.find((t) => (t.on === 'press' || t.on === 'tap') && !t.with);
+    if (press) press.actions = push;
+    else set(binding.triggers.some((t) => PRESS_WAITS_FOR.includes(t.on)) ? 'tap' : 'press', push);
   } else if (before && pair === TURNS) {
     // The last preset's push (a mute, play/pause) means nothing on this one
     const old = DIALS[before.kind][1](before.app)[2];

@@ -145,6 +145,18 @@ try {
   assert.deepEqual(await page.locator('.macro-trigger-tab:not(.empty)').evaluateAll((tabs) => tabs.map((t) => t.dataset.trigger)), ['press', 'hold']);
   console.log('PASS a step on Hold makes the short press a tap');
 
+  // The press tab says why it waits, and that it can't repeat while held
+  await page.locator('.macro-trigger-tab[data-trigger="press"]').click();
+  assert.match(await page.locator('.macro-card-head .macro-card-hint').textContent(), /runs when let go, as it could still be a hold/);
+  assert.match(await page.locator('.macro-clash-note').textContent(), /No repeat while held/);
+  assert.equal(await page.locator('.macro-card-body .macro-check', { hasText: 'Repeat while held' }).count(), 0);
+  await shot(page, 'macros-clash-press');
+  await page.locator('.macro-trigger-tab[data-trigger="release"]').click();
+  assert.match(await page.locator('.macro-card-head .macro-card-hint').textContent(), /once, after the tap or hold/);
+  await shot(page, 'macros-clash-release');
+  await page.locator('.macro-trigger-tab[data-trigger="hold"]').click();
+  console.log('PASS the press and release tabs say how the hold changes them');
+
   // An action is one line; clicking it changes it in the library, its answers marked
   assert.equal(await page.locator('.macro-action .macro-fields').count(), 0, 'no fields in the list');
   await page.locator('.macro-action[data-action-type="volume"] .macro-action-summary').click();
@@ -509,7 +521,9 @@ try {
   await page.waitForTimeout(400);
   dialNow = await dialOf();
   assert.deepEqual(turnsOf(dialNow).map((t) => [t.on, t.actions[0].key]), [['turnCw', 'previous'], ['turnCcw', 'next']]);
-  assert.equal(dialNow.triggers.find((t) => t.on === 'press').actions[0].key, 'playPause');
+  // With Push & turn set, the push waits for its release: a tap
+  assert.deepEqual(dialNow.triggers.filter((t) => t.on === 'press' || t.on === 'tap').map((t) => [t.on, t.actions.map((a) => a.key)]),
+    [['tap', ['playPause']]]);
   assert.equal(await page.locator('[data-focus-key="dial:tracks"]').getAttribute('aria-pressed'), 'true', 'reversed tracks are still Tracks');
   await page.locator('[data-focus-key="dial:none"]').click();
   await page.waitForTimeout(400);
