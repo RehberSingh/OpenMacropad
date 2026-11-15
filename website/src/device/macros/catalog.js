@@ -215,7 +215,7 @@ export const TRIGGER_LABELS = {
 export const TRIGGER_HELP = {
   press: 'The moment it goes down',
   release: 'When it comes back up',
-  tap: 'A short press: waits to rule out a hold or double tap',
+  tap: 'A short press, once it is not a hold',
   hold: 'Held past the hold time',
   doubleTap: 'Two quick taps',
   turnCw: 'Each click clockwise',

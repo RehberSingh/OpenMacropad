@@ -122,14 +122,53 @@ try {
   assert.equal(tests.at(-1).delayMs, 3000);
   console.log('PASS Test sends the actions after a moment to switch apps');
 
-  // Adding a hold turns the press into a tap
-  await page.locator('.macro-add-triggers .macro-chip', { hasText: 'Hold' }).click();
+  // Adding a hold turns the press into a tap, and shows the new hold
+  await page.locator('.macro-card-tab.add').click();
+  await page.locator('.macro-trigger-menu .macro-add-item', { hasText: /^Hold/ }).click();
   await page.waitForTimeout(400);
   config = await saved();
   assert.deepEqual(config.profiles[0].bindings[0].triggers.map((t) => t.on), ['tap', 'hold']);
-  assert.match(await page.locator('.macro-section-title').first().textContent(), /When tapped/);
+  assert.deepEqual(await page.locator('.macro-card-tab:not(.add)').allTextContents(), ['Tap1', 'Hold']);
+  assert.equal(await page.locator('.macro-card-tab.selected').textContent(), 'Hold');
   await shot(page, 'macros-hold');
-  console.log('PASS adding Hold makes the short press a tap');
+  console.log('PASS adding Hold makes the short press a tap and opens the hold');
+
+  // Typing a negative number keeps every keystroke where the caret is
+  await page.locator('.macro-tile', { hasText: 'Volume' }).click();
+  await page.locator('.macro-pill-number').first().click();
+  await page.keyboard.press('Meta+a');
+  await page.keyboard.type('-12');
+  await page.waitForTimeout(400);
+  config = await saved();
+  assert.equal(config.profiles[0].bindings[0].triggers[1].actions[0].value, -12);
+  assert.equal(await page.locator('.macro-pill-number').first().inputValue(), '-12');
+  console.log('PASS a number field takes "-12" as typed');
+
+  // The button that started recording typing stops it
+  await page.locator('.macro-list-tools .macro-add').click();
+  await page.locator('.macro-add-item', { hasText: 'Record keystroke' }).click();
+  await page.keyboard.type('hi');
+  await page.locator('.macro-list-tools .macro-add').click();
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator('.recording, .macro-add-menu').count(), 0);
+  config = await saved();
+  assert.deepEqual(config.profiles[0].bindings[0].triggers[1].actions.at(-1), { type: 'text', text: 'hi', paste: false });
+  console.log('PASS recording typing stops from its button');
+
+  // The add menu closes on a second click and on Escape, not the panel
+  await page.locator('.macro-list-tools .macro-add').click();
+  await page.locator('.macro-list-tools .macro-add').click();
+  assert.equal(await page.locator('.macro-add-menu').count(), 0);
+  await page.locator('.macro-list-tools .macro-add').click();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.macro-add-menu').count(), 0);
+  assert.equal(await page.locator('.macro-panel.open .macro-binding').count(), 1);
+  console.log('PASS the add menu toggles and Escape closes only it');
+  await page.locator('.macro-panel').click({ position: { x: 300, y: 30 } });
+  await page.keyboard.press('Meta+z');
+  await page.keyboard.press('Meta+z');
+  await page.keyboard.press('Meta+z');
+  await page.waitForTimeout(400);
 
   // Undo brings the press back
   await page.locator('.macro-panel').click({ position: { x: 300, y: 30 } });
@@ -145,7 +184,7 @@ try {
   await page.locator('.macro-inherited').waitFor();
   await shot(page, 'macros-inherited');
   await page.locator('.macro-inherited .macro-btn.primary').click();
-  await page.locator('.macro-trigger').first().waitFor();
+  await page.locator('.macro-card').first().waitFor();
   await page.waitForTimeout(400);
   config = await saved();
   const figma = config.profiles.find((p) => p.name === 'Figma');
@@ -169,9 +208,22 @@ try {
     openMacros({ addr: 4, control: 8, kind: 'fader' });
   });
   await page.locator('[data-focus-key="valueTarget:volume"]').waitFor();
-  assert.equal(await page.locator('[data-focus-key="valueTarget:volume"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('[data-focus-key="valueTarget:none"]').getAttribute('aria-pressed'), 'true', 'an unset fader drives nothing');
+  await page.locator('[data-focus-key="valueTarget:volume"]').click();
+  await page.locator('.macro-travel').waitFor();
+  await page.waitForTimeout(400);
+  config = await saved();
+  assert.deepEqual(config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 8).value, { type: 'volume' });
   await page.locator('[data-focus-key="valueTarget:zones"]').click();
-  assert.equal(await page.locator('.macro-zone-title').count(), 3);
+  assert.equal(await page.locator('.macro-zone-seg').count(), 3);
+  await page.locator('.macro-zone-seg', { hasText: '2' }).click();
+  await page.locator('.macro-tile', { hasText: 'Media key' }).click();
+  await page.locator('[data-focus-key="valueTarget:zones"]').click();
+  await page.locator('.macro-card-tools .macro-btn', { hasText: 'Space evenly' }).click();
+  await page.waitForTimeout(400);
+  config = await saved();
+  const zones = config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 8).value.zones;
+  assert.equal(zones[1].actions[0].type, 'media', 'picking Zones again or spacing them keeps their steps');
   await shot(page, 'macros-fader');
   console.log('PASS a fader offers volume and zones');
 
@@ -203,7 +255,7 @@ try {
     const { openMacros } = await import('/src/device/macros/panel.js');
     openMacros({ addr: 4, control: 12, kind: 'encoder' });
   });
-  await page.locator('.macro-dials .macro-chip', { hasText: /^Volume$/ }).click();
+  await page.locator('[data-focus-key="dial:volume"]').click();
   await page.waitForTimeout(400);
   config = await saved();
   const dial = config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 12);
@@ -251,10 +303,10 @@ try {
     const { openMacros } = await import('/src/device/macros/panel.js');
     openMacros({ addr: 4, control: 12, kind: 'encoder' });
   });
-  await page.locator('.macro-dial-card').waitFor();
-  assert.match(await page.locator('.macro-dial-card').textContent(), /Volume Dial/);
+  await page.locator('[data-focus-key="dial:volume"][aria-pressed="true"]').waitFor();
+  assert.deepEqual(await page.locator('.macro-card-tab:not(.add)').allTextContents(), ['↻ Right1', '↺ Left1', 'Press1']);
   await shot(page, 'macros-dial-card');
-  console.log('PASS encoder shows a unified Dial card');
+  console.log('PASS an encoder shows its dial and each turn as a tab');
 
   // Multi-step Apple Shortcuts flow: Wait + Toggle A/B + Smart Search for Apple Shortcuts
   await page.evaluate(async () => {
