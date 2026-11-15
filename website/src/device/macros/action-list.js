@@ -8,12 +8,14 @@ import {
   ACTIONS, APP_OPS, GROUPS, GROUP_META, LAYER_MODES, LEVEL_MODES, MEDIA_KEYS, OPEN_POSITIONS, PROFILE_MODES, SHELLS,
   WINDOW_LAYOUTS, WINDOW_OTHERS, actionAvailable, appRef, describeAction, isFrontApp, systemOps,
 } from './catalog.js';
-import { cell, checkbox, field, fieldGrid, h, icon, iconButton, numberInput, textInput, unitInput } from './dom.js';
+import {
+  cell, checkbox, deleteButton, field, fieldGrid, h, icon, iconButton, numberInput, removeWithUndo, textInput, unitInput,
+} from './dom.js';
 import {
   KEY_GROUPS, chordLabel, isModifierEvent, keyAvailable, keyFromEvent, keyLabel,
   modifierLabel, modifierName, modifiersFromEvent, sequenceToActions, sortModifiers,
 } from './keys.js';
-import { api, editBinding, emit, platform, store } from './store.js';
+import { api, editBinding, emit, platform, store, undo } from './store.js';
 
 // The library's special keys drawers left open
 const specialOpen = new Set();
@@ -201,7 +203,12 @@ function buildFlowContainer(action, index, count, locate, path, listKey, grip, r
           onclick: () => update((a) => { a.steps.push([]); }),
         }, icon('plus'), 'Step')),
       ...action.steps.map((_, i) => branch(`Press ${i + 1}`, (b) => locate(b)[index].steps[i], `${key}/s${i}`,
-        action.steps.length > 1 ? iconButton('trash', `Remove step ${i + 1}`, () => update((a) => { a.steps.splice(i, 1); })) : null)));
+        action.steps.length > 1 ? deleteButton(`Remove press ${i + 1}`, (event) => removeWithUndo({
+          node: event.currentTarget.closest('.macro-flow-branch'),
+          message: `Removed press ${i + 1} of the cycle`,
+          run: () => update((a) => { a.steps.splice(i, 1); }),
+          onUndo: undo,
+        })) : null)));
   }
 
   return null;
@@ -781,8 +788,12 @@ function row(action, index, count, locate, path, listKey) {
     },
   }, icon('grip')) : null;
 
-  const removeBtn = iconButton('trash', 'Remove', () => listEdit((list) => { list.splice(index, 1); }),
-    { class: 'macro-icon-btn macro-action-remove' });
+  const removeBtn = deleteButton('Remove this step', (event) => removeWithUndo({
+    node: event.currentTarget.closest('.macro-action'),
+    message: `Removed “${describeAction(action, plat)}”`,
+    run: () => listEdit((list) => { list.splice(index, 1); }),
+    onUndo: undo,
+  }), { class: 'macro-action-remove' });
 
   // What it does, in a line; clicking it changes it
   const summary = (text) => h('button', {

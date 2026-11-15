@@ -8,10 +8,12 @@ import {
   DIALS, OVERLAPS, PUSH_TURNS, TRIGGER_HELP, TURNS, VALUE_TARGETS, describeAction, describeBinding, detectDial, isFrontApp, makeDial,
 } from './catalog.js';
 import { addressForModelId, controlLabel, controlsForAddress, controlsForRecord, visibleRecords } from './controls.js';
-import { cell, checkbox, field, fieldGrid, h, icon, iconButton, numberInput, select, textInput, unitInput } from './dom.js';
+import {
+  cell, checkbox, deleteButton, field, fieldGrid, h, icon, iconButton, numberInput, removeWithUndo, select, textInput, unitInput,
+} from './dom.js';
 import {
   DEFAULT_PROFILE, api, editBinding, effectiveBinding, emit, findBinding, mutate, newBinding,
-  platform, profile, profileName, store,
+  platform, profile, profileName, store, undo,
 } from './store.js';
 import { templateBindings, templateForApp } from './templates.js';
 
@@ -98,11 +100,18 @@ function controlKey(sel) {
   return `${store.profileId}|${store.layer}|${sel.addr}:${sel.control}`;
 }
 
-function removeBinding() {
+// The whole macro on this control goes; its card folds away first
+function removeBinding(event) {
   const sel = store.selection;
-  mutate(() => {
-    const p = profile();
-    p.bindings = p.bindings.filter((b) => !(b.addr === sel.addr && b.control === sel.control && (b.layer || '') === store.layer));
+  const { label, moduleName } = controlLabel(sel.addr, sel.control);
+  removeWithUndo({
+    node: event.currentTarget.closest('.macro-binding')?.querySelector(':scope > .macro-card'),
+    message: `Removed the macro on ${moduleName} · ${label}`,
+    run: () => mutate(() => {
+      const p = profile();
+      p.bindings = p.bindings.filter((b) => !(b.addr === sel.addr && b.control === sel.control && (b.layer || '') === store.layer));
+    }),
+    onUndo: undo,
   });
 }
 
@@ -283,11 +292,7 @@ function stepsBody(binding, sel, tab, held, extra = null) {
   return [
     h('div', { class: 'macro-card-head' },
       h('span', { class: 'macro-card-hint' }, hint),
-      actions.length ? testButton(actions) : null,
-      actions.length ? iconButton('trash', `Clear ${tab.label.toLowerCase()}`, () => editBinding((b) => {
-        const found = findTrigger(b, tab, held);
-        if (found) b.triggers.splice(b.triggers.indexOf(found), 1);
-      }), { class: 'macro-icon-btn macro-card-remove' }) : null),
+      actions.length ? testButton(actions) : null),
     extra,
     triggerSettings(binding, tab, trigger, waits, held),
     actionList((b) => findTrigger(b, tab, held)?.actions, path, { ensure: (b) => ensureTrigger(b, tab, held) }),
@@ -612,10 +617,15 @@ function zoneBody(binding, sel, active) {
     h('div', { class: 'macro-card-head' },
       h('span', { class: 'macro-card-title' }, h('strong', {}, `Zone ${active + 1}`)),
       testButton(zone.actions),
-      zones.length > 1 ? iconButton('trash', `Remove zone ${active + 1}`, () => {
-        activeTab.set(key, Math.max(0, active - 1));
-        editBinding((b) => { b.value.zones.splice(active, 1); });
-      }, { class: 'macro-icon-btn macro-card-remove' }) : null),
+      zones.length > 1 ? deleteButton(`Remove zone ${active + 1}`, (event) => removeWithUndo({
+        node: event.currentTarget.closest('.macro-card-body'),
+        message: `Removed zone ${active + 1}`,
+        run: () => {
+          activeTab.set(key, Math.max(0, active - 1));
+          editBinding((b) => { b.value.zones.splice(active, 1); });
+        },
+        onUndo: undo,
+      })) : null),
     fieldGrid([
       cell('From', unitInput(percent(zone.from), (v) => edit((z) => { z.from = raw(v); }, `z${active}f`), '%', { min: 0, max: 100, 'data-focus-key': `z${active}f` })),
       cell('To', unitInput(percent(zone.to), (v) => edit((z) => { z.to = raw(v); }, `z${active}t`), '%', { min: 0, max: 100, 'data-focus-key': `z${active}t` })),
@@ -810,9 +820,9 @@ export function bindingEditor() {
         store.layer ? h('span', { class: 'macro-chip small' }, store.layer) : null),
       h('span', { class: 'macro-binding-module' }, `${moduleName} · ${profileName(profile())}`)),
     own ? h('button', {
-      class: 'macro-btn subtle small danger macro-remove-macro', type: 'button', title: 'Remove this control’s macro',
+      class: 'macro-btn subtle small danger macro-remove-macro', type: 'button', title: 'Remove everything this control does here',
       onclick: removeBinding,
-    }, icon('trash'), 'Remove') : null,
+    }, icon('trash'), 'Remove macro') : null,
     iconButton('close', 'Done', () => { store.selection = null; emit('ui'); }));
 
   if (inherited && !own) return h('div', { class: 'macro-binding' }, header, inheritedView(effective));

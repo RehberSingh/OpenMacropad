@@ -152,6 +152,57 @@ export function iconButton(name, label, onclick, attrs = {}) {
   return h('button', { class: 'macro-icon-btn', type: 'button', title: label, 'aria-label': label, onclick, ...attrs }, icon(name));
 }
 
+// Every delete in the editor is this bin, at the right end of what it removes
+export function deleteButton(label, onclick, attrs = {}) {
+  return iconButton('trash', label, onclick, { ...attrs, class: `macro-icon-btn macro-delete ${attrs.class || ''}`.trim() });
+}
+
+const COLLAPSE_MS = 200;
+const UNDO_MS = 6000;
+let toast = null;
+
+// Removes something so it is seen going: `node` folds away, then `run` makes
+// the change and a bar at the bottom of the panel says what went, with Undo.
+// node may be null (a setting that closes as it goes).
+export function removeWithUndo({ node = null, message, run, onUndo }) {
+  const done = () => {
+    run();
+    undoToast(message, onUndo);
+  };
+  const reduced = document.documentElement.hasAttribute('data-reduced-motion');
+  if (!node || reduced) { done(); return; }
+  node.style.height = `${node.offsetHeight}px`;
+  node.style.overflow = 'hidden';
+  void node.offsetHeight;
+  node.classList.add('macro-removing');
+  node.style.height = '0px';
+  setTimeout(done, COLLAPSE_MS);
+}
+
+function undoToast(message, onUndo) {
+  const panel = document.querySelector('.macro-panel');
+  if (!panel) return;
+  toast?.remove();
+  let timer = null;
+  const hide = () => {
+    clearTimeout(timer);
+    node.classList.add('leaving');
+    setTimeout(() => node.remove(), COLLAPSE_MS);
+    if (toast === node) toast = null;
+  };
+  const node = h('div', { class: 'macro-undo-toast', role: 'status', 'aria-live': 'polite' },
+    icon('trash'),
+    h('span', { class: 'macro-undo-text' }, message),
+    h('button', { class: 'macro-btn small macro-undo-btn', type: 'button', onclick: () => { hide(); onUndo(); } }, icon('undo'), 'Undo'),
+    iconButton('close', 'Dismiss', hide, { class: 'macro-icon-btn macro-undo-close' }));
+  // Hovering keeps it while the pointer is on it
+  node.addEventListener('pointerenter', () => clearTimeout(timer));
+  node.addEventListener('pointerleave', () => { timer = setTimeout(hide, UNDO_MS / 2); });
+  panel.append(node);
+  toast = node;
+  timer = setTimeout(hide, UNDO_MS);
+}
+
 function selectionOf(node) {
   try { return [node.selectionStart, node.selectionEnd]; } catch { return [null, null]; }
 }

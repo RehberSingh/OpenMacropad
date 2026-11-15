@@ -394,8 +394,7 @@
 }
 .macro-action:hover .macro-grip, .macro-grip:focus-visible { opacity: 1; }
 .macro-grip:focus-visible { outline: 2px solid var(--accent); }
-.macro-grip svg { stroke-width: 3; }.macro-action-remove { opacity: 0; width: 26px; height: 26px; }
-.macro-action:hover .macro-action-remove, .macro-action:focus-within .macro-action-remove { opacity: 1; }
+.macro-grip svg { stroke-width: 3; }
 .macro-action-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 12px 12px; }
 
 .macro-actions.compact .macro-action { background: transparent; }
@@ -1034,7 +1033,6 @@
 .macro-card-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
 .macro-card-hint { flex: 1; min-width: 0; font-size: 12px; color: var(--macro-muted); line-height: 1.35; }.macro-card-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .macro-card-title strong { font-size: 13.5px; font-weight: 650; }
-.macro-card-remove { width: 26px; height: 26px; color: var(--macro-muted); }
 .macro-card-empty { margin: 0; color: var(--macro-muted); line-height: 1.45; }
 .macro-card-foot {
   display: flex;
@@ -1238,3 +1236,50 @@
 .macro-action-summary:disabled { cursor: default; }
 .macro-action-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .macro-action-text .macro-action-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- Deleting: one bin everywhere, things fold away, and a bar says so ---- */
+.macro-icon-btn.macro-delete { width: 28px; height: 28px; color: var(--macro-muted); }
+.macro-icon-btn.macro-delete:hover:not(:disabled), .macro-icon-btn.macro-delete:focus-visible {
+  color: var(--status-error);
+  background: color-mix(in srgb, var(--status-error) 12%, transparent);
+}
+.macro-icon-btn.macro-delete .macro-icon svg { width: 16px; height: 16px; }
+.macro-removing {
+  opacity: 0;
+  transform: translateX(12px);
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  border-color: transparent !important;
+  pointer-events: none;
+  transition: height 200ms var(--ease-out), opacity 160ms ease, transform 200ms var(--ease-out), margin 200ms ease, padding 200ms ease;
+}
+.macro-undo-toast {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 14px;
+  background: var(--text);
+  color: var(--bg-center);
+  box-shadow: var(--shadow-panel);
+  font-size: 13px;
+  font-weight: 600;
+  animation: macro-toast-in 220ms var(--ease-out);
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+.macro-undo-toast.leaving { opacity: 0; transform: translateY(10px); }
+@keyframes macro-toast-in { from { opacity: 0; transform: translateY(12px); } }
+.macro-undo-toast > .macro-icon svg { width: 16px; height: 16px; opacity: 0.7; }
+.macro-undo-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.macro-undo-toast .macro-undo-btn { border-color: color-mix(in srgb, var(--bg-center) 35%, transparent); color: inherit; background: transparent; }
+.macro-undo-toast .macro-undo-btn:hover { background: color-mix(in srgb, var(--bg-center) 14%, transparent); }
+.macro-undo-toast .macro-undo-close { width: 28px; height: 28px; color: inherit; opacity: 0.7; }
+.macro-undo-toast .macro-undo-close:hover { opacity: 1; background: color-mix(in srgb, var(--bg-center) 14%, transparent); }
+[data-reduced-motion] .macro-undo-toast { animation: none; transition: none; }

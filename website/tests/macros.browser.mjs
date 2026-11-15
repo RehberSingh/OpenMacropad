@@ -435,11 +435,19 @@ try {
   // The preset's mute is a step on the Press tab, cleared like any other
   await page.locator('.macro-trigger-tab[data-trigger="press"]').click();
   assert.equal(await page.locator('.macro-action[data-action-type="volume"]').count(), 1);
-  await page.locator('.macro-card-remove').click();
-  await page.waitForTimeout(400);
+  // Deleting folds the step away and says so, with Undo
+  await page.locator('.macro-action[data-action-type="volume"] .macro-delete').click();
+  await page.locator('.macro-undo-toast', { hasText: 'Removed “Volume: toggle mute”' }).waitFor();
+  await page.waitForTimeout(150);
+  await shot(page, 'macros-undo-toast');
+  await page.locator('.macro-undo-toast .macro-undo-btn').click();
+  await page.locator('.macro-action[data-action-type="volume"]').waitFor();
+  assert.equal(await page.locator('.macro-undo-toast').count() <= 1, true);
+  await page.locator('.macro-action[data-action-type="volume"] .macro-delete').click();
+  await page.waitForTimeout(700);
   dialNow = await dialOf();
   assert.deepEqual(dialNow.triggers.map((t) => t.on), ['turnCw', 'turnCcw']);
-  console.log('PASS the push is its own tab');
+  console.log('PASS the push is its own tab; a deleted step folds away, says so, and Undo brings it back');
 
   // Custom shows each direction's steps; the preset tile goes back without losing them
   await page.locator('.macro-trigger-tab[data-trigger="turn"]').click();
@@ -493,7 +501,8 @@ try {
 
   // Every kind of control removes its macro from the same header button
   await page.locator('.macro-remove-macro').click();
-  await page.waitForTimeout(400);
+  await page.locator('.macro-undo-toast', { hasText: 'Removed the macro on' }).waitFor();
+  await page.waitForTimeout(500);
   assert.equal(await dialOf(), undefined);
   assert.equal(await page.locator('.macro-remove-macro').count(), 0);
   await page.evaluate(async () => {
@@ -501,7 +510,7 @@ try {
     openMacros({ addr: 4, control: 8, kind: 'fader' });
   });
   await page.locator('.macro-remove-macro').click();
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(700);
   config = await saved();
   assert.equal(config.profiles.find((p) => p.name === 'Figma').bindings.some((b) => b.addr === 4 && b.control === 8), false);
   console.log('PASS Remove in the header clears an encoder or a fader');

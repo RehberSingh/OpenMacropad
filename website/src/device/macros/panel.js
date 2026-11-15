@@ -13,7 +13,9 @@ import { iconFor, openAppPicker } from './app-picker.js';
 import { bindingEditor, keyControlsOf, overview } from './binding-editor.js';
 import { TRIGGER_LABELS, describeBinding } from './catalog.js';
 import { controlLabel, setMarkersShown, visibleRecords, addressForModelId } from './controls.js';
-import { checkbox, field, h, icon, iconButton, preserveFocus, select, textInput } from './dom.js';
+import {
+  checkbox, deleteButton, field, h, icon, iconButton, preserveFocus, removeWithUndo, select, textInput,
+} from './dom.js';
 import {
   DEFAULT_PROFILE, api, canRedo, canUndo, effectiveBinding, emit, mutate, newId, onStoreChange,
   platform, profile, profileForApp, profileName, redo, refreshStatus, replaceConfig, store, undo,
@@ -148,7 +150,12 @@ function profileSettings() {
         appLabel(app),
         textInput(app.mac, (v) => edit((x) => { x.apps[i].mac = v.trim(); }, `mac${i}`), { placeholder: 'macOS bundle ID', 'aria-label': 'macOS bundle ID', 'data-focus-key': `mac${i}` }),
         textInput(app.win, (v) => edit((x) => { x.apps[i].win = v.trim(); }, `win${i}`), { placeholder: 'Windows program (.exe)', 'aria-label': 'Windows program', 'data-focus-key': `win${i}` }),
-        iconButton('trash', 'Remove app', () => edit((x) => { x.apps.splice(i, 1); }), { disabled: p.apps.length === 1 }))),
+        deleteButton(`Remove ${app.name || 'this app'}`, (event) => removeWithUndo({
+          node: event.currentTarget.closest('.macro-profile-app'),
+          message: `Removed ${app.name || 'the app'} from ${p.name}`,
+          run: () => edit((x) => { x.apps.splice(i, 1); }),
+          onUndo: undo,
+        }), { disabled: p.apps.length === 1 }))),
       h('p', { class: 'macro-note' }, `Fill in both to use these macros on ${plat === 'macos' ? 'Windows' : 'a Mac'} too.`),
       h('button', { class: 'macro-btn subtle', type: 'button', onclick: () => openAppPicker({ title: 'Add an app', onPick: (app) => edit((x) => { x.apps.push(app); }) }) }, icon('plus'), 'Add another app'),
       field('Only when the window title contains', textInput(p.titleContains, (v) => edit((x) => { x.titleContains = v; }, 'title'), { placeholder: 'e.g. YouTube (leave empty for any window)', 'data-focus-key': 'title' }),
@@ -183,12 +190,17 @@ function profileSettings() {
       }, icon('copy'), 'Copy to another app'),
       isDefault ? null : h('button', {
         class: 'macro-btn danger', type: 'button',
-        onclick: () => {
-          mutate((config) => { config.profiles = config.profiles.filter((x) => x.id !== p.id); });
-          store.profileId = DEFAULT_PROFILE;
-          profileSettingsOpen = false;
-          emit('ui');
-        },
+        onclick: () => removeWithUndo({
+          message: `Removed ${p.name} and its macros`,
+          run: () => {
+            mutate((config) => { config.profiles = config.profiles.filter((x) => x.id !== p.id); });
+            store.profileId = DEFAULT_PROFILE;
+            profileSettingsOpen = false;
+            emit('ui');
+          },
+          // Undo brings the app back and shows it
+          onUndo: () => { undo(); store.profileId = p.id; emit('ui'); },
+        }),
       }, icon('trash'), `Remove ${p.name}`)));
 }
 
@@ -235,14 +247,20 @@ function layerBar() {
       class: 'macro-chip dashed', type: 'button', title: 'Add a layer (like Fn)',
       onclick: () => { addingLayer = true; focusLayerInput = true; emit('ui'); },
     }, icon('plus'), !store.config.layers.length ? 'Layer' : null),
-    removable ? iconButton('trash', `Delete layer ${store.layer}`, () => {
+    removable ? deleteButton(`Delete layer ${store.layer}`, () => {
       const name = store.layer;
-      mutate((config) => {
-        config.layers = config.layers.filter((l) => l !== name);
-        config.profiles.forEach((p) => { p.bindings = p.bindings.filter((b) => (b.layer || '') !== name); });
+      removeWithUndo({
+        message: `Deleted layer ${name} and its macros`,
+        run: () => {
+          mutate((config) => {
+            config.layers = config.layers.filter((l) => l !== name);
+            config.profiles.forEach((p) => { p.bindings = p.bindings.filter((b) => (b.layer || '') !== name); });
+          });
+          store.layer = '';
+          emit('ui');
+        },
+        onUndo: () => { undo(); store.layer = name; emit('ui'); },
       });
-      store.layer = '';
-      emit('ui');
     }) : null);
 }
 
@@ -346,7 +364,11 @@ function developerSettings() {
           }
           wipeArmed = false;
           store.selection = null;
-          mutate((config) => { config.profiles.forEach((p) => { p.bindings = []; }); });
+          removeWithUndo({
+            message: `Deleted ${count === 1 ? '1 macro' : `${count} macros`}`,
+            run: () => mutate((config) => { config.profiles.forEach((p) => { p.bindings = []; }); }),
+            onUndo: undo,
+          });
         },
       }, icon('trash'), wipeArmed ? `Click again to delete ${count}` : 'Delete every macro'),
       h('span', { class: 'macro-note' }, count === 1 ? '1 macro in all apps and layers' : `${count} macros in all apps and layers`)));
