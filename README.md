@@ -35,6 +35,25 @@ the modules and mirrors them live.
   3D model. The desktop app is the same code in a Tauri shell, and adds firmware
   flashing and live input from real hardware.
 
+## Modules
+
+Six modules have firmware. Each one is the same PCB with a different set of
+parts fitted.
+
+| # | Module | Controls |
+|---|---|---|
+| 1 | `keys16` | 16 keys |
+| 2 | `keys12_enc4` | 12 keys, 4 rotary encoders |
+| 3 | `keys12_pot4` | 12 keys, 4 potentiometers |
+| 4 | `keys8_fader1_enc4` | 8 keys, 4 rotary encoders, 1 slide fader |
+| 5 | `enc4_fader3` | 4 rotary encoders, 3 slide faders |
+| 6 | `keys8_pot4_enc4` | 8 keys, 4 rotary encoders, 4 potentiometers |
+
+Designs 7 to 16 can be explored on the website as 3D models; they have no
+firmware yet. How each module's controls become MIDI notes and CCs is in the
+[firmware README](./firmware/README.md#module-presets), and the rows of parts the
+PCB can take are in the [PCB README](./pcb/README.md).
+
 ## Repository Layout
 
 - **[`website/`](./website/)**: The 3D viewer (Three.js + Vite) and the desktop app (Tauri 2).

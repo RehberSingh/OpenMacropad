@@ -1,11 +1,45 @@
 # PCB Files
 
-Nothing is published here yet. This folder is reserved for the KiCad design
-files of the two boards:
+The KiCad design files are not published here yet. This folder is reserved for
+the two boards:
 
-- **Module PCB.** One board for every module. The same layout takes keys,
-  encoders, pots and faders, and which of them are fitted decides the module
-  (see the [presets](../firmware/README.md#module-presets)). It carries an
-  STM32G030C8T6 and the RJ45 jacks for power and the RS-485 bus.
+- **Module PCB.** One board for every module, with an STM32G030C8T6, three
+  status LEDs, a 4-way DIP switch, an SWD header for an ST-Link, a header for
+  the RS-485 breakout and two RJ45 jacks that carry the bus and 5 V power on to
+  the next module.
 - **Hub PCB.** Carries the Raspberry Pi Pico that polls the modules and connects
   to the computer over USB.
+
+## One board, six modules
+
+Every module uses the same PCB. The front is a grid of four rows, and each row
+can take one of a few sets of parts. Which parts are fitted decides the module,
+and each combination has its own firmware image (a *preset*).
+
+| Row (from the top) | Can hold |
+|---|---|
+| 1 | 4 rotary encoders (with push switches) or 4 keys |
+| 2 | 4 keys or 1 slide fader |
+| 3 | 4 keys or 1 slide fader |
+| 4 | 4 keys, 1 slide fader or 4 potentiometers |
+
+Potentiometers fit only in the bottom row. A row that holds a fader or pots has
+no keys.
+
+| # | Firmware preset | Row 1 | Row 2 | Row 3 | Row 4 |
+|---|---|---|---|---|---|
+| 1 | `keys16` | keys | keys | keys | keys |
+| 2 | `keys12_enc4` | encoders | keys | keys | keys |
+| 3 | `keys12_pot4` | keys | keys | keys | pots |
+| 4 | `keys8_fader1_enc4` | encoders | keys | keys | fader |
+| 5 | `enc4_fader3` | encoders | fader | fader | fader |
+| 6 | `keys8_pot4_enc4` | encoders | keys | keys | pots |
+
+The parts: Alps EC11E18244AU encoders, 10 kΩ potentiometers and faders, and key
+switches in a 4 × 4 diode matrix. The encoder push switches share the matrix
+with the top row of keys, so that row takes either.
+
+The firmware README has the
+[control IDs and MIDI mapping](../firmware/README.md#module-presets), the
+[DIP switch](../firmware/README.md#dip-switch) and the
+[RJ45 pinout and bus rules](../firmware/README.md#rs-485-wiring).
