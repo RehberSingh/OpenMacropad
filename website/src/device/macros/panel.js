@@ -5,8 +5,9 @@ import { playUiClickSound } from '../../audio/ui.js';
 import { state } from '../../state.js';
 import { infoPaneOpen, setFlashPanelViewOffset, setInfoPaneOpen } from '../../ui/info-pane.js';
 import { setSettingsOpen, settingsOpen } from '../../ui/settings.js';
+import { onHubInput } from '../devices.js';
 import { closeFlashMode } from '../flash-mode.js';
-import { cancelRecording } from './action-list.js';
+import { cancelRecording, isRecording } from './action-list.js';
 import { iconFor, openAppPicker } from './app-picker.js';
 import { bindingEditor, keyControlsOf, overview } from './binding-editor.js';
 import { TRIGGER_LABELS, describeBinding } from './catalog.js';
@@ -16,7 +17,7 @@ import {
   DEFAULT_PROFILE, api, canRedo, canUndo, effectiveBinding, emit, mutate, newId, onStoreChange,
   platform, profile, profileForApp, profileName, redo, refreshStatus, replaceConfig, store, undo,
 } from './store.js';
-import { mixerTakesPick, mixerView, stopMixer } from './mixer.js';
+import { mixerLearning, mixerTakesPick, mixerView, stopMixer } from './mixer.js';
 import { templateBindings, templateForApp } from './templates.js';
 
 const STATUS_POLL_MS = 1500;
@@ -184,7 +185,6 @@ function profileSettings() {
 }
 
 function layerBar() {
-  if (!store.config.layers.length && !addingLayer) return null;
   const active = new Set(store.status.layers);
   const chip = (name, label) => h('button', {
     class: `macro-chip${store.layer === name ? ' selected' : ''}${active.has(name) ? ' live' : ''}`, type: 'button',
@@ -211,10 +211,13 @@ function layerBar() {
   }
   const removable = store.layer && store.config.layers.includes(store.layer);
   return h('div', { class: 'macro-layers', role: 'group', 'aria-label': 'Layer' },
-    h('span', { class: 'macro-field-label' }, 'Layer'),
+    h('span', { class: 'macro-field-label' }, icon('layers'), 'Layer'),
     chip('', 'Base'),
     store.config.layers.map((name) => chip(name, name)),
-    input || iconButton('plus', 'Add a layer', () => { addingLayer = true; emit('ui'); }),
+    input || h('button', {
+      class: 'macro-chip dashed', type: 'button', title: 'Add a layer (like Fn)',
+      onclick: () => { addingLayer = true; emit('ui'); },
+    }, icon('plus'), !store.config.layers.length ? 'Layer' : null),
     removable ? iconButton('trash', `Delete layer ${store.layer}`, () => {
       const name = store.layer;
       mutate((config) => {
@@ -223,8 +226,7 @@ function layerBar() {
       });
       store.layer = '';
       emit('ui');
-    }) : null,
-    null);
+    }) : null);
 }
 
 function logView() {
@@ -506,6 +508,15 @@ export function setupMacroPanel(overlay, topControls) {
   overlay.append(panel);
   onStoreChange(render);
   document.addEventListener('keydown', onKey);
+  // Pressing or turning a physical control on the hub selects it in the editor
+  onHubInput((input) => {
+    if (!open || store.view !== 'controls' || isRecording() || mixerLearning()) return;
+    if (input.kind === 'note' && input.value === 0) return;
+    const known = controlLabel(input.addr, input.controlId).kind;
+    const kind = known || (input.kind === 'note' ? 'key' : Math.abs(input.value - 64) <= 3 ? 'encoder' : 'fader');
+    if (store.selection?.addr === input.addr && store.selection?.control === input.controlId) return;
+    select_({ addr: input.addr, control: input.controlId, kind });
+  });
   // Flash mode takes the same slot
   window.addEventListener('macropad:flash-mode', closeMacros);
 }

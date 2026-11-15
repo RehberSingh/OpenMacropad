@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chordLabel, keyFromEvent, modifiersFromEvent, sequenceToActions } from '../src/device/macros/keys.js';
-import { ACTIONS, actionAvailable, appRef, describeAction, describeBinding } from '../src/device/macros/catalog.js';
+import { ACTIONS, GROUPS, GROUP_META, actionAvailable, appRef, describeAction, describeBinding, detectDial, makeDial } from '../src/device/macros/catalog.js';
 import { templateBindings, templateForApp } from '../src/device/macros/templates.js';
 
 const keydown = (code, key, mods = {}) => ({ code, key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
@@ -45,7 +45,11 @@ test('a recorded sequence becomes text, shortcuts and waits', () => {
   ]);
 });
 
-test('every action has a summary and a fresh copy each time', () => {
+test('every action has a summary, category badge metadata, and a fresh copy each time', () => {
+  GROUPS.forEach((group) => {
+    assert(GROUP_META[group]?.icon, `Group ${group} has an icon`);
+    assert(GROUP_META[group]?.tone, `Group ${group} has a color tone`);
+  });
   Object.entries(ACTIONS).forEach(([type, def]) => {
     const action = def.make();
     assert.equal(action.type, type);
@@ -55,6 +59,15 @@ test('every action has a summary and a fresh copy each time', () => {
   assert.equal(actionAvailable('appleScript', 'windows'), false);
   assert.equal(actionAvailable('appVolume', 'windows'), true);
   assert.equal(describeAction({ type: 'volume', mode: 'change', value: -5 }), 'Volume -5%');
+});
+
+test('detectDial identifies encoder dial presets', () => {
+  const binding = { kind: 'encoder', triggers: [] };
+  assert.equal(detectDial(binding), null);
+  makeDial(binding, 'volume');
+  assert.equal(detectDial(binding)?.kind, 'volume');
+  makeDial(binding, 'zoom');
+  assert.equal(detectDial(binding)?.kind, 'zoom');
 });
 
 test('binding summaries prefer the name, then the first action', () => {

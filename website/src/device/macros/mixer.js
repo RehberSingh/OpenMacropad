@@ -317,6 +317,10 @@ export function mixerTakesPick(control) {
   return true;
 }
 
+export function mixerLearning() {
+  return Boolean(learning);
+}
+
 // ---------------------------------------------------------------------------
 // Lifecycle
 // ---------------------------------------------------------------------------

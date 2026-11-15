@@ -4,6 +4,20 @@ import { chordLabel, keyLabel } from './keys.js';
 
 export const GROUPS = ['Keyboard', 'Text', 'Media & audio', 'Windows & display', 'Apps & web', 'System', 'Mouse', 'Shortcuts & scripts', 'MIDI', 'Flow', 'Macropad'];
 
+export const GROUP_META = {
+  'Keyboard': { icon: 'keyboard', tone: 'blue' },
+  'Text': { icon: 'text', tone: 'amber' },
+  'Media & audio': { icon: 'sound', tone: 'pink' },
+  'Windows & display': { icon: 'window', tone: 'cyan' },
+  'Apps & web': { icon: 'app', tone: 'indigo' },
+  'System': { icon: 'system', tone: 'slate' },
+  'Mouse': { icon: 'mouse', tone: 'teal' },
+  'Shortcuts & scripts': { icon: 'bolt', tone: 'purple' },
+  'MIDI': { icon: 'midi', tone: 'orange' },
+  'Flow': { icon: 'flow', tone: 'emerald' },
+  'Macropad': { icon: 'macro', tone: 'violet' },
+};
+
 const NO_APP = () => ({ name: '', mac: '', win: '', path: '' });
 
 // `only` limits an action to one system; `make` builds a new one; `hint`
@@ -60,6 +74,26 @@ export const DIALS = {
   zoom: ['Zoom', () => [[{ type: 'keys', modifiers: ['primary'], key: '=' }], [{ type: 'keys', modifiers: ['primary'], key: '-' }], [{ type: 'keys', modifiers: ['primary'], key: '0' }]]],
   undo: ['Undo history', () => [[{ type: 'keys', modifiers: ['primary', 'shift'], key: 'z' }], [{ type: 'keys', modifiers: ['primary'], key: 'z' }], null]],
 };
+
+// Detects which DIALS preset an encoder binding currently matches, if any
+export function detectDial(binding) {
+  if (!binding || binding.kind !== 'encoder') return null;
+  const cw = binding.triggers?.find((t) => t.on === 'turnCw' && !t.with)?.actions?.[0];
+  const ccw = binding.triggers?.find((t) => t.on === 'turnCcw' && !t.with)?.actions?.[0];
+  if (!cw || !ccw) return null;
+  if (cw.type === 'volume' && ccw.type === 'volume' && cw.mode === 'change' && ccw.mode === 'change') return { kind: 'volume', label: 'Volume' };
+  if (cw.type === 'appVolume' && ccw.type === 'appVolume' && cw.mode === 'change' && ccw.mode === 'change') {
+    const name = cw.app?.name || cw.app?.mac || cw.app?.win || 'App in front';
+    return { kind: 'appVolume', label: `App volume (${name})`, app: cw.app };
+  }
+  if (cw.type === 'brightness' && ccw.type === 'brightness') return { kind: 'brightness', label: 'Brightness' };
+  if (cw.type === 'mic' && ccw.type === 'mic') return { kind: 'mic', label: 'Microphone' };
+  if (cw.type === 'media' && cw.key === 'next' && ccw.type === 'media' && ccw.key === 'previous') return { kind: 'tracks', label: 'Tracks' };
+  if (cw.type === 'mouseScroll' && ccw.type === 'mouseScroll') return { kind: 'scroll', label: 'Scroll' };
+  if (cw.type === 'keys' && cw.key === '=' && ccw.type === 'keys' && ccw.key === '-') return { kind: 'zoom', label: 'Zoom' };
+  if (cw.type === 'keys' && cw.key === 'z' && ccw.type === 'keys' && ccw.key === 'z') return { kind: 'undo', label: 'Undo history' };
+  return null;
+}
 
 // Makes an encoder's binding a dial (DIALS)
 export function makeDial(binding, kind, app) {

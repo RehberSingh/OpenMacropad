@@ -898,3 +898,324 @@
   .macro-mixer-meter-fill { transition: none; }
 }
 .macro-mixer-spacer { flex: none; width: 30px; }
+
+/* ---- Apple Shortcuts-Style Mad-Libs Blocks & Flow ------------------------- */
+
+.macro-chip.dashed { border-style: dashed; color: var(--macro-muted); }
+.macro-chip.dashed:hover { color: var(--text); }
+.macro-chip.warn { color: var(--status-warn); border-color: color-mix(in srgb, var(--status-warn) 40%, transparent); }
+
+.macro-layers > .macro-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.macro-layers > .macro-field-label .macro-icon svg { width: 13px; height: 13px; }
+
+.macro-binding-title-row { display: flex; align-items: center; gap: 6px; }
+.macro-back-btn { margin-top: -2px; }
+
+.macro-shortcut-name-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 11px;
+  background: var(--macro-tint);
+  transition: border-color var(--motion-fast) ease, background-color var(--motion-fast) ease;
+}
+.macro-shortcut-name-bar:focus-within {
+  border-color: var(--accent);
+  background: transparent;
+}
+.macro-shortcut-name-bar > .macro-icon { color: var(--accent); opacity: 0.85; }
+.macro-shortcut-name-input {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  min-height: 32px;
+  font-weight: 600;
+}
+
+.macro-template-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.macro-template-head > div { flex: 1; min-width: 0; }
+
+/* Trigger segmented tabs + Also on bar */
+.macro-trigger-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.macro-trigger-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--macro-tint);
+  border: 1px solid var(--panel-border);
+}
+.macro-trigger-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--macro-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
+}
+.macro-trigger-tab:hover { color: var(--text); }
+.macro-trigger-tab.selected {
+  background: var(--surface-panel);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14), 0 0 0 1px var(--panel-border);
+}
+.macro-trigger-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.macro-trigger-tab.selected .macro-trigger-badge {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Unified Encoder Dial Card */
+.macro-dial-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--panel-border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--macro-tint));
+}
+.macro-dial-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.macro-dial-card-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.macro-dial-card-title strong { font-size: 13.5px; }
+
+/* Color-coded Category Badges */
+.macro-action-badge {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--macro-tint-strong);
+  color: var(--text);
+}
+.macro-action-badge.small { width: 24px; height: 24px; border-radius: 7px; }
+.macro-action-badge.small .macro-icon svg { width: 14px; height: 14px; }
+.macro-action-badge[data-tone="blue"] { background: rgba(59, 130, 246, 0.16); color: #3b82f6; }
+.macro-action-badge[data-tone="amber"] { background: rgba(245, 158, 11, 0.16); color: #d97706; }
+.macro-action-badge[data-tone="pink"] { background: rgba(236, 72, 153, 0.16); color: #ec4899; }
+.macro-action-badge[data-tone="cyan"] { background: rgba(6, 182, 212, 0.16); color: #0891b2; }
+.macro-action-badge[data-tone="indigo"] { background: rgba(99, 102, 241, 0.16); color: #6366f1; }
+.macro-action-badge[data-tone="purple"] { background: rgba(168, 85, 247, 0.16); color: #9333ea; }
+.macro-action-badge[data-tone="emerald"] { background: rgba(16, 185, 129, 0.16); color: #10b981; }
+.macro-action-badge[data-tone="orange"] { background: rgba(249, 115, 22, 0.16); color: #ea580c; }
+.macro-action-badge[data-tone="teal"] { background: rgba(20, 184, 166, 0.16); color: #0d9488; }
+.macro-action-badge[data-tone="violet"] { background: rgba(139, 92, 246, 0.16); color: #7c3aed; }
+[data-theme="dark"] .macro-action-badge[data-tone="amber"] { color: #fbbf24; }
+[data-theme="dark"] .macro-action-badge[data-tone="cyan"] { color: #22d3ee; }
+[data-theme="dark"] .macro-action-badge[data-tone="indigo"] { color: #818cf8; }
+[data-theme="dark"] .macro-action-badge[data-tone="purple"] { color: #c084fc; }
+[data-theme="dark"] .macro-action-badge[data-tone="teal"] { color: #2dd4bf; }
+[data-theme="dark"] .macro-action-badge[data-tone="violet"] { color: #a78bfa; }
+
+/* Connected Flow List */
+.macro-flow-list {
+  display: flex;
+  flex-direction: column;
+}
+.macro-flow-connector {
+  width: 2px;
+  height: 8px;
+  margin-left: 24px;
+  background: var(--panel-border);
+}
+
+/* Mad-Libs Sentence Row */
+.macro-shortcut-block .macro-action-head,
+.macro-flow-card > .macro-action-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+}
+.macro-sentence {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.3;
+}
+.macro-sentence-word {
+  font-weight: 560;
+  color: var(--text);
+  white-space: nowrap;
+}
+.macro-sentence-unit {
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--macro-muted);
+}
+
+/* Clickable Mad-Libs Token Pills */
+.macro-pill-select,
+.macro-pill-input,
+.macro-pill-number,
+.macro-pill-btn,
+.macro-pill-chord {
+  width: auto !important;
+  min-height: 27px !important;
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--panel-border));
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 620;
+  line-height: 1;
+}
+.macro-pill-select {
+  padding-right: 22px;
+  background-position: calc(100% - 11px) 50%, calc(100% - 6px) 50%;
+}
+.macro-pill-input {
+  min-width: 90px;
+  max-width: 170px;
+}
+.macro-pill-input.macro-pill-wide {
+  flex: 1;
+  min-width: 120px;
+  max-width: 100%;
+}
+.macro-pill-number {
+  width: 64px !important;
+  text-align: center;
+  padding: 0 6px;
+}
+.macro-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.macro-pill-btn .macro-icon svg { width: 13px; height: 13px; }
+.macro-pill-btn.empty {
+  border-style: dashed;
+  color: var(--macro-muted);
+}
+.macro-pill-btn.subtle {
+  background: var(--macro-tint-strong);
+  border-color: var(--panel-border);
+}
+.macro-pill-btn.subtle.active {
+  background: var(--text);
+  color: var(--bg-center);
+  border-color: var(--text);
+}
+.macro-pill-chord {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 82px;
+  font-size: 13px !important;
+  letter-spacing: 0.03em;
+}
+.macro-pill-chord.empty {
+  font-size: 12px !important;
+}
+
+.macro-action-expand {
+  width: 26px;
+  height: 26px;
+  color: var(--macro-muted);
+}
+
+/* Flow Cards (Repeat, Toggle, Cycle) */
+.macro-flow-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-color: color-mix(in srgb, #10b981 30%, var(--panel-border));
+}
+.macro-flow-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 8px 0 20px;
+  padding: 8px 10px;
+  border-left: 2.5px solid color-mix(in srgb, #10b981 45%, var(--panel-border));
+  border-radius: 0 10px 10px 0;
+  background: var(--macro-tint);
+}
+.macro-flow-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--macro-muted);
+}
+
+/* Updated Add Menu items with badges */
+.macro-add-item {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 10px;
+}
+.macro-add-item-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.macro-add-item-label { font-weight: 580; }
+.macro-tile {
+  justify-content: flex-start;
+  padding: 0 11px;
+  gap: 8px;
+}
+

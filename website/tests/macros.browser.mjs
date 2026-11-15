@@ -240,10 +240,40 @@ try {
   assert.match(await page.locator('.macro-log').textContent(), /Macropad 1 · Key 1/);
   console.log('PASS a macro that fires rings its control and shows in Activity');
 
-  // Off from the header switch
+  // Off from the header switch, then back on
   await page.locator('.macro-switch input').uncheck({ force: true });
   await page.locator('.macro-banner', { hasText: 'Macros are off' }).waitFor();
-  console.log('PASS the header switch turns macros off');
+  await page.locator('.macro-switch input').check({ force: true });
+  console.log('PASS the header switch turns macros off and on');
+
+  // Encoder dial card shows a unified summary card and can expand custom steps
+  await page.evaluate(async () => {
+    const { openMacros } = await import('/src/device/macros/panel.js');
+    openMacros({ addr: 4, control: 12, kind: 'encoder' });
+  });
+  await page.locator('.macro-dial-card').waitFor();
+  assert.match(await page.locator('.macro-dial-card').textContent(), /Volume Dial/);
+  await shot(page, 'macros-dial-card');
+  console.log('PASS encoder shows a unified Dial card');
+
+  // Multi-step Apple Shortcuts flow: Wait + Toggle A/B + Smart Search for Apple Shortcuts
+  await page.evaluate(async () => {
+    const { openMacros } = await import('/src/device/macros/panel.js');
+    openMacros({ addr: 4, control: 2, kind: 'key' });
+  });
+  await page.locator('.macro-tile', { hasText: 'Toggle A / B' }).click();
+  await page.locator('.macro-flow-card[data-flow="toggle"]').waitFor();
+  await page.locator('.macro-list-tools .macro-btn', { hasText: 'Wait' }).click();
+  await page.locator('.macro-list-tools .macro-add', { hasText: 'Add action' }).click();
+  await page.locator('.macro-add-menu input[type="search"]').fill('Focus on');
+  await page.locator('.macro-add-item', { hasText: 'Run “Focus on”' }).click();
+  await page.waitForTimeout(400);
+  config = await saved();
+  const flowBinding = config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 2);
+  assert.deepEqual(flowBinding.triggers[0].actions.map((a) => a.type), ['toggle', 'delay', 'appleShortcut']);
+  assert.equal(flowBinding.triggers[0].actions[2].name, 'Focus on');
+  await shot(page, 'macros-flow');
+  console.log('PASS multi-step flow with Toggle card, Wait pill, and direct Apple Shortcut search');
 
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
