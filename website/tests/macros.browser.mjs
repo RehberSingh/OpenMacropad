@@ -227,12 +227,19 @@ try {
   });
   await page.locator('[data-focus-key="valueTarget:volume"]').waitFor();
   assert.equal(await page.locator('[data-focus-key="valueTarget:none"]').getAttribute('aria-pressed'), 'true', 'an unset fader drives nothing');
+  // Each target asks its questions in the library's sheet
   await page.locator('[data-focus-key="valueTarget:volume"]').click();
+  await page.locator('.macro-library h3', { hasText: 'Fader: Volume' }).waitFor();
+  await page.locator('.macro-library-page-head', { hasText: 'Sliding it up…' }).waitFor();
+  await page.waitForTimeout(300);
+  await shot(page, 'macros-fader-setup');
+  await page.locator('.macro-library-item', { hasText: 'Turns it up' }).click();
   await page.locator('.macro-travel').waitFor();
   await page.waitForTimeout(400);
   config = await saved();
   assert.deepEqual(config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 8).value, { type: 'volume' });
   await page.locator('[data-focus-key="valueTarget:zones"]').click();
+  await page.locator('.macro-library-item', { hasText: '3 zones' }).click();
   assert.equal(await page.locator('.macro-zone-seg').count(), 3);
   await page.locator('.macro-zone-seg', { hasText: '2' }).click();
   await page.locator('.macro-tile', { hasText: 'Media key' }).click();
@@ -248,11 +255,16 @@ try {
 
   // The same fader on the app in front's volume, then on brightness
   await page.locator('[data-focus-key="valueTarget:appVolume"]').click();
+  await page.locator('.macro-library-item', { hasText: 'The app in front' }).click();
+  await page.locator('.macro-library-item', { hasText: 'Turns it up' }).click();
   await page.locator('.macro-app-choice .macro-chip.selected', { hasText: 'App in front' }).waitFor();
   await page.locator('[data-focus-key="valueTarget:brightness"]').click();
+  await page.locator('.macro-library-item', { hasText: 'Turns it down' }).click();
   await page.waitForTimeout(400);
   config = await saved();
-  assert.deepEqual(config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 8).value, { type: 'brightness' });
+  const faderNow = config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 8);
+  assert.deepEqual(faderNow.value, { type: 'brightness' });
+  assert.equal(faderNow.invert, true, 'Turns it down reverses the fader');
   console.log('PASS a fader can drive the app in front or brightness');
 
   // A key moves the window in front: the layout tiles
@@ -333,11 +345,16 @@ try {
     openMacros({ addr: 4, control: 12, kind: 'encoder' });
   });
   await page.locator('[data-focus-key="dial:volume"]').click();
+  await page.locator('.macro-library-page-head', { hasText: 'How much each click?' }).waitFor();
+  await page.waitForTimeout(300);
+  await shot(page, 'macros-dial-setup');
+  await page.locator('.macro-library-next', { hasText: 'Next' }).click();
+  await page.locator('.macro-library-item', { hasText: 'Mute / unmute' }).click();
   await page.waitForTimeout(400);
   config = await saved();
   const dial = config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 12);
   assert.deepEqual(dial.triggers.map((t) => [t.on, t.actions[0].type, t.actions[0].value]), [['turnCw', 'volume', 3], ['turnCcw', 'volume', -3], ['press', 'volume', 0]]);
-  console.log('PASS an encoder becomes a volume dial in one click');
+  console.log('PASS an encoder becomes a volume dial, set up in the library');
 
   // The Mixer: an app's level moves now, and goes on a fader
   await page.locator('.macro-view-tab', { hasText: 'Mixer' }).click();
@@ -418,6 +435,7 @@ try {
   // Push & turn takes a dial of its own
   await page.locator('.macro-trigger-tab[data-trigger="pushTurn"]').click();
   await page.locator('[data-focus-key="pushDial:brightness"]').click();
+  await page.locator('.macro-library-next', { hasText: 'Done' }).click();
   await page.waitForTimeout(400);
   dialNow = await dialOf();
   assert.deepEqual(turnsOf(dialNow, 'pushTurn').map((t) => [t.on, t.actions[0].type, t.actions[0].value]),
@@ -428,8 +446,8 @@ try {
 
   // A scroll dial goes up and down, or sideways
   await page.locator('[data-focus-key="dial:scroll"]').click();
-  await page.locator('[data-focus-key="dialAxis"]').selectOption('x');
-  await page.locator('.macro-card-foot input[type="checkbox"]').first().check();
+  await page.locator('.macro-library-item', { hasText: 'Left' }).click();
+  await page.locator('.macro-library-next', { hasText: 'Done' }).click();
   await page.waitForTimeout(400);
   dialNow = await dialOf();
   assert.deepEqual(turnsOf(dialNow).map((t) => [t.actions[0].x, t.actions[0].y]), [[-2, 0], [2, 0]]);
@@ -438,8 +456,9 @@ try {
 
   // Tracks reverses by swapping next and previous, and brings its play/pause push
   await page.locator('[data-focus-key="dial:tracks"]').click();
+  await page.locator('.macro-library-item', { hasText: 'Previous track' }).click();
+  await page.locator('.macro-library-item', { hasText: 'Play / pause' }).click();
   await page.locator('.macro-dial-way').first().waitFor();
-  await page.locator('.macro-card-foot input[type="checkbox"]').first().check();
   await page.waitForTimeout(400);
   dialNow = await dialOf();
   assert.deepEqual(turnsOf(dialNow).map((t) => [t.on, t.actions[0].key]), [['turnCw', 'previous'], ['turnCcw', 'next']]);

@@ -918,7 +918,11 @@ function actionFlows(plat) {
 
 // Opens the library. With `start` (an action type), it opens on that action's
 // first question.
-function openLibrary(onAdd, onRecord, start = null) {
+//
+// With `setup` ({ title, steps, draft, doneLabel }) it only asks those
+// questions about `draft` and hands the answers to onAdd: the dial presets
+// and what a pot or fader drives are set up this way too.
+function openLibrary(onAdd, onRecord, start = null, setup = null) {
   const plat = platform();
   const flows = actionFlows(plat);
   const overlay = h('div', { class: 'macro-picker-backdrop' });
@@ -951,7 +955,15 @@ function openLibrary(onAdd, onRecord, start = null) {
     first?.focus();
   };
   const open = (page) => { if (recorder) stopRecording(); pages.push(page); search.value = ''; draw(); focusPage(); };
-  const back = () => { if (recorder) stopRecording(); pages.pop(); search.value = ''; draw(); focusPage(); };
+  const back = () => {
+    if (recorder) stopRecording();
+    // A setup has nothing behind its first question
+    if (setup && pages.length === 1) { close(); return; }
+    pages.pop();
+    search.value = '';
+    draw();
+    focusPage();
+  };
 
   const apps = () => (Array.isArray(lists.apps) ? lists.apps : null);
   // Which app: the one in front first where that makes sense, then each app,
@@ -1030,7 +1042,7 @@ function openLibrary(onAdd, onRecord, start = null) {
     return {
       title,
       form: (refresh) => (step.record ? recordForm(draft, step, next, refresh) : step.form(draft, refresh)),
-      next: { label: () => (later() ? 'Next' : 'Add step'), run: next, disabled: () => step.record && !draft.key },
+      next: { label: () => (later() ? 'Next' : setup?.doneLabel || 'Add step'), run: next, disabled: () => step.record && !draft.key },
     };
   };
 
@@ -1152,16 +1164,25 @@ function openLibrary(onAdd, onRecord, start = null) {
     const next = list.querySelector('.macro-library-next');
     if (next && !next.disabled) { event.preventDefault(); next.click(); }
   });
-  overlay.append(h('div', { class: 'macro-picker macro-library', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Add a step' },
-    h('div', { class: 'macro-picker-head' }, h('h3', {}, 'Add a step'), iconButton('close', 'Close', close)),
+  const heading = setup?.title || 'Add a step';
+  overlay.append(h('div', { class: 'macro-picker macro-library', role: 'dialog', 'aria-modal': 'true', 'aria-label': heading },
+    h('div', { class: 'macro-picker-head' }, h('h3', {}, heading), iconButton('close', 'Close', close)),
     searchBar,
     body));
   overlay.addEventListener('pointerdown', (event) => { if (event.target === overlay) close(); });
   document.addEventListener('keydown', onKey, true);
   (document.querySelector('.macro-panel') || document.body).append(overlay);
-  if (start) startFlow(start);
+  if (setup) advance(setup.steps, setup.draft, 0);
+  else if (start) startFlow(start);
   else draw();
   if (!pages.length) search.focus();
+}
+
+// Asks `steps` about `draft` in the library's sheet, then onDone(answers);
+// with nothing to ask, onDone runs at once
+export function openSetup({ title, steps, draft, doneLabel = 'Done', onDone }) {
+  if (!steps.length) { onDone(draft); return; }
+  openLibrary(onDone, null, null, { title, steps, draft, doneLabel });
 }
 
 // Whether adding this action asks something first
