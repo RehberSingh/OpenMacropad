@@ -125,17 +125,33 @@ export function makeDial(binding, kind, app, pair = TURNS) {
   if (['volume', 'appVolume', 'brightness', 'mic'].includes(kind) && pair === TURNS) binding.acceleration = true;
 }
 
-// After an edit: a trigger left with nothing to do goes, and the short press
-// waits (a tap) only while a hold or double tap could still follow
+// What a press could still turn into on its own control; while one is set
+// its press waits for the release (a tap)
+export const PRESS_WAITS_FOR = ['hold', 'doubleTap', 'pushTurnCw', 'pushTurnCcw'];
+
+// After an edit: two triggers of one kind become one, the short press waits
+// (a tap) only while something in PRESS_WAITS_FOR could still follow, a
+// press that waits can't also repeat while held (holding it is something
+// else), and a trigger left with nothing to do goes
 export function tidyTriggers(binding) {
   if (!Array.isArray(binding.triggers)) return;
-  binding.triggers = binding.triggers.filter((t) => t.actions?.length || t.repeat);
-  const waits = binding.triggers.some((t) => !t.with && (t.on === 'hold' || t.on === 'doubleTap'));
-  binding.triggers.forEach((t) => {
+  const kind = (t) => (t.on === 'tap' ? 'press' : t.on);
+  const kept = [];
+  const used = (t) => t.actions?.length || t.repeat;
+  binding.triggers.filter(used).forEach((t) => {
+    const twin = !t.with && kept.find((k) => !k.with && kind(k) === kind(t));
+    if (!twin) { kept.push(t); return; }
+    twin.actions = [...(twin.actions || []), ...(t.actions || [])];
+    twin.repeat ||= t.repeat;
+  });
+  const waits = kept.some((t) => !t.with && PRESS_WAITS_FOR.includes(t.on));
+  kept.forEach((t) => {
     if (t.with) return;
     if (waits && t.on === 'press') t.on = 'tap';
     if (!waits && t.on === 'tap') t.on = 'press';
+    if (t.on === 'tap') t.repeat = null;
   });
+  binding.triggers = kept.filter(used);
 }
 
 // Window layouts as fractions of the screen [x, y, w, h], for the picker's

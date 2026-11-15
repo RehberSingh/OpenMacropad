@@ -80,7 +80,7 @@ test('a dial without a push drops the last preset push, but not one made by hand
   assert.deepEqual(binding.triggers.map((t) => t.on), ['turnCw', 'turnCcw', 'press']);
 });
 
-test('an edit drops empty triggers, and the press waits only while a hold or double tap can follow', () => {
+test('an edit drops empty triggers, merges twins, and the press waits only while a hold, double tap or push turn can follow', () => {
   const t = (on, actions = [{ type: 'stopAll' }], extra = {}) => ({ on, actions, overlap: 'queue', repeat: null, with: null, ...extra });
   const binding = { kind: 'key', triggers: [t('press'), t('hold')] };
   tidyTriggers(binding);
@@ -90,7 +90,15 @@ test('an edit drops empty triggers, and the press waits only while a hold or dou
   assert.deepEqual(binding.triggers.map((x) => x.on), ['press']);
   binding.triggers.push(t('press', [], { repeat: { delayMs: 400, intervalMs: 80 } }), t('press', [], { with: { addr: 1, control: 2 } }));
   tidyTriggers(binding);
-  assert.equal(binding.triggers.length, 2, 'a repeat keeps its trigger, an empty combo goes');
+  assert.equal(binding.triggers.length, 1, 'two presses become one, an empty combo goes');
+  assert.ok(binding.triggers[0].repeat, 'the press keeps its repeat');
+  binding.triggers.push(t('hold'));
+  tidyTriggers(binding);
+  assert.deepEqual(binding.triggers.map((x) => [x.on, x.repeat]), [['tap', null], ['hold', null]], 'a press that waits for a hold cannot repeat while held');
+  const encoder = { kind: 'encoder', triggers: [t('press'), t('pushTurnCw'), t('tap', [{ type: 'media', key: 'mute' }])] };
+  tidyTriggers(encoder);
+  assert.deepEqual(encoder.triggers.map((x) => x.on), ['tap', 'pushTurnCw'], 'a push that can turn waits, and a press and a tap are one');
+  assert.equal(encoder.triggers[0].actions.length, 2);
 });
 
 test('binding summaries prefer the name, then the first action', () => {
