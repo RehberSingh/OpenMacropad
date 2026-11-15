@@ -215,6 +215,7 @@ function buildFlowContainer(action, index, count, locate, path, listKey, grip, r
 // The category last browsed, kept between openings
 let libraryGroup = GROUPS[0];
 const SEARCH_LIMIT = 8;
+const SHORT_LIST = 6;
 const APP_ICON_BATCH = 60;
 
 // One row: an icon (an app's own, once it loads), the label and a hint; a
@@ -487,7 +488,8 @@ function openLibrary(onAdd, onRecord, start = null, setup = null) {
   const pages = [];
   const focusPage = () => {
     const page = pages.at(-1);
-    const first = page?.form ? list.querySelector('textarea, input:not([type="checkbox"])') : search;
+    const first = page?.form ? list.querySelector('textarea, input:not([type="checkbox"])')
+      : searchBar.hidden ? list.querySelector('.macro-library-item') : search;
     first?.focus();
   };
   const open = (page) => { if (recorder) stopRecording(); pages.push(page); search.value = ''; draw(); focusPage(); };
@@ -567,6 +569,8 @@ function openLibrary(onAdd, onRecord, start = null, setup = null) {
       return {
         title,
         placeholder: 'Search',
+        // A handful of answers needs no search
+        short: () => (step.options(d)?.length ?? Infinity) <= SHORT_LIST,
         items: () => {
           const options = step.options(d);
           // Changing something marks what it is now
@@ -650,7 +654,7 @@ function openLibrary(onAdd, onRecord, start = null, setup = null) {
     const query = search.value.trim().toLowerCase();
     const page = pages.at(-1);
     body.classList.toggle('paged', Boolean(page));
-    searchBar.hidden = Boolean(page?.form);
+    searchBar.hidden = Boolean(page?.form || page?.short?.());
     search.placeholder = page ? page.placeholder || 'Search' : 'Search actions, apps and Shortcuts';
     list.scrollTop = 0;
     if (page?.form) { drawForm(page); return; }

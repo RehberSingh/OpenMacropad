@@ -369,9 +369,28 @@ function dialWays(binding, pair) {
 
 // What a preset's push does, and which way its two steps go
 const PUSH_LABELS = { volume: 'Mute / unmute', appVolume: 'Mute / unmute the app', mic: 'Mute / unmute the mic', tracks: 'Play / pause', zoom: 'Reset zoom' };
-const SWAP_WAYS = { tracks: ['Next track', 'Previous track'], zoom: ['Zoom in', 'Zoom out'], undo: ['Redo', 'Undo'] };
-const SCROLL_WAYS = [['Down', 'y', false], ['Up', 'y', true], ['Right', 'x', false], ['Left', 'x', true]];
 const FRONT_APP_STEP = { title: 'Whose volume?', app: { front: true } };
+
+// Which way does what: each answer names both directions, so neither is left
+// out. The first answer is the preset as it comes; the second sets `key`.
+function wayStep(title, first, second, key = 'reversed', when = null) {
+  const option = ([label, hint, glyph], on) => ({
+    label, hint, icon: glyph, active: (d) => Boolean(d[key]) === on, set: (d) => { d[key] = on; },
+  });
+  return { title, when, options: () => [option(first, false), option(second, true)] };
+}
+
+// Turning one way does it, the other way undoes it
+function turnWay(title, does, undoes, key = 'reversed', when = null) {
+  return wayStep(title, [`Clockwise ${does}`, `Anticlockwise ${undoes}`, 'cw'], [`Anticlockwise ${does}`, `Clockwise ${undoes}`, 'ccw'], key, when);
+}
+
+const LEVEL_WAYS = {
+  volume: ['Which way turns it up?', 'turns it up', 'turns it down'],
+  appVolume: ['Which way turns it up?', 'turns it up', 'turns it down'],
+  mic: ['Which way turns it up?', 'turns it up', 'turns it down'],
+  brightness: ['Which way makes it brighter?', 'makes it brighter', 'makes it dimmer'],
+};
 
 // The questions a dial preset asks in the library's sheet, about a draft
 // { kind, app, step, reversed, accel, push, axis }
@@ -387,9 +406,9 @@ function dialSteps(kind, pair) {
   if (LEVEL_DIALS.has(kind)) {
     return [
       kind === 'appVolume' ? FRONT_APP_STEP : null,
+      turnWay(...LEVEL_WAYS[kind]),
       { title: 'How much each click?', form: (d) => [
         fieldGrid([cell('Step per click', unitInput(d.step, (v) => { d.step = Math.max(1, Math.min(100, Math.round(Math.abs(v)))); }, '%', { min: 1, max: 100 }))]),
-        checkbox(d.reversed, (on) => { d.reversed = on; }, 'Reverse direction (clockwise turns it down)'),
         speed(d),
       ] },
       push,
@@ -397,21 +416,24 @@ function dialSteps(kind, pair) {
   }
   if (kind === 'scroll') {
     return [
-      { title: 'Turning clockwise scrolls…', options: () => SCROLL_WAYS.map(([label, axis, reversed]) => ({
-        label, icon: 'mouse', active: (d) => d.axis === axis && d.reversed === reversed, set: (d) => { d.axis = axis; d.reversed = reversed; },
+      { title: 'Scroll up and down, or sideways?', options: () => [['Up and down', 'y'], ['Sideways', 'x']].map(([label, axis]) => ({
+        label, icon: 'mouse', active: (d) => d.axis === axis, set: (d) => { d.axis = axis; },
       })) },
+      turnWay('Which way scrolls down?', 'scrolls down', 'scrolls up', 'reversed', (d) => d.axis === 'y'),
+      turnWay('Which way scrolls right?', 'scrolls right', 'scrolls left', 'reversed', (d) => d.axis === 'x'),
       { title: 'How far each click?', form: (d) => [
         fieldGrid([cell('Lines per click', numberInput(d.step, (v) => { d.step = Math.max(1, Math.min(50, Math.round(Math.abs(v)))); }, { min: 1, max: 50 }))]),
         speed(d),
       ] },
     ];
   }
-  return [
-    { title: 'Turning clockwise…', options: () => SWAP_WAYS[kind].map((label, i) => ({
-      label, icon: i ? 'ccw' : 'cw', active: (d) => d.reversed === (i === 1), set: (d) => { d.reversed = i === 1; },
-    })) },
-    push,
-  ].filter(Boolean);
+  // As they come, Tracks and Zoom go forward clockwise; Undo undoes anticlockwise
+  const ways = {
+    tracks: turnWay('Which way goes to the next track?', 'goes to the next track', 'goes back a track'),
+    zoom: turnWay('Which way zooms in?', 'zooms in', 'zooms out'),
+    undo: wayStep('Which way undoes?', ['Anticlockwise undoes', 'Clockwise redoes', 'ccw'], ['Clockwise undoes', 'Anticlockwise redoes', 'cw']),
+  };
+  return [ways[kind], push].filter(Boolean);
 }
 
 // Sets the turns (or push turns) from a dial setup's answers
@@ -659,11 +681,13 @@ function valueCard(binding, sel) {
 // The questions a pot or fader target asks, about a draft
 // { type, app, cc, channel, invert, count }
 function valueSteps(type, sel) {
-  const moving = sel.kind === 'fader' ? 'Sliding it up' : 'Turning it clockwise';
-  const way = { title: `${moving}…`, options: () => [
-    { label: type === 'midiCc' ? 'Sends higher values' : 'Turns it up', icon: 'up', active: (d) => !d.invert, set: (d) => { d.invert = false; } },
-    { label: type === 'midiCc' ? 'Sends lower values' : 'Turns it down', icon: 'down', active: (d) => d.invert, set: (d) => { d.invert = true; } },
-  ] };
+  // Which way it goes, naming both ends of the travel
+  const [title, does, undoes] = type === 'midiCc' ? ['Which way sends higher values?', 'sends higher values', 'sends lower values']
+    : type === 'brightness' ? ['Which way makes it brighter?', 'makes it brighter', 'makes it dimmer']
+      : ['Which way turns it up?', 'turns it up', 'turns it down'];
+  const way = sel.kind === 'fader'
+    ? wayStep(title, [`Sliding up ${does}`, `Sliding down ${undoes}`, 'up'], [`Sliding down ${does}`, `Sliding up ${undoes}`, 'down'], 'invert')
+    : turnWay(title, does, undoes, 'invert');
   if (type === 'appVolume') return [FRONT_APP_STEP, way];
   if (type === 'midiCc') {
     return [{ title: 'Which controller?', form: (d) => [fieldGrid([

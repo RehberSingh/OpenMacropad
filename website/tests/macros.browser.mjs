@@ -237,10 +237,10 @@ try {
   // Each target asks its questions in the library's sheet
   await page.locator('[data-focus-key="valueTarget:volume"]').click();
   await page.locator('.macro-library h3', { hasText: 'Fader: Volume' }).waitFor();
-  await page.locator('.macro-library-page-head', { hasText: 'Sliding it up…' }).waitFor();
+  await page.locator('.macro-library-page-head', { hasText: 'Which way turns it up?' }).waitFor();
   await page.waitForTimeout(300);
   await shot(page, 'macros-fader-setup');
-  await page.locator('.macro-library-item', { hasText: 'Turns it up' }).click();
+  await page.locator('.macro-library-item', { hasText: 'Sliding up turns it up' }).click();
   await page.locator('.macro-travel').waitFor();
   await page.waitForTimeout(400);
   config = await saved();
@@ -263,15 +263,15 @@ try {
   // The same fader on the app in front's volume, then on brightness
   await page.locator('[data-focus-key="valueTarget:appVolume"]').click();
   await page.locator('.macro-library-item', { hasText: 'The app in front' }).click();
-  await page.locator('.macro-library-item', { hasText: 'Turns it up' }).click();
+  await page.locator('.macro-library-item', { hasText: 'Sliding up turns it up' }).click();
   await page.locator('.macro-card-title strong', { hasText: 'Volume of the app in front' }).waitFor();
   await page.locator('[data-focus-key="valueTarget:brightness"]').click();
-  await page.locator('.macro-library-item', { hasText: 'Turns it down' }).click();
+  await page.locator('.macro-library-item', { hasText: 'Sliding down makes it brighter' }).click();
   await page.waitForTimeout(400);
   config = await saved();
   const faderNow = config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 8);
   assert.deepEqual(faderNow.value, { type: 'brightness' });
-  assert.equal(faderNow.invert, true, 'Turns it down reverses the fader');
+  assert.equal(faderNow.invert, true, 'sliding down to brighten reverses the fader');
   console.log('PASS a fader can drive the app in front or brightness');
 
   // A key moves the window in front: the layout tiles
@@ -355,9 +355,13 @@ try {
     openMacros({ addr: 4, control: 12, kind: 'encoder' });
   });
   await page.locator('[data-focus-key="dial:volume"]').click();
-  await page.locator('.macro-library-page-head', { hasText: 'How much each click?' }).waitFor();
+  // Which way names both directions in each answer
+  await page.locator('.macro-library-page-head', { hasText: 'Which way turns it up?' }).waitFor();
   await page.waitForTimeout(300);
-  await shot(page, 'macros-dial-setup');
+  await shot(page, 'macros-dial-way');
+  assert.deepEqual(await page.locator('.macro-library-item .macro-add-hint').allTextContents(), ['Anticlockwise turns it down', 'Clockwise turns it down']);
+  await page.locator('.macro-library-item', { hasText: 'Clockwise turns it up' }).first().click();
+  await page.locator('.macro-library-page-head', { hasText: 'How much each click?' }).waitFor();
   await page.locator('.macro-library-next', { hasText: 'Next' }).click();
   await page.locator('.macro-library-item', { hasText: 'Mute / unmute' }).click();
   await page.waitForTimeout(400);
@@ -418,8 +422,9 @@ try {
   const turnsOf = (binding, prefix = 'turn') => binding.triggers.filter((t) => t.on.startsWith(prefix));
   // Change opens the sheet again with how it is set now
   await page.locator('.macro-dial-edit').click();
+  await page.locator('.macro-library-item.selected', { hasText: 'Clockwise turns it up' }).waitFor();
+  await page.locator('.macro-library-item', { hasText: 'Anticlockwise turns it up' }).click();
   await page.locator('.macro-library-form input:not([type="checkbox"])').first().fill('5');
-  await page.locator('.macro-library-form input[type="checkbox"]').first().check();
   await page.locator('.macro-library-next', { hasText: 'Next' }).click();
   await page.locator('.macro-library-item.selected', { hasText: 'Mute / unmute' }).click();
   await page.waitForTimeout(400);
@@ -449,6 +454,7 @@ try {
   // Push & turn takes a dial of its own
   await page.locator('.macro-trigger-tab[data-trigger="pushTurn"]').click();
   await page.locator('[data-focus-key="pushDial:brightness"]').click();
+  await page.locator('.macro-library-item', { hasText: 'Clockwise makes it brighter' }).first().click();
   await page.locator('.macro-library-next', { hasText: 'Done' }).click();
   await page.waitForTimeout(400);
   dialNow = await dialOf();
@@ -460,7 +466,8 @@ try {
 
   // A scroll dial goes up and down, or sideways
   await page.locator('[data-focus-key="dial:scroll"]').click();
-  await page.locator('.macro-library-item', { hasText: 'Left' }).click();
+  await page.locator('.macro-library-item', { hasText: 'Sideways' }).click();
+  await page.locator('.macro-library-item', { hasText: 'Anticlockwise scrolls right' }).click();
   await page.locator('.macro-library-next', { hasText: 'Done' }).click();
   await page.waitForTimeout(400);
   dialNow = await dialOf();
@@ -470,7 +477,7 @@ try {
 
   // Tracks reverses by swapping next and previous, and brings its play/pause push
   await page.locator('[data-focus-key="dial:tracks"]').click();
-  await page.locator('.macro-library-item', { hasText: 'Previous track' }).click();
+  await page.locator('.macro-library-item', { hasText: 'Anticlockwise goes to the next track' }).click();
   await page.locator('.macro-library-item', { hasText: 'Play / pause' }).click();
   await page.locator('.macro-dial-way').first().waitFor();
   await page.waitForTimeout(400);
