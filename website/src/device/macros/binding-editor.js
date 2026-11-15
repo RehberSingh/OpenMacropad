@@ -779,8 +779,10 @@ function valueCard(binding, sel) {
   }
   // The target in a line and its travel; clicking it opens its setup, the
   // way clicking a step changes it
-  const reversed = binding.invert ? 'Reversed' : null;
   const midi = target === 'midiCc';
+  // How it takes over, when not the usual pick up
+  const takeover = { scale: 'Catches up', jump: 'Jumps to its position' }[midi ? '' : binding.takeover];
+  const reversed = [binding.invert ? 'Reversed' : null, takeover].filter(Boolean).join(' · ') || null;
   const app = binding.value.app;
   const title = midi ? `MIDI CC ${binding.value.cc}`
     : target === 'appVolume' ? (isFrontApp(app) ? 'Volume of the app in front' : `${app.name || app.mac || app.win} volume`) : VALUE_TARGETS[target];
@@ -803,7 +805,7 @@ function valueSteps(type, sel) {
   const way = sel.kind === 'fader'
     ? wayStep(title, [`Sliding up ${does}`, `Sliding down ${undoes}`, 'up'], [`Sliding down ${does}`, `Sliding up ${undoes}`, 'down'], 'invert')
     : turnWay(title, does, undoes, 'invert');
-  if (type === 'appVolume') return [FRONT_APP_STEP, way];
+  if (type === 'appVolume') return [FRONT_APP_STEP, way, TAKEOVER_STEP];
   if (type === 'midiCc') {
     return [{ title: 'Which controller?', form: (d) => [fieldGrid([
       cell('Controller', numberInput(d.cc, (v) => { d.cc = Math.max(0, Math.min(127, Math.round(v))); }, { min: 0, max: 127 })),
@@ -816,8 +818,22 @@ function valueSteps(type, sel) {
     })) }];
   }
   if (type === 'none') return [];
-  return [way];
+  return [way, TAKEOVER_STEP];
 }
+
+// A level can change elsewhere (the keyboard, the menu bar) while the control
+// stays put; this is what it does then (engine: takeover.rs)
+const TAKEOVERS = {
+  pickup: ['Wait until it reaches the level', 'Then it follows, with no jump. The pop-up shows where it picks up', 'check'],
+  scale: ['Catch up as it moves', 'Moves the level part of the way until the two meet', 'zones'],
+  jump: ['Jump to where it is', 'The level goes straight to its position', 'next'],
+};
+const TAKEOVER_STEP = {
+  title: 'When the level was changed elsewhere',
+  options: () => Object.entries(TAKEOVERS).map(([id, [label, hint, glyph]]) => ({
+    label, hint, icon: glyph, active: (d) => d.takeover === id, set: (d) => { d.takeover = id; },
+  })),
+};
 
 // Asks a target's questions, starting from how it is set now when it is
 // that target already
@@ -829,7 +845,7 @@ function openValueSetup(binding, sel, type) {
     steps: valueSteps(type, sel),
     draft: {
       type, app: now.app || FRONT(), cc: now.cc ?? sel.control, channel: now.channel ?? sel.addr,
-      invert: type === target ? binding.invert : false, count: 3,
+      invert: type === target ? binding.invert : false, count: 3, takeover: binding.takeover || 'pickup',
     },
     onDone: (d) => editBinding((b) => {
       if (d.type === 'none') b.value = null;
@@ -838,6 +854,7 @@ function openValueSetup(binding, sel, type) {
       else if (d.type === 'zones') b.value = { type: 'zones', zones: evenZones(d.count) };
       else b.value = { type: d.type };
       if (d.type !== 'zones' && d.type !== 'none') b.invert = d.invert;
+      if (d.type !== 'zones' && d.type !== 'none' && d.type !== 'midiCc') b.takeover = d.takeover;
     }),
   });
 }

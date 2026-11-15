@@ -172,6 +172,22 @@ pub struct Binding {
     pub value: Option<ValueTarget>,
     #[serde(default)]
     pub invert: bool,
+    /// Pots and faders on a level: what happens when the level was changed
+    /// elsewhere and no longer matches where the control sits
+    #[serde(default)]
+    pub takeover: Takeover,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Takeover {
+    /// Does nothing until it reaches the level, then follows
+    #[default]
+    Pickup,
+    /// Moves the level in proportion until the two meet
+    Scale,
+    /// Sets the level to where it is at once
+    Jump,
 }
 
 pub fn default_hold_ms() -> u32 {

@@ -129,10 +129,26 @@ body {
 }
 
 .popup-bar {
+  position: relative;
   height: 6px;
   border-radius: 3px;
   background: var(--popup-track);
-  overflow: hidden;
+}
+
+/* Where a pot or fader sits while it is out of step with the level */
+.popup-marker {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--popup-fill);
+  transition: left 90ms ease-out;
+}
+
+.popup.waiting .popup-fill {
+  opacity: 0.55;
 }
 
 .popup.message .popup-bar {
@@ -163,7 +179,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .popup-fill {
+  .popup-fill,
+  .popup-marker {
     transition: none;
   }
 

@@ -254,10 +254,18 @@ try {
   await page.waitForTimeout(300);
   await shot(page, 'macros-fader-setup');
   await page.locator('.macro-library-item', { hasText: 'Sliding up turns it up' }).click();
+  // Then what it does when the volume was changed elsewhere: picks up by default
+  await page.locator('.macro-library-page-head', { hasText: 'When the level was changed elsewhere' }).waitFor();
+  assert.equal(await page.locator('.macro-library-item.selected').textContent().then((t) => /reaches the level/.test(t)), true);
+  await page.waitForTimeout(250);
+  await shot(page, 'macros-fader-takeover');
+  await page.locator('.macro-library-item', { hasText: 'Catch up as it moves' }).click();
   await page.locator('.macro-travel').waitFor();
   await page.waitForTimeout(400);
   config = await saved();
-  assert.deepEqual(config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 8).value, { type: 'volume' });
+  const faderSet = config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 8);
+  assert.deepEqual([faderSet.value, faderSet.takeover], [{ type: 'volume' }, 'scale']);
+  assert.match(await page.locator('.macro-value-summary .macro-card-hint').textContent(), /Catches up/);
   await page.locator('[data-focus-key="valueTarget:zones"]').click();
   await page.locator('.macro-library-item', { hasText: '3 zones' }).click();
   assert.equal(await page.locator('.macro-zone-seg').count(), 3);
@@ -277,14 +285,17 @@ try {
   await page.locator('[data-focus-key="valueTarget:appVolume"]').click();
   await page.locator('.macro-library-item', { hasText: 'The app in front' }).click();
   await page.locator('.macro-library-item', { hasText: 'Sliding up turns it up' }).click();
+  await page.locator('.macro-library-item', { hasText: 'Catch up as it moves' }).click();
   await page.locator('.macro-card-title strong', { hasText: 'Volume of the app in front' }).waitFor();
   await page.locator('[data-focus-key="valueTarget:brightness"]').click();
   await page.locator('.macro-library-item', { hasText: 'Sliding down makes it brighter' }).click();
+  await page.locator('.macro-library-item', { hasText: 'Wait until it reaches the level' }).click();
   await page.waitForTimeout(400);
   config = await saved();
   const faderNow = config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 8);
   assert.deepEqual(faderNow.value, { type: 'brightness' });
   assert.equal(faderNow.invert, true, 'sliding down to brighten reverses the fader');
+  assert.equal(faderNow.takeover, 'pickup');
   console.log('PASS a fader can drive the app in front or brightness');
 
   // A key moves the window in front: the layout tiles

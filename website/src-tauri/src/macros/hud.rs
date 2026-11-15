@@ -36,6 +36,8 @@ pub struct Message {
     pub muted: bool,
     /// An app icon as a data URL, in place of `icon`
     pub image: Option<String>,
+    /// 0–1: where a pot or fader sits on the level bar, while it is out of step
+    pub marker: Option<f32>,
 }
 
 impl Message {
@@ -47,7 +49,13 @@ impl Message {
             level: None,
             muted: false,
             image: None,
+            marker: None,
         }
+    }
+
+    pub fn marker(mut self, pos: f32) -> Self {
+        self.marker = Some(pos.clamp(0.0, 1.0));
+        self
     }
 
     pub fn detail(mut self, detail: impl Into<String>) -> Self {

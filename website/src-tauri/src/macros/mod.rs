@@ -17,6 +17,7 @@ mod main_thread;
 mod midi_out;
 mod runner;
 mod system;
+mod takeover;
 mod window;
 #[cfg(target_os = "macos")]
 mod tap;
@@ -368,6 +369,7 @@ fn dispatch(shared: &Arc<Shared>, runner: &Arc<Runner>, fire: Fire) {
                     addr: binding.addr,
                     control: binding.control,
                 },
+                follow: None,
             });
         }
         Fire::Value { at, value } => {
@@ -378,9 +380,17 @@ fn dispatch(shared: &Arc<Shared>, runner: &Arc<Runner>, fire: Fire) {
             let Some(target) = &binding.value else {
                 return;
             };
+            let lane = format!("value:{}:{}", binding.addr, binding.control);
+            // A level follows by soft takeover; MIDI is sent as it is
+            let follow = (!matches!(target, config::ValueTarget::MidiCc { .. })).then(|| runner::Follow {
+                key: format!("{lane}:{}", serde_json::to_string(target).unwrap_or_default()),
+                target: target.clone(),
+                takeover: binding.takeover,
+                value,
+            });
             runner.submit(Job {
-                lane: format!("value:{}:{}", binding.addr, binding.control),
-                actions: Arc::new(runner::value_actions(target, value)),
+                lane,
+                actions: Arc::new(if follow.is_some() { Vec::new() } else { runner::value_actions(target, value) }),
                 times: 1,
                 overlap: config::Overlap::Queue,
                 latest_only: true,
@@ -391,6 +401,7 @@ fn dispatch(shared: &Arc<Shared>, runner: &Arc<Runner>, fire: Fire) {
                     addr: binding.addr,
                     control: binding.control,
                 },
+                follow,
             });
         }
         Fire::Zone { at, zone } => {
@@ -422,6 +433,7 @@ fn dispatch(shared: &Arc<Shared>, runner: &Arc<Runner>, fire: Fire) {
                     addr: binding.addr,
                     control: binding.control,
                 },
+                follow: None,
             });
         }
     }
@@ -474,6 +486,7 @@ impl MacroState {
                         Ok(Message::Input(input)) => engine.input(input, Instant::now(), &resolve),
                         Ok(Message::Reset) => {
                             engine.reset();
+                            thread_runner.forget_positions();
                             Vec::new()
                         }
                         Err(RecvTimeoutError::Timeout) => engine.tick(Instant::now()),
