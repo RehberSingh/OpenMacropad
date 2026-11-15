@@ -134,4 +134,4 @@ export function openAppPicker({ title = 'Choose an app', onPick, frontOption = f
   });
 }
 
-export { loadApps };
+export { fillIcons, loadApps };

@@ -232,6 +232,7 @@ try {
   assert.equal(await page.locator('.macro-zone-seg').count(), 3);
   await page.locator('.macro-zone-seg', { hasText: '2' }).click();
   await page.locator('.macro-tile', { hasText: 'Media key' }).click();
+  await page.locator('.macro-library-item', { hasText: 'Next track' }).click();
   await page.locator('[data-focus-key="valueTarget:zones"]').click();
   await page.locator('.macro-card-tools .macro-btn', { hasText: 'Space evenly' }).click();
   await page.waitForTimeout(400);
@@ -256,7 +257,10 @@ try {
     openMacros({ addr: 4, control: 0, kind: 'key' });
   });
   await page.locator('.macro-tile', { hasText: 'Move window' }).click();
-  await page.locator('.macro-window-tile[aria-label="Right half"]').click();
+  await page.locator('.macro-library-page-head', { hasText: 'Move it where?' }).waitFor();
+  await page.waitForTimeout(250);
+  await shot(page, 'macros-library-window');
+  await page.locator('.macro-library-item', { hasText: 'Right half' }).click();
   await page.waitForTimeout(400);
   config = await saved();
   const windowKey = config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 0);
@@ -272,9 +276,9 @@ try {
   await page.locator('.macro-tile.more').click();
   await page.locator('.macro-library input[type="search"]').fill('position');
   await page.locator('.macro-add-item', { hasText: 'Open app in a position' }).click();
-  await page.locator('.macro-pick-btn.empty', { hasText: 'Choose app' }).click();
-  await page.locator('.macro-picker-item', { hasText: 'Figma' }).click();
-  await page.locator('.macro-window-tile[aria-label="Right two thirds"]').click();
+  await page.locator('.macro-library-item', { hasText: 'Figma' }).click();
+  await page.locator('.macro-library-page-head', { hasText: 'Put Figma where?' }).waitFor();
+  await page.locator('.macro-library-item', { hasText: 'Right two thirds' }).click();
   await page.waitForTimeout(400);
   config = await saved();
   const placed = () => config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 3).triggers[0].actions[0];
@@ -288,6 +292,36 @@ try {
   assert.equal(placed().window, null);
   assert.equal(await page.locator('.macro-window-grid').count(), 0);
   console.log('PASS Open app can put the window in a position, or leave it where it was');
+
+  // Actions that need a choice ask it in the library, then arrive set
+  await page.evaluate(async () => {
+    const { openMacros } = await import('/src/device/macros/panel.js');
+    openMacros({ addr: 4, control: 5, kind: 'key' });
+  });
+  await page.locator('.macro-tile.more').click();
+  await page.locator('.macro-library-cat', { hasText: 'Apps & web' }).click();
+  await page.locator('.macro-library-item', { hasText: 'Quit, hide or show an app' }).click();
+  await page.locator('.macro-library-item', { hasText: /^Quit$/ }).click();
+  await page.locator('.macro-library input[type="search"]').fill('fig');
+  await shot(page, 'macros-library-app');
+  await page.keyboard.press('Enter');
+  await page.locator('.macro-tile.more').waitFor({ state: 'detached' });
+  await page.locator('.macro-list-tools .macro-add').click();
+  await page.locator('.macro-library input[type="search"]').fill('system');
+  await page.locator('.macro-library-item').filter({ has: page.locator('.macro-add-item-label', { hasText: /^System$/ }) }).click();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.macro-library-page-head').count(), 0, 'Escape steps back out of a question');
+  await page.locator('.macro-library-cat', { hasText: 'System' }).click();
+  await page.locator('.macro-library-item').filter({ has: page.locator('.macro-add-item-label', { hasText: /^System$/ }) }).click();
+  await page.locator('.macro-library-item', { hasText: 'Lock screen' }).click();
+  await page.waitForTimeout(400);
+  config = await saved();
+  const asked = config.profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 5).triggers[0].actions;
+  assert.equal(asked[0].type, 'app');
+  assert.equal(asked[0].op, 'quit');
+  assert.equal(asked[0].app.mac, 'com.figma.Desktop');
+  assert.deepEqual(asked[1], { type: 'system', op: 'lockScreen' });
+  console.log('PASS the library asks which app or which system action, then adds it set');
 
   // An encoder becomes a volume dial in one click
   await page.evaluate(async () => {

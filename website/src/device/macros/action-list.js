@@ -3,7 +3,7 @@
 // (actions by category, apps and Apple Shortcuts, with search), and a key recorder.
 // Each list is reached through `locate(binding)`, so an edit always lands on
 // the saved binding.
-import { iconFor, loadApps, openAppPicker } from './app-picker.js';
+import { fillIcons, iconFor, loadApps, openAppPicker } from './app-picker.js';
 import {
   ACTIONS, APP_OPS, GROUPS, GROUP_META, LAYER_MODES, LEVEL_MODES, MEDIA_KEYS, OPEN_POSITIONS, PROFILE_MODES, SHELLS,
   WINDOW_LAYOUTS, WINDOW_OTHERS, actionAvailable, appRef, describeAction, isFrontApp, systemOps,
@@ -686,51 +686,165 @@ function buildFlowContainer(action, index, count, locate, path, listKey, grip, r
 // The category last browsed, kept between openings
 let libraryGroup = GROUPS[0];
 const SEARCH_LIMIT = 8;
+const APP_ICON_BATCH = 60;
+const CUSTOM_FRAME = () => ({ x: 0, y: 0, w: 50, h: 100 });
 
-function libraryItem(item) {
+// One row: an icon (an app's own, once it loads), the label and a hint; a
+// chevron when picking it asks one more thing
+function libraryItem(item, icons) {
+  let lead;
+  if (item.app) {
+    const src = item.app.icon || iconFor(item.app.path);
+    const img = h('img', { class: 'macro-app-icon', alt: '', src: src || '', hidden: !src });
+    icons.push({ app: item.app, img });
+    lead = h('span', { class: 'macro-library-lead' }, img, h('span', { class: 'macro-action-badge small' }, icon('app')));
+  } else {
+    lead = item.visual || h('span', { class: 'macro-action-badge small' }, icon(item.icon || 'macro'));
+  }
   return h('button', { class: 'macro-add-item macro-library-item', type: 'button', onclick: item.run },
-    item.img ? h('img', { class: 'macro-app-icon', alt: '', src: item.img }) : h('span', { class: 'macro-action-badge small' }, icon(item.icon)),
+    lead,
     h('div', { class: 'macro-add-item-text' },
       h('span', { class: 'macro-add-item-label' }, item.label),
-      item.hint ? h('span', { class: 'macro-add-hint' }, item.hint) : null));
+      item.hint ? h('span', { class: 'macro-add-hint' }, item.hint) : null),
+    item.more ? h('span', { class: 'macro-library-more' }, icon('chevron')) : null);
 }
 
-function openLibrary(onAdd, onRecord) {
+// A layout as a little screen with the window's part filled in
+function layoutVisual([x, y, w, hgt]) {
+  return h('span', { class: 'macro-window-screen macro-library-screen' },
+    h('span', { class: 'macro-window-area', style: `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${hgt * 100}%` }));
+}
+
+const MEDIA_ICONS = { playPause: 'play', next: 'next', stop: 'stop' };
+
+// Opens the library. With `start` (an action type that asks something
+// first), it opens on that question.
+function openLibrary(onAdd, onRecord, start = null) {
   const plat = platform();
   const overlay = h('div', { class: 'macro-picker-backdrop' });
   const onKey = (event) => {
     if (event.key !== 'Escape') return;
     event.stopPropagation();
     event.preventDefault();
-    close();
+    // Escape steps back out of a question first
+    if (pages.length) back(); else close();
   };
   function close() {
     overlay.remove();
     document.removeEventListener('keydown', onKey, true);
   }
   const pick = (action) => { close(); onAdd(action); };
-  const search = h('input', { class: 'macro-input', type: 'search', placeholder: 'Search actions, apps and Shortcuts', 'aria-label': 'Search actions' });
+  const search = h('input', { class: 'macro-input', type: 'search', 'aria-label': 'Search' });
   const rail = h('div', { class: 'macro-library-rail', role: 'tablist', 'aria-label': 'Categories' });
   const list = h('div', { class: 'macro-library-list' });
+  const body = h('div', { class: 'macro-library-body' }, rail, list);
+  // The questions asked so far, the last one showing:
+  // { title, placeholder, items: () => rows, or null while they load }
+  const pages = [];
+  const open = (page) => { pages.push(page); search.value = ''; draw(); search.focus(); };
+  const back = () => { pages.pop(); search.value = ''; draw(); search.focus(); };
+
+  const apps = () => (Array.isArray(lists.apps) ? lists.apps : null);
+  const positions = (others) => [
+    ...Object.entries(WINDOW_LAYOUTS).map(([op, [label, rect]]) => ({ op, label, visual: layoutVisual(rect) })),
+    ...Object.entries(others).map(([op, label]) => ({ op, label, icon: 'window' })),
+  ];
+  // Which app: the one in front first where that makes sense, then each app,
+  // then typing one in for apps not on the list
+  const appPage = (title, front, onApp) => ({
+    title,
+    placeholder: 'Search apps',
+    items: () => apps() && [
+      front ? { icon: 'app', label: 'The app in front', hint: 'Whichever it is when it runs', words: 'front current', run: () => onApp(NO_APP_REF()) } : null,
+      ...apps().map((entry) => ({
+        app: entry, label: entry.name, hint: entry.running ? 'Open now' : 'Installed', words: `${entry.name} ${entry.id}`,
+        run: () => onApp(appRef(entry, plat)),
+      })),
+      { icon: 'search', label: 'Not listed? Enter it yourself', always: true, run: () => { close(); openAppPicker({ title, frontOption: front, onPick: (app) => onAdd(appAction(app)) }); } },
+    ].filter(Boolean),
+  });
+  // What an app typed in by hand (appPage's last row) becomes
+  let appAction = (app) => ({ ...ACTIONS.launchApp.make(), app });
+  const askApp = (title, front, make) => {
+    appAction = make;
+    open(appPage(title, front, (app) => pick(make(app))));
+  };
+  // entries: [{ op, label, icon or visual }]
+  const choicePage = (title, entries, onChoose) => ({
+    title,
+    placeholder: 'Search',
+    items: () => entries.map((entry) => ({ ...entry, words: entry.label, run: () => onChoose(entry.op) })),
+  });
+  const choose1 = (title, entries, make) => open(choicePage(title, entries, (op) => pick(make(op))));
+
+  // The actions that ask one thing (or two) before they are added
+  const CHOOSERS = {
+    launchApp: () => askApp('Open which app?', false, (app) => ({ ...ACTIONS.launchApp.make(), app })),
+    // The app, then where its window goes
+    placedApp: () => {
+      appAction = (app) => ({ ...ACTIONS.launchApp.make(), app, window: 'leftHalf' });
+      open(appPage('Open which app?', false, (app) => choose1(`Put ${app.name || 'it'} where?`, positions(OPEN_POSITIONS),
+        (op) => ({ ...ACTIONS.launchApp.make(), app, window: op, frame: op === 'custom' ? CUSTOM_FRAME() : null }))));
+    },
+    // Quit, hide or show, then which app
+    app: () => open(choicePage('Do what to the app?', Object.entries(APP_OPS).map(([op, label]) => ({ op, label, icon: 'app' })),
+      (op) => askApp(`${APP_OPS[op]}: which app?`, true, (app) => ({ type: 'app', op, app })))),
+    appVolume: () => askApp('Whose volume?', true, (app) => ({ ...ACTIONS.appVolume.make(), app })),
+    media: () => choose1('Which media key?', Object.entries(MEDIA_KEYS).map(([op, label]) => ({ op, label, icon: MEDIA_ICONS[op] || 'sound' })),
+      (key) => ({ type: 'media', key })),
+    system: () => choose1('Which system action?', Object.entries(systemOps(plat)).map(([op, label]) => ({ op, label, icon: op === 'lockScreen' ? 'lock' : 'system' })),
+      (op) => ({ type: 'system', op })),
+    window: () => choose1('Move it where?', positions(WINDOW_OTHERS),
+      (op) => ({ type: 'window', op, frame: op === 'custom' ? CUSTOM_FRAME() : null })),
+    appleShortcut: () => open({
+      title: 'Run which Shortcut?',
+      placeholder: 'Search Shortcuts',
+      items: () => Array.isArray(lists.shortcuts) && [
+        ...lists.shortcuts.map((name) => ({ icon: 'bolt', label: name, words: name, run: () => pick({ type: 'appleShortcut', name, input: '' }) })),
+        { icon: 'text', label: 'Type the name in instead', always: true, run: () => pick(ACTIONS.appleShortcut.make()) },
+      ],
+    }),
+    audioDevice: () => open({
+      title: 'Switch to which device?',
+      placeholder: 'Search devices',
+      items: () => {
+        if (!lists.devices || lists.devices === 'loading') return null;
+        const devices = lists.devices.devices || [];
+        return [false, true].flatMap((input) => [
+          { heading: input ? 'Input' : 'Output' },
+          { icon: input ? 'mic' : 'sound', label: `Next ${input ? 'input' : 'output'}`, hint: 'Each press moves on one', words: `next ${input ? 'input' : 'output'}`,
+            run: () => pick({ type: 'audioDevice', input, name: '' }) },
+          ...devices.filter((d) => d.input === input).map((d) => ({
+            icon: input ? 'mic' : 'sound', label: d.name, words: d.name, run: () => pick({ type: 'audioDevice', input, name: d.name }),
+          })),
+        ]);
+      },
+    }),
+  };
+  // Picks the action, or asks its question first
+  const choose = (type, make) => (CHOOSERS[type] ? CHOOSERS[type]() : pick(make()));
 
   const sections = () => {
     const out = GROUPS.map((group) => {
       const glyph = GROUP_META[group]?.icon || 'macro';
       const items = Object.entries(ACTIONS)
         .filter(([type, def]) => def.group === group && actionAvailable(type, plat))
-        .map(([, def]) => ({ icon: glyph, label: def.label, hint: def.hint, words: `${def.label} ${def.hint || ''} ${group}`, run: () => pick(def.make()) }));
+        .map(([type, def]) => ({
+          icon: glyph, label: def.label, hint: def.hint, more: Boolean(CHOOSERS[type]),
+          words: `${def.label} ${def.hint || ''} ${group}`, run: () => choose(type, def.make),
+        }));
       if (group === 'Keyboard' && onRecord) {
         items.push({ icon: 'record', label: 'Record typing', hint: 'Types and shortcuts with live timing', words: 'record typing keystroke sequence', run: () => { close(); onRecord(); } });
       }
       if (group === 'Apps & web') {
-        items.push({ icon: 'window', label: 'Open app in a position', hint: 'Opens it, then snaps its window', words: 'open app in a position snap window layout place',
-          run: () => pick({ ...ACTIONS.launchApp.make(), window: 'leftHalf' }) });
+        items.push({ icon: 'window', label: 'Open app in a position', hint: 'Opens it, then snaps its window', more: true,
+          words: 'open app in a position snap window layout place', run: () => CHOOSERS.placedApp() });
       }
       return { id: group, label: group, icon: glyph, items };
     }).filter((section) => section.items.length);
-    if (Array.isArray(lists.apps) && lists.apps.length) {
-      out.push({ id: 'apps', label: 'Your apps', icon: 'app', items: lists.apps.map((entry) => ({
-        icon: 'app', img: entry.icon || iconFor(entry.path), label: `Open ${entry.name}`, hint: entry.running ? 'Open now' : 'Installed', words: `open ${entry.name}`,
+    if (apps()?.length) {
+      out.push({ id: 'apps', label: 'Your apps', icon: 'app', items: apps().map((entry) => ({
+        app: entry, label: `Open ${entry.name}`, hint: entry.running ? 'Open now' : 'Installed', words: `open ${entry.name}`,
         run: () => pick({ ...ACTIONS.launchApp.make(), app: appRef(entry, plat) }),
       })) });
     }
@@ -743,8 +857,37 @@ function openLibrary(onAdd, onRecord) {
     return out;
   };
 
+  // Headings and the way out of a list (typing it in) always show
+  const matches = (item, query) => !query || item.heading || item.always || item.words.toLowerCase().includes(query);
+
+  const drawPage = (page, query) => {
+    const items = page.items();
+    const icons = [];
+    list.replaceChildren(h('div', { class: 'macro-library-page-head' },
+      iconButton('back', 'Back', back, { class: 'macro-icon-btn macro-library-back' }),
+      h('strong', {}, page.title)));
+    if (!items) {
+      list.append(h('p', { class: 'macro-empty' }, 'Loading…'));
+      return;
+    }
+    // A heading shows only with something under it
+    const shown = items.filter((item) => matches(item, query))
+      .filter((item, i, all) => !item.heading || (all[i + 1] && !all[i + 1].heading));
+    if (!shown.some((item) => !item.heading && !item.always)) list.append(h('p', { class: 'macro-empty' }, 'Nothing matches.'));
+    shown.forEach((item) => list.append(item.heading ? h('div', { class: 'macro-add-group' }, item.heading) : libraryItem(item, icons)));
+    fillIcons(icons.slice(0, APP_ICON_BATCH));
+  };
+
   const draw = () => {
     const query = search.value.trim().toLowerCase();
+    const page = pages.at(-1);
+    body.classList.toggle('paged', Boolean(page));
+    search.placeholder = page ? page.placeholder : 'Search actions, apps and Shortcuts';
+    list.scrollTop = 0;
+    if (page) {
+      drawPage(page, query);
+      return;
+    }
     const all = sections();
     if (!all.some((section) => section.id === libraryGroup)) libraryGroup = all[0]?.id;
     rail.replaceChildren(...all.map((section) => {
@@ -755,26 +898,32 @@ function openLibrary(onAdd, onRecord) {
       }, icon(section.icon), h('span', {}, section.label));
     }));
     const shown = query
-      ? all.map((section) => ({ ...section, items: section.items.filter((item) => item.words.toLowerCase().includes(query)).slice(0, SEARCH_LIMIT) }))
+      ? all.map((section) => ({ ...section, items: section.items.filter((item) => matches(item, query)).slice(0, SEARCH_LIMIT) }))
         .filter((section) => section.items.length)
       : all.filter((section) => section.id === libraryGroup);
+    const icons = [];
     list.replaceChildren();
     if (!shown.length) list.append(h('p', { class: 'macro-empty' }, 'Nothing matches.'));
     shown.forEach((section) => {
       list.append(h('div', { class: 'macro-add-group' }, section.label));
-      section.items.forEach((item) => list.append(libraryItem(item)));
+      section.items.forEach((item) => list.append(libraryItem(item, icons)));
     });
-    list.scrollTop = 0;
+    fillIcons(icons.slice(0, APP_ICON_BATCH));
   };
 
-  // Apps and Shortcuts load in the background and join when they arrive
+  // Apps, Shortcuts and audio devices load in the background and show when they arrive
+  const redraw = () => { if (overlay.isConnected) draw(); };
   if (lists.apps === null) {
     lists.apps = 'loading';
-    loadApps().then((a) => { lists.apps = a || []; if (overlay.isConnected) draw(); }).catch(() => { lists.apps = []; });
+    loadApps().then((a) => { lists.apps = a || []; redraw(); }).catch(() => { lists.apps = []; redraw(); });
   }
   if (plat === 'macos' && lists.shortcuts === null) {
     lists.shortcuts = 'loading';
-    api.shortcuts().then((list_) => { lists.shortcuts = list_ || []; if (overlay.isConnected) draw(); }).catch(() => { lists.shortcuts = []; });
+    api.shortcuts().then((names) => { lists.shortcuts = names || []; redraw(); }).catch(() => { lists.shortcuts = []; redraw(); });
+  }
+  if (lists.devices === null) {
+    lists.devices = 'loading';
+    api.mixer().then((mixer) => { lists.devices = mixer || { devices: [] }; redraw(); }).catch(() => { lists.devices = { devices: [] }; redraw(); });
   }
 
   search.addEventListener('input', draw);
@@ -784,11 +933,12 @@ function openLibrary(onAdd, onRecord) {
   overlay.append(h('div', { class: 'macro-picker macro-library', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Add a step' },
     h('div', { class: 'macro-picker-head' }, h('h3', {}, 'Add a step'), iconButton('close', 'Close', close)),
     h('div', { class: 'macro-search' }, icon('search'), search),
-    h('div', { class: 'macro-library-body' }, rail, list)));
+    body));
   overlay.addEventListener('pointerdown', (event) => { if (event.target === overlay) close(); });
   document.addEventListener('keydown', onKey, true);
   (document.querySelector('.macro-panel') || document.body).append(overlay);
-  draw();
+  if (start && CHOOSERS[start]) CHOOSERS[start]();
+  else draw();
   search.focus();
 }
 
@@ -898,7 +1048,8 @@ export function actionList(locate, path, { compact = false, ensure = null } = {}
 
   const add = (action) => {
     const key = `${path}/${actions.length}`;
-    if (action.type === 'window' || action.type === 'launchApp' && action.window) expanded.add(key);
+    // A custom frame needs its numbers; a picked layout is set already
+    if (action.type === 'window' && action.op === 'custom' || action.type === 'launchApp' && action.window === 'custom') expanded.add(key);
     if (action.type === 'keys' || action.type === 'holdKeys') autoRecord = key;
     editBinding((b) => {
       ensure?.(b);
@@ -915,9 +1066,9 @@ export function actionList(locate, path, { compact = false, ensure = null } = {}
   };
 
   // While it records typing, the button that opened the menu stops it
-  const openMenu = (anchor) => {
+  const openMenu = (anchor, start = null) => {
     if (recorder) { stopRecording(); return; }
-    openLibrary(add, () => recordTyping(anchor));
+    openLibrary(add, () => recordTyping(anchor), start);
   };
 
   if (actions.length) {
@@ -937,7 +1088,9 @@ export function actionList(locate, path, { compact = false, ensure = null } = {}
       h('span', { class: 'macro-field-label' }, 'Add a step'),
       h('div', { class: 'macro-preset-grid macro-tiles' },
         QUICK.filter((type) => actionAvailable(type, plat)).map((type) => h('button', {
-          class: 'macro-preset macro-tile', type: 'button', onclick: () => add(ACTIONS[type].make()),
+          class: 'macro-preset macro-tile', type: 'button',
+          // A tile that asks something (which app, key or layout) asks it in the library
+          onclick: (event) => (ASKS.has(type) ? openMenu(event.currentTarget, type) : add(ACTIONS[type].make())),
         },
         icon(TILE_ICONS[type] || GROUP_META[ACTIONS[type]?.group]?.icon || 'macro'),
         h('span', { class: 'macro-preset-label' }, TILE_LABELS[type] || ACTIONS[type].label))),
@@ -964,6 +1117,9 @@ export function actionList(locate, path, { compact = false, ensure = null } = {}
   wrap.append(tools);
   return wrap;
 }
+
+// The quick tiles that open the library on their question
+const ASKS = new Set(['launchApp', 'window', 'media']);
 
 const TILE_ICONS = {
   launchApp: 'app',

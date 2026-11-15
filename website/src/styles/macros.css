@@ -582,7 +582,20 @@
 .macro-library-list .macro-add-group { margin: 4px 8px 4px; }
 .macro-library-list .macro-add-group:not(:first-child) { margin-top: 12px; }
 .macro-library-item { flex-direction: row; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; }
-.macro-library-item .macro-app-icon { flex: none; width: 24px; height: 24px; }
+.macro-library-item .macro-add-item-text { flex: 1; }
+/* An app's own icon over a plain one, until it loads */
+.macro-library-lead { flex: none; display: inline-grid; width: 24px; height: 24px; }
+.macro-library-lead > * { grid-area: 1 / 1; }
+.macro-library-lead .macro-app-icon { width: 24px; height: 24px; }
+.macro-library-lead .macro-app-icon:not([hidden]) + .macro-action-badge { visibility: hidden; }
+.macro-library-item .macro-library-screen { flex: none; width: 30px; height: 21px; aspect-ratio: auto; border-radius: 4px; }
+.macro-library-more { flex: none; display: inline-grid; color: var(--macro-muted); }
+.macro-library-more svg { width: 15px; height: 15px; }
+/* A question (which app, which key) takes the whole width, with a way back */
+.macro-library-body.paged { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.macro-library-body.paged .macro-library-rail { display: none; }
+.macro-library-page-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.macro-library-page-head strong { font-size: 14px; }
 @media (max-width: 420px) {
   .macro-library-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .macro-library-rail { flex-direction: row; overflow-x: auto; padding: 0 0 8px; border-right: 0; border-bottom: 1px solid var(--panel-border); }
