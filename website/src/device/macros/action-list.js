@@ -806,10 +806,7 @@ function row(action, index, count, locate, path, listKey) {
     class: 'macro-action-summary', type: 'button', disabled: !editable, 'data-focus-key': `${key}:edit`,
     title: editable ? 'Change it' : '', onclick: () => editAction(action, save),
   },
-  h('span', { class: 'macro-action-text' },
-    h('span', { class: 'macro-action-name' }, text),
-    // The kind of action under it, unless the line already says it
-    def && !text.toLowerCase().startsWith(def.label.toLowerCase()) ? h('span', { class: 'macro-add-hint' }, def.label) : null),
+  h('span', { class: 'macro-action-text' }, h('span', { class: 'macro-action-name' }, text)),
   editable ? h('span', { class: 'macro-library-more' }, icon('chevron')) : null);
 
   const attachDrag = (node) => {
@@ -845,15 +842,16 @@ function row(action, index, count, locate, path, listKey) {
   },
   h('div', { class: 'macro-action-head' },
     grip,
-    h('span', { class: 'macro-action-badge', title: def?.group || '' }, icon(meta.icon)),
+    h('span', { class: 'macro-action-badge', title: def?.label || '' }, icon(meta.icon)),
     summary(text.charAt(0).toUpperCase() + text.slice(1)),
     unavailable ? h('span', { class: 'macro-chip small warn' }, `Not on ${plat === 'macos' ? 'macOS' : 'Windows'}`) : null,
     removeBtn)));
 }
 
 // The list at `locate(binding)`; `ensure` makes the place for a first step
-// when the list is not there yet (a trigger with nothing on it)
-export function actionList(locate, path, { compact = false, ensure = null } = {}) {
+// when the list is not there yet (a trigger with nothing on it), and `tools`
+// sit at the end of its Add step row (Test)
+export function actionList(locate, path, { compact = false, ensure = null, tools = null } = {}) {
   const binding = currentBinding();
   const actions = (binding && locate(binding)) || [];
   const listKey = path;
@@ -895,8 +893,7 @@ export function actionList(locate, path, { compact = false, ensure = null } = {}
     const more = h('button', { class: 'macro-preset macro-tile more', type: 'button' }, icon('search'), h('span', { class: 'macro-preset-label' }, 'More…'));
     more.addEventListener('click', () => openMenu(more));
     wrap.append(h('div', { class: 'macro-presets' },
-      h('span', { class: 'macro-field-label' }, 'Add a step'),
-      h('div', { class: 'macro-preset-grid macro-tiles' },
+      h('div', { class: 'macro-preset-grid macro-tiles', role: 'group', 'aria-label': 'Add a step' },
         QUICK.filter((type) => actionAvailable(type, plat)).map((type) => h('button', {
           class: 'macro-preset macro-tile', type: 'button',
           // A tile that asks something (which app, key or layout) asks it in the library
@@ -908,23 +905,12 @@ export function actionList(locate, path, { compact = false, ensure = null } = {}
     return wrap;
   }
 
-  // Action bar at bottom of list: quick chips + "Add action…" search button
-  const addBtn = h('button', { class: 'macro-btn subtle macro-add', type: 'button' },
+  // Under the steps: one way to add another (the library), and the list's tools
+  const addBtn = h('button', { class: 'macro-btn subtle small macro-add', type: 'button' },
     icon('plus'),
-    h('span', { class: 'macro-btn-text' }, compact ? 'Add step…' : 'Add action…'));
+    h('span', { class: 'macro-btn-text' }, 'Add step…'));
   addBtn.addEventListener('click', () => openMenu(addBtn));
-
-  const tools = h('div', { class: 'macro-list-tools' },
-    addBtn,
-    !compact ? h('button', {
-      class: 'macro-btn subtle small', type: 'button', title: 'Add keyboard shortcut',
-      onclick: () => add(ACTIONS.keys.make()),
-    }, icon('keyboard'), 'Shortcut') : null,
-    !compact ? h('button', {
-      class: 'macro-btn subtle small', type: 'button', title: 'Add wait delay',
-      onclick: () => add(ACTIONS.delay.make()),
-    }, icon('clock'), 'Wait') : null);
-  wrap.append(tools);
+  wrap.append(h('div', { class: 'macro-list-tools' }, addBtn, tools));
   return wrap;
 }
 

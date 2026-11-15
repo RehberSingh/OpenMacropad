@@ -398,7 +398,8 @@
 .macro-action-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 12px 12px; }
 
 .macro-actions.compact .macro-action { background: transparent; }
-.macro-list-tools { display: flex; gap: 6px; position: relative; }
+.macro-list-tools { display: flex; align-items: center; gap: 6px; position: relative; }
+.macro-list-tools > .macro-test-btn { margin-left: auto; }
 .macro-list-tools .macro-btn.subtle { border-style: dashed; }
 
 .macro-add-item {
@@ -502,7 +503,6 @@
 .macro-more > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--macro-muted); width: max-content; }
 .macro-more > summary:hover { color: var(--text); }
 .macro-more[open] > summary { margin-bottom: 8px; }
-.macro-more-options { padding-top: 4px; }
 .macro-more-body { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: var(--macro-radius); background: var(--macro-tint); }
 
 /* ---- Pickers and dialogs --------------------------------------------------- */
@@ -1034,6 +1034,7 @@
 .macro-card-hint { flex: 1; min-width: 0; font-size: 12px; color: var(--macro-muted); line-height: 1.35; }.macro-card-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .macro-card-title strong { font-size: 13.5px; font-weight: 650; }
 .macro-card-empty { margin: 0; color: var(--macro-muted); line-height: 1.45; }
+.macro-card-body > .macro-card-hint { margin: 0; }
 .macro-clash-notes { display: flex; flex-direction: column; gap: 4px; }
 .macro-clash-note {
   display: flex;
@@ -1060,13 +1061,42 @@
 .macro-card-tools { align-items: center; }
 
 /* A custom dial: each direction's steps, set up in the library */
-.macro-dir-steps { display: flex; flex-direction: column; gap: 6px; }
-.macro-dir-steps + .macro-dir-steps { padding-top: 10px; border-top: 1px solid var(--panel-border); }
-.macro-dir-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+/* Custom turns: each direction's steps side by side, like a preset's two ways */
+.macro-dir-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
+.macro-dir-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+}
+.macro-dir-head { display: flex; align-items: center; gap: 8px; min-height: 24px; padding: 0 2px; }
 .macro-dir-head .macro-icon svg { width: 15px; height: 15px; }
 .macro-dir-head strong { flex: 1; font-size: 13px; }
 /* What each way does, for dials with nothing to set */
-.macro-dial-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+/* A preset's two ways, or a target and its travel: one button that opens its setup */
+.macro-dial-ways, .macro-value-summary {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 6px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.macro-dial-ways { grid-template-columns: 1fr 1fr auto; align-items: center; }
+.macro-value-summary { padding: 10px 10px 12px; gap: 10px; }
+.macro-dial-ways:hover, .macro-value-summary:hover { border-color: var(--macro-muted); background: var(--macro-tint); }
+.macro-dial-ways > .macro-library-more { padding: 0 4px; }
+/* What it drives or does, set apart from that choice's details */
+.macro-card-body > .macro-presets:not(:last-child) { padding-bottom: 12px; border-bottom: 1px solid var(--panel-border); }
 .macro-dial-way {
   display: flex;
   align-items: center;
@@ -1088,8 +1118,8 @@
 .macro-travel.inverted .macro-travel-fill { background: linear-gradient(270deg, transparent, var(--accent)); }
 .macro-travel-ends { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--macro-muted); font-variant-numeric: tabular-nums; }
 
-/* Zones along the travel, as the card's strip */
-.macro-zone-strip { padding: 6px; }
+/* Zones along the travel, under the targets */
+.macro-zone-strip { padding: 0; border: 0; border-radius: 0; background: none; }
 .macro-zone-track { position: relative; flex: 1; height: 30px; border-radius: 8px; background: var(--macro-tint-strong); }
 .macro-zone-seg {
   position: absolute;

@@ -147,12 +147,12 @@ try {
 
   // The press tab says why it waits, and that it can't repeat while held
   await page.locator('.macro-trigger-tab[data-trigger="press"]').click();
-  assert.match(await page.locator('.macro-card-head .macro-card-hint').textContent(), /runs when let go, as it could still be a hold/);
+  assert.match(await page.locator('.macro-card-body > .macro-card-hint').textContent(), /runs when let go, as it could still be a hold/);
   assert.match(await page.locator('.macro-clash-note').textContent(), /No repeat while held/);
   assert.equal(await page.locator('.macro-card-body .macro-check', { hasText: 'Repeat while held' }).count(), 0);
   await shot(page, 'macros-clash-press');
   await page.locator('.macro-trigger-tab[data-trigger="release"]').click();
-  assert.match(await page.locator('.macro-card-head .macro-card-hint').textContent(), /once, after the tap or hold/);
+  assert.match(await page.locator('.macro-card-body > .macro-card-hint').textContent(), /once, after the tap or hold/);
   await shot(page, 'macros-clash-release');
   await page.locator('.macro-trigger-tab[data-trigger="hold"]').click();
   console.log('PASS the press and release tabs say how the hold changes them');
@@ -245,7 +245,8 @@ try {
     openMacros({ addr: 4, control: 8, kind: 'fader' });
   });
   await page.locator('[data-focus-key="valueTarget:volume"]').waitFor();
-  assert.equal(await page.locator('[data-focus-key="valueTarget:none"]').getAttribute('aria-pressed'), 'true', 'an unset fader drives nothing');
+  assert.equal(await page.locator('.macro-preset[aria-pressed="true"]').count(), 0, 'an unset fader drives nothing');
+  assert.equal(await page.locator('[data-focus-key^="valueTarget:"]').count(), 6, 'six targets, two rows of three');
   // Each target asks its questions in the library's sheet
   await page.locator('[data-focus-key="valueTarget:volume"]').click();
   await page.locator('.macro-library h3', { hasText: 'Fader: Volume' }).waitFor();
@@ -509,9 +510,9 @@ try {
   await page.locator('.macro-library-item', { hasText: 'Media key' }).click();
   await page.locator('.macro-library-item', { hasText: 'Stop' }).click();
   await page.waitForTimeout(400);
-  assert.match(await page.locator('.macro-card-head .macro-card-hint').textContent(), /even after it was turned/);
+  assert.match(await page.locator('.macro-card-body > .macro-card-hint').textContent(), /even after it was turned/);
   await page.locator('.macro-trigger-tab[data-trigger="press"]').click();
-  assert.match(await page.locator('.macro-card-head .macro-card-hint').textContent(), /The moment it goes down, even if it is then turned/);
+  assert.match(await page.locator('.macro-card-body > .macro-card-hint').textContent(), /The moment it goes down, even if it is then turned/);
   assert.equal(await page.locator('.macro-clash-note').count(), 0);
   await shot(page, 'macros-push-to-talk');
   dialNow = await dialOf();
@@ -575,8 +576,15 @@ try {
   await page.locator('.macro-library input[type="search"]').fill('toggle');
   await page.locator('.macro-add-item', { hasText: 'Toggle' }).first().click();
   await page.locator('.macro-flow-card[data-flow="toggle"]').waitFor();
-  await page.locator('.macro-list-tools .macro-btn', { hasText: 'Wait' }).click();
-  await page.locator('.macro-list-tools .macro-add', { hasText: 'Add action' }).click();
+  // One Add step under every list, the library behind it
+  const addStep = page.locator('.macro-actions:not(.compact) > .macro-list-tools .macro-add', { hasText: 'Add step…' });
+  await addStep.click();
+  await page.locator('.macro-library input[type="search"]').fill('wait');
+  await page.locator('.macro-add-item', { hasText: /^Wait/ }).first().click();
+  await page.locator('.macro-library-page-head', { hasText: 'Wait how long?' }).waitFor();
+  await page.locator('.macro-library-item').first().click();
+  await page.waitForTimeout(300);
+  await addStep.click();
   await page.locator('.macro-library input[type="search"]').fill('Focus on');
   await page.locator('.macro-add-item', { hasText: 'Run “Focus on”' }).click();
   await page.locator('.macro-library-page-head', { hasText: 'Anything to pass “Focus on”?' }).waitFor();

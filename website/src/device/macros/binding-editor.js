@@ -171,7 +171,6 @@ function comboOptions(sel) {
 // tiles: [{ id, label, sub, icon, selected, onclick }]
 function presetGrid(label, tiles, focusPrefix, cols = 4) {
   return h('div', { class: 'macro-presets' },
-    h('span', { class: 'macro-field-label' }, label),
     h('div', { class: 'macro-preset-grid', role: 'group', 'aria-label': label, style: `--cols:${cols}` },
       tiles.map((tile) => h('button', {
         class: `macro-preset${tile.selected ? ' selected' : ''}`, type: 'button',
@@ -350,9 +349,9 @@ function clashNotes(binding, sel, tab, held, reasons) {
 const TAB_HINTS = {
   release: (reasons) => {
     const ends = ['tap', ...['hold', 'double tap'].filter((name) => reasons.includes(`a ${name}`))];
-    return ends.length > 1 ? `When it comes back up, once, after the ${orList(ends)}` : TRIGGER_HELP.release;
+    return ends.length > 1 ? `When it comes back up, once, after the ${orList(ends)}` : null;
   },
-  hold: (reasons, binding) => (has(binding, 'pushTurnCw', 'pushTurnCcw') ? 'Held past the hold time without turning' : TRIGGER_HELP.hold),
+  hold: (reasons, binding) => (has(binding, 'pushTurnCw', 'pushTurnCcw') ? 'Held past the hold time without turning' : null),
 };
 
 // A setting that belongs to one trigger, shown on its tab
@@ -380,21 +379,20 @@ function stepsBody(binding, sel, tab, held, extra = null) {
   const trigger = findTrigger(binding, tab, held);
   const reasons = pressWaitsFor(binding, sel);
   const waits = reasons.length > 0;
-  const hint = tab.id === 'combo' ? 'Pressed while another control is held'
-    : tab.id === 'press' && waits ? `A short press: it runs when let go, as it could still be ${orList(reasons)}`
-      : tab.id === 'press' && whileHeld(binding, sel).length ? `The moment it goes down, even if it is then ${orList(whileHeld(binding, sel))}`
-        : tab.id === 'release' && !waits && whileHeld(binding, sel).length ? `When it comes back up, even after it was ${orList(whileHeld(binding, sel))}`
-          : TAB_HINTS[tab.id]?.(reasons, binding) || TRIGGER_HELP[tab.id];
+  // Only what the tab's name doesn't already say: how the others change it
+  const hint = tab.id === 'press' && waits ? `A short press: it runs when let go, as it could still be ${orList(reasons)}`
+    : tab.id === 'press' && whileHeld(binding, sel).length ? `The moment it goes down, even if it is then ${orList(whileHeld(binding, sel))}`
+      : tab.id === 'release' && !waits && whileHeld(binding, sel).length ? `When it comes back up, even after it was ${orList(whileHeld(binding, sel))}`
+        : TAB_HINTS[tab.id]?.(reasons, binding);
   const actions = trigger?.actions || [];
   const path = `${key}|${tab.id === 'combo' ? `combo:${held}` : tab.id}`;
   return [
-    h('div', { class: 'macro-card-head' },
-      h('span', { class: 'macro-card-hint' }, hint),
-      actions.length ? testButton(actions) : null),
+    hint ? h('p', { class: 'macro-card-hint' }, hint) : null,
     extra,
     clashNotes(binding, sel, tab, held, reasons),
     triggerSettings(binding, tab, trigger, waits, held),
-    actionList((b) => findTrigger(b, tab, held)?.actions, path, { ensure: (b) => ensureTrigger(b, tab, held) }),
+    actionList((b) => findTrigger(b, tab, held)?.actions, path,
+      { ensure: (b) => ensureTrigger(b, tab, held), tools: actions.length ? testButton(actions) : null }),
   ];
 }
 
@@ -462,13 +460,16 @@ function simpleDial(binding, pair) {
 }
 
 // What each way does now, under the presets
-function dialWays(binding, pair) {
+// The preset's two ways side by side; clicking them opens its setup, the
+// way clicking a step changes it
+function dialWays(binding, pair, onclick) {
   const plat = platform();
-  return h('div', { class: 'macro-dial-ways' },
+  return h('button', { class: 'macro-dial-ways macro-dial-edit', type: 'button', title: 'Change it', onclick },
     pair.map((on, i) => {
       const action = binding.triggers.find((t) => t.on === on && !t.with)?.actions[0];
       return h('span', { class: 'macro-dial-way' }, icon(DIRECTIONS[i].icon), h('span', {}, action ? describeAction(action, plat) : 'Nothing'));
-    }));
+    }),
+    h('span', { class: 'macro-library-more' }, icon('chevron')));
 }
 
 // What a preset's push does, and which way its two steps go
@@ -643,34 +644,25 @@ function dialCard(binding, sel, tab, strip) {
   const dial = custom ? null : fits;
   const mode = dial ? dial.kind : custom || stepCount(binding, tab) ? 'custom' : 'none';
   const body = [dialGrid(binding, sel, tab, mode, dial, fits)];
-  const foot = [];
+  let foot = null;
   if (dial) {
     // Its settings are changed in the library's sheet, like an action's
-    body.push(dialWays(binding, tab.pair));
-    foot.push(
-      h('span', { class: 'macro-card-hint' }, binding.acceleration ? 'Speeds up when turned fast' : ''),
-      h('button', { class: 'macro-btn subtle small macro-dial-edit', type: 'button', onclick: () => openDialSetup(binding, tab, dial.kind, fits) },
-        icon('gear'), 'Change'),
-    );
+    body.push(dialWays(binding, tab.pair, () => openDialSetup(binding, tab, dial.kind, fits)));
   } else if (mode === 'custom') {
-    // Each direction's steps as lines; changing or adding one opens the library
-    tab.pair.forEach((on, i) => {
+    // Each direction's steps side by side, like a preset's two ways;
+    // changing or adding one opens the library
+    body.push(h('div', { class: 'macro-dir-grid' }, tab.pair.map((on, i) => {
       const direction = { ...DIRECTIONS[i], id: on };
       const actions = findTrigger(binding, direction, null)?.actions || [];
-      body.push(h('div', { class: 'macro-dir-steps', 'data-direction': on },
-        h('div', { class: 'macro-dir-head' },
-          icon(direction.icon),
-          h('strong', { class: 'macro-dir-label' }, direction.label),
-          actions.length ? testButton(actions) : null),
+      return h('div', { class: 'macro-dir-steps', 'data-direction': on },
+        h('div', { class: 'macro-dir-head' }, icon(direction.icon), h('strong', { class: 'macro-dir-label' }, direction.label)),
         actionList((b) => findTrigger(b, direction, null)?.actions, `${controlKey(sel)}|${on}`,
-          { compact: true, ensure: (b) => ensureTrigger(b, direction, null) })));
-    });
-  } else {
-    body.push(h('p', { class: 'macro-card-empty' }, 'Turning it does nothing. Pick a preset, or Custom to set each direction.'));
+          { compact: true, ensure: (b) => ensureTrigger(b, direction, null), tools: actions.length ? testButton(actions) : null }));
+    })));
+    // Custom turns are steps like any trigger's; their speed-up stays here
+    foot = checkbox(binding.acceleration, (on) => editBinding((b) => { b.acceleration = on; }), 'Speed up when turned fast');
   }
-  // Custom turns are steps like any trigger's; their speed-up stays here
-  if (mode === 'custom') foot.push(checkbox(binding.acceleration, (on) => editBinding((b) => { b.acceleration = on; }), 'Speed up when turned fast'));
-  return card(strip, body, foot.length ? foot : null);
+  return card(strip, body, foot);
 }
 
 // ---------------------------------------------------------------------------
@@ -734,7 +726,6 @@ function zoneBody(binding, sel, active) {
   return [
     h('div', { class: 'macro-card-head' },
       h('span', { class: 'macro-card-title' }, h('strong', {}, `Zone ${active + 1}`)),
-      testButton(zone.actions),
       zones.length > 1 ? deleteButton(`Remove zone ${active + 1}`, (event) => removeWithUndo({
         node: event.currentTarget.closest('.macro-card-body'),
         message: `Removed zone ${active + 1}`,
@@ -748,62 +739,58 @@ function zoneBody(binding, sel, active) {
       cell('From', unitInput(percent(zone.from), (v) => edit((z) => { z.from = raw(v); }, `z${active}f`), '%', { min: 0, max: 100, 'data-focus-key': `z${active}f` })),
       cell('To', unitInput(percent(zone.to), (v) => edit((z) => { z.to = raw(v); }, `z${active}t`), '%', { min: 0, max: 100, 'data-focus-key': `z${active}t` })),
     ]),
-    actionList((b) => b.value.zones[active].actions, `${key}|z${active}`),
+    actionList((b) => b.value.zones[active].actions, `${key}|z${active}`, { tools: zone.actions.length ? testButton(zone.actions) : null }),
   ];
 }
 
+// A pot or fader's one card: what it drives, then that target's settings
 function valueCard(binding, sel) {
   const key = controlKey(sel);
   const target = binding.value?.type || 'none';
-  const invert = checkbox(binding.invert, (on) => editBinding((b) => { b.invert = on; }), 'Reverse direction');
-  if (target === 'none') {
-    return card(null, h('p', { class: 'macro-card-empty' },
-      `Pick what the ${sel.kind} drives. Zones run steps at points along its travel.`));
-  }
+  const grid = valueGrid(binding, sel);
+  if (target === 'none') return card(null, grid);
   if (target === 'zones') {
     const zones = binding.value.zones;
     let active = activeTab.get(key) ?? 0;
     if (active >= zones.length || active < 0) active = 0;
-    return card(
-      zoneStrip(zones, active, (index) => { activeTab.set(key, index); emit('ui'); }),
-      zoneBody(binding, sel, active),
-      [
-        invert,
-        h('div', { class: 'macro-row macro-card-tools' },
-          h('button', {
-            class: 'macro-btn subtle small', type: 'button',
-            onclick: () => editBinding((b) => {
-              b.value.zones.push({ from: 120, to: 127, actions: [] });
-              activeTab.set(key, b.value.zones.length - 1);
-            }),
-          }, icon('plus'), 'Zone'),
-          h('button', {
-            class: 'macro-btn subtle small', type: 'button',
-            // Keeps each zone's steps, only the ranges move
-            onclick: () => editBinding((b) => {
-              const even = evenZones(b.value.zones.length);
-              b.value.zones.forEach((z, i) => { z.from = even[i].from; z.to = even[i].to; });
-            }),
-          }, 'Space evenly')),
-      ]);
-  }
-  // Its settings are changed in the library's sheet, like an action's
-  const change = h('button', { class: 'macro-btn subtle small macro-value-edit', type: 'button', onclick: () => openValueSetup(binding, sel, target) },
-    icon('gear'), 'Change');
-  const reversed = binding.invert ? 'Reversed' : '';
-  if (target === 'midiCc') {
     return card(null, [
-      cardHead('midi', `MIDI CC ${binding.value.cc}`, `Channel ${binding.value.channel} · sends 0–127 as it moves`),
-      travelBar(binding.invert, '0', '127'),
-    ], [h('span', { class: 'macro-card-hint' }, reversed), change]);
+      grid,
+      zoneStrip(zones, active, (index) => { activeTab.set(key, index); emit('ui'); }),
+      ...zoneBody(binding, sel, active),
+    ], [
+      checkbox(binding.invert, (on) => editBinding((b) => { b.invert = on; }), 'Reverse direction'),
+      h('div', { class: 'macro-row macro-card-tools' },
+        h('button', {
+          class: 'macro-btn subtle small', type: 'button',
+          onclick: () => editBinding((b) => {
+            b.value.zones.push({ from: 120, to: 127, actions: [] });
+            activeTab.set(key, b.value.zones.length - 1);
+          }),
+        }, icon('plus'), 'Zone'),
+        h('button', {
+          class: 'macro-btn subtle small', type: 'button',
+          // Keeps each zone's steps, only the ranges move
+          onclick: () => editBinding((b) => {
+            const even = evenZones(b.value.zones.length);
+            b.value.zones.forEach((z, i) => { z.from = even[i].from; z.to = even[i].to; });
+          }),
+        }, 'Space evenly')),
+    ]);
   }
+  // The target in a line and its travel; clicking it opens its setup, the
+  // way clicking a step changes it
+  const reversed = binding.invert ? 'Reversed' : null;
+  const midi = target === 'midiCc';
   const app = binding.value.app;
-  const title = target === 'appVolume' ? (isFrontApp(app) ? 'Volume of the app in front' : `${app.name || app.mac || app.win} volume`) : VALUE_TARGETS[target];
-  const hint = target === 'brightness' ? 'Follows its position' : 'Follows its position; up also unmutes';
+  const title = midi ? `MIDI CC ${binding.value.cc}`
+    : target === 'appVolume' ? (isFrontApp(app) ? 'Volume of the app in front' : `${app.name || app.mac || app.win} volume`) : VALUE_TARGETS[target];
+  const hint = midi ? [`Channel ${binding.value.channel}`, reversed].filter(Boolean).join(' · ') : reversed;
   return card(null, [
-    cardHead(LEVEL_ICONS[target], title, hint),
-    travelBar(binding.invert, '0%', '100%'),
-  ], [h('span', { class: 'macro-card-hint' }, reversed), change]);
+    grid,
+    h('button', { class: 'macro-value-summary macro-value-edit', type: 'button', title: 'Change it', onclick: () => openValueSetup(binding, sel, target) },
+      cardHead(midi ? 'midi' : LEVEL_ICONS[target], title, hint, h('span', { class: 'macro-library-more' }, icon('chevron'))),
+      travelBar(binding.invert, midi ? '0' : '0%', midi ? '127' : '100%')),
+  ]);
 }
 
 // The questions a pot or fader target asks, about a draft
@@ -855,16 +842,17 @@ function openValueSetup(binding, sel, type) {
   });
 }
 
+// What it drives, two rows of three; Remove macro is how it drives nothing
 function valueGrid(binding, sel) {
   const target = binding.value?.type || 'none';
-  return presetGrid('Drives', Object.entries(VALUE_TILES).map(([type, [label, glyph]]) => ({
+  return presetGrid('Drives', Object.entries(VALUE_TILES).filter(([type]) => type !== 'none').map(([type, [label, glyph]]) => ({
     id: type, label, icon: glyph, selected: target === type,
     onclick: () => {
-      // Zones again would throw away each zone's steps; Nothing has nothing to ask
-      if (type === target && (type === 'zones' || type === 'none')) return;
+      // Zones again would throw away each zone's steps
+      if (type === target && type === 'zones') return;
       openValueSetup(binding, sel, type);
     },
-  })), 'valueTarget');
+  })), 'valueTarget', 3);
 }
 
 // ---------------------------------------------------------------------------
@@ -876,10 +864,10 @@ function moreOptions(binding, sel, own) {
   const overlap = binding.triggers[0]?.overlap || 'queue';
   const analog = sel.kind === 'pot' || sel.kind === 'fader';
   return h('details', {
-    class: 'macro-more macro-more-options', open: moreOpen,
+    class: 'macro-section macro-more-options', open: moreOpen,
     ontoggle: (event) => { moreOpen = event.target.open; },
   },
-  h('summary', {}, analog ? 'Options' : 'Behavior & options'),
+  h('summary', {}, 'Options'),
   h('div', { class: 'macro-more-body' },
     analog ? null : field('If triggered again while running', select(OVERLAPS, overlap,
       (value) => editBinding((b) => b.triggers.forEach((t) => { t.overlap = value; })), { 'data-focus-key': 'overlap' })),
@@ -930,7 +918,6 @@ export function bindingEditor() {
   const { label, moduleName } = controlLabel(sel.addr, sel.control);
 
   const header = h('div', { class: 'macro-binding-head' },
-    iconButton('back', 'Back to all controls', () => { store.selection = null; emit('ui'); }, { class: 'macro-icon-btn macro-back-btn' }),
     h('span', { class: 'macro-kind-badge', 'aria-hidden': 'true' }, icon(KIND_ICONS[sel.kind] || 'macro')),
     h('div', { class: 'macro-binding-title' },
       h('div', { class: 'macro-binding-title-row' },
@@ -955,7 +942,7 @@ export function bindingEditor() {
       maxlength: 40,
     }));
 
-  const body = analog ? [valueGrid(binding, sel), valueCard(binding, sel)] : triggerCard(binding, sel);
+  const body = analog ? valueCard(binding, sel) : triggerCard(binding, sel);
   return h('div', { class: 'macro-binding', 'data-kind': sel.kind }, header, nameBar, body, moreOptions(binding, sel, own));
 }
 
