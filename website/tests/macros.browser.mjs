@@ -329,9 +329,27 @@ try {
     openMacros({ addr: 4, control: 12, kind: 'encoder' });
   });
   await page.locator('[data-focus-key="dial:volume"][aria-pressed="true"]').waitFor();
-  assert.deepEqual(await page.locator('.macro-card-tab:not(.add)').allTextContents(), ['↻ Right1', '↺ Left1', 'Press1']);
+  // A volume dial is one step size and a push, not a tab per direction
+  assert.equal(await page.locator('.macro-card-tab').count(), 0);
+  assert.equal(await page.locator('[data-focus-key="dialStep"]').inputValue(), '3');
   await shot(page, 'macros-dial-card');
-  console.log('PASS an encoder shows its dial and each turn as a tab');
+  const dialOf = async () => (await saved()).profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 12);
+  await page.locator('[data-focus-key="dialStep"]').fill('5');
+  await page.locator('.macro-card-foot input[type="checkbox"]').check();
+  await page.locator('[data-focus-key="dialPush"]').selectOption('none');
+  await page.waitForTimeout(400);
+  let dialNow = await dialOf();
+  assert.deepEqual(dialNow.triggers.map((t) => [t.on, t.actions[0].value]), [['turnCw', -5], ['turnCcw', 5]]);
+  await page.locator('[data-focus-key="dialPush"]').selectOption('mute');
+  await page.waitForTimeout(400);
+  dialNow = await dialOf();
+  assert.deepEqual(dialNow.triggers.at(-1).actions[0], { type: 'volume', mode: 'toggleMute', value: 0 });
+  // Each turn can still be edited on its own, and back
+  await page.locator('.macro-card-foot .macro-btn', { hasText: 'Edit each turn' }).click();
+  assert.deepEqual(await page.locator('.macro-card-tab:not(.add)').allTextContents(), ['↻ Right1', '↺ Left1', 'Press1']);
+  await page.locator('.macro-card-foot .macro-btn', { hasText: 'Back to simple dial' }).click();
+  await page.locator('[data-focus-key="dialStep"]').waitFor();
+  console.log('PASS a volume dial is a step size, a reverse and a push, with each turn editable');
 
   // Multi-step Apple Shortcuts flow: Wait + Toggle A/B + Smart Search for Apple Shortcuts
   await page.evaluate(async () => {

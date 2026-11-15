@@ -20,6 +20,8 @@ let clipboard = null;
 let moreOpen = false;
 // The trigger or zone picked in each control's card ("profile|layer|addr:control" -> index)
 const activeTab = new Map();
+// Encoders whose level dial is opened up into one tab per turn
+const dialSteps = new Set();
 
 const TEST_DELAY_S = 3;
 // Actions that land in whatever app is in front: testing them waits so the
@@ -73,6 +75,15 @@ const VALUE_TILES = {
 };
 
 const LEVEL_ICONS = { volume: 'sound', appVolume: 'app', micVolume: 'mic', brightness: 'sun' };
+
+// Dials that raise and lower one level: the card shows them as one step
+// size and what a push does, not a tab per direction
+const LEVEL_DIALS = {
+  volume: { title: 'System volume', mute: 'volume' },
+  appVolume: { title: 'App volume', mute: 'appVolume' },
+  mic: { title: 'Mic level', mute: 'mic' },
+  brightness: { title: 'Display brightness', mute: null },
+};
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -276,7 +287,7 @@ function triggerBody(binding, trigger, index, sel) {
   ];
 }
 
-function triggerCard(binding, sel) {
+function triggerCard(binding, sel, foot = null) {
   const key = controlKey(sel);
   let active = activeTab.get(key) ?? 0;
   if (active >= binding.triggers.length || active < 0) active = 0;
@@ -294,10 +305,80 @@ function triggerCard(binding, sel) {
   const body = trigger
     ? triggerBody(binding, trigger, active, sel)
     : h('p', { class: 'macro-card-empty' }, 'It does nothing yet. Add a trigger with +.');
-  return card(strip, body);
+  return card(strip, body, foot);
 }
 
-function dialGrid(binding) {
+// The level dial the simple card can show: one change each way, the same
+// size, and at most a mute on push. Anything more needs a tab per trigger.
+function levelDial(binding) {
+  const matched = detectDial(binding);
+  if (!matched || !LEVEL_DIALS[matched.kind]) return null;
+  const turns = (on) => binding.triggers.filter((t) => t.on === on && !t.with);
+  if (turns('turnCw').length !== 1 || turns('turnCcw').length !== 1) return null;
+  const [cwTrigger] = turns('turnCw');
+  const [ccwTrigger] = turns('turnCcw');
+  if (cwTrigger.actions.length !== 1 || ccwTrigger.actions.length !== 1) return null;
+  const [cw] = cwTrigger.actions;
+  const [ccw] = ccwTrigger.actions;
+  if (cw.mode !== 'change' || ccw.mode !== 'change' || !cw.value || cw.value !== -ccw.value) return null;
+  if (matched.kind === 'appVolume' && JSON.stringify(cw.app) !== JSON.stringify(ccw.app)) return null;
+  const pushTrigger = binding.triggers.find((t) => (t.on === 'press' || t.on === 'tap') && !t.with);
+  const extra = binding.triggers.some((t) => t !== cwTrigger && t !== ccwTrigger && t !== pushTrigger && t.actions.length);
+  if (extra) return null;
+  const pushActions = pushTrigger?.actions || [];
+  const { mute } = LEVEL_DIALS[matched.kind];
+  const mutes = pushActions.length === 1 && pushActions[0].type === mute && pushActions[0].mode === 'toggleMute';
+  if (pushActions.length && !mutes) return null;
+  return { ...matched, step: Math.abs(cw.value), reversed: cw.value < 0, mutes, app: cw.app };
+}
+
+function levelDialCard(binding, sel, dial) {
+  const key = controlKey(sel);
+  const { title, mute } = LEVEL_DIALS[dial.kind];
+  const turnActions = (b) => ['turnCw', 'turnCcw'].map((on) => b.triggers.find((t) => t.on === on && !t.with).actions[0]);
+  const setTurns = (step, reversed, coalesce) => editBinding((b) => {
+    const [cw, ccw] = turnActions(b);
+    cw.value = reversed ? -step : step;
+    ccw.value = -cw.value;
+  }, coalesce ? { coalesce } : undefined);
+  const setPush = (mutes) => editBinding((b) => {
+    const index = b.triggers.findIndex((t) => (t.on === 'press' || t.on === 'tap') && !t.with);
+    if (!mutes) {
+      if (index >= 0) b.triggers.splice(index, 1);
+      return;
+    }
+    const action = { type: mute, mode: 'toggleMute', value: 0, ...(mute === 'appVolume' ? { app: turnActions(b)[0].app } : {}) };
+    if (index >= 0) b.triggers[index].actions = [action];
+    else {
+      const waits = b.triggers.some((t) => t.on === 'hold' || t.on === 'doubleTap');
+      b.triggers.push({ on: waits ? 'tap' : 'press', actions: [action], overlap: 'queue', repeat: null, with: null });
+    }
+  });
+  return card(null, [
+    cardHead(DIAL_TILES[dial.kind][1], title, dial.reversed ? 'Turning left raises it' : 'Turning right raises it'),
+    dial.kind === 'appVolume' ? appChoice(dial.app, (picked) => editBinding((b) => {
+      turnActions(b).forEach((a) => { a.app = picked; });
+      b.triggers.forEach((t) => t.actions.forEach((a) => { if (a.type === 'appVolume') a.app = picked; }));
+    })) : null,
+    h('div', { class: 'macro-sentence' },
+      h('span', { class: 'macro-sentence-word' }, 'Each click changes it by'),
+      numberInput(dial.step, (v) => setTurns(Math.max(1, Math.min(100, Math.round(Math.abs(v)))), dial.reversed, 'dialStep'),
+        { class: 'macro-input macro-number macro-pill-number', min: 1, max: 100, 'aria-label': 'Step per click', 'data-focus-key': 'dialStep' }),
+      h('span', { class: 'macro-sentence-unit' }, '%')),
+    mute ? h('div', { class: 'macro-sentence' },
+      h('span', { class: 'macro-sentence-word' }, 'Pushing it'),
+      select({ mute: 'mutes and unmutes', none: 'does nothing' }, dial.mutes ? 'mute' : 'none', (value) => setPush(value === 'mute'),
+        { class: 'macro-select macro-pill-select', 'aria-label': 'When pushed', 'data-focus-key': 'dialPush' })) : null,
+  ], [
+    checkbox(dial.reversed, (on) => setTurns(dial.step, on), 'Reverse direction'),
+    h('button', {
+      class: 'macro-btn subtle small', type: 'button',
+      onclick: () => { dialSteps.add(key); emit('ui'); },
+    }, 'Edit each turn'),
+  ]);
+}
+
+function dialGrid(binding, sel) {
   const matched = detectDial(binding);
   return presetGrid('Dial', Object.entries(DIALS).map(([kind]) => {
     const [label, glyph] = DIAL_TILES[kind];
@@ -307,6 +388,7 @@ function dialGrid(binding) {
       id: kind, label, icon: glyph, selected,
       sub: app ? (isFrontApp(app) ? 'App in front' : app.name || app.mac || app.win) : null,
       onclick: () => {
+        dialSteps.delete(controlKey(sel));
         if (kind === 'appVolume') {
           openAppPicker({
             title: 'Which app’s volume?',
@@ -341,15 +423,12 @@ function evenZones(count) {
   }));
 }
 
-// Where each end of the travel lands
-function travelBar(kind, invert, low, high) {
-  const ends = kind === 'fader' ? ['Down', 'Up'] : ['Left', 'Right'];
+// The range it sweeps, from one end of the travel to the other
+function travelBar(invert, low, high) {
   const [start, end] = invert ? [high, low] : [low, high];
   return h('div', { class: `macro-travel${invert ? ' inverted' : ''}` },
     h('div', { class: 'macro-travel-track', 'aria-hidden': 'true' }, h('span', { class: 'macro-travel-fill' })),
-    h('div', { class: 'macro-travel-ends' },
-      h('span', {}, h('strong', {}, ends[0]), ` → ${start}`),
-      h('span', {}, h('strong', {}, ends[1]), ` → ${end}`)));
+    h('div', { class: 'macro-travel-ends' }, h('span', {}, start), h('span', {}, end)));
 }
 
 function cardHead(glyph, title, hint, ...tools) {
@@ -447,7 +526,7 @@ function valueCard(binding, sel) {
         h('span', { class: 'macro-sentence-unit' }, 'on channel'),
         numberInput(binding.value.channel, (v) => editBinding((b) => { b.value.channel = Math.max(1, Math.min(16, Math.round(v))); }, { coalesce: 'ch' }),
           { class: 'macro-input macro-number macro-pill-number', min: 1, max: 16, 'aria-label': 'Channel', 'data-focus-key': 'ch' })),
-      travelBar(sel.kind, binding.invert, '0', '127'),
+      travelBar(binding.invert, '0', '127'),
     ], invert);
   }
   const front = target === 'appVolume' && isFrontApp(binding.value.app);
@@ -457,7 +536,7 @@ function valueCard(binding, sel) {
   return card(null, [
     cardHead(LEVEL_ICONS[target], VALUE_TARGETS[target], hint),
     target === 'appVolume' ? appChoice(binding.value.app, (picked) => editBinding((b) => { b.value.app = picked; })) : null,
-    travelBar(sel.kind, binding.invert, '0%', '100%'),
+    travelBar(binding.invert, '0%', '100%'),
   ], invert);
 }
 
@@ -572,9 +651,16 @@ export function bindingEditor() {
       maxlength: 40,
     }));
 
-  const body = analog
-    ? [valueGrid(binding, sel), valueCard(binding, sel)]
-    : [binding.kind === 'encoder' ? dialGrid(binding) : null, triggerCard(binding, sel)];
+  const dial = binding.kind === 'encoder' ? levelDial(binding) : null;
+  const stepsOpen = dialSteps.has(controlKey(sel));
+  const backToDial = dial && stepsOpen ? h('button', {
+    class: 'macro-btn subtle small', type: 'button',
+    onclick: () => { dialSteps.delete(controlKey(sel)); emit('ui'); },
+  }, 'Back to simple dial') : null;
+  let body;
+  if (analog) body = [valueGrid(binding, sel), valueCard(binding, sel)];
+  else if (binding.kind !== 'encoder') body = triggerCard(binding, sel);
+  else body = [dialGrid(binding, sel), dial && !stepsOpen ? levelDialCard(binding, sel, dial) : triggerCard(binding, sel, backToDial)];
   return h('div', { class: 'macro-binding', 'data-kind': sel.kind }, header, nameBar, body, moreOptions(binding, sel, own));
 }
 
