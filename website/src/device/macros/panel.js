@@ -29,6 +29,9 @@ let open = false;
 let poll = null;
 let profileSettingsOpen = false;
 let addingLayer = false;
+// The new layer's name while it is typed, and whether its field still needs focus
+let layerDraft = '';
+let focusLayerInput = false;
 let scrollToEditor = false;
 
 export function macrosOpen() {
@@ -192,22 +195,31 @@ function layerBar() {
     title: active.has(name) ? 'On now' : '',
     onclick: () => { store.layer = name; emit('ui'); },
   }, label);
-  const input = addingLayer ? textInput('', () => {}, { placeholder: 'Layer name', class: 'macro-input macro-layer-input', maxlength: 20 }) : null;
+  const input = addingLayer ? textInput(layerDraft, (value) => { layerDraft = value; }, {
+    placeholder: 'Layer name', class: 'macro-input macro-layer-input', maxlength: 20, 'data-focus-key': 'layerName',
+  }) : null;
   if (input) {
+    const finish = (keep) => {
+      if (!addingLayer) return;
+      const name = keep ? layerDraft.trim() : '';
+      addingLayer = false;
+      layerDraft = '';
+      if (name && !store.config.layers.includes(name)) mutate((config) => { config.layers.push(name); });
+      if (name) store.layer = name;
+      emit('ui');
+    };
     input.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') {
-        const name = input.value.trim();
-        addingLayer = false;
-        if (name && !store.config.layers.includes(name)) mutate((config) => { config.layers.push(name); });
-        if (name) store.layer = name;
-        emit('ui');
-      } else if (event.key === 'Escape') {
+      if (event.key === 'Enter') finish(true);
+      else if (event.key === 'Escape') {
         event.stopPropagation();
-        addingLayer = false;
-        emit('ui');
+        finish(false);
       }
     });
-    setTimeout(() => input.focus());
+    // Clicking away keeps a typed name, or drops an empty field; a redraw
+    // puts the same field back, still focused
+    input.addEventListener('blur', () => setTimeout(() => {
+      if (input.isConnected && document.activeElement !== input) finish(true);
+    }));
   }
   const removable = store.layer && store.config.layers.includes(store.layer);
   return h('div', { class: 'macro-layers', role: 'group', 'aria-label': 'Layer' },
@@ -216,7 +228,7 @@ function layerBar() {
     store.config.layers.map((name) => chip(name, name)),
     input || h('button', {
       class: 'macro-chip dashed', type: 'button', title: 'Add a layer (like Fn)',
-      onclick: () => { addingLayer = true; emit('ui'); },
+      onclick: () => { addingLayer = true; focusLayerInput = true; emit('ui'); },
     }, icon('plus'), !store.config.layers.length ? 'Layer' : null),
     removable ? iconButton('trash', `Delete layer ${store.layer}`, () => {
       const name = store.layer;
@@ -328,7 +340,12 @@ function settingsView() {
     h('div', { class: 'macro-row' },
       h('button', {
         class: 'macro-btn subtle', type: 'button', title: 'A second set of macros, switched on by a key (like Fn)',
-        onclick: () => { addingLayer = true; emit('ui'); },
+        onclick: () => {
+          addingLayer = true;
+          focusLayerInput = true;
+          emit('ui');
+          ui.main.querySelector('.macro-layers')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        },
       }, icon('plus'), 'Add a layer'),
       h('button', { class: 'macro-btn subtle', type: 'button', onclick: exportDialog }, 'Import or export…'),
       h('button', { class: 'macro-btn subtle', type: 'button', onclick: () => api.stopAll() }, icon('stop'), 'Stop running macros')),
@@ -366,6 +383,10 @@ function renderMain() {
     ].filter(Boolean));
     ui.settings.replaceChildren(settingsView());
   });
+  if (focusLayerInput) {
+    focusLayerInput = false;
+    ui.main.querySelector('.macro-layer-input')?.focus({ preventScroll: true });
+  }
   if (scrollToEditor && store.selection) {
     ui.main.querySelector('.macro-binding')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
@@ -464,7 +485,13 @@ export function selectControl(control) {
 
 function onKey(event) {
   if (!open || event.defaultPrevented || settingsOpen) return;
-  if (panel.querySelector('.macro-picker-backdrop, .macro-add-menu')) return;
+  if (panel.querySelector('.macro-picker-backdrop')) return;
+  // Escape closes an open menu first
+  const menu = panel.querySelector('.macro-popover');
+  if (menu) {
+    if (event.key === 'Escape') { event.preventDefault(); menu.close(); }
+    return;
+  }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && document.activeElement.type !== 'checkbox';
   const mod = platform() === 'macos' ? event.metaKey : event.ctrlKey;
   if (mod && event.key.toLowerCase() === 'z' && !typing) {

@@ -8,7 +8,7 @@ import {
   ACTIONS, APP_OPS, GROUPS, GROUP_META, LAYER_MODES, LEVEL_MODES, MEDIA_KEYS, PROFILE_MODES, SHELLS,
   WINDOW_LAYOUTS, WINDOW_OTHERS, actionAvailable, appRef, describeAction, isFrontApp, systemOps,
 } from './catalog.js';
-import { checkbox, field, h, icon, iconButton, numberInput, select, textInput } from './dom.js';
+import { field, h, icon, iconButton, numberInput, popover, select, textInput } from './dom.js';
 import {
   KEY_GROUPS, chordLabel, isModifierEvent, keyAvailable, keyFromEvent, keyLabel,
   modifierLabel, modifierName, modifiersFromEvent, sequenceToActions, sortModifiers,
@@ -28,6 +28,14 @@ let dragging = null; // { listKey, index }
 let recorder = null; // { stop() }
 
 const FLOW_TYPES = new Set(['repeat', 'toggle', 'cycle']);
+
+// Key down/up names for modifiers, as the shortcut's modifier on each system
+const MODIFIER_KEYS = {
+  Shift: () => 'shift',
+  Alt: () => 'alt',
+  Ctrl: (plat) => (plat === 'macos' ? 'ctrl' : 'primary'),
+  Meta: (plat) => (plat === 'macos' ? 'primary' : 'meta'),
+};
 
 export function isRecording() {
   return Boolean(recorder);
@@ -277,15 +285,25 @@ function buildActionSentence(action, update, locate, path) {
     emit('ui');
   };
 
-  // Switch between keyboard action types seamlessly in one block
+  // Switch between keyboard action types in one block. Key down/up name a
+  // modifier as a key ("Shift"); a shortcut keeps it as a modifier.
   const switchKeyMode = (newType) => update((a) => {
-    const key = a.key || (newType === 'keyDown' || newType === 'keyUp' ? 'Shift' : '');
-    const mods = a.modifiers || (newType === 'holdKeys' ? ['shift'] : []);
+    const chord = newType === 'keys' || newType === 'holdKeys';
+    const wasChord = a.type === 'keys' || a.type === 'holdKeys';
+    let key = a.key || '';
+    let mods = a.modifiers || [];
+    if (chord && !wasChord && MODIFIER_KEYS[key]) {
+      mods = [MODIFIER_KEYS[key](plat)];
+      key = '';
+    } else if (!chord && wasChord && !key) {
+      key = Object.keys(MODIFIER_KEYS).find((name) => mods.includes(MODIFIER_KEYS[name](plat))) || 'Shift';
+    }
     Object.keys(a).forEach((k) => delete a[k]);
     a.type = newType;
-    if (newType === 'keys' || newType === 'holdKeys') {
-      a.modifiers = mods;
+    if (chord) {
+      a.modifiers = sortModifiers(mods);
       a.key = key;
+      if (!key) autoRecord = path;
     } else {
       a.key = key || 'Shift';
     }
@@ -721,9 +739,8 @@ function buildFlowContainer(action, index, count, locate, path, listKey, grip, r
 // Smart Action Search & Picker Drawer (Actions + Apps + Apple Shortcuts)
 // ---------------------------------------------------------------------------
 
-function addMenu(onAdd, onRecord) {
+function fillAddMenu(menu, close, onAdd, onRecord) {
   const plat = platform();
-  const menu = h('div', { class: 'macro-add-menu', role: 'menu' });
   const search = h('input', { class: 'macro-input', type: 'search', placeholder: 'Search actions, apps, or Shortcuts…', 'aria-label': 'Find an action' });
   const list = h('div', { class: 'macro-add-list' });
 
@@ -808,20 +825,12 @@ function addMenu(onAdd, onRecord) {
     }
   };
 
-  const close = () => {
-    menu.remove();
-    window.removeEventListener('pointerdown', outside, true);
-  };
-  const outside = (event) => { if (!menu.contains(event.target)) close(); };
   search.addEventListener('input', draw);
   search.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') { event.stopPropagation(); close(); }
     if (event.key === 'Enter') list.querySelector('.macro-add-item')?.click();
   });
   menu.append(search, list);
   draw();
-  setTimeout(() => window.addEventListener('pointerdown', outside, true));
-  return { menu, focus: () => search.focus() };
 }
 
 function move(listEdit, from, to) {
@@ -869,7 +878,9 @@ function row(action, index, count, locate, path, listKey) {
       event.preventDefault();
       node.classList.add('drop');
     });
-    node.addEventListener('dragleave', () => node.classList.remove('drop'));
+    node.addEventListener('dragleave', (event) => {
+      if (!node.contains(event.relatedTarget)) node.classList.remove('drop');
+    });
     node.addEventListener('drop', (event) => {
       node.classList.remove('drop');
       if (!dragging || dragging.listKey !== listKey) return;
@@ -937,12 +948,11 @@ export function actionList(locate, path, { compact = false } = {}) {
     });
   };
 
+  // While it records typing, the button that opened the menu stops it
   const openMenu = (anchor) => {
-    const existing = wrap.querySelector('.macro-add-menu');
-    if (existing) { existing.remove(); return; }
-    const { menu, focus } = addMenu(add, () => recordTyping(anchor));
-    anchor.after(menu);
-    focus();
+    if (recorder) { stopRecording(); return; }
+    const menu = popover(anchor, (node, close) => fillAddMenu(node, close, add, () => recordTyping(anchor)));
+    menu?.querySelector('input')?.focus();
   };
 
   if (actions.length) {

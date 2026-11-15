@@ -64,6 +64,14 @@ export const ICONS = {
   sparkles: svg('<path d="m12 3 1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/>'),
   clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
   layers: svg('<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/>'),
+  mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>'),
+  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>'),
+  next: svg('<path d="m5 6 8 6-8 6zM17 6v12"/>'),
+  off: svg('<circle cx="12" cy="12" r="8.5"/><path d="m6 18 12-12"/>'),
+  zones: svg('<rect x="3" y="8" width="18" height="8" rx="2"/><path d="M9 8v8M15 8v8"/>'),
+  key: svg('<rect x="4" y="4" width="16" height="16" rx="4"/><rect x="8" y="8" width="8" height="8" rx="2"/>'),
+  fader: svg('<path d="M12 3v18"/><rect x="8" y="9" width="8" height="5" rx="1.5"/>'),
+  pot: svg('<circle cx="12" cy="12" r="8"/><path d="M12 12V5"/>'),
 };
 
 // A labelled field row
@@ -85,10 +93,13 @@ export function textInput(value, oninput, attrs = {}) {
   return h('input', { class: 'macro-input', type: 'text', value: value ?? '', spellcheck: false, ...attrs, oninput: (e) => oninput(e.target.value) });
 }
 
+// A half-typed number ("", "-") reads as empty: it is left alone rather than
+// saved as 0
 export function numberInput(value, oninput, attrs = {}) {
   return h('input', {
     class: 'macro-input macro-number', type: 'number', value: String(value ?? 0), ...attrs,
     oninput: (e) => {
+      if (e.target.value.trim() === '') return;
       const number = Number(e.target.value);
       if (Number.isFinite(number)) oninput(number);
     },
@@ -105,20 +116,70 @@ export function iconButton(name, label, onclick, attrs = {}) {
   return h('button', { class: 'macro-icon-btn', type: 'button', title: label, 'aria-label': label, onclick, ...attrs }, icon(name));
 }
 
-// Keeps focus and the caret in a text field across a redraw that replaces it
+function selectionOf(node) {
+  try { return [node.selectionStart, node.selectionEnd]; } catch { return [null, null]; }
+}
+
+// The field being typed in, redrawn with what it already holds: it can stay
+// the same element
+function sameField(old, next) {
+  if (old.tagName !== next.tagName || old.type !== next.type) return false;
+  if (old.tagName !== 'TEXTAREA' && !(old.tagName === 'INPUT' && /^(text|search|number)$/.test(old.type))) return false;
+  if (old.value === next.value) return true;
+  return old.type === 'number' && (old.value.trim() === '' || Number(old.value) === Number(next.value));
+}
+
+// Keeps focus and the caret across a redraw that replaces the field. A field
+// being typed in is put back as it was, so its caret, a half-typed number
+// and an input method's composition all survive.
 export function preserveFocus(container, redraw) {
   const active = document.activeElement;
   const key = active && container.contains(active) ? active.dataset.focusKey : null;
-  const start = key ? active.selectionStart : null;
-  const end = key ? active.selectionEnd : null;
+  const [start, end] = key ? selectionOf(active) : [null, null];
   const scroll = container.scrollTop;
   redraw();
   container.scrollTop = scroll;
   if (!key) return;
   const next = container.querySelector(`[data-focus-key="${CSS.escape(key)}"]`);
   if (!next) return;
-  next.focus({ preventScroll: true });
-  if (start !== null && typeof next.setSelectionRange === 'function') {
-    try { next.setSelectionRange(start, end); } catch { /* number inputs */ }
+  const target = next !== active && sameField(active, next) ? active : next;
+  if (target === active && next !== active) next.replaceWith(active);
+  target.focus({ preventScroll: true });
+  if (start !== null && typeof target.setSelectionRange === 'function') {
+    try { target.setSelectionRange(start, end); } catch { /* number inputs */ }
   }
+}
+
+// A small menu under `anchor`: picking, clicking outside or Escape closes it,
+// and so does clicking the anchor again. fill(menu, close) builds what is in it.
+export function popover(anchor, fill, { className = '' } = {}) {
+  const open = anchor.parentElement?.querySelector(':scope > .macro-popover');
+  if (open) {
+    const same = open.anchor === anchor;
+    open.close();
+    if (same) return null;
+  }
+  const menu = h('div', { class: `macro-add-menu macro-popover ${className}`.trim(), role: 'menu' });
+  const outside = (event) => {
+    if (!menu.contains(event.target) && !anchor.contains(event.target)) close();
+  };
+  function close() {
+    menu.remove();
+    window.removeEventListener('pointerdown', outside, true);
+    anchor.setAttribute('aria-expanded', 'false');
+  }
+  menu.anchor = anchor;
+  menu.close = close;
+  menu.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    close();
+    if (anchor.isConnected) anchor.focus({ preventScroll: true });
+  });
+  fill(menu, close);
+  anchor.after(menu);
+  anchor.setAttribute('aria-expanded', 'true');
+  // Opened by a click, whose pointerdown is already past
+  window.addEventListener('pointerdown', outside, true);
+  return menu;
 }
