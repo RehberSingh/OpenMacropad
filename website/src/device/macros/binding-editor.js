@@ -281,43 +281,66 @@ function heldBy(sel) {
   return names;
 }
 
-// What a press of this control could still turn into
+// The press lasts while the control is down: a release pairs with it (push
+// to talk), it repeats, or it holds keys or a layer (engine.rs `down_and_up`)
+const lasts = (a) => a.type === 'holdKeys' || (a.type === 'layer' && a.mode === 'hold');
+function downAndUp(binding) {
+  return has(binding, 'release')
+    || binding.triggers.some((t) => !t.with && t.on === 'press' && (t.repeat || t.actions?.some(lasts)));
+}
+
+// What a press of this control could still turn into, so it waits for the
+// release (engine.rs `waits`): a hold or double tap always, a turn while
+// pushed or a combo only when the press doesn't last while held
 function pressWaitsFor(binding, sel) {
   const reasons = [];
   if (has(binding, 'hold')) reasons.push('a hold');
   if (has(binding, 'doubleTap')) reasons.push('a double tap');
+  if (downAndUp(binding)) return reasons;
   if (has(binding, 'pushTurnCw', 'pushTurnCcw')) reasons.push('a turn while pushed');
   const combos = heldBy(sel);
   if (combos.length) reasons.push(`the combo with ${orList(combos)}`);
   return reasons;
 }
 
+// Things it can be used for while held, which don't stop a lasting press
+function whileHeld(binding, sel) {
+  const uses = [];
+  if (has(binding, 'pushTurnCw', 'pushTurnCcw')) uses.push('turned');
+  const combos = heldBy(sel);
+  if (combos.length) uses.push(`held for ${orList(combos)}`);
+  return uses;
+}
+
 // What another trigger on the control changes about this one
 function clashNotes(binding, sel, tab, held, reasons) {
   const notes = [];
-  const combos = heldBy(sel);
-  const pushTurns = has(binding, 'pushTurnCw', 'pushTurnCcw');
+  const rulesOut = has(binding, 'hold', 'doubleTap');
   if (tab.id === 'press' && reasons.length && binding.kind === 'key') {
     notes.push('No repeat while held: holding it could be something else');
+  }
+  if ((tab.id === 'press' || tab.id === 'release') && rulesOut && has(binding, 'press', 'tap') && has(binding, 'release')) {
+    notes.push(`With ${orList(reasons.filter((r) => r === 'a hold' || r === 'a double tap'))} set, Press waits for the release, so Press and Release run together. For push to talk, leave Hold and Double tap empty`);
   }
   if (tab.id === 'hold') {
     const press = binding.triggers.find((t) => !t.with && t.on === 'press');
     if (press?.repeat && !has(binding, 'hold')) notes.push('Holding it repeats the press for now. A step here turns that off');
-    if (combos.length) {
-      notes.push(`Runs too when it is held past ${binding.holdMs} ms before pressing ${orList(combos)} for the combo`);
-    }
+    const combos = heldBy(sel);
+    if (combos.length) notes.push(`Runs too when it is held past ${binding.holdMs} ms before pressing ${orList(combos)} for the combo`);
   }
-  if (tab.id === 'release') {
-    const skipped = [];
-    if (combos.length) skipped.push(`the combo with ${orList(combos)}`);
-    if (pushTurns) skipped.push('a turn while pushed');
-    if (skipped.length) notes.push(`Not after ${orList(skipped)}, unless the hold ran first`);
+  if (tab.id === 'release' && rulesOut) {
+    const uses = whileHeld(binding, sel);
+    if (uses.length) notes.push(`Not after it is ${orList(uses)}${has(binding, 'hold') ? ', unless the hold ran first' : ''}`);
   }
   if (tab.id === 'combo' && held) {
     const [addr, control] = held.split(':').map(Number);
     const other = effectiveBinding(addr, control).binding;
     const { label } = controlLabel(addr, control);
-    if (has(other, 'press', 'tap')) notes.push(`${label}'s own press now waits for its release, and is skipped when used for this combo`);
+    if (has(other, 'press', 'tap')) {
+      notes.push(other && downAndUp(other) && !has(other, 'hold', 'doubleTap')
+        ? `${label}'s own press runs as it goes down, before this combo, and its release when let go`
+        : `${label}'s own press now waits for its release, and is skipped when used for this combo`);
+    }
     if (has(other, 'hold')) notes.push(`${label} has a hold: holding it past ${other.holdMs} ms before pressing this runs that too`);
   }
   return notes.length ? h('div', { class: 'macro-clash-notes' },
@@ -329,7 +352,7 @@ const TAB_HINTS = {
     const ends = ['tap', ...['hold', 'double tap'].filter((name) => reasons.includes(`a ${name}`))];
     return ends.length > 1 ? `When it comes back up, once, after the ${orList(ends)}` : TRIGGER_HELP.release;
   },
-  hold: (reasons) => (reasons.includes('a turn while pushed') ? 'Held past the hold time without turning' : TRIGGER_HELP.hold),
+  hold: (reasons, binding) => (has(binding, 'pushTurnCw', 'pushTurnCcw') ? 'Held past the hold time without turning' : TRIGGER_HELP.hold),
 };
 
 // A setting that belongs to one trigger, shown on its tab
@@ -359,7 +382,9 @@ function stepsBody(binding, sel, tab, held, extra = null) {
   const waits = reasons.length > 0;
   const hint = tab.id === 'combo' ? 'Pressed while another control is held'
     : tab.id === 'press' && waits ? `A short press: it runs when let go, as it could still be ${orList(reasons)}`
-      : TAB_HINTS[tab.id]?.(reasons) || TRIGGER_HELP[tab.id];
+      : tab.id === 'press' && whileHeld(binding, sel).length ? `The moment it goes down, even if it is then ${orList(whileHeld(binding, sel))}`
+        : tab.id === 'release' && !waits && whileHeld(binding, sel).length ? `When it comes back up, even after it was ${orList(whileHeld(binding, sel))}`
+          : TAB_HINTS[tab.id]?.(reasons, binding) || TRIGGER_HELP[tab.id];
   const actions = trigger?.actions || [];
   const path = `${key}|${tab.id === 'combo' ? `combo:${held}` : tab.id}`;
   return [

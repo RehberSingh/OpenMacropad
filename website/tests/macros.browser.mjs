@@ -502,6 +502,26 @@ try {
   await page.locator('.macro-trigger-tab[data-trigger="turn"]').click();
   console.log('PASS Push & turn has its own dial');
 
+  // Press and Release as a pair (push to talk) still run on the way down and up with Push & turn set
+  await page.locator('.macro-trigger-tab[data-trigger="release"]').click();
+  await page.locator('.macro-tile', { hasText: 'More' }).click();
+  await page.locator('.macro-library input[type="search"]').fill('media key');
+  await page.locator('.macro-library-item', { hasText: 'Media key' }).click();
+  await page.locator('.macro-library-item', { hasText: 'Stop' }).click();
+  await page.waitForTimeout(400);
+  assert.match(await page.locator('.macro-card-head .macro-card-hint').textContent(), /even after it was turned/);
+  await page.locator('.macro-trigger-tab[data-trigger="press"]').click();
+  assert.match(await page.locator('.macro-card-head .macro-card-hint').textContent(), /The moment it goes down, even if it is then turned/);
+  assert.equal(await page.locator('.macro-clash-note').count(), 0);
+  await shot(page, 'macros-push-to-talk');
+  dialNow = await dialOf();
+  assert.ok(dialNow.triggers.some((t) => t.on === 'release') && !dialNow.triggers.some((t) => t.on === 'tap'), 'nothing turned into a tap');
+  await page.locator('.macro-trigger-tab[data-trigger="release"]').click();
+  await page.locator('.macro-action .macro-delete').click();
+  await page.waitForTimeout(700);
+  await page.locator('.macro-trigger-tab[data-trigger="turn"]').click();
+  console.log('PASS a press with a release runs at once even with Push & turn');
+
   // A scroll dial goes up and down, or sideways
   await page.locator('[data-focus-key="dial:scroll"]').click();
   await page.locator('.macro-library-item', { hasText: 'Sideways' }).click();
@@ -521,9 +541,8 @@ try {
   await page.waitForTimeout(400);
   dialNow = await dialOf();
   assert.deepEqual(turnsOf(dialNow).map((t) => [t.on, t.actions[0].key]), [['turnCw', 'previous'], ['turnCcw', 'next']]);
-  // With Push & turn set, the push waits for its release: a tap
   assert.deepEqual(dialNow.triggers.filter((t) => t.on === 'press' || t.on === 'tap').map((t) => [t.on, t.actions.map((a) => a.key)]),
-    [['tap', ['playPause']]]);
+    [['press', ['playPause']]]);
   assert.equal(await page.locator('[data-focus-key="dial:tracks"]').getAttribute('aria-pressed'), 'true', 'reversed tracks are still Tracks');
   await page.locator('[data-focus-key="dial:none"]').click();
   await page.waitForTimeout(400);

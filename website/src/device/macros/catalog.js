@@ -127,9 +127,11 @@ export function makeDial(binding, kind, app, pair = TURNS) {
   if (['volume', 'appVolume', 'brightness', 'mic'].includes(kind) && pair === TURNS) binding.acceleration = true;
 }
 
-// What a press could still turn into on its own control; while one is set
-// its press waits for the release (a tap)
-export const PRESS_WAITS_FOR = ['hold', 'doubleTap', 'pushTurnCw', 'pushTurnCcw'];
+// What rules out a short press on its own control; while one is set the
+// press waits for the release (a tap). A turn while pushed or a combo only
+// holds back a press that is not half of a down and up pair, which the
+// engine decides (engine.rs `waits`).
+export const PRESS_WAITS_FOR = ['hold', 'doubleTap'];
 
 // After an edit: two triggers of one kind become one, the short press waits
 // (a tap) only while something in PRESS_WAITS_FOR could still follow, a
