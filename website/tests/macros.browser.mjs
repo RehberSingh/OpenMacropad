@@ -122,19 +122,26 @@ try {
   assert.equal(tests.at(-1).delayMs, 3000);
   console.log('PASS Test sends the actions after a moment to switch apps');
 
-  // Adding a hold turns the press into a tap, and shows the new hold
-  await page.locator('.macro-card-tab.add').click();
-  await page.locator('.macro-trigger-menu .macro-add-item', { hasText: /^Hold/ }).click();
+  // Every trigger is a tab; an empty one saves nothing until it gets a step
+  assert.deepEqual(await page.locator('.macro-trigger-tab').evaluateAll((tabs) => tabs.map((t) => t.dataset.trigger)),
+    ['press', 'hold', 'doubleTap', 'release', 'combo']);
+  await page.locator('.macro-trigger-tab[data-trigger="hold"]').click();
+  assert.equal(await page.locator('.macro-trigger-tab.selected').getAttribute('data-trigger'), 'hold');
+  await page.locator('[data-focus-key="holdMs"]').waitFor();
+  await shot(page, 'macros-hold');
+  config = await saved();
+  assert.deepEqual(config.profiles[0].bindings[0].triggers.map((t) => t.on), ['press']);
+  console.log('PASS every trigger shows as a tab, an empty one with its tiles and settings');
+
+  // A step on the hold turns the press into a tap
+  await page.locator('.macro-tile', { hasText: 'Volume' }).click();
   await page.waitForTimeout(400);
   config = await saved();
   assert.deepEqual(config.profiles[0].bindings[0].triggers.map((t) => t.on), ['tap', 'hold']);
-  assert.deepEqual(await page.locator('.macro-card-tab:not(.add)').allTextContents(), ['Tap1', 'Hold']);
-  assert.equal(await page.locator('.macro-card-tab.selected').textContent(), 'Hold');
-  await shot(page, 'macros-hold');
-  console.log('PASS adding Hold makes the short press a tap and opens the hold');
+  assert.deepEqual(await page.locator('.macro-trigger-tab:not(.empty)').evaluateAll((tabs) => tabs.map((t) => t.dataset.trigger)), ['press', 'hold']);
+  console.log('PASS a step on Hold makes the short press a tap');
 
   // Typing a negative number keeps every keystroke where the caret is
-  await page.locator('.macro-tile', { hasText: 'Volume' }).click();
   await page.locator('.macro-fields input[data-focus-key$=":val"]').first().click();
   await page.keyboard.press('Meta+a');
   await page.keyboard.type('-12');
@@ -167,10 +174,9 @@ try {
   await page.locator('.macro-panel').click({ position: { x: 300, y: 30 } });
   await page.keyboard.press('Meta+z');
   await page.keyboard.press('Meta+z');
-  await page.keyboard.press('Meta+z');
   await page.waitForTimeout(400);
 
-  // Undo brings the press back
+  // Undo takes the hold away, and the tap is a press again
   await page.locator('.macro-panel').click({ position: { x: 300, y: 30 } });
   await page.keyboard.press('Meta+z');
   await page.waitForTimeout(400);
@@ -330,7 +336,7 @@ try {
   });
   await page.locator('[data-focus-key="dial:volume"][aria-pressed="true"]').waitFor();
   // A volume dial is one step size and a push, not a tab per direction
-  assert.equal(await page.locator('.macro-card-tab').count(), 0);
+  assert.equal(await page.locator('.macro-trigger-tab').count(), 0);
   assert.equal(await page.locator('[data-focus-key="dialStep"]').inputValue(), '3');
   await shot(page, 'macros-dial-card');
   const dialOf = async () => (await saved()).profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 12);
@@ -345,9 +351,11 @@ try {
   dialNow = await dialOf();
   assert.deepEqual(dialNow.triggers.at(-1).actions[0], { type: 'volume', mode: 'toggleMute', value: 0 });
   // Each turn can still be edited on its own, and back
-  await page.locator('.macro-card-foot .macro-btn', { hasText: 'Edit each turn' }).click();
-  assert.deepEqual(await page.locator('.macro-card-tab:not(.add)').allTextContents(), ['↻ Clockwise1', '↺ Anticlockwise1', 'Press1']);
-  await page.locator('.macro-card-foot .macro-btn', { hasText: 'Back to simple dial' }).click();
+  await page.locator('.macro-card-foot .macro-btn', { hasText: 'Customize' }).click();
+  assert.equal(await page.locator('.macro-trigger-tab').count(), 8);
+  assert.deepEqual(await page.locator('.macro-trigger-tab:not(.empty)').evaluateAll((tabs) => tabs.map((t) => t.dataset.trigger)), ['turnCw', 'turnCcw', 'press']);
+  await shot(page, 'macros-encoder-triggers');
+  await page.locator('.macro-card-foot .macro-btn', { hasText: 'Simple view' }).click();
   await page.locator('[data-focus-key="dialStep"]').waitFor();
   console.log('PASS a volume dial is a step size, a reverse and a push, with each turn editable');
 
@@ -387,12 +395,14 @@ try {
   assert.equal(config.profiles.find((p) => p.name === 'Figma').bindings.some((b) => b.addr === 4 && b.control === 8), false);
   console.log('PASS Remove in the header clears an encoder or a fader');
 
-  // Multi-step Apple Shortcuts flow: Wait + Toggle A/B + Smart Search for Apple Shortcuts
+  // Multi-step Apple Shortcuts flow: Toggle from More…, Wait, then search for Apple Shortcuts
   await page.evaluate(async () => {
     const { openMacros } = await import('/src/device/macros/panel.js');
     openMacros({ addr: 4, control: 2, kind: 'key' });
   });
-  await page.locator('.macro-tile', { hasText: 'Toggle A / B' }).click();
+  await page.locator('.macro-tile.more').click();
+  await page.locator('.macro-add-menu input[type="search"]').fill('toggle');
+  await page.locator('.macro-add-item', { hasText: 'Toggle' }).first().click();
   await page.locator('.macro-flow-card[data-flow="toggle"]').waitFor();
   await page.locator('.macro-list-tools .macro-btn', { hasText: 'Wait' }).click();
   await page.locator('.macro-list-tools .macro-add', { hasText: 'Add action' }).click();

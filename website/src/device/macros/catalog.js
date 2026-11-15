@@ -5,17 +5,17 @@ import { chordLabel, keyLabel } from './keys.js';
 export const GROUPS = ['Keyboard', 'Text', 'Media & audio', 'Windows & display', 'Apps & web', 'System', 'Mouse', 'Shortcuts & scripts', 'MIDI', 'Flow', 'Macropad'];
 
 export const GROUP_META = {
-  'Keyboard': { icon: 'keyboard', tone: 'blue' },
-  'Text': { icon: 'text', tone: 'amber' },
-  'Media & audio': { icon: 'sound', tone: 'pink' },
-  'Windows & display': { icon: 'window', tone: 'cyan' },
-  'Apps & web': { icon: 'app', tone: 'indigo' },
-  'System': { icon: 'system', tone: 'slate' },
-  'Mouse': { icon: 'mouse', tone: 'teal' },
-  'Shortcuts & scripts': { icon: 'bolt', tone: 'purple' },
-  'MIDI': { icon: 'midi', tone: 'orange' },
-  'Flow': { icon: 'flow', tone: 'emerald' },
-  'Macropad': { icon: 'macro', tone: 'violet' },
+  'Keyboard': { icon: 'keyboard' },
+  'Text': { icon: 'text' },
+  'Media & audio': { icon: 'sound' },
+  'Windows & display': { icon: 'window' },
+  'Apps & web': { icon: 'app' },
+  'System': { icon: 'system' },
+  'Mouse': { icon: 'mouse' },
+  'Shortcuts & scripts': { icon: 'bolt' },
+  'MIDI': { icon: 'midi' },
+  'Flow': { icon: 'flow' },
+  'Macropad': { icon: 'macro' },
 };
 
 const NO_APP = () => ({ name: '', mac: '', win: '', path: '' });
@@ -117,6 +117,19 @@ export function makeDial(binding, kind, app) {
     if (old && index >= 0 && JSON.stringify(binding.triggers[index].actions) === JSON.stringify(old)) binding.triggers.splice(index, 1);
   }
   if (['volume', 'appVolume', 'brightness', 'mic'].includes(kind)) binding.acceleration = true;
+}
+
+// After an edit: a trigger left with nothing to do goes, and the short press
+// waits (a tap) only while a hold or double tap could still follow
+export function tidyTriggers(binding) {
+  if (!Array.isArray(binding.triggers)) return;
+  binding.triggers = binding.triggers.filter((t) => t.actions?.length || t.repeat);
+  const waits = binding.triggers.some((t) => !t.with && (t.on === 'hold' || t.on === 'doubleTap'));
+  binding.triggers.forEach((t) => {
+    if (t.with) return;
+    if (waits && t.on === 'press') t.on = 'tap';
+    if (!waits && t.on === 'tap') t.on = 'press';
+  });
 }
 
 // Window layouts as fractions of the screen [x, y, w, h], for the picker's

@@ -489,25 +489,7 @@
 .macro-test-btn { margin-left: auto; }
 
 /* The common actions as tiles, while a list is empty */
-.macro-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; position: relative; }
-.macro-tile {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 10px;
-  border: 1px solid var(--panel-border);
-  border-radius: 11px;
-  background: var(--macro-tint);
-  color: inherit;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, transform var(--motion-fast) ease;
-}
-.macro-tile:hover { background: var(--macro-tint-strong); border-color: var(--panel-hover); }
-.macro-tile:active { transform: scale(0.97); }
+.macro-tiles { position: relative; }
 .macro-tile.more { background: transparent; border-style: dashed; color: var(--macro-muted); }
 .macro-tile.recording { color: var(--status-error); border-color: var(--status-error); }
 .macro-tiles .macro-add-menu { grid-column: 1 / -1; }
@@ -957,32 +939,6 @@
   border-radius: 13px 13px 0 0;
   background: var(--macro-tint);
 }
-.macro-card-tab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--macro-muted);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
-}
-.macro-card-tab:hover { color: var(--text); }
-.macro-card-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.macro-card-tab.selected {
-  background: var(--surface-panel);
-  color: var(--text);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 14%), 0 0 0 1px var(--panel-border);
-}
-.macro-card-tab.add { width: 28px; padding: 0; margin-left: auto; }
-.macro-card-tab.add[aria-expanded="true"] { background: var(--macro-tint-strong); color: var(--text); }
 .macro-card-badge {
   display: inline-grid;
   place-items: center;
@@ -990,13 +946,57 @@
   height: 17px;
   padding: 0 5px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
+  background: var(--macro-tint-strong);
+  color: var(--text);
   font-size: 10.5px;
   font-weight: 700;
 }
-.macro-card-tab.selected .macro-card-badge { background: var(--accent); color: #fff; }
-.macro-trigger-menu { left: auto; right: 0; width: min(280px, 100%); }
+
+/* Every trigger as an icon tab, grouped (Turn, Push) on encoders */
+.macro-trigger-tabs { flex-direction: column; align-items: stretch; gap: 6px; padding: 6px; }
+.macro-trigger-group { display: flex; flex-direction: column; gap: 4px; }
+.macro-trigger-group-label {
+  padding: 0 4px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--macro-muted);
+}
+.macro-trigger-row { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 4px; }
+.macro-trigger-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 50px;
+  padding: 6px 3px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
+}
+.macro-trigger-tab .macro-icon svg { width: 17px; height: 17px; }
+.macro-trigger-tab.empty { color: var(--macro-muted); }
+.macro-trigger-tab:hover { background: var(--macro-tint-strong); color: var(--text); }
+.macro-trigger-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.macro-trigger-tab.selected {
+  background: var(--surface-panel);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 14%), 0 0 0 1px var(--panel-border);
+}
+.macro-trigger-label { max-width: 100%; overflow-wrap: anywhere; }
+.macro-trigger-tab .macro-card-badge { position: absolute; top: 4px; right: 4px; min-width: 15px; height: 15px; padding: 0 4px; font-size: 9.5px; }
 .macro-card-body { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
 .macro-card-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
 .macro-card-hint { flex: 1; min-width: 0; font-size: 12px; color: var(--macro-muted); line-height: 1.35; }.macro-card-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
@@ -1045,7 +1045,7 @@
 .macro-zone-seg:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 1; }
 .macro-zone-seg.selected { background: var(--text) padding-box; color: var(--bg-center); z-index: 1; }
 
-/* Color-coded Category Badges */
+/* Category badges: one tone, like the preset icons */
 .macro-action-badge {
   flex: none;
   display: inline-grid;
@@ -1058,22 +1058,6 @@
 }
 .macro-action-badge.small { width: 24px; height: 24px; border-radius: 7px; }
 .macro-action-badge.small .macro-icon svg { width: 14px; height: 14px; }
-.macro-action-badge[data-tone="blue"] { background: rgba(59, 130, 246, 0.16); color: #3b82f6; }
-.macro-action-badge[data-tone="amber"] { background: rgba(245, 158, 11, 0.16); color: #d97706; }
-.macro-action-badge[data-tone="pink"] { background: rgba(236, 72, 153, 0.16); color: #ec4899; }
-.macro-action-badge[data-tone="cyan"] { background: rgba(6, 182, 212, 0.16); color: #0891b2; }
-.macro-action-badge[data-tone="indigo"] { background: rgba(99, 102, 241, 0.16); color: #6366f1; }
-.macro-action-badge[data-tone="purple"] { background: rgba(168, 85, 247, 0.16); color: #9333ea; }
-.macro-action-badge[data-tone="emerald"] { background: rgba(16, 185, 129, 0.16); color: #10b981; }
-.macro-action-badge[data-tone="orange"] { background: rgba(249, 115, 22, 0.16); color: #ea580c; }
-.macro-action-badge[data-tone="teal"] { background: rgba(20, 184, 166, 0.16); color: #0d9488; }
-.macro-action-badge[data-tone="violet"] { background: rgba(139, 92, 246, 0.16); color: #7c3aed; }
-[data-theme="dark"] .macro-action-badge[data-tone="amber"] { color: #fbbf24; }
-[data-theme="dark"] .macro-action-badge[data-tone="cyan"] { color: #22d3ee; }
-[data-theme="dark"] .macro-action-badge[data-tone="indigo"] { color: #818cf8; }
-[data-theme="dark"] .macro-action-badge[data-tone="purple"] { color: #c084fc; }
-[data-theme="dark"] .macro-action-badge[data-tone="teal"] { color: #2dd4bf; }
-[data-theme="dark"] .macro-action-badge[data-tone="violet"] { color: #a78bfa; }
 
 /* Connected Flow List */
 .macro-flow-list {
@@ -1107,7 +1091,7 @@
   flex-direction: column;
   gap: 6px;
   padding-bottom: 8px;
-  border-color: color-mix(in srgb, #10b981 30%, var(--panel-border));
+  border-color: var(--panel-hover);
 }
 .macro-flow-branch {
   display: flex;
@@ -1115,7 +1099,7 @@
   gap: 6px;
   margin: 0 8px 0 20px;
   padding: 8px 10px;
-  border-left: 2.5px solid color-mix(in srgb, #10b981 45%, var(--panel-border));
+  border-left: 2.5px solid var(--panel-hover);
   border-radius: 0 10px 10px 0;
   background: var(--macro-tint);
 }
@@ -1145,11 +1129,6 @@
   gap: 1px;
 }
 .macro-add-item-label { font-weight: 580; }
-.macro-tile {
-  justify-content: flex-start;
-  padding: 0 11px;
-  gap: 8px;
-}
 
 
 /* ---- Settings as labelled fields in even columns -------------------------- */

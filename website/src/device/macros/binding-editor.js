@@ -1,15 +1,15 @@
 // The editor for one control. Every kind reads the same way: the control,
 // its name, a row of one-click presets (dials for encoders, targets for pots
-// and faders), then one card with a strip of what it reacts to (triggers, or
-// zones along a fader's travel) over the steps for the one picked.
+// and faders), then one card with a strip of what it reacts to (every
+// trigger, or zones along a fader's travel) over the steps for the one picked.
 // A control with nothing set shows a blank binding that is saved on the first edit.
 import { actionList, appChoice, setBindingSource } from './action-list.js';
 import { openAppPicker } from './app-picker.js';
 import {
-  DIALS, OVERLAPS, TRIGGERS, TRIGGER_HELP, VALUE_TARGETS, describeBinding, detectDial, isFrontApp, makeDial,
+  DIALS, OVERLAPS, TRIGGER_HELP, VALUE_TARGETS, describeBinding, detectDial, isFrontApp, makeDial,
 } from './catalog.js';
 import { addressForModelId, controlLabel, controlsForAddress, controlsForRecord, visibleRecords } from './controls.js';
-import { cell, checkbox, field, fieldGrid, h, icon, iconButton, numberInput, popover, select, textInput, unitInput } from './dom.js';
+import { cell, checkbox, field, fieldGrid, h, icon, iconButton, numberInput, select, textInput, unitInput } from './dom.js';
 import {
   DEFAULT_PROFILE, api, editBinding, effectiveBinding, emit, findBinding, mutate, newBinding,
   platform, profile, profileName, store,
@@ -30,27 +30,33 @@ const NEEDS_TARGET = new Set(['keys', 'holdKeys', 'keyDown', 'keyUp', 'text', 'm
 
 const KIND_ICONS = { key: 'key', encoder: 'dial', pot: 'pot', fader: 'fader' };
 
-const TAB_LABELS = {
-  press: 'Press',
-  tap: 'Tap',
-  release: 'Release',
-  hold: 'Hold',
-  doubleTap: 'Double tap',
-  turnCw: '↻ Clockwise',
-  turnCcw: '↺ Anticlockwise',
-  pushTurnCw: 'Push ↻',
-  pushTurnCcw: 'Push ↺',
-};
-
-// Triggers the + in the strip offers, per kind, in this order
-const ADDABLE = {
-  key: ['press', 'hold', 'doubleTap', 'release', 'combo'],
-  encoder: ['turnCw', 'turnCcw', 'press', 'hold', 'doubleTap', 'release', 'pushTurnCw', 'pushTurnCcw'],
-};
-
-const ADD_LABELS = {
-  press: 'Press', hold: 'Hold', doubleTap: 'Double tap', release: 'Release', combo: 'Combo',
-  turnCw: 'Turn clockwise', turnCcw: 'Turn anticlockwise', pushTurnCw: 'Push and turn clockwise', pushTurnCcw: 'Push and turn anticlockwise',
+// Every trigger a control has, always shown, in groups. `ons` are the
+// trigger names one tab stands for: a short press is saved as a tap while a
+// hold or double tap could still follow.
+const TRIGGER_TABS = {
+  key: [
+    [null, [
+      { id: 'press', label: 'Press', icon: 'press', ons: ['press', 'tap'] },
+      { id: 'hold', label: 'Hold', icon: 'clock' },
+      { id: 'doubleTap', label: 'Double tap', icon: 'doubleTap' },
+      { id: 'release', label: 'Release', icon: 'release' },
+      { id: 'combo', label: 'Combo', icon: 'combo' },
+    ]],
+  ],
+  encoder: [
+    ['Turn', [
+      { id: 'turnCw', label: 'Clockwise', icon: 'cw' },
+      { id: 'turnCcw', label: 'Anticlockwise', icon: 'ccw' },
+      { id: 'pushTurnCw', label: 'Push + ↻', icon: 'pushCw' },
+      { id: 'pushTurnCcw', label: 'Push + ↺', icon: 'pushCcw' },
+    ]],
+    ['Push', [
+      { id: 'press', label: 'Press', icon: 'press', ons: ['press', 'tap'] },
+      { id: 'hold', label: 'Hold', icon: 'clock' },
+      { id: 'doubleTap', label: 'Double tap', icon: 'doubleTap' },
+      { id: 'release', label: 'Release', icon: 'release' },
+    ]],
+  ],
 };
 
 const DIAL_TILES = {
@@ -178,19 +184,6 @@ function presetGrid(label, tiles, focusPrefix) {
       tile.sub ? h('span', { class: 'macro-preset-sub' }, tile.sub) : null))));
 }
 
-// tabs: [{ index, label, count, title }]
-function tabStrip(tabs, active, onSelect, label, extra = null) {
-  return h('div', { class: 'macro-card-tabs', role: 'tablist', 'aria-label': label },
-    tabs.map((tab) => h('button', {
-      class: `macro-card-tab${tab.index === active ? ' selected' : ''}`, type: 'button', role: 'tab',
-      'aria-selected': String(tab.index === active), 'data-focus-key': `tab:${tab.index}`, title: tab.title || '',
-      onclick: () => onSelect(tab.index),
-    },
-    h('span', {}, tab.label),
-    tab.count ? h('span', { class: 'macro-card-badge' }, String(tab.count)) : null)),
-    extra);
-}
-
 function card(strip, body, foot = null) {
   return h('section', { class: 'macro-card' },
     strip,
@@ -202,107 +195,126 @@ function card(strip, body, foot = null) {
 // Keys and encoders: triggers
 // ---------------------------------------------------------------------------
 
-function addableTriggers(binding, sel) {
-  const used = new Set(binding.triggers.filter((t) => !t.with).map((t) => t.on));
-  const tapLike = used.has('press') || used.has('tap');
-  const hasOthers = Object.keys(comboOptions(sel)).length > 0;
-  return (ADDABLE[binding.kind] || ADDABLE.key).filter((on) => {
-    if (on === 'combo') return hasOthers;
-    if (on === 'press') return !tapLike;
-    return !used.has(on);
-  });
+// The other control held for a key's combo: the one picked in the card, else
+// the first combo it has, else the first control there is
+const comboHeld = new Map();
+
+function heldFor(binding, sel, options) {
+  const picked = comboHeld.get(controlKey(sel));
+  if (picked && picked in options) return picked;
+  const first = binding.triggers.find((t) => t.with);
+  return first ? `${first.with.addr}:${first.with.control}` : Object.keys(options)[0];
 }
 
-function addTrigger(on, sel) {
-  const key = controlKey(sel);
-  editBinding((b) => {
-    if (on === 'combo') {
-      const [addr, control] = Object.keys(comboOptions(sel))[0].split(':').map(Number);
-      b.triggers.push({ on: 'press', actions: [], overlap: 'queue', repeat: null, with: { addr, control } });
-    } else {
-      // A hold or double tap needs the short press to wait and see
-      if (on === 'hold' || on === 'doubleTap') b.triggers.forEach((t) => { if (t.on === 'press' && !t.with) t.on = 'tap'; });
-      const pressLike = on === 'press' && b.triggers.some((t) => t.on === 'hold' || t.on === 'doubleTap');
-      b.triggers.push({ on: pressLike ? 'tap' : on, actions: [], overlap: 'queue', repeat: null, with: null });
-    }
-    activeTab.set(key, b.triggers.length - 1);
-  });
+function findTrigger(b, tab, held) {
+  if (tab.id === 'combo') {
+    const [addr, control] = held.split(':').map(Number);
+    return b.triggers.find((t) => t.with && t.with.addr === addr && t.with.control === control);
+  }
+  return b.triggers.find((t) => !t.with && (tab.ons || [tab.id]).includes(t.on));
 }
 
-function addTriggerButton(binding, sel) {
-  const choices = addableTriggers(binding, sel);
-  if (!choices.length) return null;
-  const button = h('button', {
-    class: 'macro-card-tab add', type: 'button', title: 'Also react to…', 'aria-label': 'Add a trigger',
-    'aria-haspopup': 'menu', 'aria-expanded': 'false', 'data-focus-key': 'tab:add',
-    onclick: () => popover(button, (menu, close) => {
-      menu.append(h('div', { class: 'macro-add-group' }, 'Also react to'));
-      choices.forEach((on) => menu.append(h('button', {
-        class: 'macro-add-item', type: 'button', role: 'menuitem',
-        onclick: () => { close(); addTrigger(on, sel); },
-      }, h('div', { class: 'macro-add-item-text' },
-        h('span', { class: 'macro-add-item-label' }, ADD_LABELS[on]),
-        h('span', { class: 'macro-add-hint' }, on === 'combo' ? 'Pressed while another control is held' : TRIGGER_HELP[on])))));
-      menu.querySelector('.macro-add-item')?.focus();
-    }, { className: 'macro-trigger-menu' }),
-  }, icon('plus'));
-  return button;
+// Run before the first step goes in; the edit tidies press and tap after
+function ensureTrigger(b, tab, held) {
+  const found = findTrigger(b, tab, held);
+  if (found) return found;
+  const [addr, control] = tab.id === 'combo' ? held.split(':').map(Number) : [];
+  const trigger = {
+    on: tab.id === 'combo' ? 'press' : tab.id, actions: [], overlap: b.triggers[0]?.overlap || 'queue', repeat: null,
+    with: tab.id === 'combo' ? { addr, control } : null,
+  };
+  b.triggers.push(trigger);
+  return trigger;
 }
 
-function triggerOrder(trigger) {
-  if (trigger.with) return 100;
-  const order = TRIGGERS.encoder.indexOf(trigger.on);
-  return order < 0 ? 50 : order;
+function tabsFor(binding, sel) {
+  const combos = binding.kind === 'key' && Object.keys(comboOptions(sel)).length > 0;
+  return (TRIGGER_TABS[binding.kind] || TRIGGER_TABS.key)
+    .map(([group, tabs]) => [group, tabs.filter((tab) => tab.id !== 'combo' || combos)]);
 }
 
-function triggerBody(binding, trigger, index, sel) {
-  const key = controlKey(sel);
-  const editTrigger = (fn) => editBinding((b) => fn(b.triggers[index]));
-  const label = trigger.with ? 'combo' : (ADD_LABELS[trigger.on] || trigger.on).toLowerCase();
-  const removable = binding.triggers.length > 1 || trigger.actions.length;
-  const options = trigger.with ? comboOptions(sel) : null;
-  const held = trigger.with ? `${trigger.with.addr}:${trigger.with.control}` : '';
-  if (options && !(held in options)) options[held] = controlLabel(trigger.with.addr, trigger.with.control).label;
-  return [
-    h('div', { class: 'macro-card-head' },
-      h('span', { class: 'macro-card-hint' }, trigger.with ? 'Pressed while another control is held' : (TRIGGER_HELP[trigger.on] || '')),
-      testButton(trigger.actions),
-      removable ? iconButton('trash', `Remove ${label}`, () => {
-        activeTab.set(key, Math.max(0, index - 1));
-        editBinding((b) => {
-          b.triggers.splice(index, 1);
-          // With no hold or double tap left, a tap may as well fire on press
-          if (!b.triggers.some((t) => t.on === 'hold' || t.on === 'doubleTap')) {
-            b.triggers.forEach((t) => { if (t.on === 'tap') t.on = 'press'; });
-          }
-        });
-      }, { class: 'macro-icon-btn macro-card-remove' }) : null),
-    trigger.with ? fieldGrid([cell('Held control', select(options, held, (value) => editTrigger((t) => {
-      const [addr, control] = value.split(':').map(Number);
-      t.with = { addr, control };
-    }), { 'data-focus-key': `t${index}:with` }))]) : null,
-    actionList((b) => b.triggers[index].actions, `${key}|t${index}`),
-  ];
+function stepCount(binding, tab) {
+  const triggers = tab.id === 'combo'
+    ? binding.triggers.filter((t) => t.with)
+    : binding.triggers.filter((t) => !t.with && (tab.ons || [tab.id]).includes(t.on));
+  return triggers.reduce((sum, t) => sum + (t.actions?.length || 0), 0);
+}
+
+function triggerStrip(binding, groups, active, onSelect) {
+  return h('div', { class: 'macro-card-tabs macro-trigger-tabs', role: 'tablist', 'aria-label': 'Triggers' },
+    groups.map(([group, tabs]) => h('div', { class: 'macro-trigger-group' },
+      group ? h('span', { class: 'macro-trigger-group-label' }, group) : null,
+      h('div', { class: 'macro-trigger-row', style: `--cols:${tabs.length}` },
+        tabs.map((tab) => {
+          const count = stepCount(binding, tab);
+          const selected = tab.id === active;
+          return h('button', {
+            class: `macro-trigger-tab${selected ? ' selected' : ''}${count ? '' : ' empty'}`, type: 'button', role: 'tab',
+            'aria-selected': String(selected), 'data-trigger': tab.id, 'data-focus-key': `tab:${tab.id}`,
+            title: tab.id === 'combo' ? 'Pressed while another control is held' : TRIGGER_HELP[tab.id],
+            onclick: () => onSelect(tab.id),
+          },
+          icon(tab.icon),
+          h('span', { class: 'macro-trigger-label' }, tab.label),
+          count ? h('span', { class: 'macro-card-badge' }, String(count)) : null);
+        })))));
+}
+
+// A setting that belongs to one trigger, shown on its tab
+function triggerSettings(binding, tab, trigger, waits, held) {
+  if (tab.id === 'press' && binding.kind === 'key' && !waits) {
+    return checkbox(Boolean(trigger?.repeat), (on) => editBinding((b) => {
+      ensureTrigger(b, tab, held).repeat = on ? { delayMs: 400, intervalMs: 80 } : null;
+    }), 'Repeat while held down');
+  }
+  if (tab.id === 'hold') {
+    return fieldGrid([cell('Hold for', unitInput(binding.holdMs, (v) => editBinding((b) => { b.holdMs = Math.max(100, Math.round(v)); }, { coalesce: 'holdMs' }), 'ms',
+      { min: 100, step: 50, 'data-focus-key': 'holdMs' }))]);
+  }
+  if (tab.id === 'doubleTap') {
+    return fieldGrid([cell('Second tap within', unitInput(binding.doubleTapMs, (v) => editBinding((b) => { b.doubleTapMs = Math.max(80, Math.round(v)); }, { coalesce: 'doubleTapMs' }), 'ms',
+      { min: 80, step: 10, 'data-focus-key': 'doubleTapMs' }))]);
+  }
+  return null;
 }
 
 function triggerCard(binding, sel, foot = null) {
   const key = controlKey(sel);
-  let active = activeTab.get(key) ?? 0;
-  if (active >= binding.triggers.length || active < 0) active = 0;
-  const tabs = binding.triggers
-    .map((t, index) => ({
-      index,
-      label: t.with ? 'Combo' : (TAB_LABELS[t.on] || t.on),
-      count: t.actions?.length || 0,
-      title: t.with ? 'Pressed while holding another control' : TRIGGER_HELP[t.on],
-      order: triggerOrder(t),
-    }))
-    .sort((a, b) => a.order - b.order || a.index - b.index);
-  const strip = tabStrip(tabs, active, (index) => { activeTab.set(key, index); emit('ui'); }, 'Triggers', addTriggerButton(binding, sel));
-  const trigger = binding.triggers[active];
-  const body = trigger
-    ? triggerBody(binding, trigger, active, sel)
-    : h('p', { class: 'macro-card-empty' }, 'It does nothing yet. Add a trigger with +.');
+  const groups = tabsFor(binding, sel);
+  const tabs = groups.flatMap(([, list]) => list);
+  let tab = tabs.find((t) => t.id === activeTab.get(key));
+  if (!tab) tab = tabs.find((t) => stepCount(binding, t)) || tabs[0];
+  const options = tab.id === 'combo' ? comboOptions(sel) : null;
+  const held = options ? heldFor(binding, sel, options) : null;
+  if (options) {
+    // Name each control that already has a combo with its steps
+    binding.triggers.filter((t) => t.with).forEach((t) => {
+      const id = `${t.with.addr}:${t.with.control}`;
+      const name = options[id] || controlLabel(t.with.addr, t.with.control).label;
+      options[id] = `${name} · ${t.actions.length} step${t.actions.length === 1 ? '' : 's'}`;
+    });
+  }
+  const trigger = findTrigger(binding, tab, held);
+  const waits = binding.triggers.some((t) => !t.with && (t.on === 'hold' || t.on === 'doubleTap'));
+  const hint = tab.id === 'combo' ? 'Pressed while another control is held'
+    : tab.id === 'press' && waits ? 'A short press: it waits to rule out a hold or double tap'
+      : TRIGGER_HELP[tab.id];
+  const actions = trigger?.actions || [];
+  const path = `${key}|${tab.id === 'combo' ? `combo:${held}` : tab.id}`;
+  const body = [
+    h('div', { class: 'macro-card-head' },
+      h('span', { class: 'macro-card-hint' }, hint),
+      actions.length ? testButton(actions) : null,
+      actions.length ? iconButton('trash', `Clear ${tab.label.toLowerCase()}`, () => editBinding((b) => {
+        const found = findTrigger(b, tab, held);
+        if (found) b.triggers.splice(b.triggers.indexOf(found), 1);
+      }), { class: 'macro-icon-btn macro-card-remove' }) : null),
+    options ? fieldGrid([cell('While holding', select(options, held, (value) => { comboHeld.set(key, value); emit('ui'); },
+      { 'data-focus-key': 'comboHeld' }))]) : null,
+    triggerSettings(binding, tab, trigger, waits, held),
+    actionList((b) => findTrigger(b, tab, held)?.actions, path, { ensure: (b) => ensureTrigger(b, tab, held) }),
+  ];
+  const strip = triggerStrip(binding, groups, tab.id, (id) => { activeTab.set(key, id); emit('ui'); });
   return card(strip, body, foot);
 }
 
@@ -337,7 +349,7 @@ function dialFoot(key, reversed, onReverse) {
     h('button', {
       class: 'macro-btn subtle small', type: 'button',
       onclick: () => { dialSteps.add(key); emit('ui'); },
-    }, 'Edit each turn'),
+    }, icon('gear'), 'Customize'),
   ];
 }
 
@@ -522,7 +534,7 @@ function travelBar(invert, low, high) {
 
 function cardHead(glyph, title, hint, ...tools) {
   return h('div', { class: 'macro-card-head' },
-    h('span', { class: 'macro-action-badge', 'data-tone': 'pink' }, icon(glyph)),
+    h('span', { class: 'macro-action-badge' }, icon(glyph)),
     h('div', { class: 'macro-card-title' },
       h('strong', {}, title),
       hint ? h('span', { class: 'macro-card-hint' }, hint) : null),
@@ -646,8 +658,6 @@ function valueGrid(binding, sel) {
 
 function moreOptions(binding, sel, own) {
   const plat = platform();
-  const ons = new Set(binding.triggers.map((t) => t.on));
-  const press = binding.triggers.find((t) => t.on === 'press' && !t.with);
   const overlap = binding.triggers[0]?.overlap || 'queue';
   const analog = sel.kind === 'pot' || sel.kind === 'fader';
   return h('details', {
@@ -658,13 +668,6 @@ function moreOptions(binding, sel, own) {
   h('div', { class: 'macro-more-body' },
     analog ? null : field('If triggered again while running', select(OVERLAPS, overlap,
       (value) => editBinding((b) => b.triggers.forEach((t) => { t.overlap = value; })), { 'data-focus-key': 'overlap' })),
-    press ? checkbox(Boolean(press.repeat), (on) => editBinding((b) => {
-      const t = b.triggers.find((x) => x.on === 'press' && !x.with);
-      t.repeat = on ? { delayMs: 400, intervalMs: 80 } : null;
-    }), 'Auto-repeat while held down') : null,
-    h('div', { class: 'macro-row' },
-      ons.has('hold') ? field('Hold threshold (ms)', numberInput(binding.holdMs, (v) => editBinding((b) => { b.holdMs = Math.max(100, Math.round(v)); }, { coalesce: 'holdMs' }), { min: 100, step: 50, 'data-focus-key': 'holdMs' })) : null,
-      ons.has('doubleTap') ? field('Double-tap window (ms)', numberInput(binding.doubleTapMs, (v) => editBinding((b) => { b.doubleTapMs = Math.max(80, Math.round(v)); }, { coalesce: 'doubleTapMs' }), { min: 80, step: 10, 'data-focus-key': 'doubleTapMs' })) : null),
     binding.kind === 'encoder' ? checkbox(binding.acceleration, (on) => editBinding((b) => { b.acceleration = on; }), 'Accelerate when turned quickly') : null,
     h('div', { class: 'macro-row' },
       h('button', { class: 'macro-btn subtle small', type: 'button', disabled: !own, onclick: () => { clipboard = clone(binding); emit('ui'); } }, icon('copy'), 'Copy'),
@@ -743,7 +746,7 @@ export function bindingEditor() {
   const backToDial = dial && stepsOpen ? h('button', {
     class: 'macro-btn subtle small', type: 'button',
     onclick: () => { dialSteps.delete(controlKey(sel)); emit('ui'); },
-  }, 'Back to simple dial') : null;
+  }, icon('back'), 'Simple view') : null;
   let body;
   if (analog) body = [valueGrid(binding, sel), valueCard(binding, sel)];
   else if (binding.kind !== 'encoder') body = triggerCard(binding, sel);
@@ -772,7 +775,7 @@ function starterBanner(p, plat) {
 
   return h('div', { class: 'macro-template' },
     h('div', { class: 'macro-template-head' },
-      h('span', { class: 'macro-action-badge small', 'data-tone': 'purple' }, icon('sparkles')),
+      h('span', { class: 'macro-action-badge small' }, icon('sparkles')),
       h('div', {},
         h('strong', {}, `Starter ${template.app.name} shortcuts`),
         h('p', {}, `Fill empty keys with ${Math.min(freeCount, template.keys.length)} common ${template.app.name} shortcuts.`))),

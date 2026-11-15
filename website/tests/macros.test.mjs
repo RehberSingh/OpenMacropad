@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chordLabel, keyFromEvent, modifiersFromEvent, sequenceToActions } from '../src/device/macros/keys.js';
-import { ACTIONS, GROUPS, GROUP_META, actionAvailable, appRef, describeAction, describeBinding, detectDial, makeDial } from '../src/device/macros/catalog.js';
+import { ACTIONS, GROUPS, GROUP_META, actionAvailable, appRef, describeAction, describeBinding, detectDial, makeDial, tidyTriggers } from '../src/device/macros/catalog.js';
 import { templateBindings, templateForApp } from '../src/device/macros/templates.js';
 
 const keydown = (code, key, mods = {}) => ({ code, key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
@@ -48,7 +48,6 @@ test('a recorded sequence becomes text, shortcuts and waits', () => {
 test('every action has a summary, category badge metadata, and a fresh copy each time', () => {
   GROUPS.forEach((group) => {
     assert(GROUP_META[group]?.icon, `Group ${group} has an icon`);
-    assert(GROUP_META[group]?.tone, `Group ${group} has a color tone`);
   });
   Object.entries(ACTIONS).forEach(([type, def]) => {
     const action = def.make();
@@ -79,6 +78,19 @@ test('a dial without a push drops the last preset push, but not one made by hand
   binding.triggers[2].actions = [{ type: 'media', key: 'next' }];
   makeDial(binding, 'scroll');
   assert.deepEqual(binding.triggers.map((t) => t.on), ['turnCw', 'turnCcw', 'press']);
+});
+
+test('an edit drops empty triggers, and the press waits only while a hold or double tap can follow', () => {
+  const t = (on, actions = [{ type: 'stopAll' }], extra = {}) => ({ on, actions, overlap: 'queue', repeat: null, with: null, ...extra });
+  const binding = { kind: 'key', triggers: [t('press'), t('hold')] };
+  tidyTriggers(binding);
+  assert.deepEqual(binding.triggers.map((x) => x.on), ['tap', 'hold']);
+  binding.triggers[1].actions = [];
+  tidyTriggers(binding);
+  assert.deepEqual(binding.triggers.map((x) => x.on), ['press']);
+  binding.triggers.push(t('press', [], { repeat: { delayMs: 400, intervalMs: 80 } }), t('press', [], { with: { addr: 1, control: 2 } }));
+  tidyTriggers(binding);
+  assert.equal(binding.triggers.length, 2, 'a repeat keeps its trigger, an empty combo goes');
 });
 
 test('binding summaries prefer the name, then the first action', () => {

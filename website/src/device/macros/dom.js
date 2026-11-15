@@ -72,6 +72,15 @@ export const ICONS = {
   key: svg('<rect x="4" y="4" width="16" height="16" rx="4"/><rect x="8" y="8" width="8" height="8" rx="2"/>'),
   fader: svg('<path d="M12 3v18"/><rect x="8" y="9" width="8" height="5" rx="1.5"/>'),
   pot: svg('<circle cx="12" cy="12" r="8"/><path d="M12 12V5"/>'),
+  globe: svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),
+  press: svg('<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M5 20h14"/>'),
+  release: svg('<path d="M12 20V9M7.5 13.5 12 9l4.5 4.5M5 4h14"/>'),
+  doubleTap: svg('<path d="m7 5 5 5 5-5M7 12l5 5 5-5M5 21h14"/>'),
+  combo: svg('<rect x="2.5" y="7" width="8.5" height="10" rx="2.5"/><rect x="13" y="7" width="8.5" height="10" rx="2.5"/>'),
+  cw: svg('<path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5"/><path d="M20 3.5v5h-5"/>'),
+  ccw: svg('<path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5"/><path d="M4 3.5v5h5"/>'),
+  pushCw: svg('<path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5"/><path d="M20 3.5v5h-5"/><circle cx="12" cy="12" r="2.5"/>'),
+  pushCcw: svg('<path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5"/><path d="M4 3.5v5h5"/><circle cx="12" cy="12" r="2.5"/>'),
 };
 
 // A labelled field row

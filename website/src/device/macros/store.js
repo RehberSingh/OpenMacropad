@@ -2,6 +2,7 @@
 // each change, with undo and redo. Notices from the engine (a macro fired,
 // one failed, layers changed) and the system status come in here too.
 import { Channel, invoke } from '@tauri-apps/api/core';
+import { tidyTriggers } from './catalog.js';
 
 export const DEFAULT_PROFILE = 'default';
 const SAVE_DELAY_MS = 250;
@@ -170,6 +171,7 @@ export function editBinding(fn, options) {
       p.bindings.push(binding);
     }
     fn(binding, p);
+    if (binding.kind === 'key' || binding.kind === 'encoder') tidyTriggers(binding);
   }, options);
 }
 

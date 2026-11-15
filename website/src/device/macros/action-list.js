@@ -21,7 +21,7 @@ const specialOpen = new Set();
 // A shortcut just added starts recording at once
 let autoRecord = null;
 // The common actions, as tiles in an empty list
-const QUICK = ['keys', 'text', 'launchApp', 'window', 'media', 'volume'];
+const QUICK = ['keys', 'text', 'launchApp', 'window', 'media', 'volume', 'open'];
 // Lists the editor asks the system for once, then keeps
 const lists = { shortcuts: null, devices: null, apps: null };
 let dragging = null; // { listKey, index }
@@ -637,7 +637,7 @@ function buildActionFields(action, update, path) {
 function flowHead(grip, title, removeBtn, ...tools) {
   return h('div', { class: 'macro-action-head' },
     grip,
-    h('span', { class: 'macro-action-badge', 'data-tone': 'emerald' }, icon('flow')),
+    h('span', { class: 'macro-action-badge'}, icon('flow')),
     h('span', { class: 'macro-action-name' }, title),
     ...tools,
     removeBtn);
@@ -703,7 +703,7 @@ function fillAddMenu(menu, close, onAdd, onRecord) {
 
     // 1. Standard categorized actions
     GROUPS.forEach((group) => {
-      const meta = GROUP_META[group] || { icon: 'macro', tone: 'slate' };
+      const meta = GROUP_META[group] || { icon: 'macro' };
       const items = Object.entries(ACTIONS).filter(([type, def]) => def.group === group && actionAvailable(type, plat)
         && (!query || `${def.label} ${def.hint || ''} ${group}`.toLowerCase().includes(query)));
       if (!items.length) return;
@@ -712,7 +712,7 @@ function fillAddMenu(menu, close, onAdd, onRecord) {
         class: 'macro-add-item', type: 'button', role: 'menuitem',
         onclick: () => { close(); onAdd(def.make()); },
       },
-      h('span', { class: 'macro-action-badge small', 'data-tone': meta.tone }, icon(meta.icon)),
+      h('span', { class: 'macro-action-badge small'}, icon(meta.icon)),
       h('div', { class: 'macro-add-item-text' },
         h('span', { class: 'macro-add-item-label' }, def.label),
         def.hint ? h('span', { class: 'macro-add-hint' }, def.hint) : null))));
@@ -721,7 +721,7 @@ function fillAddMenu(menu, close, onAdd, onRecord) {
           class: 'macro-add-item', type: 'button', role: 'menuitem',
           onclick: () => { close(); onAdd({ ...ACTIONS.launchApp.make(), window: 'leftHalf' }); },
         },
-        h('span', { class: 'macro-action-badge small', 'data-tone': meta.tone }, icon('window')),
+        h('span', { class: 'macro-action-badge small'}, icon('window')),
         h('div', { class: 'macro-add-item-text' },
           h('span', { class: 'macro-add-item-label' }, 'Open app in a position'),
           h('span', { class: 'macro-add-hint' }, 'Opens it, then snaps its window'))));
@@ -731,7 +731,7 @@ function fillAddMenu(menu, close, onAdd, onRecord) {
           class: 'macro-add-item', type: 'button', role: 'menuitem',
           onclick: () => { close(); onRecord(); },
         },
-        h('span', { class: 'macro-action-badge small', 'data-tone': 'blue' }, icon('record')),
+        h('span', { class: 'macro-action-badge small'}, icon('record')),
         h('div', { class: 'macro-add-item-text' },
           h('span', { class: 'macro-add-item-label' }, 'Record keystroke sequence…'),
           h('span', { class: 'macro-add-hint' }, 'Types and shortcuts with live timing'))));
@@ -749,7 +749,7 @@ function fillAddMenu(menu, close, onAdd, onRecord) {
           class: 'macro-add-item', type: 'button', role: 'menuitem',
           onclick: () => { close(); onAdd({ type: 'appleShortcut', name, input: '' }); },
         },
-        h('span', { class: 'macro-action-badge small', 'data-tone': 'purple' }, icon('bolt')),
+        h('span', { class: 'macro-action-badge small'}, icon('bolt')),
         h('div', { class: 'macro-add-item-text' },
           h('span', { class: 'macro-add-item-label' }, `Run “${name}”`),
           h('span', { class: 'macro-add-hint' }, 'Apple Shortcut')))));
@@ -769,7 +769,7 @@ function fillAddMenu(menu, close, onAdd, onRecord) {
             class: 'macro-add-item', type: 'button', role: 'menuitem',
             onclick: () => { close(); onAdd({ type: 'launchApp', app: ref }); },
           },
-          h('span', { class: 'macro-action-badge small', 'data-tone': 'indigo' }, icon('app')),
+          h('span', { class: 'macro-action-badge small'}, icon('app')),
           h('div', { class: 'macro-add-item-text' },
             h('span', { class: 'macro-add-item-label' }, `Open ${entry.name}`),
             h('span', { class: 'macro-add-hint' }, 'Launch or bring to front'))));
@@ -851,7 +851,7 @@ function row(action, index, count, locate, path, listKey) {
   }
 
   const def = ACTIONS[action.type];
-  const meta = GROUP_META[def?.group] || { icon: 'macro', tone: 'slate' };
+  const meta = GROUP_META[def?.group] || { icon: 'macro' };
   const { title, fields, details, note } = buildActionFields(action, update, key);
   const hasDetails = Array.isArray(details) && details.some(Boolean);
 
@@ -862,7 +862,7 @@ function row(action, index, count, locate, path, listKey) {
 
   const head = h('div', { class: 'macro-action-head' },
     grip,
-    h('span', { class: 'macro-action-badge', 'data-tone': meta.tone, title: def?.group || '' }, icon(meta.icon)),
+    h('span', { class: 'macro-action-badge', title: def?.group || '' }, icon(meta.icon)),
     h('span', { class: 'macro-action-name' }, title),
     unavailable ? h('span', { class: 'macro-chip small warn' }, `Not on ${plat === 'macos' ? 'macOS' : 'Windows'}`) : null,
     hasDetails ? iconButton(open ? 'up' : 'down', open ? 'Hide details' : 'More options', () => {
@@ -881,8 +881,9 @@ function row(action, index, count, locate, path, listKey) {
   return node;
 }
 
-// The list at `locate(binding)`
-export function actionList(locate, path, { compact = false } = {}) {
+// The list at `locate(binding)`; `ensure` makes the place for a first step
+// when the list is not there yet (a trigger with nothing on it)
+export function actionList(locate, path, { compact = false, ensure = null } = {}) {
   const binding = currentBinding();
   const actions = (binding && locate(binding)) || [];
   const listKey = path;
@@ -893,13 +894,16 @@ export function actionList(locate, path, { compact = false } = {}) {
     const key = `${path}/${actions.length}`;
     if (action.type === 'window' || action.type === 'launchApp' && action.window) expanded.add(key);
     if (action.type === 'keys' || action.type === 'holdKeys') autoRecord = key;
-    editBinding((b) => locate(b).push(action));
+    editBinding((b) => {
+      ensure?.(b);
+      locate(b).push(action);
+    });
   };
 
   const recordTyping = (button) => {
     if (button.classList.contains('recording')) { stopRecording(); return; }
     recordSequence(button, (recorded) => {
-      if (recorded.length) editBinding((b) => locate(b).push(...recorded));
+      if (recorded.length) editBinding((b) => { ensure?.(b); locate(b).push(...recorded); });
       else emit('ui');
     });
   };
@@ -921,25 +925,18 @@ export function actionList(locate, path, { compact = false } = {}) {
   }
 
   if (!actions.length && !compact) {
-    // Nothing yet: Apple Shortcuts-style quick starter tiles + search
-    const more = h('button', { class: 'macro-tile more', type: 'button' }, icon('search'), h('span', { class: 'macro-btn-text' }, 'Search actions…'));
+    // Nothing yet: the common actions one click away, the rest a search away
+    const more = h('button', { class: 'macro-preset macro-tile more', type: 'button' }, icon('search'), h('span', { class: 'macro-preset-label' }, 'More…'));
     more.addEventListener('click', () => openMenu(more));
-    wrap.append(h('div', { class: 'macro-tiles' },
-      QUICK.filter((type) => actionAvailable(type, plat)).map((type) => {
-        const meta = GROUP_META[ACTIONS[type]?.group] || { icon: 'macro', tone: 'slate' };
-        return h('button', {
-          class: 'macro-tile', type: 'button', onclick: () => add(ACTIONS[type].make()),
+    wrap.append(h('div', { class: 'macro-presets' },
+      h('span', { class: 'macro-field-label' }, 'Add a step'),
+      h('div', { class: 'macro-preset-grid macro-tiles' },
+        QUICK.filter((type) => actionAvailable(type, plat)).map((type) => h('button', {
+          class: 'macro-preset macro-tile', type: 'button', onclick: () => add(ACTIONS[type].make()),
         },
-        h('span', { class: 'macro-action-badge small', 'data-tone': meta.tone }, icon(meta.icon)),
-        h('span', {}, TILE_LABELS[type] || ACTIONS[type].label));
-      }),
-      plat === 'macos' ? h('button', {
-        class: 'macro-tile', type: 'button', onclick: () => add(ACTIONS.appleShortcut.make()),
-      }, h('span', { class: 'macro-action-badge small', 'data-tone': 'purple' }, icon('bolt')), h('span', {}, 'Run Workflow')) : null,
-      h('button', {
-        class: 'macro-tile', type: 'button', onclick: () => add(ACTIONS.toggle.make()),
-      }, h('span', { class: 'macro-action-badge small', 'data-tone': 'emerald' }, icon('flow')), h('span', {}, 'Toggle A / B')),
-      more));
+        icon(TILE_ICONS[type] || GROUP_META[ACTIONS[type]?.group]?.icon || 'macro'),
+        h('span', { class: 'macro-preset-label' }, TILE_LABELS[type] || ACTIONS[type].label))),
+        more)));
     return wrap;
   }
 
@@ -963,12 +960,18 @@ export function actionList(locate, path, { compact = false } = {}) {
   return wrap;
 }
 
+const TILE_ICONS = {
+  launchApp: 'app',
+  open: 'globe',
+  media: 'next',
+};
+
 const TILE_LABELS = {
   keys: 'Shortcut',
   text: 'Type text',
   launchApp: 'Open app',
   window: 'Move window',
-  open: 'Open website',
+  open: 'Website',
   media: 'Media key',
   volume: 'Volume',
 };
