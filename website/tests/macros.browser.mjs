@@ -406,6 +406,24 @@ try {
   await shot(page, 'macros-flow');
   console.log('PASS multi-step flow with Toggle card, Wait step, and direct Apple Shortcut search');
 
+  // Debug mode adds Delete every macro, which asks for a second click
+  assert.equal(await page.locator('.macro-wipe').count(), 0, 'hidden outside debug mode');
+  await page.evaluate(async () => { (await import('/src/ui/debug.js')).setDebugMode(true); });
+  await page.locator('.macro-section summary', { hasText: 'Macro settings' }).click();
+  await page.locator('.macro-wipe').click();
+  await page.waitForTimeout(400);
+  config = await saved();
+  assert(config.profiles.some((p) => p.bindings.length), 'one click only arms it');
+  await page.locator('.macro-wipe', { hasText: 'Click again' }).click();
+  await page.waitForTimeout(400);
+  config = await saved();
+  assert.equal(config.profiles.reduce((n, p) => n + p.bindings.length, 0), 0);
+  assert(config.profiles.some((p) => p.name === 'Figma'), 'the apps stay');
+  assert.equal(await page.locator('.macro-wipe').isDisabled(), true);
+  await page.evaluate(async () => { (await import('/src/ui/debug.js')).setDebugMode(false); });
+  await page.locator('.macro-panel').click({ position: { x: 300, y: 30 } });
+  console.log('PASS debug mode can delete every macro, after a second click');
+
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.querySelector('.macro-panel.open'));

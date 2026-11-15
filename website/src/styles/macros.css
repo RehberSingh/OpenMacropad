@@ -183,6 +183,7 @@
 .macro-btn.primary { background: var(--text); color: var(--bg-center); border-color: var(--text); }
 .macro-btn.primary:hover:not(:disabled) { background: var(--text); opacity: 0.88; }
 .macro-btn.danger { color: var(--status-error); }
+.macro-btn.macro-wipe-armed, .macro-btn.macro-wipe-armed:hover:not(:disabled) { background: var(--status-error); border-color: var(--status-error); color: #fff; }
 .macro-btn.small { min-height: 26px; padding: 0 9px; font-size: 12px; }
 .macro-btn.recording { color: var(--status-error); border-color: var(--status-error); }
 .macro-btn.recording .macro-icon { animation: macro-blink 1s ease-in-out infinite; }

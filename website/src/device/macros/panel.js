@@ -3,6 +3,7 @@
 // overview or the editor for the control picked on a module.
 import { playUiClickSound } from '../../audio/ui.js';
 import { state } from '../../state.js';
+import { onDebugModeChange } from '../../ui/debug.js';
 import { infoPaneOpen, setFlashPanelViewOffset, setInfoPaneOpen } from '../../ui/info-pane.js';
 import { setSettingsOpen, settingsOpen } from '../../ui/settings.js';
 import { onHubInput } from '../devices.js';
@@ -33,6 +34,10 @@ let addingLayer = false;
 let layerDraft = '';
 let focusLayerInput = false;
 let scrollToEditor = false;
+// Deleting every macro takes a second click within this long
+const WIPE_CONFIRM_MS = 4000;
+let wipeArmed = false;
+let wipeTimer = null;
 
 export function macrosOpen() {
   return open;
@@ -322,6 +327,31 @@ function viewTabs() {
     tab('controls', 'Controls'), tab('mixer', 'Mixer'));
 }
 
+// Debug mode only: every control's macro in every app and layer goes (undo
+// brings it back); the apps and layers themselves stay
+function developerSettings() {
+  const count = store.config.profiles.reduce((sum, p) => sum + p.bindings.length, 0);
+  return h('div', { class: 'macro-settings-group' },
+    h('div', { class: 'macro-add-group' }, 'Developer'),
+    h('div', { class: 'macro-row' },
+      h('button', {
+        class: `macro-btn ${wipeArmed ? 'macro-wipe-armed' : 'danger'} macro-wipe`, type: 'button', disabled: !count,
+        onclick: () => {
+          clearTimeout(wipeTimer);
+          if (!wipeArmed) {
+            wipeArmed = true;
+            wipeTimer = setTimeout(() => { wipeArmed = false; emit('ui'); }, WIPE_CONFIRM_MS);
+            emit('ui');
+            return;
+          }
+          wipeArmed = false;
+          store.selection = null;
+          mutate((config) => { config.profiles.forEach((p) => { p.bindings = []; }); });
+        },
+      }, icon('trash'), wipeArmed ? `Click again to delete ${count}` : 'Delete every macro'),
+      h('span', { class: 'macro-note' }, count === 1 ? '1 macro in all apps and layers' : `${count} macros in all apps and layers`)));
+}
+
 function settingsView() {
   const settings = store.config.settings;
   const status = store.status;
@@ -349,7 +379,8 @@ function settingsView() {
       }, icon('plus'), 'Add a layer'),
       h('button', { class: 'macro-btn subtle', type: 'button', onclick: exportDialog }, 'Import or export…'),
       h('button', { class: 'macro-btn subtle', type: 'button', onclick: () => api.stopAll() }, icon('stop'), 'Stop running macros')),
-    popupSettings());
+    popupSettings(),
+    state.debugMode ? developerSettings() : null);
 }
 
 // ---------------------------------------------------------------------------
@@ -544,6 +575,8 @@ export function setupMacroPanel(overlay, topControls) {
     if (store.selection?.addr === input.addr && store.selection?.control === input.controlId) return;
     select_({ addr: input.addr, control: input.controlId, kind });
   });
+  // The developer tools come and go with debug mode
+  onDebugModeChange(() => { if (open) emit('ui'); });
   // Flash mode takes the same slot
   window.addEventListener('macropad:flash-mode', closeMacros);
 }
