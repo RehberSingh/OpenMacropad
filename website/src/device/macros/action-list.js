@@ -466,7 +466,7 @@ function actionFlows(plat) {
 // With `setup` ({ title, steps, draft, doneLabel }) it only asks those
 // questions about `draft` and hands the answers to onAdd: the dial presets
 // and what a pot or fader drives are set up this way too.
-function openLibrary(onAdd, onRecord, start = null, setup = null) {
+function openLibrary(onAdd, onRecord, start = null, setup = null, title = null) {
   const plat = platform();
   const flows = actionFlows(plat);
   const overlay = h('div', { class: 'macro-picker-backdrop' });
@@ -715,7 +715,7 @@ function openLibrary(onAdd, onRecord, start = null, setup = null) {
     const next = list.querySelector('.macro-library-next');
     if (next && !next.disabled) { event.preventDefault(); next.click(); }
   });
-  const heading = setup?.title || 'Add a step';
+  const heading = setup?.title || title || 'Add a step';
   overlay.append(h('div', { class: 'macro-picker macro-library', role: 'dialog', 'aria-modal': 'true', 'aria-label': heading },
     h('div', { class: 'macro-picker-head' }, h('h3', {}, heading), iconButton('close', 'Close', close)),
     searchBar,
@@ -727,6 +727,12 @@ function openLibrary(onAdd, onRecord, start = null, setup = null) {
   else if (start) startFlow(start);
   else draw();
   if (!pages.length) search.focus();
+}
+
+// The whole library, titled for what the step is for (an encoder's custom
+// turn); onAdd gets the action set up there
+export function openActionPicker({ title, onAdd }) {
+  openLibrary(onAdd, null, null, null, title);
 }
 
 // Asks `steps` about `draft` in the library's sheet, then onDone(answers);

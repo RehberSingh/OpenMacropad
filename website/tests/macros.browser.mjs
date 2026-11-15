@@ -451,16 +451,34 @@ try {
 
   // Custom shows each direction's steps; the preset tile goes back without losing them
   await page.locator('.macro-trigger-tab[data-trigger="turn"]').click();
+  // Custom opens the library for each way; closing it keeps what is there
   await page.locator('[data-focus-key="dial:custom"]').click();
-  await page.locator('[data-direction="turnCcw"]').click();
-  assert.equal(await page.locator('.macro-action[data-action-type="volume"]').count(), 1);
+  await page.locator('.macro-library h3', { hasText: 'Turning clockwise' }).waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.macro-library').count(), 0);
+  assert.equal(await page.locator('.macro-dir-steps[data-direction="turnCcw"] .macro-action[data-action-type="volume"]').count(), 1);
   await shot(page, 'macros-encoder-custom');
   await page.locator('[data-focus-key="dial:volume"]').click();
   assert.equal(await page.locator('.macro-dial-way').first().textContent(), 'Volume -5%');
   console.log('PASS Custom edits each direction, and the preset comes back as it was');
 
-  // Push & turn takes a dial of its own
+  // Push & turn takes a dial of its own; Custom picks each way in the library
   await page.locator('.macro-trigger-tab[data-trigger="pushTurn"]').click();
+  await page.locator('[data-focus-key="pushDial:custom"]').click();
+  await page.locator('.macro-library h3', { hasText: 'Pushed and turning clockwise' }).waitFor();
+  await page.locator('.macro-library input[type="search"]').fill('media key');
+  await page.locator('.macro-library-item', { hasText: 'Media key' }).click();
+  await page.locator('.macro-library-item', { hasText: 'Next track' }).click();
+  await page.locator('.macro-library h3', { hasText: 'Pushed and turning anticlockwise' }).waitFor();
+  await page.locator('.macro-library input[type="search"]').fill('media key');
+  await page.locator('.macro-library-item', { hasText: 'Media key' }).click();
+  await page.locator('.macro-library-item', { hasText: 'Previous track' }).click();
+  await page.waitForTimeout(400);
+  dialNow = await dialOf();
+  assert.deepEqual(turnsOf(dialNow, 'pushTurn').map((t) => [t.on, t.actions.map((a) => a.key)]), [['pushTurnCw', ['next']], ['pushTurnCcw', ['previous']]]);
+  assert.equal(await page.locator('.macro-dir-steps .macro-action').count(), 2);
+  await page.waitForTimeout(300);
+  await shot(page, 'macros-encoder-custom-picked');
   await page.locator('[data-focus-key="pushDial:brightness"]').click();
   await page.locator('.macro-library-item', { hasText: 'Clockwise makes it brighter' }).first().click();
   await page.locator('.macro-library-next', { hasText: 'Done' }).click();

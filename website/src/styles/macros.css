@@ -1045,9 +1045,12 @@
 }
 .macro-card-tools { align-items: center; }
 
-/* A custom dial: one direction's steps at a time */
-.macro-dir-tabs .macro-view-tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.macro-dir-tabs .macro-icon svg { width: 15px; height: 15px; }
+/* A custom dial: each direction's steps, set up in the library */
+.macro-dir-steps { display: flex; flex-direction: column; gap: 6px; }
+.macro-dir-steps + .macro-dir-steps { padding-top: 10px; border-top: 1px solid var(--panel-border); }
+.macro-dir-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.macro-dir-head .macro-icon svg { width: 15px; height: 15px; }
+.macro-dir-head strong { flex: 1; font-size: 13px; }
 /* What each way does, for dials with nothing to set */
 .macro-dial-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .macro-dial-way {

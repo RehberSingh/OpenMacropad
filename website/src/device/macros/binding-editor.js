@@ -3,7 +3,7 @@
 // and faders), then one card with a strip of what it reacts to (every
 // trigger, or zones along a fader's travel) over the steps for the one picked.
 // A control with nothing set shows a blank binding that is saved on the first edit.
-import { actionList, openSetup, setBindingSource } from './action-list.js';
+import { actionList, openActionPicker, openSetup, setBindingSource } from './action-list.js';
 import {
   DIALS, OVERLAPS, PUSH_TURNS, TRIGGER_HELP, TURNS, VALUE_TARGETS, describeAction, describeBinding, detectDial, isFrontApp, makeDial,
 } from './catalog.js';
@@ -23,8 +23,6 @@ let moreOpen = false;
 const activeTab = new Map();
 // Turn tabs set to Custom though they match a preset ("…|turn" / "…|pushTurn")
 const customDials = new Set();
-// The direction picked in a custom turn tab ("…|turn" -> 0 or 1)
-const activeDirection = new Map();
 
 const TEST_DELAY_S = 3;
 // Actions that land in whatever app is in front: testing them waits so the
@@ -486,6 +484,25 @@ function openDialSetup(binding, tab, kind, fits) {
   });
 }
 
+// Custom asks what each way does in the action library, one way after the
+// other; closing it keeps what is there
+function pickTurns(tab, from = 0) {
+  const on = tab.pair[from];
+  if (!on) { emit('ui'); return; }
+  const where = tab.id === 'turn' ? 'Turning' : 'Pushed and turning';
+  openActionPicker({
+    title: `${where} ${DIRECTIONS[from].label.toLowerCase()}`,
+    onAdd: (action) => {
+      editBinding((b) => {
+        const trigger = ensureTrigger(b, { id: on }, null);
+        trigger.actions = [action];
+      });
+      pickTurns(tab, from + 1);
+    },
+  });
+  emit('ui');
+}
+
 // `fits` is the preset the turns are now, even while Custom shows them
 function dialGrid(binding, sel, tab, mode, dial, fits) {
   const key = `${controlKey(sel)}|${tab.id}`;
@@ -497,7 +514,7 @@ function dialGrid(binding, sel, tab, mode, dial, fits) {
     onclick: () => {
       if (kind === 'custom') {
         customDials.add(key);
-        emit('ui');
+        pickTurns(tab);
         return;
       }
       customDials.delete(key);
@@ -535,18 +552,18 @@ function dialCard(binding, sel, tab, strip) {
         icon('gear'), 'Change'),
     );
   } else if (mode === 'custom') {
-    const index = activeDirection.get(key) || 0;
-    const direction = { ...DIRECTIONS[index], id: tab.pair[index] };
-    body.push(h('div', { class: 'macro-view-tabs macro-dir-tabs', role: 'tablist', 'aria-label': 'Direction' },
-      DIRECTIONS.map((dir, i) => {
-        const count = stepCount(binding, { id: tab.pair[i] });
-        return h('button', {
-          class: `macro-view-tab${i === index ? ' selected' : ''}`, type: 'button', role: 'tab',
-          'aria-selected': String(i === index), 'data-direction': tab.pair[i], 'data-focus-key': `dir:${tab.pair[i]}`,
-          onclick: () => { activeDirection.set(key, i); emit('ui'); },
-        }, icon(dir.icon), h('span', {}, dir.label), count ? h('span', { class: 'macro-card-badge' }, String(count)) : null);
-      })),
-    ...stepsBody(binding, sel, direction, null));
+    // Each direction's steps as lines; changing or adding one opens the library
+    tab.pair.forEach((on, i) => {
+      const direction = { ...DIRECTIONS[i], id: on };
+      const actions = findTrigger(binding, direction, null)?.actions || [];
+      body.push(h('div', { class: 'macro-dir-steps', 'data-direction': on },
+        h('div', { class: 'macro-dir-head' },
+          icon(direction.icon),
+          h('strong', { class: 'macro-dir-label' }, direction.label),
+          actions.length ? testButton(actions) : null),
+        actionList((b) => findTrigger(b, direction, null)?.actions, `${controlKey(sel)}|${on}`,
+          { compact: true, ensure: (b) => ensureTrigger(b, direction, null) })));
+    });
   } else {
     body.push(h('p', { class: 'macro-card-empty' }, 'Turning it does nothing. Pick a preset, or Custom to set each direction.'));
   }
