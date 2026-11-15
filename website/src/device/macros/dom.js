@@ -106,6 +106,31 @@ export function numberInput(value, oninput, attrs = {}) {
   });
 }
 
+// A number with its unit inside the field's right edge
+export function unitInput(value, oninput, unit, attrs = {}) {
+  return h('div', { class: 'macro-unit' },
+    numberInput(value, oninput, attrs),
+    h('span', { class: 'macro-unit-label', 'aria-hidden': 'true' }, unit));
+}
+
+// { label, control, wide } for fieldGrid; a wide one takes a whole row
+export function cell(label, control, wide = false) {
+  return control ? { label, control, wide } : null;
+}
+
+// Labelled fields in even columns, every control the same height
+export function fieldGrid(cells) {
+  const list = cells.filter(Boolean);
+  if (!list.length) return null;
+  return h('div', { class: 'macro-fields' }, list.map(({ label, control, wide }) => {
+    const input = control.matches?.('input, select, textarea') ? control : control.querySelector?.('input, select');
+    if (input && !input.hasAttribute('aria-label')) input.setAttribute('aria-label', label);
+    return h('div', { class: `macro-field${wide ? ' wide' : ''}` },
+      h('span', { class: 'macro-field-label' }, label),
+      control);
+  }));
+}
+
 export function checkbox(checked, onchange, label) {
   return h('label', { class: 'macro-check' },
     h('input', { type: 'checkbox', checked: Boolean(checked), onchange: (e) => onchange(e.target.checked) }),

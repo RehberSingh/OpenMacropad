@@ -9,7 +9,7 @@ import {
   DIALS, OVERLAPS, TRIGGERS, TRIGGER_HELP, VALUE_TARGETS, describeBinding, detectDial, isFrontApp, makeDial,
 } from './catalog.js';
 import { addressForModelId, controlLabel, controlsForAddress, controlsForRecord, visibleRecords } from './controls.js';
-import { checkbox, field, h, icon, iconButton, numberInput, popover, select, textInput } from './dom.js';
+import { cell, checkbox, field, fieldGrid, h, icon, iconButton, numberInput, popover, select, textInput, unitInput } from './dom.js';
 import {
   DEFAULT_PROFILE, api, editBinding, effectiveBinding, emit, findBinding, mutate, newBinding,
   platform, profile, profileName, store,
@@ -265,13 +265,7 @@ function triggerBody(binding, trigger, index, sel) {
   if (options && !(held in options)) options[held] = controlLabel(trigger.with.addr, trigger.with.control).label;
   return [
     h('div', { class: 'macro-card-head' },
-      trigger.with
-        ? h('span', { class: 'macro-card-hint' }, 'Pressed while holding ',
-          select(options, held, (value) => editTrigger((t) => {
-            const [addr, control] = value.split(':').map(Number);
-            t.with = { addr, control };
-          }), { class: 'macro-select macro-pill-select', 'aria-label': 'Held control', 'data-focus-key': `t${index}:with` }))
-        : h('span', { class: 'macro-card-hint' }, TRIGGER_HELP[trigger.on] || ''),
+      h('span', { class: 'macro-card-hint' }, trigger.with ? 'Pressed while another control is held' : (TRIGGER_HELP[trigger.on] || '')),
       testButton(trigger.actions),
       removable ? iconButton('trash', `Remove ${label}`, () => {
         activeTab.set(key, Math.max(0, index - 1));
@@ -283,6 +277,10 @@ function triggerBody(binding, trigger, index, sel) {
           }
         });
       }, { class: 'macro-icon-btn macro-card-remove' }) : null),
+    trigger.with ? fieldGrid([cell('Held control', select(options, held, (value) => editTrigger((t) => {
+      const [addr, control] = value.split(':').map(Number);
+      t.with = { addr, control };
+    }), { 'data-focus-key': `t${index}:with` }))]) : null,
     actionList((b) => b.triggers[index].actions, `${key}|t${index}`),
   ];
 }
@@ -360,15 +358,12 @@ function levelDialCard(binding, sel, dial) {
       turnActions(b).forEach((a) => { a.app = picked; });
       b.triggers.forEach((t) => t.actions.forEach((a) => { if (a.type === 'appVolume') a.app = picked; }));
     })) : null,
-    h('div', { class: 'macro-sentence' },
-      h('span', { class: 'macro-sentence-word' }, 'Each click changes it by'),
-      numberInput(dial.step, (v) => setTurns(Math.max(1, Math.min(100, Math.round(Math.abs(v)))), dial.reversed, 'dialStep'),
-        { class: 'macro-input macro-number macro-pill-number', min: 1, max: 100, 'aria-label': 'Step per click', 'data-focus-key': 'dialStep' }),
-      h('span', { class: 'macro-sentence-unit' }, '%')),
-    mute ? h('div', { class: 'macro-sentence' },
-      h('span', { class: 'macro-sentence-word' }, 'Pushing it'),
-      select({ mute: 'mutes and unmutes', none: 'does nothing' }, dial.mutes ? 'mute' : 'none', (value) => setPush(value === 'mute'),
-        { class: 'macro-select macro-pill-select', 'aria-label': 'When pushed', 'data-focus-key': 'dialPush' })) : null,
+    fieldGrid([
+      cell('Step per click', unitInput(dial.step, (v) => setTurns(Math.max(1, Math.min(100, Math.round(Math.abs(v)))), dial.reversed, 'dialStep'), '%',
+        { min: 1, max: 100, 'data-focus-key': 'dialStep' })),
+      mute ? cell('Push', select({ mute: 'Mute / unmute', none: 'Nothing' }, dial.mutes ? 'mute' : 'none', (value) => setPush(value === 'mute'),
+        { 'data-focus-key': 'dialPush' })) : null,
+    ]),
   ], [
     checkbox(dial.reversed, (on) => setTurns(dial.step, on), 'Reverse direction'),
     h('button', {
@@ -463,20 +458,16 @@ function zoneBody(binding, sel, active) {
   const edit = (fn, coalesce) => editBinding((b) => fn(b.value.zones[active]), { coalesce });
   return [
     h('div', { class: 'macro-card-head' },
-      h('span', { class: 'macro-card-hint macro-sentence' },
-        h('span', { class: 'macro-sentence-word' }, `Zone ${active + 1}`),
-        h('span', { class: 'macro-sentence-unit' }, 'from'),
-        numberInput(percent(zone.from), (v) => edit((z) => { z.from = raw(v); }, `z${active}f`),
-          { class: 'macro-input macro-number macro-pill-number', min: 0, max: 100, 'aria-label': 'From percent', 'data-focus-key': `z${active}f` }),
-        h('span', { class: 'macro-sentence-unit' }, 'to'),
-        numberInput(percent(zone.to), (v) => edit((z) => { z.to = raw(v); }, `z${active}t`),
-          { class: 'macro-input macro-number macro-pill-number', min: 0, max: 100, 'aria-label': 'To percent', 'data-focus-key': `z${active}t` }),
-        h('span', { class: 'macro-sentence-unit' }, '%')),
+      h('span', { class: 'macro-card-title' }, h('strong', {}, `Zone ${active + 1}`)),
       testButton(zone.actions),
       zones.length > 1 ? iconButton('trash', `Remove zone ${active + 1}`, () => {
         activeTab.set(key, Math.max(0, active - 1));
         editBinding((b) => { b.value.zones.splice(active, 1); });
       }, { class: 'macro-icon-btn macro-card-remove' }) : null),
+    fieldGrid([
+      cell('From', unitInput(percent(zone.from), (v) => edit((z) => { z.from = raw(v); }, `z${active}f`), '%', { min: 0, max: 100, 'data-focus-key': `z${active}f` })),
+      cell('To', unitInput(percent(zone.to), (v) => edit((z) => { z.to = raw(v); }, `z${active}t`), '%', { min: 0, max: 100, 'data-focus-key': `z${active}t` })),
+    ]),
     actionList((b) => b.value.zones[active].actions, `${key}|z${active}`),
   ];
 }
@@ -519,13 +510,12 @@ function valueCard(binding, sel) {
   if (target === 'midiCc') {
     return card(null, [
       cardHead('midi', 'MIDI CC', 'Sends 0–127 as it moves'),
-      h('div', { class: 'macro-sentence' },
-        h('span', { class: 'macro-sentence-word' }, 'Controller'),
-        numberInput(binding.value.cc, (v) => editBinding((b) => { b.value.cc = Math.max(0, Math.min(127, Math.round(v))); }, { coalesce: 'cc' }),
-          { class: 'macro-input macro-number macro-pill-number', min: 0, max: 127, 'aria-label': 'Controller', 'data-focus-key': 'cc' }),
-        h('span', { class: 'macro-sentence-unit' }, 'on channel'),
-        numberInput(binding.value.channel, (v) => editBinding((b) => { b.value.channel = Math.max(1, Math.min(16, Math.round(v))); }, { coalesce: 'ch' }),
-          { class: 'macro-input macro-number macro-pill-number', min: 1, max: 16, 'aria-label': 'Channel', 'data-focus-key': 'ch' })),
+      fieldGrid([
+        cell('Controller', numberInput(binding.value.cc, (v) => editBinding((b) => { b.value.cc = Math.max(0, Math.min(127, Math.round(v))); }, { coalesce: 'cc' }),
+          { min: 0, max: 127, 'data-focus-key': 'cc' })),
+        cell('Channel', numberInput(binding.value.channel, (v) => editBinding((b) => { b.value.channel = Math.max(1, Math.min(16, Math.round(v))); }, { coalesce: 'ch' }),
+          { min: 1, max: 16, 'data-focus-key': 'ch' })),
+      ]),
       travelBar(binding.invert, '0', '127'),
     ], invert);
   }

@@ -135,13 +135,13 @@ try {
 
   // Typing a negative number keeps every keystroke where the caret is
   await page.locator('.macro-tile', { hasText: 'Volume' }).click();
-  await page.locator('.macro-pill-number').first().click();
+  await page.locator('.macro-fields input[data-focus-key$=":val"]').first().click();
   await page.keyboard.press('Meta+a');
   await page.keyboard.type('-12');
   await page.waitForTimeout(400);
   config = await saved();
   assert.equal(config.profiles[0].bindings[0].triggers[1].actions[0].value, -12);
-  assert.equal(await page.locator('.macro-pill-number').first().inputValue(), '-12');
+  assert.equal(await page.locator('.macro-fields input[data-focus-key$=":val"]').first().inputValue(), '-12');
   console.log('PASS a number field takes "-12" as typed');
 
   // The button that started recording typing stops it
@@ -258,7 +258,7 @@ try {
   await page.locator('.macro-tile.more').click();
   await page.locator('.macro-add-menu input[type="search"]').fill('position');
   await page.locator('.macro-add-item', { hasText: 'Open app in a position' }).click();
-  await page.locator('.macro-pill-btn.empty', { hasText: 'Choose app' }).click();
+  await page.locator('.macro-pick-btn.empty', { hasText: 'Choose app' }).click();
   await page.locator('.macro-picker-item', { hasText: 'Figma' }).click();
   await page.locator('.macro-window-tile[aria-label="Right two thirds"]').click();
   await page.waitForTimeout(400);
@@ -368,7 +368,7 @@ try {
   assert.deepEqual(flowBinding.triggers[0].actions.map((a) => a.type), ['toggle', 'delay', 'appleShortcut']);
   assert.equal(flowBinding.triggers[0].actions[2].name, 'Focus on');
   await shot(page, 'macros-flow');
-  console.log('PASS multi-step flow with Toggle card, Wait pill, and direct Apple Shortcut search');
+  console.log('PASS multi-step flow with Toggle card, Wait step, and direct Apple Shortcut search');
 
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');

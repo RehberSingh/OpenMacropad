@@ -997,10 +997,7 @@
 .macro-trigger-menu { left: auto; right: 0; width: min(280px, 100%); }
 .macro-card-body { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
 .macro-card-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
-.macro-card-hint { flex: 1; min-width: 0; font-size: 12px; color: var(--macro-muted); line-height: 1.35; }
-.macro-card-head .macro-card-hint.macro-sentence { color: var(--text); font-size: 13px; }
-.macro-card-head .macro-pill-select { margin-left: 4px; }
-.macro-card-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.macro-card-hint { flex: 1; min-width: 0; font-size: 12px; color: var(--macro-muted); line-height: 1.35; }.macro-card-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .macro-card-title strong { font-size: 13.5px; font-weight: 650; }
 .macro-card-remove { width: 26px; height: 26px; color: var(--macro-muted); }
 .macro-card-empty { margin: 0; color: var(--macro-muted); line-height: 1.45; }
@@ -1088,102 +1085,12 @@
   background: var(--panel-border);
 }
 
-/* Mad-Libs Sentence Row */
 .macro-shortcut-block .macro-action-head,
 .macro-flow-card > .macro-action-head {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 7px 8px;
-}
-.macro-sentence {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-  line-height: 1.3;
-}
-.macro-sentence-word {
-  font-weight: 560;
-  color: var(--text);
-  white-space: nowrap;
-}
-.macro-sentence-unit {
-  font-size: 12px;
-  font-weight: 560;
-  color: var(--macro-muted);
-}
-
-/* Clickable Mad-Libs Token Pills */
-.macro-pill-select,
-.macro-pill-input,
-.macro-pill-number,
-.macro-pill-btn,
-.macro-pill-chord {
-  width: auto !important;
-  min-height: 27px !important;
-  height: 27px;
-  padding: 0 9px;
-  border-radius: 7px;
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--panel-border));
-  background: color-mix(in srgb, var(--accent) 11%, transparent);
-  color: var(--text);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 620;
-  line-height: 1;
-}
-.macro-pill-select {
-  padding-right: 22px;
-  background-position: calc(100% - 11px) 50%, calc(100% - 6px) 50%;
-}
-.macro-pill-input {
-  min-width: 90px;
-  max-width: 170px;
-}
-.macro-pill-input.macro-pill-wide {
-  flex: 1;
-  min-width: 120px;
-  max-width: 100%;
-}
-.macro-pill-number {
-  width: 64px !important;
-  text-align: center;
-  padding: 0 6px;
-}
-.macro-pill-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.macro-pill-btn .macro-icon svg { width: 13px; height: 13px; }
-.macro-pill-btn.empty {
-  border-style: dashed;
-  color: var(--macro-muted);
-}
-.macro-pill-btn.subtle {
-  background: var(--macro-tint-strong);
-  border-color: var(--panel-border);
-}
-.macro-pill-btn.subtle.active {
-  background: var(--text);
-  color: var(--bg-center);
-  border-color: var(--text);
-}
-.macro-pill-chord {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 82px;
-  font-size: 13px !important;
-  letter-spacing: 0.03em;
-}
-.macro-pill-chord.empty {
-  font-size: 12px !important;
 }
 
 .macro-action-expand {
@@ -1242,3 +1149,33 @@
   gap: 8px;
 }
 
+
+/* ---- Settings as labelled fields in even columns -------------------------- */
+.macro-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.macro-fields > .macro-field { flex: none; gap: 4px; }
+.macro-fields > .macro-field.wide { grid-column: 1 / -1; }
+.macro-fields .macro-field-label { font-size: 10.5px; }
+.macro-fields :is(.macro-input, .macro-select) { height: 32px; min-height: 32px; max-width: none; font-size: 12.5px; }
+.macro-fields .macro-textarea { height: auto; padding-block: 7px; }
+.macro-unit { position: relative; display: flex; min-width: 0; }
+.macro-unit .macro-input { padding-right: 36px; }
+.macro-unit-label {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  font-size: 12px;
+  color: var(--macro-muted);
+  pointer-events: none;
+}
+.macro-pick-btn { display: flex; align-items: center; gap: 7px; min-width: 0; text-align: left; font-weight: 560; cursor: pointer; }
+.macro-pick-btn > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.macro-pick-btn.empty { border-style: dashed; color: var(--macro-muted); }
+.macro-fields .macro-chord-field { padding: 0 10px; font-size: 14px; }
+.macro-fields .macro-chord-field.empty, .macro-fields .macro-chord-field.recording { font-size: 12.5px; }
+
+/* An action: name on top, its fields under it, edge to edge */
+.macro-action-name { flex: 1; min-width: 0; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.macro-action > .macro-fields, .macro-flow-card > .macro-fields { padding: 0 10px 10px; }
+.macro-action-note { padding: 0 10px 10px; }
+.macro-action-body { padding: 0 10px 10px; }
