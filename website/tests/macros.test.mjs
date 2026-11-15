@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { chordLabel, keyFromEvent, modifiersFromEvent, sequenceToActions } from '../src/device/macros/keys.js';
+import { ACTIONS, actionAvailable, appRef, describeAction, describeBinding } from '../src/device/macros/catalog.js';
+import { templateBindings, templateForApp } from '../src/device/macros/templates.js';
+
+const keydown = (code, key, mods = {}) => ({ code, key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
+
+test('the recorder reads the physical key, not the shifted character', () => {
+  assert.equal(keyFromEvent(keydown('Digit1', '!', { shiftKey: true })), '1');
+  assert.equal(keyFromEvent(keydown('KeyZ', 'Z', { shiftKey: true })), 'z');
+  assert.equal(keyFromEvent(keydown('Slash', '?')), '/');
+  assert.equal(keyFromEvent(keydown('F13', 'F13')), 'F13');
+  assert.equal(keyFromEvent(keydown('ArrowLeft', 'ArrowLeft')), 'ArrowLeft');
+  assert.equal(keyFromEvent(keydown('NumpadEnter', 'Enter')), 'Enter');
+  assert.equal(keyFromEvent(keydown('ShiftLeft', 'Shift', { shiftKey: true })), null);
+});
+
+test('Cmd on a Mac and Ctrl on Windows both record as primary', () => {
+  assert.deepEqual(modifiersFromEvent(keydown('KeyS', 's', { metaKey: true }), 'macos'), ['primary']);
+  assert.deepEqual(modifiersFromEvent(keydown('KeyS', 's', { ctrlKey: true }), 'windows'), ['primary']);
+  assert.deepEqual(modifiersFromEvent(keydown('KeyS', 's', { ctrlKey: true, shiftKey: true }), 'macos'), ['ctrl', 'shift']);
+  assert.deepEqual(modifiersFromEvent(keydown('KeyS', 's', { metaKey: true }), 'windows'), ['meta']);
+});
+
+test('shortcut labels follow each system', () => {
+  assert.equal(chordLabel(['shift', 'primary'], 'z', 'macos'), '⇧⌘Z');
+  assert.equal(chordLabel(['shift', 'primary'], 'z', 'windows'), 'Shift+Ctrl+Z');
+  assert.equal(chordLabel([], 'Enter', 'macos'), '↩');
+  assert.equal(chordLabel([], '', 'macos'), '');
+});
+
+test('a recorded sequence becomes text, shortcuts and waits', () => {
+  const actions = sequenceToActions([
+    { time: 0, key: 'h', mods: [], char: 'h' },
+    { time: 20, key: 'i', mods: ['shift'], char: 'I' },
+    { time: 500, key: 'Enter', mods: [], char: null },
+    { time: 520, key: 's', mods: ['primary'], char: 's' },
+  ]);
+  assert.deepEqual(actions, [
+    { type: 'text', text: 'hI', paste: false },
+    { type: 'delay', ms: 480 },
+    { type: 'keys', modifiers: [], key: 'Enter' },
+    { type: 'keys', modifiers: ['primary'], key: 's' },
+  ]);
+});
+
+test('every action has a summary and a fresh copy each time', () => {
+  Object.entries(ACTIONS).forEach(([type, def]) => {
+    const action = def.make();
+    assert.equal(action.type, type);
+    assert.notEqual(def.make(), action);
+    assert.equal(typeof describeAction(action, 'macos'), 'string');
+  });
+  assert.equal(actionAvailable('appleScript', 'windows'), false);
+  assert.equal(actionAvailable('appVolume', 'windows'), true);
+  assert.equal(describeAction({ type: 'volume', mode: 'change', value: -5 }), 'Volume -5%');
+});
+
+test('binding summaries prefer the name, then the first action', () => {
+  const binding = { kind: 'key', name: '', triggers: [{ on: 'press', actions: [{ type: 'media', key: 'playPause' }] }, { on: 'hold', actions: [{ type: 'stopAll' }] }] };
+  assert.equal(describeBinding(binding), 'Play/Pause +1');
+  assert.equal(describeBinding({ ...binding, name: 'Music' }), 'Music');
+  assert.equal(describeBinding({ kind: 'fader', value: { type: 'volume' } }), 'System volume');
+});
+
+test('a picked app fills the field for the system it was picked on', () => {
+  assert.deepEqual(appRef({ id: 'com.figma.Desktop', name: 'Figma', path: '/Applications/Figma.app' }, 'macos'),
+    { name: 'Figma', mac: 'com.figma.Desktop', win: '', path: '/Applications/Figma.app' });
+  assert.deepEqual(appRef({ id: 'Figma.exe', name: 'Figma', path: 'C:\\Figma.exe' }, 'windows').win, 'Figma.exe');
+});
+
+test('templates fill free keys in order and name the app on both systems', () => {
+  const template = templateForApp({ mac: 'com.microsoft.VSCode', win: '' }, 'macos');
+  assert.equal(template.app.win, 'Code.exe');
+  const keys = [0, 1, 2].map((control) => ({ addr: 1, control }));
+  const bindings = templateBindings(template, keys, [{ addr: 1, control: 1, layer: '' }]);
+  assert.deepEqual(bindings.map((b) => b.control), [0, 2]);
+  assert.equal(bindings[0].name, 'Command palette');
+});

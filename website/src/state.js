@@ -41,6 +41,8 @@ export const state = {
   thanosSnapDisconnect: true,
   // device/ (desktop app only): flash mode is open, and Settings > Hardware
   flashMode: false,
+  // device/macros/: the Macros panel is open
+  macrosMode: false,
   autoFlashMode: false,
   liveInput: true,
   popupAtBottom: true,

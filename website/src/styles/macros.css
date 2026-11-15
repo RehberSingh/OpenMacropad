@@ -1,0 +1,900 @@
+/* Desktop app only (imported by src/device/macros/index.js): the Macros panel,
+   its editors and pickers, and the markers pinned over controls. */
+
+.desktop-app {
+  --macro-tint: color-mix(in srgb, var(--text) 5%, transparent);
+  --macro-tint-strong: color-mix(in srgb, var(--text) 10%, transparent);
+  --macro-muted: color-mix(in srgb, var(--text) 58%, transparent);
+  --macro-radius: 12px;
+}
+
+/* ---- Top-left button ------------------------------------------------------ */
+.macro-toggle.active {
+  background: var(--text);
+  color: var(--bg-center);
+  border-color: var(--text);
+}
+[data-theme="dark"] .macro-toggle.active { background: #fff; color: #121215; border-color: #fff; }
+.macro-toggle.off::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--status-warn);
+  box-shadow: 0 0 0 2px var(--panel);
+}
+.macro-icon { display: inline-grid; place-items: center; flex: none; }
+.macro-icon svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.top-icon-btn .macro-icon svg { width: 18px; height: 18px; }
+
+/* The panel takes the right side, as flash mode does */
+.macros-mode :is(#bottom-nav, #explode-scrubber, #layer-callouts, #left-nav, #right-nav, #base-color-arc, #faceplate-color-arc) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+.macros-mode :is(#color-toggle, #info-toggle) { opacity: 0.3; pointer-events: none; }
+@media (min-width: 861px) {
+  .macros-mode #camera-presets { right: calc(var(--flash-panel-w) + 24px + 16px); }
+  .macros-mode #hub-toggle { left: calc((100% - var(--flash-panel-w) - 24px) / 2); }
+}
+
+/* ---- Panel ---------------------------------------------------------------- */
+.macro-panel {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  bottom: 24px;
+  width: var(--flash-panel-w);
+  max-width: calc(100vw - 48px);
+  display: flex;
+  flex-direction: column;
+  z-index: 26;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--panel-border);
+  background: var(--surface-panel);
+  backdrop-filter: blur(32px) saturate(190%);
+  -webkit-backdrop-filter: blur(32px) saturate(190%);
+  box-shadow: var(--shadow-panel);
+  color: var(--text);
+  font-size: 13px;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(calc(100% + 36px)) scale(0.98);
+  transition:
+    transform var(--motion-panel) var(--ease-settle),
+    opacity var(--motion-reveal) ease,
+    visibility 0s linear var(--motion-panel);
+}
+.macro-panel.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition:
+    transform var(--motion-panel) var(--ease-settle),
+    opacity var(--motion-reveal) ease,
+    visibility 0s;
+}
+.macro-panel [hidden] { display: none !important; }
+@media (max-width: 860px) {
+  .macro-panel { top: auto; left: 12px; right: 12px; bottom: 12px; width: auto; max-width: none; height: 62vh; }
+}
+
+.macro-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 18px 14px 24px;
+  border-bottom: 1px solid var(--panel-border);
+}
+.macro-title { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
+.macro-header-tools { display: flex; gap: 4px; margin-left: auto; }
+
+.macro-switch { position: relative; display: inline-flex; cursor: pointer; }
+.macro-switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.macro-switch-track {
+  width: 36px;
+  height: 21px;
+  border-radius: 999px;
+  background: var(--macro-tint-strong);
+  transition: background-color var(--motion-fast) ease;
+}
+.macro-switch-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.macro-switch input:checked + .macro-switch-track { background: var(--accent); }
+.macro-switch input:checked + .macro-switch-track::after { transform: translateX(15px); }
+.macro-switch input:focus-visible + .macro-switch-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.macro-scroll {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 22px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.macro-main { display: flex; flex-direction: column; gap: 14px; }
+
+/* ---- Buttons and fields ---------------------------------------------------- */
+.macro-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease, opacity var(--motion-fast) ease;
+}
+.macro-icon-btn:hover:not(:disabled), .macro-icon-btn.on { background: var(--macro-tint-strong); }
+.macro-icon-btn:disabled { opacity: 0.3; cursor: default; }
+.macro-icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.macro-close { border-color: var(--panel-border); border-radius: 999px; width: 34px; height: 34px; }
+
+.macro-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 560;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, opacity var(--motion-fast) ease;
+}
+.macro-btn:hover:not(:disabled) { background: var(--macro-tint); border-color: var(--panel-hover); }
+.macro-btn:disabled { opacity: 0.4; cursor: default; }
+.macro-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.macro-btn.primary { background: var(--text); color: var(--bg-center); border-color: var(--text); }
+.macro-btn.primary:hover:not(:disabled) { background: var(--text); opacity: 0.88; }
+.macro-btn.danger { color: var(--status-error); }
+.macro-btn.small { min-height: 26px; padding: 0 9px; font-size: 12px; }
+.macro-btn.recording { color: var(--status-error); border-color: var(--status-error); }
+.macro-btn.recording .macro-icon { animation: macro-blink 1s ease-in-out infinite; }
+@keyframes macro-blink { 50% { opacity: 0.3; } }
+
+.macro-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.macro-link:hover { text-decoration: underline; }
+
+.macro-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1; }
+.macro-field-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--macro-muted);
+}
+.macro-field-hint, .macro-note { margin: 0; font-size: 12px; color: var(--macro-muted); line-height: 1.4; }
+.macro-note.inline { margin-left: 4px; }
+
+.macro-input, .macro-select {
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 9px;
+  background: var(--macro-tint);
+  color: inherit;
+  font: inherit;
+  transition: border-color var(--motion-fast) ease, background-color var(--motion-fast) ease;
+}
+.macro-select {
+  padding-right: 28px;
+  appearance: none;
+  cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+.macro-select option, .macro-select optgroup { color: #18181b; }
+.macro-input:hover, .macro-select:hover { border-color: var(--panel-hover); }
+.macro-input:focus, .macro-select:focus { outline: none; border-color: var(--accent); background: transparent; }
+.macro-number { max-width: 110px; }
+.macro-textarea { padding: 8px 10px; resize: vertical; line-height: 1.45; }
+.macro-code { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 12px; }
+
+.macro-check { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; line-height: 1.35; }
+.macro-check input { margin: 2px 0 0; accent-color: var(--accent); width: 15px; height: 15px; flex: none; }
+
+.macro-row { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.macro-row > .macro-field { min-width: 120px; }
+
+.macro-empty { margin: 0; padding: 10px 0; color: var(--macro-muted); }
+
+.macro-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 560;
+  cursor: pointer;
+}
+.macro-chip:hover { border-color: var(--panel-hover); }
+.macro-chip.selected { background: var(--text); color: var(--bg-center); border-color: var(--text); }
+.macro-chip.live::before { content: ''; width: 6px; height: 6px; border-radius: 999px; background: var(--status-ok); }
+.macro-chip.small { min-height: 20px; padding: 0 8px; font-size: 11px; cursor: default; margin-left: 8px; vertical-align: middle; }
+
+/* ---- Banners and the app in front ----------------------------------------- */
+.macro-banners { display: flex; flex-direction: column; gap: 8px; }
+.macro-banners:empty { display: none; }
+.macro-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--macro-radius);
+  background: var(--macro-tint);
+}
+.macro-banner > div { flex: 1; min-width: 0; }
+.macro-banner p { margin: 2px 0 0; color: var(--macro-muted); font-size: 12px; line-height: 1.4; }
+.macro-banner.warn { background: color-mix(in srgb, var(--status-warn) 16%, transparent); }
+.macro-banner.error { background: color-mix(in srgb, var(--status-error) 14%, transparent); }
+.macro-banner.warn > .macro-icon { color: var(--status-warn); }
+.macro-banner.error > .macro-icon { color: var(--status-error); }
+
+.macro-app-label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; min-width: 0; }
+.macro-app-label > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.macro-app-icon { width: 20px; height: 20px; flex: none; object-fit: contain; }
+
+/* ---- Profiles and layers --------------------------------------------------- */
+.macro-profile-settings, .macro-template {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--macro-radius);
+  background: var(--macro-tint);
+}
+.macro-template { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.macro-template p { margin: 0; color: var(--macro-muted); }
+.macro-profile-app { display: grid; grid-template-columns: minmax(90px, 1fr) 1fr 1fr auto; gap: 6px; align-items: center; }
+.macro-profile-tools { justify-content: space-between; }
+
+.macro-layers { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.macro-layers > .macro-field-label { margin-right: 4px; }
+.macro-layer-input { width: 130px; min-height: 28px; }
+
+/* ---- Overview ------------------------------------------------------------- */
+.macro-start {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px;
+  border-radius: var(--macro-radius);
+  background: var(--macro-tint);
+}
+.macro-start .macro-icon svg { width: 22px; height: 22px; color: var(--accent); }
+.macro-start p { margin: 3px 0 0; color: var(--macro-muted); line-height: 1.4; }
+.macro-overview-wrap, .macro-overview { display: flex; flex-direction: column; gap: 4px; }
+.macro-overview-wrap { gap: 14px; }
+.macro-add-group {
+  margin: 8px 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--macro-muted);
+}
+.macro-overview-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.macro-overview-row:hover { background: var(--macro-tint); }
+.macro-overview-row.inherited { opacity: 0.6; }
+.macro-overview-control { width: 76px; flex: none; font-weight: 600; }
+.macro-overview-summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- One control ---------------------------------------------------------- */
+.macro-binding { display: flex; flex-direction: column; gap: 12px; }
+.macro-binding-head { display: flex; align-items: flex-start; gap: 8px; }
+.macro-binding-title { flex: 1; min-width: 0; }
+.macro-binding-module { display: block; margin-top: 2px; font-size: 12px; color: var(--macro-muted); }
+.macro-binding-title h3 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+.macro-binding-actions { display: flex; gap: 2px; }
+.macro-inherited {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--macro-radius);
+  background: var(--macro-tint);
+}
+.macro-inherited p { margin: 0; }
+
+.macro-trigger {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+}
+.macro-trigger-head { display: flex; align-items: center; gap: 8px; }
+.macro-trigger-head .macro-number { max-width: 72px; }
+.macro-zone-title { font-weight: 600; flex: 1; }
+.macro-trigger-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--macro-tint);
+}
+.macro-option-group { display: flex; flex-direction: column; gap: 8px; }
+.macro-add-trigger { width: auto; }
+.macro-timing { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+.macro-timing:empty { display: none; }
+
+/* ---- Actions -------------------------------------------------------------- */
+.macro-actions { display: flex; flex-direction: column; gap: 6px; position: relative; }
+.macro-action {
+  border: 1px solid var(--panel-border);
+  border-radius: 11px;
+  background: var(--macro-tint);
+  transition: border-color var(--motion-fast) ease, opacity var(--motion-fast) ease;
+}
+.macro-action.open { background: transparent; border-color: var(--panel-hover); }
+.macro-action.drop { border-color: var(--accent); box-shadow: 0 -2px 0 var(--accent); }
+.macro-action.dragging { opacity: 0.45; }
+.macro-action.unavailable .macro-action-summary { color: var(--status-warn); }
+.macro-action-head { display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 6px; }
+.macro-grip {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--macro-muted);
+  cursor: grab;
+  opacity: 0;
+}
+.macro-action:hover .macro-grip, .macro-grip:focus-visible { opacity: 1; }
+.macro-grip:focus-visible { outline: 2px solid var(--accent); }
+.macro-grip svg { stroke-width: 3; }
+.macro-action-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.macro-action-title:focus-visible { outline: 2px solid var(--accent); }
+.macro-action-type { font-size: 11px; color: var(--macro-muted); }
+.macro-action-summary { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.macro-action-remove { opacity: 0; width: 26px; height: 26px; }
+.macro-action:hover .macro-action-remove, .macro-action:focus-within .macro-action-remove { opacity: 1; }
+.macro-action-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 12px 12px; }
+
+.macro-actions.compact .macro-action { background: transparent; }
+.macro-nested {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-left: 2px solid var(--macro-tint-strong);
+  border-radius: 0 10px 10px 0;
+  background: var(--macro-tint);
+}
+.macro-nested-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 12px; }
+
+.macro-list-tools { display: flex; gap: 6px; position: relative; }
+.macro-list-tools .macro-btn.subtle { border-style: dashed; }
+
+.macro-add-menu {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 5;
+  width: min(320px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  background: var(--bg-center);
+  box-shadow: var(--shadow-panel);
+  animation: macro-rise 180ms var(--ease-out);
+}
+.macro-add-list { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; }
+.macro-add-list .macro-add-group { margin: 8px 8px 2px; }
+.macro-add-item {
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.macro-add-item:hover, .macro-add-item:focus-visible { background: var(--macro-tint-strong); outline: none; }
+@keyframes macro-rise { from { opacity: 0; transform: translateY(-4px); } }
+
+/* Shortcut editor */
+.macro-chord { display: flex; flex-direction: column; gap: 8px; }
+.macro-mods { display: flex; gap: 4px; }
+.macro-mod {
+  min-width: 42px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.macro-mod.on { background: var(--text); color: var(--bg-center); border-color: var(--text); }
+.macro-key-select { flex: 1; min-width: 140px; }
+
+.macro-app-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 9px;
+  background: var(--macro-tint);
+  color: inherit;
+  font: inherit;
+  font-weight: 560;
+  cursor: pointer;
+}
+.macro-app-btn:hover { border-color: var(--panel-hover); }
+
+/* App tabs: which apps the macros below are for */
+.macro-app-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.macro-app-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 12px 0 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease;
+}
+.macro-app-tab:hover { border-color: var(--panel-hover); }
+.macro-app-tab.selected { background: var(--text); color: var(--bg-center); border-color: var(--text); }
+.macro-app-tab.off > span { text-decoration: line-through; opacity: 0.6; }
+.macro-app-tab .macro-app-icon { width: 20px; height: 20px; }
+.macro-app-tab.add, .macro-app-tab.suggest { border-style: dashed; color: var(--macro-muted); font-weight: 560; }
+.macro-app-tab.add:hover, .macro-app-tab.suggest:hover { color: var(--text); }
+.macro-tab-gear { display: inline-grid; margin-right: -4px; opacity: 0.6; }
+.macro-tab-gear.on, .macro-app-tab:hover .macro-tab-gear { opacity: 1; }
+.macro-tab-gear svg { width: 14px; height: 14px; }
+
+/* Sections per trigger */
+.macro-section-title { flex: 1; min-width: 0; margin: 0; font-size: 14px; font-weight: 650; display: flex; align-items: center; gap: 6px; }
+.macro-inline-select { width: auto; min-height: 28px; font-weight: 600; }
+.macro-test-btn { margin-left: auto; }
+.macro-add-triggers { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.macro-add-triggers > .macro-field-label { margin-right: 2px; }
+.macro-add-triggers .macro-chip { border-style: dashed; color: var(--macro-muted); }
+.macro-add-triggers .macro-chip:hover { color: var(--text); }
+.macro-add-triggers .macro-icon svg { width: 13px; height: 13px; }
+
+/* The common actions as tiles, while a list is empty */
+.macro-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; position: relative; }
+.macro-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 11px;
+  background: var(--macro-tint);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+.macro-tile:hover { background: var(--macro-tint-strong); border-color: var(--panel-hover); }
+.macro-tile:active { transform: scale(0.97); }
+.macro-tile.more { background: transparent; border-style: dashed; color: var(--macro-muted); }
+.macro-tile.recording { color: var(--status-error); border-color: var(--status-error); }
+.macro-tiles .macro-add-menu { grid-column: 1 / -1; }
+
+/* A shortcut: one field to click and press keys into */
+.macro-chord-field {
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 11px;
+  background: var(--macro-tint-strong);
+  color: inherit;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.macro-chord-field.empty { font-size: 13px; font-weight: 560; letter-spacing: 0; color: var(--macro-muted); border-style: dashed; background: transparent; }
+.macro-chord-field.recording { border: 1px solid var(--accent); color: var(--accent); background: transparent; font-size: 14px; letter-spacing: 0; animation: macro-blink 1.2s ease-in-out infinite; }
+
+.macro-more > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--macro-muted); width: max-content; }
+.macro-more > summary:hover { color: var(--text); }
+.macro-more[open] > summary { margin-bottom: 8px; }
+.macro-more-options { padding-top: 4px; }
+.macro-more-body { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: var(--macro-radius); background: var(--macro-tint); }
+
+/* ---- Pickers and dialogs --------------------------------------------------- */
+.macro-picker-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 70px 16px 16px;
+  background: color-mix(in srgb, var(--bg-edge) 55%, transparent);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: macro-fade 160ms ease;
+}
+@keyframes macro-fade { from { opacity: 0; } }
+.macro-picker {
+  width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: 18px;
+  background: var(--bg-center);
+  box-shadow: var(--shadow-panel);
+  animation: macro-rise 200ms var(--ease-out);
+}
+.macro-picker-head { display: flex; align-items: center; justify-content: space-between; }
+.macro-picker-head h3 { margin: 0; font-size: 16px; }
+.macro-search { position: relative; display: flex; align-items: center; }
+.macro-search > .macro-icon { position: absolute; left: 10px; color: var(--macro-muted); }
+.macro-search .macro-input { padding-left: 32px; }
+.macro-picker-list { flex: 1; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; }
+.macro-picker-item {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.macro-picker-item:hover, .macro-picker-item:focus-visible { background: var(--macro-tint-strong); outline: none; }
+.macro-picker-item .macro-app-icon { grid-row: span 2; width: 24px; height: 24px; }
+.macro-picker-item .macro-app-icon[hidden] { display: block !important; visibility: hidden; }
+.macro-picker-name { font-weight: 600; }
+.macro-picker-id { font-size: 11px; color: var(--macro-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.macro-picker-manual { display: flex; flex-direction: column; gap: 8px; }
+.macro-picker-manual summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.macro-picker-manual[open] { display: flex; }
+.macro-picker-manual[open] > :not(summary) { margin-top: 8px; }
+
+/* ---- Activity and settings ------------------------------------------------- */
+.macro-section { border-top: 1px solid var(--panel-border); padding-top: 12px; }
+.macro-section > summary {
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--macro-muted);
+  list-style-position: inside;
+}
+.macro-section[open] > summary { margin-bottom: 10px; }
+.macro-settings { display: flex; flex-direction: column; gap: 12px; }
+.macro-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.macro-log li { display: grid; grid-template-columns: 62px 1fr; column-gap: 8px; padding: 5px 6px; border-radius: 7px; }
+.macro-log li:nth-child(odd) { background: var(--macro-tint); }
+.macro-log li.error { color: var(--status-error); }
+.macro-log-time { grid-row: span 2; color: var(--macro-muted); font-variant-numeric: tabular-nums; }
+.macro-log-what { font-weight: 600; }
+.macro-log-detail { color: var(--macro-muted); overflow: hidden; text-overflow: ellipsis; }
+.macro-log li.error .macro-log-detail { color: inherit; }
+
+/* ---- Markers over the controls -------------------------------------------- */
+.macro-markers { position: fixed; inset: 0; pointer-events: none; z-index: 13; }
+.macro-marker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.macro-marker-dot {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface-panel);
+  opacity: 0;
+  transition: opacity var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+.macro-marker-text {
+  position: absolute;
+  left: 0;
+  bottom: 12px;
+  translate: -50% 0;
+  max-width: 130px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-panel);
+  border: 1px solid var(--panel-border);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: none;
+}
+.macro-markers.editing .macro-marker.bound .macro-marker-dot { opacity: 1; }
+.macro-markers.editing .macro-marker.inherited .macro-marker-dot { opacity: 0.45; }
+.macro-markers.editing .macro-marker.selected .macro-marker-dot { opacity: 1; transform: scale(1.4); background: #fff; box-shadow: 0 0 0 2.5px var(--accent), 0 2px 8px rgb(0 0 0 / 35%); }
+.macro-markers.editing .macro-marker.selected .macro-marker-text { display: block; }
+.macro-markers.editing .macro-marker.selected .macro-marker-text:empty { display: none; }
+.macro-marker.pulse .macro-marker-dot { opacity: 1; }
+.macro-marker.pulse .macro-marker-dot::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid var(--accent);
+  animation: macro-pulse 650ms var(--ease-out) forwards;
+}
+.macro-marker.pulse.error .macro-marker-dot { background: var(--status-error); }
+.macro-marker.pulse.error .macro-marker-dot::after { border-color: var(--status-error); }
+@keyframes macro-pulse { to { transform: scale(3.2); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .macro-marker.pulse .macro-marker-dot::after { animation-duration: 1ms; }
+}
+
+/* An open action shows its fields, not its summary as well */
+.macro-action.open .macro-action-summary { display: none; }
+
+/* ---- Views: Controls and Mixer ------------------------------------------ */
+.macro-view-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--macro-tint);
+}
+.macro-view-tab {
+  min-height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--macro-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.macro-view-tab:hover { color: inherit; }
+.macro-view-tab.selected {
+  background: var(--surface-panel);
+  color: inherit;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--panel-border);
+}
+.macro-view-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Choices shown as chips: what a fader controls, system actions, app ops */
+.macro-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.macro-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.macro-add-item { display: flex; flex-direction: column; gap: 1px; }
+.macro-add-hint { font-size: 11px; color: var(--macro-muted); }
+
+.macro-app-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.macro-app-choice .macro-app-btn { min-height: 28px; border-radius: 999px; }
+.macro-app-btn.chosen { border-color: var(--text); }
+
+/* Window layouts as little screens */
+.macro-window-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+.macro-window-tile {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 11;
+  padding: 5px;
+  border: 1px solid var(--panel-border);
+  border-radius: 9px;
+  background: transparent;
+  cursor: pointer;
+}
+.macro-window-tile:hover { border-color: var(--panel-hover); background: var(--macro-tint); }
+.macro-window-tile.selected { border-color: var(--text); background: var(--macro-tint-strong); }
+.macro-window-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.macro-window-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--macro-tint-strong);
+}
+.macro-window-area {
+  position: absolute;
+  border-radius: 3px;
+  background: var(--macro-muted);
+  box-shadow: inset 0 0 0 1px var(--surface-panel);
+}
+.macro-window-tile.selected .macro-window-area { background: var(--text); }
+.macro-frame-row { align-items: flex-end; }
+.macro-frame-row .macro-window-tile { width: 64px; flex: none; cursor: default; }
+.macro-frame-row .macro-field { flex: 1; min-width: 56px; }
+
+/* Encoder dial presets */
+.macro-dials { display: flex; flex-direction: column; gap: 6px; }
+.macro-dials.compact .macro-chip { min-height: 24px; padding: 0 10px; font-size: 12px; }
+
+/* ---- Mixer ---------------------------------------------------------------- */
+.macro-mixer { display: flex; flex-direction: column; gap: 12px; }
+.macro-mixer-section { display: flex; flex-direction: column; gap: 4px; }
+.macro-mixer-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 6px 8px 8px;
+  border-radius: var(--macro-radius);
+  background: var(--macro-tint);
+}
+.macro-mixer-glyph, .macro-mixer-app-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--macro-tint-strong);
+}
+.macro-mixer-app-icon { background: none; }
+.macro-mixer-app-icon img { width: 32px; height: 32px; }
+.macro-mixer-glyph svg, .macro-mixer-mute svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.macro-mixer-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.macro-mixer-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.macro-mixer-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.macro-mixer-status { flex: 1; font-size: 11px; color: var(--macro-muted); white-space: nowrap; }
+.macro-mixer-status.playing { color: var(--status-ok); }
+.macro-mixer-status.error { color: var(--status-warn); }
+.macro-mixer-device { flex: 1; min-width: 0; min-height: 24px; padding-block: 0; font-size: 12px; }
+.macro-mixer-value { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--macro-muted); }
+.macro-mixer-slider { position: relative; display: flex; flex-direction: column; gap: 3px; }
+.macro-mixer-range {
+  --fill: 0%;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+.macro-mixer-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--text) var(--fill), var(--macro-tint-strong) var(--fill));
+}
+.macro-mixer-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 0 0.5px rgba(0, 0, 0, 0.2);
+}
+.macro-mixer-range:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.macro-mixer-row.muted .macro-mixer-range::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--macro-muted) var(--fill), var(--macro-tint-strong) var(--fill));
+}
+.macro-mixer-row.muted .macro-mixer-mute { color: var(--status-error); }
+.macro-mixer-meter { height: 2px; border-radius: 1px; background: var(--macro-tint-strong); overflow: hidden; }
+.macro-mixer-meter-fill { display: block; height: 100%; width: 0; background: var(--status-ok); transition: width 160ms linear; }
+.macro-banner.learn { border: 1px dashed var(--text); animation: macro-learn 1.6s ease-in-out infinite; }
+@keyframes macro-learn { 50% { border-color: var(--macro-muted); } }
+.macro-settings-group { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) {
+  .macro-banner.learn { animation: none; }
+  .macro-mixer-meter-fill { transition: none; }
+}
+.macro-mixer-spacer { flex: none; width: 30px; }

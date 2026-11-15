@@ -131,11 +131,13 @@ impl Link {
 
     /// Lets go of the log and MIDI. The last list stands for LIST_HOLD, so
     /// a hub that restarts keeps its modules on screen.
-    fn close(&mut self) {
+    fn close(&mut self, events: &Events) {
         self.log = None;
         self.line.clear();
         self.presence = Presence::default();
-        self.midi = None;
+        if self.midi.take().is_some() {
+            events.hub_input_lost();
+        }
         self.midi_tried = None;
         if self.listed && self.lost_at.is_none() {
             self.lost_at = Some(Instant::now());
@@ -193,14 +195,14 @@ pub fn spawn(events: Events, installing: Arc<AtomicBool>) {
             loop {
                 link.expire_list(&events);
                 if installing.load(Ordering::Relaxed) {
-                    link.close();
+                    link.close(&events);
                     thread::sleep(IDLE_WAIT);
                     continue;
                 }
                 // While the log is open, a failed read is what notices an unplug
                 if link.log.is_none() {
                     let Some(port) = log_port() else {
-                        link.close();
+                        link.close(&events);
                         thread::sleep(IDLE_WAIT);
                         continue;
                     };
@@ -218,7 +220,7 @@ pub fn spawn(events: Events, installing: Arc<AtomicBool>) {
                 if link.log.is_none() {
                     thread::sleep(IDLE_WAIT);
                 } else if !link.read_log(&events) {
-                    link.close();
+                    link.close(&events);
                 }
             }
         })

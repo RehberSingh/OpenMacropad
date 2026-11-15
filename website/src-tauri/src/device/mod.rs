@@ -8,6 +8,8 @@ mod parse;
 mod pico;
 mod stm32;
 
+pub use parse::{HubInput, MIDI_BASE_NOTE};
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -64,8 +66,13 @@ impl FlashError {
     }
 }
 
+/// Where the hub's control reports go besides the webview (the macros);
+/// None means the hub went away
+pub type InputSink = Box<dyn Fn(Option<HubInput>) + Send + Sync>;
+
 struct EventsInner {
     channel: Option<Channel<DeviceEvent>>,
+    input_sink: Option<Arc<InputSink>>,
     probes: Value,
     pico: Value,
     hub_modules: Option<Vec<u8>>,
@@ -76,9 +83,10 @@ struct EventsInner {
 pub struct Events(Arc<Mutex<EventsInner>>);
 
 impl Events {
-    fn new() -> Self {
+    fn new(input_sink: Option<InputSink>) -> Self {
         Self(Arc::new(Mutex::new(EventsInner {
             channel: None,
+            input_sink: input_sink.map(Arc::new),
             probes: json!([]),
             pico: Value::Null,
             hub_modules: None,
@@ -153,8 +161,22 @@ impl Events {
     }
 
     pub fn hub_input(&self, input: parse::HubInput) {
-        let inner = self.lock();
-        Self::send(&inner, DeviceEvent::HubInput { input });
+        let sink = {
+            let inner = self.lock();
+            Self::send(&inner, DeviceEvent::HubInput { input: input.clone() });
+            inner.input_sink.clone()
+        };
+        if let Some(sink) = sink {
+            sink(Some(input));
+        }
+    }
+
+    /// The hub's MIDI closed: anything it held down is up now
+    pub fn hub_input_lost(&self) {
+        let sink = self.lock().input_sink.clone();
+        if let Some(sink) = sink {
+            sink(None);
+        }
     }
 }
 
@@ -168,8 +190,8 @@ pub struct DeviceState {
 
 impl DeviceState {
     /// Starts the hardware workers; they publish whether or not the webview listens yet
-    pub fn new(resource_dir: Option<std::path::PathBuf>) -> Self {
-        let events = Events::new();
+    pub fn new(resource_dir: Option<std::path::PathBuf>, input_sink: Option<InputSink>) -> Self {
+        let events = Events::new(input_sink);
         let firmware = images::Source::locate(resource_dir);
         let stm32 = stm32::spawn(events.clone(), firmware.clone());
         pico::spawn(events.clone());

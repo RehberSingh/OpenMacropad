@@ -367,6 +367,15 @@ export function cancelAllGestures({ keepTouches = false } = {}) {
   hideTooltip();
 }
 
+// Something else may claim a click on a control before it becomes a gesture
+// (the desktop app's macro editor picks controls this way)
+let pickHandler = null;
+
+// handler(hit, event) returns true when it took the click
+export function setControlPickHandler(handler) {
+  pickHandler = handler;
+}
+
 let lastBgTapTime = 0;
 let lastBgTapX = 0;
 let lastBgTapY = 0;
@@ -392,6 +401,11 @@ function onPointerDown(event) {
     }
   }
   const hit = pickAt(event.clientX, event.clientY);
+  if (hit && pickHandler?.(hit, event)) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
   if (!hit) {
     if (event.pointerType === 'touch') orbitTouchIds.add(event.pointerId);
     highlightExplodedLayer(null);
