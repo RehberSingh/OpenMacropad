@@ -70,6 +70,17 @@ test('detectDial identifies encoder dial presets', () => {
   assert.equal(detectDial(binding)?.kind, 'zoom');
 });
 
+test('a dial without a push drops the last preset push, but not one made by hand', () => {
+  const binding = { kind: 'encoder', triggers: [] };
+  makeDial(binding, 'volume');
+  makeDial(binding, 'scroll');
+  assert.deepEqual(binding.triggers.map((t) => t.on), ['turnCw', 'turnCcw']);
+  makeDial(binding, 'volume');
+  binding.triggers[2].actions = [{ type: 'media', key: 'next' }];
+  makeDial(binding, 'scroll');
+  assert.deepEqual(binding.triggers.map((t) => t.on), ['turnCw', 'turnCcw', 'press']);
+});
+
 test('binding summaries prefer the name, then the first action', () => {
   const binding = { kind: 'key', name: '', triggers: [{ on: 'press', actions: [{ type: 'media', key: 'playPause' }] }, { on: 'hold', actions: [{ type: 'stopAll' }] }] };
   assert.equal(describeBinding(binding), 'Play/Pause +1');

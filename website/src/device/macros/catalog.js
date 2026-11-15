@@ -97,6 +97,7 @@ export function detectDial(binding) {
 
 // Makes an encoder's binding a dial (DIALS)
 export function makeDial(binding, kind, app) {
+  const before = detectDial(binding);
   const [cw, ccw, push] = DIALS[kind][1](app);
   const set = (on, actions) => {
     const trigger = binding.triggers.find((t) => t.on === on && !t.with);
@@ -108,6 +109,11 @@ export function makeDial(binding, kind, app) {
   if (push) {
     // With a hold or double tap the short press waits: it is a tap
     set(binding.triggers.some((t) => t.on === 'hold' || t.on === 'doubleTap') ? 'tap' : 'press', push);
+  } else if (before) {
+    // The last preset's push (a mute, play/pause) means nothing on this one
+    const old = DIALS[before.kind][1](before.app)[2];
+    const index = binding.triggers.findIndex((t) => (t.on === 'press' || t.on === 'tap') && !t.with);
+    if (old && index >= 0 && JSON.stringify(binding.triggers[index].actions) === JSON.stringify(old)) binding.triggers.splice(index, 1);
   }
   if (['volume', 'appVolume', 'brightness', 'mic'].includes(kind)) binding.acceleration = true;
 }

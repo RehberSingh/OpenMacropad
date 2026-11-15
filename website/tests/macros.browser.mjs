@@ -351,6 +351,16 @@ try {
   await page.locator('[data-focus-key="dialStep"]').waitFor();
   console.log('PASS a volume dial is a step size, a reverse and a push, with each turn editable');
 
+  // A scroll dial goes up and down, or sideways
+  await page.locator('[data-focus-key="dial:scroll"]').click();
+  await page.locator('[data-focus-key="dialAxis"]').selectOption('x');
+  await page.locator('.macro-card-foot input[type="checkbox"]').check();
+  await page.waitForTimeout(400);
+  dialNow = await dialOf();
+  assert.deepEqual(dialNow.triggers.filter((t) => t.on.startsWith('turn')).map((t) => [t.actions[0].x, t.actions[0].y]), [[-2, 0], [2, 0]]);
+  await shot(page, 'macros-scroll-dial');
+  console.log('PASS a scroll dial scrolls vertically or horizontally');
+
   // Multi-step Apple Shortcuts flow: Wait + Toggle A/B + Smart Search for Apple Shortcuts
   await page.evaluate(async () => {
     const { openMacros } = await import('/src/device/macros/panel.js');

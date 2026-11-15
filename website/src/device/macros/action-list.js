@@ -473,15 +473,27 @@ function buildActionFields(action, update, path) {
         ],
       };
 
-    case 'mouseScroll':
+    case 'mouseScroll': {
+      // One axis at a time: positive y is down, positive x is right
+      const axis = action.y || !action.x ? 'y' : 'x';
+      const value = action[axis];
+      const amount = Math.abs(value) || 3;
+      const set = (nextAxis, sign, size) => update((a) => {
+        a.x = 0;
+        a.y = 0;
+        a[nextAxis] = sign * size;
+      }, `${path}:scroll`);
+      const sign = value < 0 ? -1 : 1;
       return {
         title: 'Scroll',
         fields: [
-          cell('Down', numberInput(action.y, (v) => update((a) => { a.y = v; }, `${path}:y`), { step: 1, 'data-focus-key': `${path}:y` })),
-          cell('Right', numberInput(action.x, (v) => update((a) => { a.x = v; }, `${path}:x`), { step: 1, 'data-focus-key': `${path}:x` })),
+          cell('Axis', select({ y: 'Vertical', x: 'Horizontal' }, axis, (next) => set(next, sign, amount), { 'data-focus-key': `${path}:axis` })),
+          cell('Direction', select(axis === 'y' ? { 1: 'Down', '-1': 'Up' } : { 1: 'Right', '-1': 'Left' }, String(sign),
+            (next) => set(axis, Number(next), amount), { 'data-focus-key': `${path}:dir` })),
+          cell('Amount', numberInput(amount, (v) => set(axis, sign, Math.max(1, Math.round(Math.abs(v)))), { min: 1, step: 1, 'data-focus-key': `${path}:amount` })),
         ],
-        note: 'Negative scrolls up or left.',
       };
+    }
 
     case 'mouseMove':
       return {

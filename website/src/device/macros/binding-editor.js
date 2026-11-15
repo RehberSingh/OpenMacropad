@@ -330,6 +330,49 @@ function levelDial(binding) {
   return { ...matched, step: Math.abs(cw.value), reversed: cw.value < 0, mutes, app: cw.app };
 }
 
+// The scroll dial the simple card can show: one axis, the same lines each
+// way, and no other steps
+function scrollDial(binding) {
+  if (detectDial(binding)?.kind !== 'scroll') return null;
+  const turns = ['turnCw', 'turnCcw'].map((on) => binding.triggers.filter((t) => t.on === on && !t.with));
+  if (turns.some((list) => list.length !== 1 || list[0].actions.length !== 1)) return null;
+  const [cw, ccw] = turns.map(([t]) => t.actions[0]);
+  const axis = cw.y ? 'y' : 'x';
+  const other = axis === 'y' ? 'x' : 'y';
+  if (!cw[axis] || cw[other] || ccw[other] || ccw[axis] !== -cw[axis]) return null;
+  if (binding.triggers.some((t) => !turns.some(([turn]) => turn === t) && t.actions.length)) return null;
+  return { kind: 'scroll', axis, step: Math.abs(cw[axis]), reversed: cw[axis] < 0 };
+}
+
+function scrollDialCard(binding, sel, dial) {
+  const key = controlKey(sel);
+  // Turning right scrolls down, or right; reversed, the other way
+  const setTurns = (axis, step, reversed, coalesce) => editBinding((b) => {
+    const value = reversed ? -step : step;
+    ['turnCw', 'turnCcw'].forEach((on, i) => {
+      const action = b.triggers.find((t) => t.on === on && !t.with).actions[0];
+      action.x = 0;
+      action.y = 0;
+      action[axis] = i === 0 ? value : -value;
+    });
+  }, coalesce ? { coalesce } : undefined);
+  return card(null, [
+    cardHead('mouse', 'Scroll'),
+    fieldGrid([
+      cell('Direction', select({ y: 'Vertical', x: 'Horizontal' }, dial.axis, (axis) => setTurns(axis, dial.step, dial.reversed),
+        { 'data-focus-key': 'dialAxis' })),
+      cell('Lines per click', numberInput(dial.step, (v) => setTurns(dial.axis, Math.max(1, Math.min(50, Math.round(Math.abs(v)))), dial.reversed, 'dialStep'),
+        { min: 1, max: 50, 'data-focus-key': 'dialStep' })),
+    ]),
+  ], [
+    checkbox(dial.reversed, (on) => setTurns(dial.axis, dial.step, on), 'Reverse direction'),
+    h('button', {
+      class: 'macro-btn subtle small', type: 'button',
+      onclick: () => { dialSteps.add(key); emit('ui'); },
+    }, 'Edit each turn'),
+  ]);
+}
+
 function levelDialCard(binding, sel, dial) {
   const key = controlKey(sel);
   const { title, mute } = LEVEL_DIALS[dial.kind];
@@ -641,7 +684,7 @@ export function bindingEditor() {
       maxlength: 40,
     }));
 
-  const dial = binding.kind === 'encoder' ? levelDial(binding) : null;
+  const dial = binding.kind === 'encoder' ? levelDial(binding) || scrollDial(binding) : null;
   const stepsOpen = dialSteps.has(controlKey(sel));
   const backToDial = dial && stepsOpen ? h('button', {
     class: 'macro-btn subtle small', type: 'button',
@@ -650,7 +693,8 @@ export function bindingEditor() {
   let body;
   if (analog) body = [valueGrid(binding, sel), valueCard(binding, sel)];
   else if (binding.kind !== 'encoder') body = triggerCard(binding, sel);
-  else body = [dialGrid(binding, sel), dial && !stepsOpen ? levelDialCard(binding, sel, dial) : triggerCard(binding, sel, backToDial)];
+  else if (!dial || stepsOpen) body = [dialGrid(binding, sel), triggerCard(binding, sel, backToDial)];
+  else body = [dialGrid(binding, sel), dial.kind === 'scroll' ? scrollDialCard(binding, sel, dial) : levelDialCard(binding, sel, dial)];
   return h('div', { class: 'macro-binding', 'data-kind': sel.kind }, header, nameBar, body, moreOptions(binding, sel, own));
 }
 
