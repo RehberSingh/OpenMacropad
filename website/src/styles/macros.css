@@ -394,24 +394,6 @@
 .macro-list-tools { display: flex; gap: 6px; position: relative; }
 .macro-list-tools .macro-btn.subtle { border-style: dashed; }
 
-.macro-add-menu {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 6px);
-  z-index: 5;
-  width: min(320px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  border: 1px solid var(--panel-border);
-  border-radius: 14px;
-  background: var(--bg-center);
-  box-shadow: var(--shadow-panel);
-  animation: macro-rise 180ms var(--ease-out);
-}
-.macro-add-list { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; }
-.macro-add-list .macro-add-group { margin: 8px 8px 2px; }
 .macro-add-item {
   padding: 7px 8px;
   border: 0;
@@ -492,7 +474,6 @@
 .macro-tiles { position: relative; }
 .macro-tile.more { background: transparent; border-style: dashed; color: var(--macro-muted); }
 .macro-tile.recording { color: var(--status-error); border-color: var(--status-error); }
-.macro-tiles .macro-add-menu { grid-column: 1 / -1; }
 
 /* A shortcut: one field to click and press keys into */
 .macro-chord-field {
@@ -571,6 +552,40 @@
 .macro-picker-item .macro-app-icon[hidden] { display: block !important; visibility: hidden; }
 .macro-picker-name { font-weight: 600; }
 .macro-picker-id { font-size: 11px; color: var(--macro-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The action library: categories down the side, their actions beside */
+.macro-library { height: 100%; }
+.macro-library-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: 10px; }
+.macro-library-rail { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; padding-right: 10px; border-right: 1px solid var(--panel-border); }
+.macro-library-cat {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--macro-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.macro-library-cat .macro-icon svg { width: 15px; height: 15px; }
+.macro-library-cat:hover { color: var(--text); background: var(--macro-tint); }
+.macro-library-cat:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.macro-library-cat.selected { color: var(--text); background: var(--macro-tint-strong); }
+.macro-library-list { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.macro-library-list .macro-add-group { margin: 4px 8px 4px; }
+.macro-library-list .macro-add-group:not(:first-child) { margin-top: 12px; }
+.macro-library-item { flex-direction: row; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; }
+.macro-library-item .macro-app-icon { flex: none; width: 24px; height: 24px; }
+@media (max-width: 420px) {
+  .macro-library-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .macro-library-rail { flex-direction: row; overflow-x: auto; padding: 0 0 8px; border-right: 0; border-bottom: 1px solid var(--panel-border); }
+  .macro-library-cat { flex: none; }
+}
 .macro-picker-manual { display: flex; flex-direction: column; gap: 8px; }
 .macro-picker-manual summary { cursor: pointer; font-weight: 600; color: var(--accent); }
 .macro-picker-manual[open] { display: flex; }
@@ -879,7 +894,7 @@
 
 /* One-click presets: dials for encoders, targets for pots and faders */
 .macro-presets { display: flex; flex-direction: column; gap: 6px; }
-.macro-preset-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.macro-preset-grid { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 6px; }
 .macro-preset {
   display: flex;
   flex-direction: column;
@@ -952,18 +967,8 @@
   font-weight: 700;
 }
 
-/* Every trigger as an icon tab, grouped (Turn, Push) on encoders */
-.macro-trigger-tabs { flex-direction: column; align-items: stretch; gap: 6px; padding: 6px; }
-.macro-trigger-group { display: flex; flex-direction: column; gap: 4px; }
-.macro-trigger-group-label {
-  padding: 0 4px;
-  font-size: 10.5px;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--macro-muted);
-}
-.macro-trigger-row { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 4px; }
+/* Every trigger as an icon tab: on encoders the turns, then the push */
+.macro-trigger-tabs { display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 4px; padding: 6px; }
 .macro-trigger-tab {
   position: relative;
   display: flex;
@@ -1013,6 +1018,25 @@
   border-top: 1px solid var(--panel-border);
 }
 .macro-card-tools { align-items: center; }
+
+/* A custom dial: one direction's steps at a time */
+.macro-dir-tabs .macro-view-tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.macro-dir-tabs .macro-icon svg { width: 15px; height: 15px; }
+/* What each way does, for dials with nothing to set */
+.macro-dial-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.macro-dial-way {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--macro-tint);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.macro-dial-way .macro-icon { color: var(--macro-muted); }
+.macro-dial-way .macro-icon svg { width: 15px; height: 15px; }
 
 /* Where each end of a pot's or fader's travel lands */
 .macro-travel { display: flex; flex-direction: column; gap: 6px; }

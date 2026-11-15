@@ -1,14 +1,14 @@
 // An editable list of actions: Apple Shortcuts-style Mad-Libs inline sentence
-// blocks, visual flow containers (Repeat, Toggle, Cycle), a smart searchable
-// action bar (searching actions, apps, and Apple Shortcuts), and a key recorder.
+// blocks, visual flow containers (Repeat, Toggle, Cycle), the action library
+// (actions by category, apps and Apple Shortcuts, with search), and a key recorder.
 // Each list is reached through `locate(binding)`, so an edit always lands on
 // the saved binding.
-import { loadApps, openAppPicker } from './app-picker.js';
+import { iconFor, loadApps, openAppPicker } from './app-picker.js';
 import {
   ACTIONS, APP_OPS, GROUPS, GROUP_META, LAYER_MODES, LEVEL_MODES, MEDIA_KEYS, OPEN_POSITIONS, PROFILE_MODES, SHELLS,
   WINDOW_LAYOUTS, WINDOW_OTHERS, actionAvailable, appRef, describeAction, isFrontApp, systemOps,
 } from './catalog.js';
-import { cell, checkbox, field, fieldGrid, h, icon, iconButton, numberInput, popover, select, textInput, unitInput } from './dom.js';
+import { cell, checkbox, field, fieldGrid, h, icon, iconButton, numberInput, select, textInput, unitInput } from './dom.js';
 import {
   KEY_GROUPS, chordLabel, isModifierEvent, keyAvailable, keyFromEvent, keyLabel,
   modifierLabel, modifierName, modifiersFromEvent, sequenceToActions, sortModifiers,
@@ -679,111 +679,117 @@ function buildFlowContainer(action, index, count, locate, path, listKey, grip, r
 }
 
 // ---------------------------------------------------------------------------
-// Smart Action Search & Picker Drawer (Actions + Apps + Apple Shortcuts)
+// The action library: every action by category, your apps and Apple
+// Shortcuts, over the editor with room to read, and one search across it all
 // ---------------------------------------------------------------------------
 
-function fillAddMenu(menu, close, onAdd, onRecord) {
-  const plat = platform();
-  const search = h('input', { class: 'macro-input', type: 'search', placeholder: 'Search actions, apps, or Shortcuts…', 'aria-label': 'Find an action' });
-  const list = h('div', { class: 'macro-add-list' });
+// The category last browsed, kept between openings
+let libraryGroup = GROUPS[0];
+const SEARCH_LIMIT = 8;
 
-  // Kick off background load of apps and shortcuts so searching them is instant
-  if (!lists.apps) {
-    lists.apps = 'loading';
-    loadApps().then((a) => { lists.apps = a || []; if (menu.isConnected) draw(); }).catch(() => { lists.apps = []; });
+function libraryItem(item) {
+  return h('button', { class: 'macro-add-item macro-library-item', type: 'button', onclick: item.run },
+    item.img ? h('img', { class: 'macro-app-icon', alt: '', src: item.img }) : h('span', { class: 'macro-action-badge small' }, icon(item.icon)),
+    h('div', { class: 'macro-add-item-text' },
+      h('span', { class: 'macro-add-item-label' }, item.label),
+      item.hint ? h('span', { class: 'macro-add-hint' }, item.hint) : null));
+}
+
+function openLibrary(onAdd, onRecord) {
+  const plat = platform();
+  const overlay = h('div', { class: 'macro-picker-backdrop' });
+  const onKey = (event) => {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    event.preventDefault();
+    close();
+  };
+  function close() {
+    overlay.remove();
+    document.removeEventListener('keydown', onKey, true);
   }
-  if (plat === 'macos' && !lists.shortcuts) {
-    lists.shortcuts = 'loading';
-    api.shortcuts().then((s) => { lists.shortcuts = s || []; if (menu.isConnected) draw(); }).catch(() => { lists.shortcuts = []; });
-  }
+  const pick = (action) => { close(); onAdd(action); };
+  const search = h('input', { class: 'macro-input', type: 'search', placeholder: 'Search actions, apps and Shortcuts', 'aria-label': 'Search actions' });
+  const rail = h('div', { class: 'macro-library-rail', role: 'tablist', 'aria-label': 'Categories' });
+  const list = h('div', { class: 'macro-library-list' });
+
+  const sections = () => {
+    const out = GROUPS.map((group) => {
+      const glyph = GROUP_META[group]?.icon || 'macro';
+      const items = Object.entries(ACTIONS)
+        .filter(([type, def]) => def.group === group && actionAvailable(type, plat))
+        .map(([, def]) => ({ icon: glyph, label: def.label, hint: def.hint, words: `${def.label} ${def.hint || ''} ${group}`, run: () => pick(def.make()) }));
+      if (group === 'Keyboard' && onRecord) {
+        items.push({ icon: 'record', label: 'Record typing', hint: 'Types and shortcuts with live timing', words: 'record typing keystroke sequence', run: () => { close(); onRecord(); } });
+      }
+      if (group === 'Apps & web') {
+        items.push({ icon: 'window', label: 'Open app in a position', hint: 'Opens it, then snaps its window', words: 'open app in a position snap window layout place',
+          run: () => pick({ ...ACTIONS.launchApp.make(), window: 'leftHalf' }) });
+      }
+      return { id: group, label: group, icon: glyph, items };
+    }).filter((section) => section.items.length);
+    if (Array.isArray(lists.apps) && lists.apps.length) {
+      out.push({ id: 'apps', label: 'Your apps', icon: 'app', items: lists.apps.map((entry) => ({
+        icon: 'app', img: entry.icon || iconFor(entry.path), label: `Open ${entry.name}`, hint: entry.running ? 'Open now' : 'Installed', words: `open ${entry.name}`,
+        run: () => pick({ ...ACTIONS.launchApp.make(), app: appRef(entry, plat) }),
+      })) });
+    }
+    if (plat === 'macos' && Array.isArray(lists.shortcuts) && lists.shortcuts.length) {
+      out.push({ id: 'shortcuts', label: 'Apple Shortcuts', icon: 'bolt', items: lists.shortcuts.map((name) => ({
+        icon: 'bolt', label: `Run “${name}”`, hint: 'Apple Shortcut', words: `${name} shortcut`,
+        run: () => pick({ type: 'appleShortcut', name, input: '' }),
+      })) });
+    }
+    return out;
+  };
 
   const draw = () => {
     const query = search.value.trim().toLowerCase();
+    const all = sections();
+    if (!all.some((section) => section.id === libraryGroup)) libraryGroup = all[0]?.id;
+    rail.replaceChildren(...all.map((section) => {
+      const selected = !query && section.id === libraryGroup;
+      return h('button', {
+        class: `macro-library-cat${selected ? ' selected' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(selected),
+        onclick: () => { libraryGroup = section.id; search.value = ''; draw(); },
+      }, icon(section.icon), h('span', {}, section.label));
+    }));
+    const shown = query
+      ? all.map((section) => ({ ...section, items: section.items.filter((item) => item.words.toLowerCase().includes(query)).slice(0, SEARCH_LIMIT) }))
+        .filter((section) => section.items.length)
+      : all.filter((section) => section.id === libraryGroup);
     list.replaceChildren();
-
-    // 1. Standard categorized actions
-    GROUPS.forEach((group) => {
-      const meta = GROUP_META[group] || { icon: 'macro' };
-      const items = Object.entries(ACTIONS).filter(([type, def]) => def.group === group && actionAvailable(type, plat)
-        && (!query || `${def.label} ${def.hint || ''} ${group}`.toLowerCase().includes(query)));
-      if (!items.length) return;
-      list.append(h('div', { class: 'macro-add-group' }, group));
-      items.forEach(([, def]) => list.append(h('button', {
-        class: 'macro-add-item', type: 'button', role: 'menuitem',
-        onclick: () => { close(); onAdd(def.make()); },
-      },
-      h('span', { class: 'macro-action-badge small'}, icon(meta.icon)),
-      h('div', { class: 'macro-add-item-text' },
-        h('span', { class: 'macro-add-item-label' }, def.label),
-        def.hint ? h('span', { class: 'macro-add-hint' }, def.hint) : null))));
-      if (group === 'Apps & web' && (!query || 'open app in a position snap window layout place'.includes(query))) {
-        list.append(h('button', {
-          class: 'macro-add-item', type: 'button', role: 'menuitem',
-          onclick: () => { close(); onAdd({ ...ACTIONS.launchApp.make(), window: 'leftHalf' }); },
-        },
-        h('span', { class: 'macro-action-badge small'}, icon('window')),
-        h('div', { class: 'macro-add-item-text' },
-          h('span', { class: 'macro-add-item-label' }, 'Open app in a position'),
-          h('span', { class: 'macro-add-hint' }, 'Opens it, then snaps its window'))));
-      }
-      if (group === 'Keyboard' && onRecord && (!query || 'record typing sequence'.includes(query))) {
-        list.append(h('button', {
-          class: 'macro-add-item', type: 'button', role: 'menuitem',
-          onclick: () => { close(); onRecord(); },
-        },
-        h('span', { class: 'macro-action-badge small'}, icon('record')),
-        h('div', { class: 'macro-add-item-text' },
-          h('span', { class: 'macro-add-item-label' }, 'Record keystroke sequence…'),
-          h('span', { class: 'macro-add-hint' }, 'Types and shortcuts with live timing'))));
-      }
+    if (!shown.length) list.append(h('p', { class: 'macro-empty' }, 'Nothing matches.'));
+    shown.forEach((section) => {
+      list.append(h('div', { class: 'macro-add-group' }, section.label));
+      section.items.forEach((item) => list.append(libraryItem(item)));
     });
-
-    // 2. Direct Apple Shortcuts results when searching (or top 5 when browsing on macOS)
-    if (plat === 'macos' && Array.isArray(lists.shortcuts) && lists.shortcuts.length) {
-      const matchedShortcuts = lists.shortcuts
-        .filter((name) => !query || name.toLowerCase().includes(query) || 'shortcut'.includes(query))
-        .slice(0, query ? 12 : 4);
-      if (matchedShortcuts.length) {
-        list.append(h('div', { class: 'macro-add-group' }, 'Your Apple Shortcuts'));
-        matchedShortcuts.forEach((name) => list.append(h('button', {
-          class: 'macro-add-item', type: 'button', role: 'menuitem',
-          onclick: () => { close(); onAdd({ type: 'appleShortcut', name, input: '' }); },
-        },
-        h('span', { class: 'macro-action-badge small'}, icon('bolt')),
-        h('div', { class: 'macro-add-item-text' },
-          h('span', { class: 'macro-add-item-label' }, `Run “${name}”`),
-          h('span', { class: 'macro-add-hint' }, 'Apple Shortcut')))));
-      }
-    }
-
-    // 3. Direct App results when typing an app name in search
-    if (query && Array.isArray(lists.apps) && lists.apps.length) {
-      const matchedApps = lists.apps
-        .filter((a) => a.name.toLowerCase().includes(query))
-        .slice(0, 5);
-      if (matchedApps.length) {
-        list.append(h('div', { class: 'macro-add-group' }, 'Quick App Actions'));
-        matchedApps.forEach((entry) => {
-          const ref = appRef(entry, plat);
-          list.append(h('button', {
-            class: 'macro-add-item', type: 'button', role: 'menuitem',
-            onclick: () => { close(); onAdd({ type: 'launchApp', app: ref }); },
-          },
-          h('span', { class: 'macro-action-badge small'}, icon('app')),
-          h('div', { class: 'macro-add-item-text' },
-            h('span', { class: 'macro-add-item-label' }, `Open ${entry.name}`),
-            h('span', { class: 'macro-add-hint' }, 'Launch or bring to front'))));
-        });
-      }
-    }
+    list.scrollTop = 0;
   };
+
+  // Apps and Shortcuts load in the background and join when they arrive
+  if (lists.apps === null) {
+    lists.apps = 'loading';
+    loadApps().then((a) => { lists.apps = a || []; if (overlay.isConnected) draw(); }).catch(() => { lists.apps = []; });
+  }
+  if (plat === 'macos' && lists.shortcuts === null) {
+    lists.shortcuts = 'loading';
+    api.shortcuts().then((list_) => { lists.shortcuts = list_ || []; if (overlay.isConnected) draw(); }).catch(() => { lists.shortcuts = []; });
+  }
 
   search.addEventListener('input', draw);
   search.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') list.querySelector('.macro-add-item')?.click();
   });
-  menu.append(search, list);
+  overlay.append(h('div', { class: 'macro-picker macro-library', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Add a step' },
+    h('div', { class: 'macro-picker-head' }, h('h3', {}, 'Add a step'), iconButton('close', 'Close', close)),
+    h('div', { class: 'macro-search' }, icon('search'), search),
+    h('div', { class: 'macro-library-body' }, rail, list)));
+  overlay.addEventListener('pointerdown', (event) => { if (event.target === overlay) close(); });
+  document.addEventListener('keydown', onKey, true);
+  (document.querySelector('.macro-panel') || document.body).append(overlay);
   draw();
+  search.focus();
 }
 
 function move(listEdit, from, to) {
@@ -911,8 +917,7 @@ export function actionList(locate, path, { compact = false, ensure = null } = {}
   // While it records typing, the button that opened the menu stops it
   const openMenu = (anchor) => {
     if (recorder) { stopRecording(); return; }
-    const menu = popover(anchor, (node, close) => fillAddMenu(node, close, add, () => recordTyping(anchor)));
-    menu?.querySelector('input')?.focus();
+    openLibrary(add, () => recordTyping(anchor));
   };
 
   if (actions.length) {

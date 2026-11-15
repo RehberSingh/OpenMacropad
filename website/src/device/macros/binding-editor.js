@@ -6,7 +6,7 @@
 import { actionList, appChoice, setBindingSource } from './action-list.js';
 import { openAppPicker } from './app-picker.js';
 import {
-  DIALS, OVERLAPS, TRIGGER_HELP, VALUE_TARGETS, describeBinding, detectDial, isFrontApp, makeDial,
+  DIALS, OVERLAPS, PUSH_TURNS, TRIGGER_HELP, TURNS, VALUE_TARGETS, describeAction, describeBinding, detectDial, isFrontApp, makeDial,
 } from './catalog.js';
 import { addressForModelId, controlLabel, controlsForAddress, controlsForRecord, visibleRecords } from './controls.js';
 import { cell, checkbox, field, fieldGrid, h, icon, iconButton, numberInput, select, textInput, unitInput } from './dom.js';
@@ -18,10 +18,12 @@ import { templateBindings, templateForApp } from './templates.js';
 
 let clipboard = null;
 let moreOpen = false;
-// The trigger or zone picked in each control's card ("profile|layer|addr:control" -> index)
+// The trigger tab or zone picked in each control's card ("profile|layer|addr:control" -> id or index)
 const activeTab = new Map();
-// Encoders whose level dial is opened up into one tab per turn
-const dialSteps = new Set();
+// Turn tabs set to Custom though they match a preset ("…|turn" / "…|pushTurn")
+const customDials = new Set();
+// The direction picked in a custom turn tab ("…|turn" -> 0 or 1)
+const activeDirection = new Map();
 
 const TEST_DELAY_S = 3;
 // Actions that land in whatever app is in front: testing them waits so the
@@ -30,36 +32,31 @@ const NEEDS_TARGET = new Set(['keys', 'holdKeys', 'keyDown', 'keyUp', 'text', 'm
 
 const KIND_ICONS = { key: 'key', encoder: 'dial', pot: 'pot', fader: 'fader' };
 
-// Every trigger a control has, always shown, in groups. `ons` are the
-// trigger names one tab stands for: a short press is saved as a tap while a
-// hold or double tap could still follow.
+// Every trigger a control has, always shown as a tab. `ons` are the trigger
+// names one tab stands for: a short press is saved as a tap while a hold or
+// double tap could still follow. An encoder's turns are one tab per pair.
+const PUSH_TABS = [
+  { id: 'press', label: 'Press', icon: 'press', ons: ['press', 'tap'] },
+  { id: 'hold', label: 'Hold', icon: 'clock' },
+  { id: 'doubleTap', label: 'Double tap', icon: 'doubleTap' },
+  { id: 'release', label: 'Release', icon: 'release' },
+];
 const TRIGGER_TABS = {
-  key: [
-    [null, [
-      { id: 'press', label: 'Press', icon: 'press', ons: ['press', 'tap'] },
-      { id: 'hold', label: 'Hold', icon: 'clock' },
-      { id: 'doubleTap', label: 'Double tap', icon: 'doubleTap' },
-      { id: 'release', label: 'Release', icon: 'release' },
-      { id: 'combo', label: 'Combo', icon: 'combo' },
-    ]],
-  ],
+  key: [...PUSH_TABS, { id: 'combo', label: 'Combo', icon: 'combo' }],
   encoder: [
-    ['Turn', [
-      { id: 'turnCw', label: 'Clockwise', icon: 'cw' },
-      { id: 'turnCcw', label: 'Anticlockwise', icon: 'ccw' },
-      { id: 'pushTurnCw', label: 'Push + ↻', icon: 'pushCw' },
-      { id: 'pushTurnCcw', label: 'Push + ↺', icon: 'pushCcw' },
-    ]],
-    ['Push', [
-      { id: 'press', label: 'Press', icon: 'press', ons: ['press', 'tap'] },
-      { id: 'hold', label: 'Hold', icon: 'clock' },
-      { id: 'doubleTap', label: 'Double tap', icon: 'doubleTap' },
-      { id: 'release', label: 'Release', icon: 'release' },
-    ]],
+    { id: 'turn', label: 'Turn', icon: 'cw', ons: TURNS, pair: TURNS },
+    { id: 'pushTurn', label: 'Push & turn', icon: 'pushCw', ons: PUSH_TURNS, pair: PUSH_TURNS },
+    ...PUSH_TABS,
   ],
 };
 
+const DIRECTIONS = [
+  { label: 'Clockwise', icon: 'cw' },
+  { label: 'Anticlockwise', icon: 'ccw' },
+];
+
 const DIAL_TILES = {
+  none: ['Nothing', 'off'],
   volume: ['Volume', 'sound'],
   appVolume: ['App volume', 'app'],
   brightness: ['Brightness', 'sun'],
@@ -68,6 +65,7 @@ const DIAL_TILES = {
   scroll: ['Scroll', 'mouse'],
   zoom: ['Zoom', 'search'],
   undo: ['Undo', 'undo'],
+  custom: ['Custom', 'gear'],
 };
 
 const VALUE_TILES = {
@@ -82,14 +80,10 @@ const VALUE_TILES = {
 
 const LEVEL_ICONS = { volume: 'sound', appVolume: 'app', micVolume: 'mic', brightness: 'sun' };
 
-// Dials that raise and lower one level: the card shows them as one step
-// size and what a push does, not a tab per direction
-const LEVEL_DIALS = {
-  volume: { title: 'System volume', mute: 'volume' },
-  appVolume: { title: 'App volume', mute: 'appVolume' },
-  mic: { title: 'Mic level', mute: 'mic' },
-  brightness: { title: 'Display brightness', mute: null },
-};
+// Dials that raise and lower one level: one step size, not a list per direction
+const LEVEL_DIALS = new Set(['volume', 'appVolume', 'mic', 'brightness']);
+// Dials whose turns are two fixed steps: reversing swaps them
+const SWAP_DIALS = new Set(['tracks', 'zoom', 'undo']);
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -169,10 +163,10 @@ function comboOptions(sel) {
 // ---------------------------------------------------------------------------
 
 // tiles: [{ id, label, sub, icon, selected, onclick }]
-function presetGrid(label, tiles, focusPrefix) {
+function presetGrid(label, tiles, focusPrefix, cols = 4) {
   return h('div', { class: 'macro-presets' },
     h('span', { class: 'macro-field-label' }, label),
-    h('div', { class: 'macro-preset-grid', role: 'group', 'aria-label': label },
+    h('div', { class: 'macro-preset-grid', role: 'group', 'aria-label': label, style: `--cols:${cols}` },
       tiles.map((tile) => h('button', {
         class: `macro-preset${tile.selected ? ' selected' : ''}`, type: 'button',
         'aria-pressed': String(tile.selected), 'data-focus-key': `${focusPrefix}:${tile.id}`,
@@ -228,9 +222,8 @@ function ensureTrigger(b, tab, held) {
 }
 
 function tabsFor(binding, sel) {
-  const combos = binding.kind === 'key' && Object.keys(comboOptions(sel)).length > 0;
-  return (TRIGGER_TABS[binding.kind] || TRIGGER_TABS.key)
-    .map(([group, tabs]) => [group, tabs.filter((tab) => tab.id !== 'combo' || combos)]);
+  const combos = Object.keys(comboOptions(sel)).length > 0;
+  return (TRIGGER_TABS[binding.kind] || TRIGGER_TABS.key).filter((tab) => tab.id !== 'combo' || combos);
 }
 
 function stepCount(binding, tab) {
@@ -240,25 +233,24 @@ function stepCount(binding, tab) {
   return triggers.reduce((sum, t) => sum + (t.actions?.length || 0), 0);
 }
 
-function triggerStrip(binding, groups, active, onSelect) {
-  return h('div', { class: 'macro-card-tabs macro-trigger-tabs', role: 'tablist', 'aria-label': 'Triggers' },
-    groups.map(([group, tabs]) => h('div', { class: 'macro-trigger-group' },
-      group ? h('span', { class: 'macro-trigger-group-label' }, group) : null,
-      h('div', { class: 'macro-trigger-row', style: `--cols:${tabs.length}` },
-        tabs.map((tab) => {
-          const count = stepCount(binding, tab);
-          const selected = tab.id === active;
-          return h('button', {
-            class: `macro-trigger-tab${selected ? ' selected' : ''}${count ? '' : ' empty'}`, type: 'button', role: 'tab',
-            'aria-selected': String(selected), 'data-trigger': tab.id, 'data-focus-key': `tab:${tab.id}`,
-            title: tab.id === 'combo' ? 'Pressed while another control is held' : TRIGGER_HELP[tab.id],
-            onclick: () => onSelect(tab.id),
-          },
-          icon(tab.icon),
-          h('span', { class: 'macro-trigger-label' }, tab.label),
-          count ? h('span', { class: 'macro-card-badge' }, String(count)) : null);
-        })))));
+function triggerStrip(binding, tabs, active, onSelect) {
+  return h('div', { class: 'macro-card-tabs macro-trigger-tabs', role: 'tablist', 'aria-label': 'Triggers', style: `--cols:${tabs.length}` },
+    tabs.map((tab) => {
+      const count = stepCount(binding, tab);
+      const selected = tab.id === active;
+      return h('button', {
+        class: `macro-trigger-tab${selected ? ' selected' : ''}${count ? '' : ' empty'}`, type: 'button', role: 'tab',
+        'aria-selected': String(selected), 'data-trigger': tab.id, 'data-focus-key': `tab:${tab.id}`,
+        title: tab.id === 'combo' ? 'Pressed while another control is held' : TAB_HELP[tab.id] || TRIGGER_HELP[tab.id],
+        onclick: () => onSelect(tab.id),
+      },
+      icon(tab.icon),
+      h('span', { class: 'macro-trigger-label' }, tab.label),
+      count ? h('span', { class: 'macro-card-badge' }, String(count)) : null);
+    }));
 }
+
+const TAB_HELP = { turn: 'Each click of the dial', pushTurn: 'Each click while it is pushed in' };
 
 // A setting that belongs to one trigger, shown on its tab
 function triggerSettings(binding, tab, trigger, waits, held) {
@@ -278,22 +270,10 @@ function triggerSettings(binding, tab, trigger, waits, held) {
   return null;
 }
 
-function triggerCard(binding, sel, foot = null) {
+// One trigger's steps: what sets it off, Test and clear, its own setting,
+// then the list. `extra` goes above the list (the held control of a combo).
+function stepsBody(binding, sel, tab, held, extra = null) {
   const key = controlKey(sel);
-  const groups = tabsFor(binding, sel);
-  const tabs = groups.flatMap(([, list]) => list);
-  let tab = tabs.find((t) => t.id === activeTab.get(key));
-  if (!tab) tab = tabs.find((t) => stepCount(binding, t)) || tabs[0];
-  const options = tab.id === 'combo' ? comboOptions(sel) : null;
-  const held = options ? heldFor(binding, sel, options) : null;
-  if (options) {
-    // Name each control that already has a combo with its steps
-    binding.triggers.filter((t) => t.with).forEach((t) => {
-      const id = `${t.with.addr}:${t.with.control}`;
-      const name = options[id] || controlLabel(t.with.addr, t.with.control).label;
-      options[id] = `${name} · ${t.actions.length} step${t.actions.length === 1 ? '' : 's'}`;
-    });
-  }
   const trigger = findTrigger(binding, tab, held);
   const waits = binding.triggers.some((t) => !t.with && (t.on === 'hold' || t.on === 'doubleTap'));
   const hint = tab.id === 'combo' ? 'Pressed while another control is held'
@@ -301,7 +281,7 @@ function triggerCard(binding, sel, foot = null) {
       : TRIGGER_HELP[tab.id];
   const actions = trigger?.actions || [];
   const path = `${key}|${tab.id === 'combo' ? `combo:${held}` : tab.id}`;
-  const body = [
+  return [
     h('div', { class: 'macro-card-head' },
       h('span', { class: 'macro-card-hint' }, hint),
       actions.length ? testButton(actions) : null,
@@ -309,199 +289,192 @@ function triggerCard(binding, sel, foot = null) {
         const found = findTrigger(b, tab, held);
         if (found) b.triggers.splice(b.triggers.indexOf(found), 1);
       }), { class: 'macro-icon-btn macro-card-remove' }) : null),
-    options ? fieldGrid([cell('While holding', select(options, held, (value) => { comboHeld.set(key, value); emit('ui'); },
-      { 'data-focus-key': 'comboHeld' }))]) : null,
+    extra,
     triggerSettings(binding, tab, trigger, waits, held),
     actionList((b) => findTrigger(b, tab, held)?.actions, path, { ensure: (b) => ensureTrigger(b, tab, held) }),
   ];
-  const strip = triggerStrip(binding, groups, tab.id, (id) => { activeTab.set(key, id); emit('ui'); });
-  return card(strip, body, foot);
 }
 
-// The level dial the simple card can show: one change each way, the same
-// size, and at most a mute on push. Anything more needs a tab per trigger.
-function levelDial(binding) {
-  const matched = detectDial(binding);
-  if (!matched || !LEVEL_DIALS[matched.kind]) return null;
-  const turns = (on) => binding.triggers.filter((t) => t.on === on && !t.with);
-  if (turns('turnCw').length !== 1 || turns('turnCcw').length !== 1) return null;
-  const [cwTrigger] = turns('turnCw');
-  const [ccwTrigger] = turns('turnCcw');
-  if (cwTrigger.actions.length !== 1 || ccwTrigger.actions.length !== 1) return null;
-  const [cw] = cwTrigger.actions;
-  const [ccw] = ccwTrigger.actions;
-  if (cw.mode !== 'change' || ccw.mode !== 'change' || !cw.value || cw.value !== -ccw.value) return null;
-  if (matched.kind === 'appVolume' && JSON.stringify(cw.app) !== JSON.stringify(ccw.app)) return null;
-  const pushTrigger = binding.triggers.find((t) => (t.on === 'press' || t.on === 'tap') && !t.with);
-  const extra = binding.triggers.some((t) => t !== cwTrigger && t !== ccwTrigger && t !== pushTrigger && t.actions.length);
-  if (extra) return null;
-  const pushActions = pushTrigger?.actions || [];
-  const { mute } = LEVEL_DIALS[matched.kind];
-  const mutes = pushActions.length === 1 && pushActions[0].type === mute && pushActions[0].mode === 'toggleMute';
-  if (pushActions.length && !mutes) return null;
-  return { ...matched, step: Math.abs(cw.value), reversed: cw.value < 0, mutes, app: cw.app };
+function triggerCard(binding, sel) {
+  const key = controlKey(sel);
+  const tabs = tabsFor(binding, sel);
+  let tab = tabs.find((t) => t.id === activeTab.get(key));
+  if (!tab) tab = tabs.find((t) => stepCount(binding, t)) || tabs[0];
+  const strip = triggerStrip(binding, tabs, tab.id, (id) => { activeTab.set(key, id); emit('ui'); });
+  if (tab.pair) return dialCard(binding, sel, tab, strip);
+  if (tab.id !== 'combo') return card(strip, stepsBody(binding, sel, tab, null));
+  const options = comboOptions(sel);
+  const held = heldFor(binding, sel, options);
+  // Name each control that already has a combo with its steps
+  binding.triggers.filter((t) => t.with).forEach((t) => {
+    const id = `${t.with.addr}:${t.with.control}`;
+    const name = options[id] || controlLabel(t.with.addr, t.with.control).label;
+    options[id] = `${name} · ${t.actions.length} step${t.actions.length === 1 ? '' : 's'}`;
+  });
+  const heldField = fieldGrid([cell('While holding', select(options, held, (value) => { comboHeld.set(key, value); emit('ui'); },
+    { 'data-focus-key': 'comboHeld' }))]);
+  return card(strip, stepsBody(binding, sel, tab, held, heldField));
 }
 
-// Under every simple dial: reverse it, or open a tab per trigger
-function dialFoot(key, reversed, onReverse) {
-  return [
-    checkbox(reversed, onReverse, 'Reverse direction'),
-    h('button', {
-      class: 'macro-btn subtle small', type: 'button',
-      onclick: () => { dialSteps.add(key); emit('ui'); },
-    }, icon('gear'), 'Customize'),
-  ];
-}
-
-// Presets whose turns are two fixed steps: reversing swaps them, and the
-// push is the preset's or nothing
-const SWAP_DIALS = {
-  tracks: { title: 'Tracks', push: 'Play / pause' },
-  zoom: { title: 'Zoom', push: 'Reset zoom' },
-  undo: { title: 'Undo history', push: null },
-};
+// ---------------------------------------------------------------------------
+// Encoders: the turns as a dial
+// ---------------------------------------------------------------------------
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-function swapDial(binding) {
-  const matched = detectDial(binding);
-  if (!matched || !SWAP_DIALS[matched.kind]) return null;
-  const [presetCw, presetCcw, presetPush] = DIALS[matched.kind][1]();
-  const turns = ['turnCw', 'turnCcw'].map((on) => binding.triggers.filter((t) => t.on === on && !t.with));
-  if (turns.some((list) => list.length !== 1)) return null;
-  const [cw, ccw] = turns.map(([t]) => t.actions);
-  const reversed = same(cw, presetCcw) && same(ccw, presetCw);
-  if (!reversed && !(same(cw, presetCw) && same(ccw, presetCcw))) return null;
-  const pushTrigger = binding.triggers.find((t) => (t.on === 'press' || t.on === 'tap') && !t.with);
-  const pushes = Boolean(pushTrigger?.actions.length);
-  if (pushes && !(presetPush && same(pushTrigger.actions, presetPush))) return null;
-  if (binding.triggers.some((t) => t !== turns[0][0] && t !== turns[1][0] && t !== pushTrigger && t.actions.length)) return null;
-  return { kind: matched.kind, reversed, pushes };
+// The two turn triggers, when each is there once with one step
+function turnPair(binding, pair) {
+  const lists = pair.map((on) => binding.triggers.filter((t) => t.on === on && !t.with));
+  if (lists.some((list) => list.length !== 1 || list[0].actions.length !== 1)) return null;
+  return lists.map(([t]) => t.actions[0]);
 }
 
-function swapDialCard(binding, sel, dial) {
-  const key = controlKey(sel);
-  const { title, push } = SWAP_DIALS[dial.kind];
-  const [presetCw, presetCcw, presetPush] = DIALS[dial.kind][1]();
-  const setReversed = (reversed) => editBinding((b) => {
-    b.triggers.find((t) => t.on === 'turnCw' && !t.with).actions = clone(reversed ? presetCcw : presetCw);
-    b.triggers.find((t) => t.on === 'turnCcw' && !t.with).actions = clone(reversed ? presetCw : presetCcw);
-  });
-  const setPush = (on) => editBinding((b) => {
-    const index = b.triggers.findIndex((t) => (t.on === 'press' || t.on === 'tap') && !t.with);
-    if (!on) {
-      if (index >= 0) b.triggers.splice(index, 1);
-    } else if (index >= 0) {
-      b.triggers[index].actions = clone(presetPush);
-    } else {
-      const waits = b.triggers.some((t) => t.on === 'hold' || t.on === 'doubleTap');
-      b.triggers.push({ on: waits ? 'tap' : 'press', actions: clone(presetPush), overlap: 'queue', repeat: null, with: null });
-    }
-  });
-  return card(null, [
-    cardHead(DIAL_TILES[dial.kind][1], title),
-    push ? fieldGrid([cell('Push', select({ preset: push, none: 'Nothing' }, dial.pushes ? 'preset' : 'none', (value) => setPush(value === 'preset'),
-      { 'data-focus-key': 'dialPush' }))]) : null,
-  ], dialFoot(key, dial.reversed, setReversed));
+// The preset the turns are, in a shape its settings can show: a level up
+// and down by one step, a scroll along one axis, or two fixed steps
+function simpleDial(binding, pair) {
+  const matched = detectDial(binding, pair);
+  if (!matched) return null;
+  if (SWAP_DIALS.has(matched.kind)) {
+    const [presetCw, presetCcw] = DIALS[matched.kind][1]();
+    const lists = pair.map((on) => binding.triggers.filter((t) => t.on === on && !t.with));
+    if (lists.some((list) => list.length !== 1)) return null;
+    const [cw, ccw] = lists.map(([t]) => t.actions);
+    const reversed = same(cw, presetCcw) && same(ccw, presetCw);
+    if (!reversed && !(same(cw, presetCw) && same(ccw, presetCcw))) return null;
+    return { kind: matched.kind, reversed, cw: cw[0], ccw: ccw[0] };
+  }
+  const turns = turnPair(binding, pair);
+  if (!turns) return null;
+  const [cw, ccw] = turns;
+  if (matched.kind === 'scroll') {
+    const axis = cw.y ? 'y' : 'x';
+    const other = axis === 'y' ? 'x' : 'y';
+    if (!cw[axis] || cw[other] || ccw[other] || ccw[axis] !== -cw[axis]) return null;
+    return { kind: 'scroll', axis, step: Math.abs(cw[axis]), reversed: cw[axis] < 0 };
+  }
+  if (!LEVEL_DIALS.has(matched.kind)) return null;
+  if (cw.mode !== 'change' || ccw.mode !== 'change' || !cw.value || cw.value !== -ccw.value) return null;
+  if (matched.kind === 'appVolume' && !same(cw.app, ccw.app)) return null;
+  return { kind: matched.kind, step: Math.abs(cw.value), reversed: cw.value < 0, app: cw.app };
 }
 
-// The scroll dial the simple card can show: one axis, the same lines each
-// way, and no other steps
-function scrollDial(binding) {
-  if (detectDial(binding)?.kind !== 'scroll') return null;
-  const turns = ['turnCw', 'turnCcw'].map((on) => binding.triggers.filter((t) => t.on === on && !t.with));
-  if (turns.some((list) => list.length !== 1 || list[0].actions.length !== 1)) return null;
-  const [cw, ccw] = turns.map(([t]) => t.actions[0]);
-  const axis = cw.y ? 'y' : 'x';
-  const other = axis === 'y' ? 'x' : 'y';
-  if (!cw[axis] || cw[other] || ccw[other] || ccw[axis] !== -cw[axis]) return null;
-  if (binding.triggers.some((t) => !turns.some(([turn]) => turn === t) && t.actions.length)) return null;
-  return { kind: 'scroll', axis, step: Math.abs(cw[axis]), reversed: cw[axis] < 0 };
-}
-
-function scrollDialCard(binding, sel, dial) {
-  const key = controlKey(sel);
-  // Turning right scrolls down, or right; reversed, the other way
-  const setTurns = (axis, step, reversed, coalesce) => editBinding((b) => {
-    const value = reversed ? -step : step;
-    ['turnCw', 'turnCcw'].forEach((on, i) => {
-      const action = b.triggers.find((t) => t.on === on && !t.with).actions[0];
-      action.x = 0;
-      action.y = 0;
-      action[axis] = i === 0 ? value : -value;
-    });
-  }, coalesce ? { coalesce } : undefined);
-  return card(null, [
-    cardHead('mouse', 'Scroll'),
-    fieldGrid([
-      cell('Direction', select({ y: 'Vertical', x: 'Horizontal' }, dial.axis, (axis) => setTurns(axis, dial.step, dial.reversed),
-        { 'data-focus-key': 'dialAxis' })),
-      cell('Lines per click', numberInput(dial.step, (v) => setTurns(dial.axis, Math.max(1, Math.min(50, Math.round(Math.abs(v)))), dial.reversed, 'dialStep'),
-        { min: 1, max: 50, 'data-focus-key': 'dialStep' })),
-    ]),
-  ], dialFoot(key, dial.reversed, (on) => setTurns(dial.axis, dial.step, on)));
-}
-
-function levelDialCard(binding, sel, dial) {
-  const key = controlKey(sel);
-  const { title, mute } = LEVEL_DIALS[dial.kind];
-  const turnActions = (b) => ['turnCw', 'turnCcw'].map((on) => b.triggers.find((t) => t.on === on && !t.with).actions[0]);
-  const setTurns = (step, reversed, coalesce) => editBinding((b) => {
-    const [cw, ccw] = turnActions(b);
-    cw.value = reversed ? -step : step;
-    ccw.value = -cw.value;
-  }, coalesce ? { coalesce } : undefined);
-  const setPush = (mutes) => editBinding((b) => {
-    const index = b.triggers.findIndex((t) => (t.on === 'press' || t.on === 'tap') && !t.with);
-    if (!mutes) {
-      if (index >= 0) b.triggers.splice(index, 1);
-      return;
-    }
-    const action = { type: mute, mode: 'toggleMute', value: 0, ...(mute === 'appVolume' ? { app: turnActions(b)[0].app } : {}) };
-    if (index >= 0) b.triggers[index].actions = [action];
-    else {
-      const waits = b.triggers.some((t) => t.on === 'hold' || t.on === 'doubleTap');
-      b.triggers.push({ on: waits ? 'tap' : 'press', actions: [action], overlap: 'queue', repeat: null, with: null });
-    }
-  });
-  return card(null, [
-    cardHead(DIAL_TILES[dial.kind][1], title),
-    dial.kind === 'appVolume' ? appChoice(dial.app, (picked) => editBinding((b) => {
-      turnActions(b).forEach((a) => { a.app = picked; });
-      b.triggers.forEach((t) => t.actions.forEach((a) => { if (a.type === 'appVolume') a.app = picked; }));
-    })) : null,
-    fieldGrid([
-      cell('Step per click', unitInput(dial.step, (v) => setTurns(Math.max(1, Math.min(100, Math.round(Math.abs(v)))), dial.reversed, 'dialStep'), '%',
-        { min: 1, max: 100, 'data-focus-key': 'dialStep' })),
-      mute ? cell('Push', select({ mute: 'Mute / unmute', none: 'Nothing' }, dial.mutes ? 'mute' : 'none', (value) => setPush(value === 'mute'),
-        { 'data-focus-key': 'dialPush' })) : null,
-    ]),
-  ], dialFoot(key, dial.reversed, (on) => setTurns(dial.step, on)));
-}
-
-function dialGrid(binding, sel) {
-  const matched = detectDial(binding);
-  return presetGrid('Dial', Object.entries(DIALS).map(([kind]) => {
-    const [label, glyph] = DIAL_TILES[kind];
-    const selected = matched?.kind === kind;
-    const app = selected && kind === 'appVolume' ? matched.app : null;
+// The preset's settings, and how Reverse direction flips it
+function dialSettings(binding, pair, dial) {
+  const edit = (fn, coalesce) => editBinding((b) => fn(pair.map((on) => b.triggers.find((t) => t.on === on && !t.with))), coalesce ? { coalesce } : undefined);
+  if (SWAP_DIALS.has(dial.kind)) {
+    const [presetCw, presetCcw] = DIALS[dial.kind][1]();
+    const plat = platform();
     return {
-      id: kind, label, icon: glyph, selected,
-      sub: app ? (isFrontApp(app) ? 'App in front' : app.name || app.mac || app.win) : null,
-      onclick: () => {
-        dialSteps.delete(controlKey(sel));
-        if (kind === 'appVolume') {
-          openAppPicker({
-            title: 'Which app’s volume?',
-            frontOption: true,
-            onPick: (picked) => editBinding((b) => makeDial(b, kind, picked)),
-          });
-        } else if (!selected) {
-          editBinding((b) => makeDial(b, kind));
-        }
-      },
+      fields: h('div', { class: 'macro-dial-ways' },
+        [[DIRECTIONS[0], dial.cw], [DIRECTIONS[1], dial.ccw]].map(([dir, action]) => h('span', { class: 'macro-dial-way' },
+          icon(dir.icon), h('span', {}, describeAction(action, plat))))),
+      reverse: (on) => edit(([cw, ccw]) => {
+        cw.actions = clone(on ? presetCcw : presetCw);
+        ccw.actions = clone(on ? presetCw : presetCcw);
+      }),
     };
-  }), 'dial');
+  }
+  if (dial.kind === 'scroll') {
+    const setTurns = (axis, step, reversed, coalesce) => edit((triggers) => {
+      const value = reversed ? -step : step;
+      triggers.forEach((t, i) => {
+        const action = t.actions[0];
+        action.x = 0;
+        action.y = 0;
+        action[axis] = i === 0 ? value : -value;
+      });
+    }, coalesce);
+    return {
+      fields: fieldGrid([
+        cell('Direction', select({ y: 'Vertical', x: 'Horizontal' }, dial.axis, (axis) => setTurns(axis, dial.step, dial.reversed),
+          { 'data-focus-key': 'dialAxis' })),
+        cell('Lines per click', numberInput(dial.step, (v) => setTurns(dial.axis, Math.max(1, Math.min(50, Math.round(Math.abs(v)))), dial.reversed, 'dialStep'),
+          { min: 1, max: 50, 'data-focus-key': 'dialStep' })),
+      ]),
+      reverse: (on) => setTurns(dial.axis, dial.step, on),
+    };
+  }
+  const setTurns = (step, reversed, coalesce) => edit(([cw, ccw]) => {
+    cw.actions[0].value = reversed ? -step : step;
+    ccw.actions[0].value = -cw.actions[0].value;
+  }, coalesce);
+  return {
+    fields: [
+      dial.kind === 'appVolume' ? appChoice(dial.app, (picked) => editBinding((b) => {
+        // The push's mute follows the turns' app
+        const ons = pair === TURNS ? [...pair, 'press', 'tap'] : pair;
+        b.triggers.filter((t) => !t.with && ons.includes(t.on))
+          .forEach((t) => t.actions.forEach((a) => { if (a.type === 'appVolume') a.app = picked; }));
+      })) : null,
+      fieldGrid([cell('Step per click', unitInput(dial.step, (v) => setTurns(Math.max(1, Math.min(100, Math.round(Math.abs(v)))), dial.reversed, 'dialStep'), '%',
+        { min: 1, max: 100, 'data-focus-key': 'dialStep' }))]),
+    ],
+    reverse: (on) => setTurns(dial.step, on),
+  };
+}
+
+// `fits` is the preset the turns are now, even while Custom shows them
+function dialGrid(sel, tab, mode, dial, fits) {
+  const key = `${controlKey(sel)}|${tab.id}`;
+  const { pair } = tab;
+  const app = mode === 'appVolume' ? dial.app : null;
+  return presetGrid(tab.id === 'turn' ? 'Turning it' : 'Turning it while pushed in', Object.entries(DIAL_TILES).map(([kind, [label, glyph]]) => ({
+    id: kind, label, icon: glyph, selected: mode === kind,
+    sub: app && kind === 'appVolume' ? (isFrontApp(app) ? 'App in front' : app.name || app.mac || app.win) : null,
+    onclick: () => {
+      if (kind === 'custom') {
+        customDials.add(key);
+        emit('ui');
+        return;
+      }
+      customDials.delete(key);
+      if (kind === fits?.kind && kind !== 'appVolume') {
+        emit('ui');
+      } else if (kind === 'appVolume') {
+        openAppPicker({
+          title: 'Which app’s volume?',
+          frontOption: true,
+          onPick: (picked) => editBinding((b) => makeDial(b, kind, picked, pair)),
+        });
+      } else if (mode !== kind) {
+        editBinding((b) => makeDial(b, kind === 'none' ? null : kind, undefined, pair));
+      }
+    },
+  })), tab.id === 'turn' ? 'dial' : 'pushDial', 5);
+}
+
+// A turn tab: the presets, then the picked one's settings, or with Custom
+// each direction's own steps
+function dialCard(binding, sel, tab, strip) {
+  const key = `${controlKey(sel)}|${tab.id}`;
+  const custom = customDials.has(key);
+  const fits = simpleDial(binding, tab.pair);
+  const dial = custom ? null : fits;
+  const mode = dial ? dial.kind : custom || stepCount(binding, tab) ? 'custom' : 'none';
+  const body = [dialGrid(sel, tab, mode, dial, fits)];
+  const foot = [];
+  if (dial) {
+    const { fields, reverse } = dialSettings(binding, tab.pair, dial);
+    body.push(fields);
+    foot.push(checkbox(dial.reversed, reverse, 'Reverse direction'));
+  } else if (mode === 'custom') {
+    const index = activeDirection.get(key) || 0;
+    const direction = { ...DIRECTIONS[index], id: tab.pair[index] };
+    body.push(h('div', { class: 'macro-view-tabs macro-dir-tabs', role: 'tablist', 'aria-label': 'Direction' },
+      DIRECTIONS.map((dir, i) => {
+        const count = stepCount(binding, { id: tab.pair[i] });
+        return h('button', {
+          class: `macro-view-tab${i === index ? ' selected' : ''}`, type: 'button', role: 'tab',
+          'aria-selected': String(i === index), 'data-direction': tab.pair[i], 'data-focus-key': `dir:${tab.pair[i]}`,
+          onclick: () => { activeDirection.set(key, i); emit('ui'); },
+        }, icon(dir.icon), h('span', {}, dir.label), count ? h('span', { class: 'macro-card-badge' }, String(count)) : null);
+      })),
+    ...stepsBody(binding, sel, direction, null));
+  } else {
+    body.push(h('p', { class: 'macro-card-empty' }, 'Turning it does nothing. Pick a preset, or Custom to set each direction.'));
+  }
+  if (mode !== 'none') foot.push(checkbox(binding.acceleration, (on) => editBinding((b) => { b.acceleration = on; }), 'Speed up when turned fast'));
+  return card(strip, body, foot.length ? foot : null);
 }
 
 // ---------------------------------------------------------------------------
@@ -668,7 +641,6 @@ function moreOptions(binding, sel, own) {
   h('div', { class: 'macro-more-body' },
     analog ? null : field('If triggered again while running', select(OVERLAPS, overlap,
       (value) => editBinding((b) => b.triggers.forEach((t) => { t.overlap = value; })), { 'data-focus-key': 'overlap' })),
-    binding.kind === 'encoder' ? checkbox(binding.acceleration, (on) => editBinding((b) => { b.acceleration = on; }), 'Accelerate when turned quickly') : null,
     h('div', { class: 'macro-row' },
       h('button', { class: 'macro-btn subtle small', type: 'button', disabled: !own, onclick: () => { clipboard = clone(binding); emit('ui'); } }, icon('copy'), 'Copy'),
       h('button', {
@@ -741,20 +713,7 @@ export function bindingEditor() {
       maxlength: 40,
     }));
 
-  const dial = binding.kind === 'encoder' ? levelDial(binding) || scrollDial(binding) || swapDial(binding) : null;
-  const stepsOpen = dialSteps.has(controlKey(sel));
-  const backToDial = dial && stepsOpen ? h('button', {
-    class: 'macro-btn subtle small', type: 'button',
-    onclick: () => { dialSteps.delete(controlKey(sel)); emit('ui'); },
-  }, icon('back'), 'Simple view') : null;
-  let body;
-  if (analog) body = [valueGrid(binding, sel), valueCard(binding, sel)];
-  else if (binding.kind !== 'encoder') body = triggerCard(binding, sel);
-  else if (!dial || stepsOpen) body = [dialGrid(binding, sel), triggerCard(binding, sel, backToDial)];
-  else {
-    const dialCard = dial.kind === 'scroll' ? scrollDialCard : SWAP_DIALS[dial.kind] ? swapDialCard : levelDialCard;
-    body = [dialGrid(binding, sel), dialCard(binding, sel, dial)];
-  }
+  const body = analog ? [valueGrid(binding, sel), valueCard(binding, sel)] : triggerCard(binding, sel);
   return h('div', { class: 'macro-binding', 'data-kind': sel.kind }, header, nameBar, body, moreOptions(binding, sel, own));
 }
 

@@ -183,37 +183,3 @@ export function preserveFocus(container, redraw) {
     try { target.setSelectionRange(start, end); } catch { /* number inputs */ }
   }
 }
-
-// A small menu under `anchor`: picking, clicking outside or Escape closes it,
-// and so does clicking the anchor again. fill(menu, close) builds what is in it.
-export function popover(anchor, fill, { className = '' } = {}) {
-  const open = anchor.parentElement?.querySelector(':scope > .macro-popover');
-  if (open) {
-    const same = open.anchor === anchor;
-    open.close();
-    if (same) return null;
-  }
-  const menu = h('div', { class: `macro-add-menu macro-popover ${className}`.trim(), role: 'menu' });
-  const outside = (event) => {
-    if (!menu.contains(event.target) && !anchor.contains(event.target)) close();
-  };
-  function close() {
-    menu.remove();
-    window.removeEventListener('pointerdown', outside, true);
-    anchor.setAttribute('aria-expanded', 'false');
-  }
-  menu.anchor = anchor;
-  menu.close = close;
-  menu.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
-    event.stopPropagation();
-    close();
-    if (anchor.isConnected) anchor.focus({ preventScroll: true });
-  });
-  fill(menu, close);
-  anchor.after(menu);
-  anchor.setAttribute('aria-expanded', 'true');
-  // Opened by a click, whose pointerdown is already past
-  window.addEventListener('pointerdown', outside, true);
-  return menu;
-}

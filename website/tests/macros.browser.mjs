@@ -153,24 +153,32 @@ try {
 
   // The button that started recording typing stops it
   await page.locator('.macro-list-tools .macro-add').click();
-  await page.locator('.macro-add-item', { hasText: 'Record keystroke' }).click();
+  await page.locator('.macro-add-item', { hasText: 'Record typing' }).click();
   await page.keyboard.type('hi');
   await page.locator('.macro-list-tools .macro-add').click();
   await page.waitForTimeout(400);
-  assert.equal(await page.locator('.recording, .macro-add-menu').count(), 0);
+  assert.equal(await page.locator('.recording, .macro-library').count(), 0);
   config = await saved();
   assert.deepEqual(config.profiles[0].bindings[0].triggers[1].actions.at(-1), { type: 'text', text: 'hi', paste: false });
   console.log('PASS recording typing stops from its button');
 
-  // The add menu closes on a second click and on Escape, not the panel
+  // The library lists one category at a time; search looks across all of them
   await page.locator('.macro-list-tools .macro-add').click();
-  await page.locator('.macro-list-tools .macro-add').click();
-  assert.equal(await page.locator('.macro-add-menu').count(), 0);
+  await page.locator('.macro-library-cat', { hasText: 'Media & audio' }).click();
+  assert.equal(await page.locator('.macro-library-cat.selected').textContent(), 'Media & audio');
+  assert.equal(await page.locator('.macro-library-list .macro-add-group').count(), 1);
+  await page.waitForTimeout(300);
+  await shot(page, 'macros-library');
+  await page.locator('.macro-library input[type="search"]').fill('volume');
+  assert(await page.locator('.macro-library-list .macro-add-group').count() >= 1);
+  assert.equal(await page.locator('.macro-library-cat.selected').count(), 0);
+  await page.locator('.macro-library .macro-picker-head .macro-icon-btn').click();
+  assert.equal(await page.locator('.macro-library').count(), 0);
   await page.locator('.macro-list-tools .macro-add').click();
   await page.keyboard.press('Escape');
-  assert.equal(await page.locator('.macro-add-menu').count(), 0);
+  assert.equal(await page.locator('.macro-library').count(), 0);
   assert.equal(await page.locator('.macro-panel.open .macro-binding').count(), 1);
-  console.log('PASS the add menu toggles and Escape closes only it');
+  console.log('PASS the action library browses by category, searches everything, and Escape closes only it');
   await page.locator('.macro-panel').click({ position: { x: 300, y: 30 } });
   await page.keyboard.press('Meta+z');
   await page.keyboard.press('Meta+z');
@@ -262,7 +270,7 @@ try {
     openMacros({ addr: 4, control: 3, kind: 'key' });
   });
   await page.locator('.macro-tile.more').click();
-  await page.locator('.macro-add-menu input[type="search"]').fill('position');
+  await page.locator('.macro-library input[type="search"]').fill('position');
   await page.locator('.macro-add-item', { hasText: 'Open app in a position' }).click();
   await page.locator('.macro-pick-btn.empty', { hasText: 'Choose app' }).click();
   await page.locator('.macro-picker-item', { hasText: 'Figma' }).click();
@@ -335,50 +343,75 @@ try {
     openMacros({ addr: 4, control: 12, kind: 'encoder' });
   });
   await page.locator('[data-focus-key="dial:volume"][aria-pressed="true"]').waitFor();
-  // A volume dial is one step size and a push, not a tab per direction
-  assert.equal(await page.locator('.macro-trigger-tab').count(), 0);
+  // Turn, Push & turn, then the push's own triggers, as one row of tabs
+  assert.deepEqual(await page.locator('.macro-trigger-tab').evaluateAll((tabs) => tabs.map((t) => t.dataset.trigger)),
+    ['turn', 'pushTurn', 'press', 'hold', 'doubleTap', 'release']);
+  assert.equal(await page.locator('.macro-trigger-tab.selected').getAttribute('data-trigger'), 'turn');
   assert.equal(await page.locator('[data-focus-key="dialStep"]').inputValue(), '3');
   await shot(page, 'macros-dial-card');
   const dialOf = async () => (await saved()).profiles.find((p) => p.name === 'Figma').bindings.find((b) => b.addr === 4 && b.control === 12);
+  const turnsOf = (binding, prefix = 'turn') => binding.triggers.filter((t) => t.on.startsWith(prefix));
   await page.locator('[data-focus-key="dialStep"]').fill('5');
-  await page.locator('.macro-card-foot input[type="checkbox"]').check();
-  await page.locator('[data-focus-key="dialPush"]').selectOption('none');
+  await page.locator('.macro-card-foot input[type="checkbox"]').first().check();
   await page.waitForTimeout(400);
   let dialNow = await dialOf();
-  assert.deepEqual(dialNow.triggers.map((t) => [t.on, t.actions[0].value]), [['turnCw', -5], ['turnCcw', 5]]);
-  await page.locator('[data-focus-key="dialPush"]').selectOption('mute');
+  assert.deepEqual(turnsOf(dialNow).map((t) => [t.on, t.actions[0].value]), [['turnCw', -5], ['turnCcw', 5]]);
+  console.log('PASS a volume dial is a step size and a reverse');
+
+  // The preset's mute is a step on the Press tab, cleared like any other
+  await page.locator('.macro-trigger-tab[data-trigger="press"]').click();
+  assert.equal(await page.locator('.macro-action[data-action-type="volume"]').count(), 1);
+  await page.locator('.macro-card-remove').click();
   await page.waitForTimeout(400);
   dialNow = await dialOf();
-  assert.deepEqual(dialNow.triggers.at(-1).actions[0], { type: 'volume', mode: 'toggleMute', value: 0 });
-  // Each turn can still be edited on its own, and back
-  await page.locator('.macro-card-foot .macro-btn', { hasText: 'Customize' }).click();
-  assert.equal(await page.locator('.macro-trigger-tab').count(), 8);
-  assert.deepEqual(await page.locator('.macro-trigger-tab:not(.empty)').evaluateAll((tabs) => tabs.map((t) => t.dataset.trigger)), ['turnCw', 'turnCcw', 'press']);
-  await shot(page, 'macros-encoder-triggers');
-  await page.locator('.macro-card-foot .macro-btn', { hasText: 'Simple view' }).click();
-  await page.locator('[data-focus-key="dialStep"]').waitFor();
-  console.log('PASS a volume dial is a step size, a reverse and a push, with each turn editable');
+  assert.deepEqual(dialNow.triggers.map((t) => t.on), ['turnCw', 'turnCcw']);
+  console.log('PASS the push is its own tab');
+
+  // Custom shows each direction's steps; the preset tile goes back without losing them
+  await page.locator('.macro-trigger-tab[data-trigger="turn"]').click();
+  await page.locator('[data-focus-key="dial:custom"]').click();
+  await page.locator('[data-direction="turnCcw"]').click();
+  assert.equal(await page.locator('.macro-action[data-action-type="volume"]').count(), 1);
+  await shot(page, 'macros-encoder-custom');
+  await page.locator('[data-focus-key="dial:volume"]').click();
+  assert.equal(await page.locator('[data-focus-key="dialStep"]').inputValue(), '5');
+  console.log('PASS Custom edits each direction, and the preset comes back as it was');
+
+  // Push & turn takes a dial of its own
+  await page.locator('.macro-trigger-tab[data-trigger="pushTurn"]').click();
+  await page.locator('[data-focus-key="pushDial:brightness"]').click();
+  await page.waitForTimeout(400);
+  dialNow = await dialOf();
+  assert.deepEqual(turnsOf(dialNow, 'pushTurn').map((t) => [t.on, t.actions[0].type, t.actions[0].value]),
+    [['pushTurnCw', 'brightness', 6], ['pushTurnCcw', 'brightness', -6]]);
+  assert.equal(turnsOf(dialNow)[0].actions[0].type, 'volume', 'the plain turns stay as they were');
+  await page.locator('.macro-trigger-tab[data-trigger="turn"]').click();
+  console.log('PASS Push & turn has its own dial');
 
   // A scroll dial goes up and down, or sideways
   await page.locator('[data-focus-key="dial:scroll"]').click();
   await page.locator('[data-focus-key="dialAxis"]').selectOption('x');
-  await page.locator('.macro-card-foot input[type="checkbox"]').check();
+  await page.locator('.macro-card-foot input[type="checkbox"]').first().check();
   await page.waitForTimeout(400);
   dialNow = await dialOf();
-  assert.deepEqual(dialNow.triggers.filter((t) => t.on.startsWith('turn')).map((t) => [t.actions[0].x, t.actions[0].y]), [[-2, 0], [2, 0]]);
+  assert.deepEqual(turnsOf(dialNow).map((t) => [t.actions[0].x, t.actions[0].y]), [[-2, 0], [2, 0]]);
   await shot(page, 'macros-scroll-dial');
   console.log('PASS a scroll dial scrolls vertically or horizontally');
 
-  // Tracks reverses by swapping next and previous, and its push is optional
+  // Tracks reverses by swapping next and previous, and brings its play/pause push
   await page.locator('[data-focus-key="dial:tracks"]').click();
-  await page.locator('[data-focus-key="dialPush"]').waitFor();
-  await page.locator('.macro-card-foot input[type="checkbox"]').check();
-  await page.locator('[data-focus-key="dialPush"]').selectOption('none');
+  await page.locator('.macro-dial-way').first().waitFor();
+  await page.locator('.macro-card-foot input[type="checkbox"]').first().check();
   await page.waitForTimeout(400);
   dialNow = await dialOf();
-  assert.deepEqual(dialNow.triggers.map((t) => [t.on, t.actions[0].key]), [['turnCw', 'previous'], ['turnCcw', 'next']]);
+  assert.deepEqual(turnsOf(dialNow).map((t) => [t.on, t.actions[0].key]), [['turnCw', 'previous'], ['turnCcw', 'next']]);
+  assert.equal(dialNow.triggers.find((t) => t.on === 'press').actions[0].key, 'playPause');
   assert.equal(await page.locator('[data-focus-key="dial:tracks"]').getAttribute('aria-pressed'), 'true', 'reversed tracks are still Tracks');
-  console.log('PASS every dial preset has the simple card, reversed or not');
+  await page.locator('[data-focus-key="dial:none"]').click();
+  await page.waitForTimeout(400);
+  dialNow = await dialOf();
+  assert.equal(turnsOf(dialNow).length, 0, 'Nothing clears the turns');
+  console.log('PASS every dial preset has its settings, reversed or not, and Nothing clears it');
 
   // Every kind of control removes its macro from the same header button
   await page.locator('.macro-remove-macro').click();
@@ -401,12 +434,12 @@ try {
     openMacros({ addr: 4, control: 2, kind: 'key' });
   });
   await page.locator('.macro-tile.more').click();
-  await page.locator('.macro-add-menu input[type="search"]').fill('toggle');
+  await page.locator('.macro-library input[type="search"]').fill('toggle');
   await page.locator('.macro-add-item', { hasText: 'Toggle' }).first().click();
   await page.locator('.macro-flow-card[data-flow="toggle"]').waitFor();
   await page.locator('.macro-list-tools .macro-btn', { hasText: 'Wait' }).click();
   await page.locator('.macro-list-tools .macro-add', { hasText: 'Add action' }).click();
-  await page.locator('.macro-add-menu input[type="search"]').fill('Focus on');
+  await page.locator('.macro-library input[type="search"]').fill('Focus on');
   await page.locator('.macro-add-item', { hasText: 'Run “Focus on”' }).click();
   await page.waitForTimeout(400);
   config = await saved();

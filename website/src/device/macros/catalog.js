@@ -75,11 +75,15 @@ export const DIALS = {
   undo: ['Undo history', () => [[{ type: 'keys', modifiers: ['primary', 'shift'], key: 'z' }], [{ type: 'keys', modifiers: ['primary'], key: 'z' }], null]],
 };
 
-// Detects which DIALS preset an encoder binding currently matches, if any
-export function detectDial(binding) {
+// The two triggers a dial fills: plain turns, or turns while pushed in
+export const TURNS = ['turnCw', 'turnCcw'];
+export const PUSH_TURNS = ['pushTurnCw', 'pushTurnCcw'];
+
+// Detects which DIALS preset an encoder's turns (or push turns) match, if any
+export function detectDial(binding, pair = TURNS) {
   if (!binding || binding.kind !== 'encoder') return null;
-  const cw = binding.triggers?.find((t) => t.on === 'turnCw' && !t.with)?.actions?.[0];
-  const ccw = binding.triggers?.find((t) => t.on === 'turnCcw' && !t.with)?.actions?.[0];
+  const cw = binding.triggers?.find((t) => t.on === pair[0] && !t.with)?.actions?.[0];
+  const ccw = binding.triggers?.find((t) => t.on === pair[1] && !t.with)?.actions?.[0];
   if (!cw || !ccw) return null;
   if (cw.type === 'volume' && ccw.type === 'volume' && cw.mode === 'change' && ccw.mode === 'change') return { kind: 'volume', label: 'Volume' };
   if (cw.type === 'appVolume' && ccw.type === 'appVolume' && cw.mode === 'change' && ccw.mode === 'change') {
@@ -88,35 +92,37 @@ export function detectDial(binding) {
   }
   if (cw.type === 'brightness' && ccw.type === 'brightness') return { kind: 'brightness', label: 'Brightness' };
   if (cw.type === 'mic' && ccw.type === 'mic') return { kind: 'mic', label: 'Microphone' };
-  const pair = (a, b, x, y) => (a === x && b === y) || (a === y && b === x);
-  if (cw.type === 'media' && ccw.type === 'media' && pair(cw.key, ccw.key, 'next', 'previous')) return { kind: 'tracks', label: 'Tracks' };
+  const either = (a, b, x, y) => (a === x && b === y) || (a === y && b === x);
+  if (cw.type === 'media' && ccw.type === 'media' && either(cw.key, ccw.key, 'next', 'previous')) return { kind: 'tracks', label: 'Tracks' };
   if (cw.type === 'mouseScroll' && ccw.type === 'mouseScroll') return { kind: 'scroll', label: 'Scroll' };
-  if (cw.type === 'keys' && ccw.type === 'keys' && pair(cw.key, ccw.key, '=', '-')) return { kind: 'zoom', label: 'Zoom' };
+  if (cw.type === 'keys' && ccw.type === 'keys' && either(cw.key, ccw.key, '=', '-')) return { kind: 'zoom', label: 'Zoom' };
   if (cw.type === 'keys' && cw.key === 'z' && ccw.type === 'keys' && ccw.key === 'z') return { kind: 'undo', label: 'Undo history' };
   return null;
 }
 
-// Makes an encoder's binding a dial (DIALS)
-export function makeDial(binding, kind, app) {
-  const before = detectDial(binding);
-  const [cw, ccw, push] = DIALS[kind][1](app);
+// Makes an encoder's turns (or push turns) a dial (DIALS), or, with no
+// kind, turns them off. Only the plain turns bring the preset's push.
+export function makeDial(binding, kind, app, pair = TURNS) {
+  const before = detectDial(binding, pair);
+  const [cw, ccw, preset] = kind ? DIALS[kind][1](app) : [[], [], null];
+  const push = pair === TURNS ? preset : null;
   const set = (on, actions) => {
     const trigger = binding.triggers.find((t) => t.on === on && !t.with);
     if (trigger) trigger.actions = actions;
     else binding.triggers.push({ on, actions, overlap: 'queue', repeat: null, with: null });
   };
-  set('turnCw', cw);
-  set('turnCcw', ccw);
+  set(pair[0], cw);
+  set(pair[1], ccw);
   if (push) {
     // With a hold or double tap the short press waits: it is a tap
     set(binding.triggers.some((t) => t.on === 'hold' || t.on === 'doubleTap') ? 'tap' : 'press', push);
-  } else if (before) {
+  } else if (before && pair === TURNS) {
     // The last preset's push (a mute, play/pause) means nothing on this one
     const old = DIALS[before.kind][1](before.app)[2];
     const index = binding.triggers.findIndex((t) => (t.on === 'press' || t.on === 'tap') && !t.with);
     if (old && index >= 0 && JSON.stringify(binding.triggers[index].actions) === JSON.stringify(old)) binding.triggers.splice(index, 1);
   }
-  if (['volume', 'appVolume', 'brightness', 'mic'].includes(kind)) binding.acceleration = true;
+  if (['volume', 'appVolume', 'brightness', 'mic'].includes(kind) && pair === TURNS) binding.acceleration = true;
 }
 
 // After an edit: a trigger left with nothing to do goes, and the short press

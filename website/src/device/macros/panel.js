@@ -517,12 +517,6 @@ export function selectControl(control) {
 function onKey(event) {
   if (!open || event.defaultPrevented || settingsOpen) return;
   if (panel.querySelector('.macro-picker-backdrop')) return;
-  // Escape closes an open menu first
-  const menu = panel.querySelector('.macro-popover');
-  if (menu) {
-    if (event.key === 'Escape') { event.preventDefault(); menu.close(); }
-    return;
-  }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && document.activeElement.type !== 'checkbox';
   const mod = platform() === 'macos' ? event.metaKey : event.ctrlKey;
   if (mod && event.key.toLowerCase() === 'z' && !typing) {
