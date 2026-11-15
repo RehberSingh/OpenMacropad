@@ -353,7 +353,7 @@ function levelDialCard(binding, sel, dial) {
     }
   });
   return card(null, [
-    cardHead(DIAL_TILES[dial.kind][1], title, dial.reversed ? 'Turning left raises it' : 'Turning right raises it'),
+    cardHead(DIAL_TILES[dial.kind][1], title),
     dial.kind === 'appVolume' ? appChoice(dial.app, (picked) => editBinding((b) => {
       turnActions(b).forEach((a) => { a.app = picked; });
       b.triggers.forEach((t) => t.actions.forEach((a) => { if (a.type === 'appVolume') a.app = picked; }));
