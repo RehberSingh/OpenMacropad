@@ -8,7 +8,7 @@ import {
   ACTIONS, APP_OPS, GROUPS, GROUP_META, LAYER_MODES, LEVEL_MODES, MEDIA_KEYS, OPEN_POSITIONS, PROFILE_MODES, SHELLS,
   WINDOW_LAYOUTS, WINDOW_OTHERS, actionAvailable, appRef, describeAction, isFrontApp, systemOps,
 } from './catalog.js';
-import { cell, field, fieldGrid, h, icon, iconButton, numberInput, popover, select, textInput, unitInput } from './dom.js';
+import { cell, checkbox, field, fieldGrid, h, icon, iconButton, numberInput, popover, select, textInput, unitInput } from './dom.js';
 import {
   KEY_GROUPS, chordLabel, isModifierEvent, keyAvailable, keyFromEvent, keyLabel,
   modifierLabel, modifierName, modifiersFromEvent, sequenceToActions, sortModifiers,
@@ -474,23 +474,23 @@ function buildActionFields(action, update, path) {
       };
 
     case 'mouseScroll': {
-      // One axis at a time: positive y is down, positive x is right
+      // One axis at a time: positive y is down, positive x is right, and
+      // reversed is the other way
       const axis = action.y || !action.x ? 'y' : 'x';
       const value = action[axis];
-      const amount = Math.abs(value) || 3;
-      const set = (nextAxis, sign, size) => update((a) => {
+      const lines = Math.abs(value) || 3;
+      const reversed = value < 0;
+      const set = (nextAxis, size, back) => update((a) => {
         a.x = 0;
         a.y = 0;
-        a[nextAxis] = sign * size;
+        a[nextAxis] = back ? -size : size;
       }, `${path}:scroll`);
-      const sign = value < 0 ? -1 : 1;
       return {
         title: 'Scroll',
         fields: [
-          cell('Axis', select({ y: 'Vertical', x: 'Horizontal' }, axis, (next) => set(next, sign, amount), { 'data-focus-key': `${path}:axis` })),
-          cell('Direction', select(axis === 'y' ? { 1: 'Down', '-1': 'Up' } : { 1: 'Right', '-1': 'Left' }, String(sign),
-            (next) => set(axis, Number(next), amount), { 'data-focus-key': `${path}:dir` })),
-          cell('Amount', numberInput(amount, (v) => set(axis, sign, Math.max(1, Math.round(Math.abs(v)))), { min: 1, step: 1, 'data-focus-key': `${path}:amount` })),
+          cell('Direction', select({ y: 'Vertical', x: 'Horizontal' }, axis, (next) => set(next, lines, reversed), { 'data-focus-key': `${path}:axis` })),
+          cell('Lines', numberInput(lines, (v) => set(axis, Math.max(1, Math.round(Math.abs(v))), reversed), { min: 1, step: 1, 'data-focus-key': `${path}:amount` })),
+          cell('', checkbox(reversed, (on) => set(axis, lines, on), 'Reverse')),
         ],
       };
     }

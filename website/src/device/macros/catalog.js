@@ -88,9 +88,10 @@ export function detectDial(binding) {
   }
   if (cw.type === 'brightness' && ccw.type === 'brightness') return { kind: 'brightness', label: 'Brightness' };
   if (cw.type === 'mic' && ccw.type === 'mic') return { kind: 'mic', label: 'Microphone' };
-  if (cw.type === 'media' && cw.key === 'next' && ccw.type === 'media' && ccw.key === 'previous') return { kind: 'tracks', label: 'Tracks' };
+  const pair = (a, b, x, y) => (a === x && b === y) || (a === y && b === x);
+  if (cw.type === 'media' && ccw.type === 'media' && pair(cw.key, ccw.key, 'next', 'previous')) return { kind: 'tracks', label: 'Tracks' };
   if (cw.type === 'mouseScroll' && ccw.type === 'mouseScroll') return { kind: 'scroll', label: 'Scroll' };
-  if (cw.type === 'keys' && cw.key === '=' && ccw.type === 'keys' && ccw.key === '-') return { kind: 'zoom', label: 'Zoom' };
+  if (cw.type === 'keys' && ccw.type === 'keys' && pair(cw.key, ccw.key, '=', '-')) return { kind: 'zoom', label: 'Zoom' };
   if (cw.type === 'keys' && cw.key === 'z' && ccw.type === 'keys' && ccw.key === 'z') return { kind: 'undo', label: 'Undo history' };
   return null;
 }
@@ -215,10 +216,10 @@ export const TRIGGER_LABELS = {
   tap: 'Tap',
   hold: 'Hold',
   doubleTap: 'Double tap',
-  turnCw: 'Turn right',
-  turnCcw: 'Turn left',
-  pushTurnCw: 'Push + turn right',
-  pushTurnCcw: 'Push + turn left',
+  turnCw: 'Turn clockwise',
+  turnCcw: 'Turn anticlockwise',
+  pushTurnCw: 'Push + turn clockwise',
+  pushTurnCcw: 'Push + turn anticlockwise',
 };
 
 export const TRIGGER_HELP = {

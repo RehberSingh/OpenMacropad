@@ -346,7 +346,7 @@ try {
   assert.deepEqual(dialNow.triggers.at(-1).actions[0], { type: 'volume', mode: 'toggleMute', value: 0 });
   // Each turn can still be edited on its own, and back
   await page.locator('.macro-card-foot .macro-btn', { hasText: 'Edit each turn' }).click();
-  assert.deepEqual(await page.locator('.macro-card-tab:not(.add)').allTextContents(), ['↻ Right1', '↺ Left1', 'Press1']);
+  assert.deepEqual(await page.locator('.macro-card-tab:not(.add)').allTextContents(), ['↻ Clockwise1', '↺ Anticlockwise1', 'Press1']);
   await page.locator('.macro-card-foot .macro-btn', { hasText: 'Back to simple dial' }).click();
   await page.locator('[data-focus-key="dialStep"]').waitFor();
   console.log('PASS a volume dial is a step size, a reverse and a push, with each turn editable');
@@ -360,6 +360,32 @@ try {
   assert.deepEqual(dialNow.triggers.filter((t) => t.on.startsWith('turn')).map((t) => [t.actions[0].x, t.actions[0].y]), [[-2, 0], [2, 0]]);
   await shot(page, 'macros-scroll-dial');
   console.log('PASS a scroll dial scrolls vertically or horizontally');
+
+  // Tracks reverses by swapping next and previous, and its push is optional
+  await page.locator('[data-focus-key="dial:tracks"]').click();
+  await page.locator('[data-focus-key="dialPush"]').waitFor();
+  await page.locator('.macro-card-foot input[type="checkbox"]').check();
+  await page.locator('[data-focus-key="dialPush"]').selectOption('none');
+  await page.waitForTimeout(400);
+  dialNow = await dialOf();
+  assert.deepEqual(dialNow.triggers.map((t) => [t.on, t.actions[0].key]), [['turnCw', 'previous'], ['turnCcw', 'next']]);
+  assert.equal(await page.locator('[data-focus-key="dial:tracks"]').getAttribute('aria-pressed'), 'true', 'reversed tracks are still Tracks');
+  console.log('PASS every dial preset has the simple card, reversed or not');
+
+  // Every kind of control removes its macro from the same header button
+  await page.locator('.macro-remove-macro').click();
+  await page.waitForTimeout(400);
+  assert.equal(await dialOf(), undefined);
+  assert.equal(await page.locator('.macro-remove-macro').count(), 0);
+  await page.evaluate(async () => {
+    const { openMacros } = await import('/src/device/macros/panel.js');
+    openMacros({ addr: 4, control: 8, kind: 'fader' });
+  });
+  await page.locator('.macro-remove-macro').click();
+  await page.waitForTimeout(400);
+  config = await saved();
+  assert.equal(config.profiles.find((p) => p.name === 'Figma').bindings.some((b) => b.addr === 4 && b.control === 8), false);
+  console.log('PASS Remove in the header clears an encoder or a fader');
 
   // Multi-step Apple Shortcuts flow: Wait + Toggle A/B + Smart Search for Apple Shortcuts
   await page.evaluate(async () => {

@@ -124,7 +124,7 @@ export function fieldGrid(cells) {
   if (!list.length) return null;
   return h('div', { class: 'macro-fields' }, list.map(({ label, control, wide }) => {
     const input = control.matches?.('input, select, textarea') ? control : control.querySelector?.('input, select');
-    if (input && !input.hasAttribute('aria-label')) input.setAttribute('aria-label', label);
+    if (input && label && !input.hasAttribute('aria-label')) input.setAttribute('aria-label', label);
     return h('div', { class: `macro-field${wide ? ' wide' : ''}` },
       h('span', { class: 'macro-field-label' }, label),
       control);
