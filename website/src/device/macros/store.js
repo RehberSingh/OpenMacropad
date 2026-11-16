@@ -2,6 +2,7 @@
 // each change, with undo and redo. Notices from the engine (a macro fired,
 // one failed, layers changed) and the system status come in here too.
 import { Channel, invoke } from '@tauri-apps/api/core';
+import { tidyTriggers } from './catalog.js';
 
 export const DEFAULT_PROFILE = 'default';
 const SAVE_DELAY_MS = 250;
@@ -170,6 +171,9 @@ export function editBinding(fn, options) {
       p.bindings.push(binding);
     }
     fn(binding, p);
+    // Changed, a marketplace pack's macro is the user's: removing the pack keeps it
+    delete binding.pack;
+    if (binding.kind === 'key' || binding.kind === 'encoder') tidyTriggers(binding);
   }, options);
 }
 
@@ -234,4 +238,8 @@ export const api = {
   mixerSet: (target, { volume = null, muted = null } = {}) => invoke('macros_mixer_set', { target, volume, muted }),
   shortcuts: () => invoke('macros_shortcuts'),
   hudPreview: (settings) => invoke('hud_preview', { settings }),
+  packs: () => invoke('macros_packs'),
+  pack: (origin, file) => invoke('macros_pack', { origin, file }),
+  importPack: (text) => invoke('macros_pack_import', { text }),
+  forgetPack: (id) => invoke('macros_pack_forget', { id }),
 };

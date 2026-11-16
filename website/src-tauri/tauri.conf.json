@@ -39,7 +39,8 @@
       "icons/icon.ico"
     ],
     "resources": {
-      "resources/firmware/": "firmware/"
+      "resources/firmware/": "firmware/",
+      "resources/packs/": "packs/"
     }
   }
 }

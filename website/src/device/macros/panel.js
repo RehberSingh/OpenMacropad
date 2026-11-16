@@ -3,20 +3,25 @@
 // overview or the editor for the control picked on a module.
 import { playUiClickSound } from '../../audio/ui.js';
 import { state } from '../../state.js';
+import { onDebugModeChange } from '../../ui/debug.js';
 import { infoPaneOpen, setFlashPanelViewOffset, setInfoPaneOpen } from '../../ui/info-pane.js';
 import { setSettingsOpen, settingsOpen } from '../../ui/settings.js';
+import { onHubInput } from '../devices.js';
 import { closeFlashMode } from '../flash-mode.js';
-import { cancelRecording } from './action-list.js';
+import { cancelRecording, isRecording } from './action-list.js';
 import { iconFor, openAppPicker } from './app-picker.js';
 import { bindingEditor, keyControlsOf, overview } from './binding-editor.js';
 import { TRIGGER_LABELS, describeBinding } from './catalog.js';
 import { controlLabel, setMarkersShown, visibleRecords, addressForModelId } from './controls.js';
-import { checkbox, field, h, icon, iconButton, preserveFocus, select, textInput } from './dom.js';
+import {
+  checkbox, deleteButton, field, h, icon, iconButton, preserveFocus, removeWithUndo, select, textInput,
+} from './dom.js';
 import {
   DEFAULT_PROFILE, api, canRedo, canUndo, effectiveBinding, emit, mutate, newId, onStoreChange,
   platform, profile, profileForApp, profileName, redo, refreshStatus, replaceConfig, store, undo,
 } from './store.js';
-import { mixerTakesPick, mixerView, stopMixer } from './mixer.js';
+import { marketplaceBack, marketplaceView, syncMarketplacePane } from './marketplace.js';
+import { mixerLearning, mixerTakesPick, mixerView, stopMixer } from './mixer.js';
 import { templateBindings, templateForApp } from './templates.js';
 
 const STATUS_POLL_MS = 1500;
@@ -28,7 +33,14 @@ let open = false;
 let poll = null;
 let profileSettingsOpen = false;
 let addingLayer = false;
+// The new layer's name while it is typed, and whether its field still needs focus
+let layerDraft = '';
+let focusLayerInput = false;
 let scrollToEditor = false;
+// Deleting every macro takes a second click within this long
+const WIPE_CONFIRM_MS = 4000;
+let wipeArmed = false;
+let wipeTimer = null;
 
 export function macrosOpen() {
   return open;
@@ -139,7 +151,12 @@ function profileSettings() {
         appLabel(app),
         textInput(app.mac, (v) => edit((x) => { x.apps[i].mac = v.trim(); }, `mac${i}`), { placeholder: 'macOS bundle ID', 'aria-label': 'macOS bundle ID', 'data-focus-key': `mac${i}` }),
         textInput(app.win, (v) => edit((x) => { x.apps[i].win = v.trim(); }, `win${i}`), { placeholder: 'Windows program (.exe)', 'aria-label': 'Windows program', 'data-focus-key': `win${i}` }),
-        iconButton('trash', 'Remove app', () => edit((x) => { x.apps.splice(i, 1); }), { disabled: p.apps.length === 1 }))),
+        deleteButton(`Remove ${app.name || 'this app'}`, (event) => removeWithUndo({
+          node: event.currentTarget.closest('.macro-profile-app'),
+          message: `Removed ${app.name || 'the app'} from ${p.name}`,
+          run: () => edit((x) => { x.apps.splice(i, 1); }),
+          onUndo: undo,
+        }), { disabled: p.apps.length === 1 }))),
       h('p', { class: 'macro-note' }, `Fill in both to use these macros on ${plat === 'macos' ? 'Windows' : 'a Mac'} too.`),
       h('button', { class: 'macro-btn subtle', type: 'button', onclick: () => openAppPicker({ title: 'Add an app', onPick: (app) => edit((x) => { x.apps.push(app); }) }) }, icon('plus'), 'Add another app'),
       field('Only when the window title contains', textInput(p.titleContains, (v) => edit((x) => { x.titleContains = v; }, 'title'), { placeholder: 'e.g. YouTube (leave empty for any window)', 'data-focus-key': 'title' }),
@@ -174,17 +191,21 @@ function profileSettings() {
       }, icon('copy'), 'Copy to another app'),
       isDefault ? null : h('button', {
         class: 'macro-btn danger', type: 'button',
-        onclick: () => {
-          mutate((config) => { config.profiles = config.profiles.filter((x) => x.id !== p.id); });
-          store.profileId = DEFAULT_PROFILE;
-          profileSettingsOpen = false;
-          emit('ui');
-        },
+        onclick: () => removeWithUndo({
+          message: `Removed ${p.name} and its macros`,
+          run: () => {
+            mutate((config) => { config.profiles = config.profiles.filter((x) => x.id !== p.id); });
+            store.profileId = DEFAULT_PROFILE;
+            profileSettingsOpen = false;
+            emit('ui');
+          },
+          // Undo brings the app back and shows it
+          onUndo: () => { undo(); store.profileId = p.id; emit('ui'); },
+        }),
       }, icon('trash'), `Remove ${p.name}`)));
 }
 
 function layerBar() {
-  if (!store.config.layers.length && !addingLayer) return null;
   const active = new Set(store.status.layers);
   const chip = (name, label) => h('button', {
     class: `macro-chip${store.layer === name ? ' selected' : ''}${active.has(name) ? ' live' : ''}`, type: 'button',
@@ -192,39 +213,56 @@ function layerBar() {
     title: active.has(name) ? 'On now' : '',
     onclick: () => { store.layer = name; emit('ui'); },
   }, label);
-  const input = addingLayer ? textInput('', () => {}, { placeholder: 'Layer name', class: 'macro-input macro-layer-input', maxlength: 20 }) : null;
+  const input = addingLayer ? textInput(layerDraft, (value) => { layerDraft = value; }, {
+    placeholder: 'Layer name', class: 'macro-input macro-layer-input', maxlength: 20, 'data-focus-key': 'layerName',
+  }) : null;
   if (input) {
+    const finish = (keep) => {
+      if (!addingLayer) return;
+      const name = keep ? layerDraft.trim() : '';
+      addingLayer = false;
+      layerDraft = '';
+      if (name && !store.config.layers.includes(name)) mutate((config) => { config.layers.push(name); });
+      if (name) store.layer = name;
+      emit('ui');
+    };
     input.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') {
-        const name = input.value.trim();
-        addingLayer = false;
-        if (name && !store.config.layers.includes(name)) mutate((config) => { config.layers.push(name); });
-        if (name) store.layer = name;
-        emit('ui');
-      } else if (event.key === 'Escape') {
+      if (event.key === 'Enter') finish(true);
+      else if (event.key === 'Escape') {
         event.stopPropagation();
-        addingLayer = false;
-        emit('ui');
+        finish(false);
       }
     });
-    setTimeout(() => input.focus());
+    // Clicking away keeps a typed name, or drops an empty field; a redraw
+    // puts the same field back, still focused
+    input.addEventListener('blur', () => setTimeout(() => {
+      if (input.isConnected && document.activeElement !== input) finish(true);
+    }));
   }
   const removable = store.layer && store.config.layers.includes(store.layer);
   return h('div', { class: 'macro-layers', role: 'group', 'aria-label': 'Layer' },
-    h('span', { class: 'macro-field-label' }, 'Layer'),
+    h('span', { class: 'macro-field-label' }, icon('layers'), 'Layer'),
     chip('', 'Base'),
     store.config.layers.map((name) => chip(name, name)),
-    input || iconButton('plus', 'Add a layer', () => { addingLayer = true; emit('ui'); }),
-    removable ? iconButton('trash', `Delete layer ${store.layer}`, () => {
+    input || h('button', {
+      class: 'macro-chip dashed', type: 'button', title: 'Add a layer (like Fn)',
+      onclick: () => { addingLayer = true; focusLayerInput = true; emit('ui'); },
+    }, icon('plus'), !store.config.layers.length ? 'Layer' : null),
+    removable ? deleteButton(`Delete layer ${store.layer}`, () => {
       const name = store.layer;
-      mutate((config) => {
-        config.layers = config.layers.filter((l) => l !== name);
-        config.profiles.forEach((p) => { p.bindings = p.bindings.filter((b) => (b.layer || '') !== name); });
+      removeWithUndo({
+        message: `Deleted layer ${name} and its macros`,
+        run: () => {
+          mutate((config) => {
+            config.layers = config.layers.filter((l) => l !== name);
+            config.profiles.forEach((p) => { p.bindings = p.bindings.filter((b) => (b.layer || '') !== name); });
+          });
+          store.layer = '';
+          emit('ui');
+        },
+        onUndo: () => { undo(); store.layer = name; emit('ui'); },
       });
-      store.layer = '';
-      emit('ui');
-    }) : null,
-    null);
+    }) : null);
 }
 
 function logView() {
@@ -305,7 +343,36 @@ function viewTabs() {
     onclick: () => { store.view = view; emit('ui'); },
   }, label);
   return h('div', { class: 'macro-view-tabs', role: 'tablist', 'aria-label': 'View' },
-    tab('controls', 'Controls'), tab('mixer', 'Mixer'));
+    tab('controls', 'Controls'), tab('mixer', 'Mixer'), tab('marketplace', 'Marketplace'));
+}
+
+// Debug mode only: every control's macro in every app and layer goes (undo
+// brings it back); the apps and layers themselves stay
+function developerSettings() {
+  const count = store.config.profiles.reduce((sum, p) => sum + p.bindings.length, 0);
+  return h('div', { class: 'macro-settings-group' },
+    h('div', { class: 'macro-add-group' }, 'Developer'),
+    h('div', { class: 'macro-row' },
+      h('button', {
+        class: `macro-btn ${wipeArmed ? 'macro-wipe-armed' : 'danger'} macro-wipe`, type: 'button', disabled: !count,
+        onclick: () => {
+          clearTimeout(wipeTimer);
+          if (!wipeArmed) {
+            wipeArmed = true;
+            wipeTimer = setTimeout(() => { wipeArmed = false; emit('ui'); }, WIPE_CONFIRM_MS);
+            emit('ui');
+            return;
+          }
+          wipeArmed = false;
+          store.selection = null;
+          removeWithUndo({
+            message: `Deleted ${count === 1 ? '1 macro' : `${count} macros`}`,
+            run: () => mutate((config) => { config.profiles.forEach((p) => { p.bindings = []; }); }),
+            onUndo: undo,
+          });
+        },
+      }, icon('trash'), wipeArmed ? `Click again to delete ${count}` : 'Delete every macro'),
+      h('span', { class: 'macro-note' }, count === 1 ? '1 macro in all apps and layers' : `${count} macros in all apps and layers`)));
 }
 
 function settingsView() {
@@ -326,11 +393,17 @@ function settingsView() {
     h('div', { class: 'macro-row' },
       h('button', {
         class: 'macro-btn subtle', type: 'button', title: 'A second set of macros, switched on by a key (like Fn)',
-        onclick: () => { addingLayer = true; emit('ui'); },
+        onclick: () => {
+          addingLayer = true;
+          focusLayerInput = true;
+          emit('ui');
+          ui.main.querySelector('.macro-layers')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        },
       }, icon('plus'), 'Add a layer'),
       h('button', { class: 'macro-btn subtle', type: 'button', onclick: exportDialog }, 'Import or export…'),
       h('button', { class: 'macro-btn subtle', type: 'button', onclick: () => api.stopAll() }, icon('stop'), 'Stop running macros')),
-    popupSettings());
+    popupSettings(),
+    state.debugMode ? developerSettings() : null);
 }
 
 // ---------------------------------------------------------------------------
@@ -355,15 +428,21 @@ function renderMain() {
   preserveFocus(ui.scroll, () => {
     const mixer = store.view === 'mixer';
     if (!mixer) stopMixer();
-    ui.main.replaceChildren(...[
+    // Packs are for the whole setup, not one app or layer
+    ui.main.replaceChildren(...(store.view === 'marketplace' ? [viewTabs(), marketplaceView()] : [
       viewTabs(),
       appTabs(),
       profileSettingsOpen && store.profileId !== DEFAULT_PROFILE ? profileSettings() : null,
       layerBar(),
       mixer ? mixerView() : store.selection ? bindingEditor() : overview((selection) => select_(selection)),
-    ].filter(Boolean));
+    ]).filter(Boolean));
     ui.settings.replaceChildren(settingsView());
   });
+  syncMarketplacePane();
+  if (focusLayerInput) {
+    focusLayerInput = false;
+    ui.main.querySelector('.macro-layer-input')?.focus({ preventScroll: true });
+  }
   if (scrollToEditor && store.selection) {
     ui.main.querySelector('.macro-binding')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
@@ -462,7 +541,7 @@ export function selectControl(control) {
 
 function onKey(event) {
   if (!open || event.defaultPrevented || settingsOpen) return;
-  if (panel.querySelector('.macro-picker-backdrop, .macro-add-menu')) return;
+  if (panel.querySelector('.macro-picker-backdrop')) return;
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && document.activeElement.type !== 'checkbox';
   const mod = platform() === 'macos' ? event.metaKey : event.ctrlKey;
   if (mod && event.key.toLowerCase() === 'z' && !typing) {
@@ -472,6 +551,7 @@ function onKey(event) {
   }
   if (event.key === 'Escape' && !typing) {
     event.preventDefault();
+    if (marketplaceBack()) return;
     if (store.selection) { store.selection = null; emit('ui'); } else closeMacros();
   }
 }
@@ -506,6 +586,17 @@ export function setupMacroPanel(overlay, topControls) {
   overlay.append(panel);
   onStoreChange(render);
   document.addEventListener('keydown', onKey);
+  // Pressing or turning a physical control on the hub selects it in the editor
+  onHubInput((input) => {
+    if (!open || store.view !== 'controls' || isRecording() || mixerLearning()) return;
+    if (input.kind === 'note' && input.value === 0) return;
+    const known = controlLabel(input.addr, input.controlId).kind;
+    const kind = known || (input.kind === 'note' ? 'key' : Math.abs(input.value - 64) <= 3 ? 'encoder' : 'fader');
+    if (store.selection?.addr === input.addr && store.selection?.control === input.controlId) return;
+    select_({ addr: input.addr, control: input.controlId, kind });
+  });
+  // The developer tools come and go with debug mode
+  onDebugModeChange(() => { if (open) emit('ui'); });
   // Flash mode takes the same slot
   window.addEventListener('macropad:flash-mode', closeMacros);
 }

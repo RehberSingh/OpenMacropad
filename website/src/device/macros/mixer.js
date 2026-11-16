@@ -98,7 +98,8 @@ function buildRow(strip) {
     icon: strip.app ? h('span', { class: 'macro-mixer-app-icon' }) : glyph(strip.glyph),
   };
   if (strip.devices) {
-    parts.device = select({}, '', (name) => api.mixerSet({ kind: 'device', name, input: strip.key === 'input' }).then(refresh), {
+    parts.device = select({}, '', (name) => api.mixerSet({ kind: 'device', name, input: strip.key === 'input' })
+      .catch((error) => showNotice(String(error?.message || error), true)).then(refresh), {
       class: 'macro-select macro-mixer-device', 'aria-label': `${strip.name} device`,
     });
   }
@@ -315,6 +316,10 @@ export function mixerTakesPick(control) {
   cancelLearning();
   assign(strip, control.addr, control.control, control.kind);
   return true;
+}
+
+export function mixerLearning() {
+  return Boolean(learning);
 }
 
 // ---------------------------------------------------------------------------

@@ -4,6 +4,20 @@ import { chordLabel, keyLabel } from './keys.js';
 
 export const GROUPS = ['Keyboard', 'Text', 'Media & audio', 'Windows & display', 'Apps & web', 'System', 'Mouse', 'Shortcuts & scripts', 'MIDI', 'Flow', 'Macropad'];
 
+export const GROUP_META = {
+  'Keyboard': { icon: 'keyboard' },
+  'Text': { icon: 'text' },
+  'Media & audio': { icon: 'sound' },
+  'Windows & display': { icon: 'window' },
+  'Apps & web': { icon: 'app' },
+  'System': { icon: 'system' },
+  'Mouse': { icon: 'mouse' },
+  'Shortcuts & scripts': { icon: 'bolt' },
+  'MIDI': { icon: 'midi' },
+  'Flow': { icon: 'flow' },
+  'Macropad': { icon: 'macro' },
+};
+
 const NO_APP = () => ({ name: '', mac: '', win: '', path: '' });
 
 // `only` limits an action to one system; `make` builds a new one; `hint`
@@ -22,7 +36,7 @@ export const ACTIONS = {
   audioDevice: { label: 'Switch audio device', group: 'Media & audio', hint: 'Speakers, headphones, mic', make: () => ({ type: 'audioDevice', input: false, name: '' }) },
   window: { label: 'Move window', group: 'Windows & display', hint: 'Halves, thirds, other display', make: () => ({ type: 'window', op: 'leftHalf', frame: null }) },
   brightness: { label: 'Display brightness', group: 'Windows & display', make: () => ({ type: 'brightness', mode: 'change', value: 10 }) },
-  launchApp: { label: 'Open app', group: 'Apps & web', make: () => ({ type: 'launchApp', app: NO_APP() }) },
+  launchApp: { label: 'Open app', group: 'Apps & web', hint: 'Optionally in a window position', make: () => ({ type: 'launchApp', app: NO_APP(), window: null, frame: null }) },
   app: { label: 'Quit, hide or show an app', group: 'Apps & web', make: () => ({ type: 'app', op: 'toggle', app: NO_APP() }) },
   open: { label: 'Open website, file or folder', group: 'Apps & web', make: () => ({ type: 'open', target: 'https://' }) },
   http: { label: 'Web request', group: 'Apps & web', hint: 'Home Assistant, webhooks', make: () => ({ type: 'http', method: 'POST', url: 'http://', body: '', headers: [] }) },
@@ -61,21 +75,87 @@ export const DIALS = {
   undo: ['Undo history', () => [[{ type: 'keys', modifiers: ['primary', 'shift'], key: 'z' }], [{ type: 'keys', modifiers: ['primary'], key: 'z' }], null]],
 };
 
-// Makes an encoder's binding a dial (DIALS)
-export function makeDial(binding, kind, app) {
-  const [cw, ccw, push] = DIALS[kind][1](app);
+// The two triggers a dial fills: plain turns, or turns while pushed in
+export const TURNS = ['turnCw', 'turnCcw'];
+export const PUSH_TURNS = ['pushTurnCw', 'pushTurnCcw'];
+
+// Detects which DIALS preset an encoder's turns (or push turns) match, if any
+export function detectDial(binding, pair = TURNS) {
+  if (!binding || binding.kind !== 'encoder') return null;
+  const cw = binding.triggers?.find((t) => t.on === pair[0] && !t.with)?.actions?.[0];
+  const ccw = binding.triggers?.find((t) => t.on === pair[1] && !t.with)?.actions?.[0];
+  if (!cw || !ccw) return null;
+  if (cw.type === 'volume' && ccw.type === 'volume' && cw.mode === 'change' && ccw.mode === 'change') return { kind: 'volume', label: 'Volume' };
+  if (cw.type === 'appVolume' && ccw.type === 'appVolume' && cw.mode === 'change' && ccw.mode === 'change') {
+    const name = cw.app?.name || cw.app?.mac || cw.app?.win || 'App in front';
+    return { kind: 'appVolume', label: `App volume (${name})`, app: cw.app };
+  }
+  if (cw.type === 'brightness' && ccw.type === 'brightness') return { kind: 'brightness', label: 'Brightness' };
+  if (cw.type === 'mic' && ccw.type === 'mic') return { kind: 'mic', label: 'Microphone' };
+  const either = (a, b, x, y) => (a === x && b === y) || (a === y && b === x);
+  if (cw.type === 'media' && ccw.type === 'media' && either(cw.key, ccw.key, 'next', 'previous')) return { kind: 'tracks', label: 'Tracks' };
+  if (cw.type === 'mouseScroll' && ccw.type === 'mouseScroll') return { kind: 'scroll', label: 'Scroll' };
+  if (cw.type === 'keys' && ccw.type === 'keys' && either(cw.key, ccw.key, '=', '-')) return { kind: 'zoom', label: 'Zoom' };
+  if (cw.type === 'keys' && cw.key === 'z' && ccw.type === 'keys' && ccw.key === 'z') return { kind: 'undo', label: 'Undo history' };
+  return null;
+}
+
+// Makes an encoder's turns (or push turns) a dial (DIALS), or, with no
+// kind, turns them off. Only the plain turns bring the preset's push.
+export function makeDial(binding, kind, app, pair = TURNS) {
+  const before = detectDial(binding, pair);
+  const [cw, ccw, preset] = kind ? DIALS[kind][1](app) : [[], [], null];
+  const push = pair === TURNS ? preset : null;
   const set = (on, actions) => {
     const trigger = binding.triggers.find((t) => t.on === on && !t.with);
     if (trigger) trigger.actions = actions;
     else binding.triggers.push({ on, actions, overlap: 'queue', repeat: null, with: null });
   };
-  set('turnCw', cw);
-  set('turnCcw', ccw);
+  set(pair[0], cw);
+  set(pair[1], ccw);
   if (push) {
-    // With a hold or double tap the short press waits: it is a tap
-    set(binding.triggers.some((t) => t.on === 'hold' || t.on === 'doubleTap') ? 'tap' : 'press', push);
+    // Over the short press, whether it is a press or (waiting) a tap now
+    const press = binding.triggers.find((t) => (t.on === 'press' || t.on === 'tap') && !t.with);
+    if (press) press.actions = push;
+    else set(binding.triggers.some((t) => PRESS_WAITS_FOR.includes(t.on)) ? 'tap' : 'press', push);
+  } else if (before && pair === TURNS) {
+    // The last preset's push (a mute, play/pause) means nothing on this one
+    const old = DIALS[before.kind][1](before.app)[2];
+    const index = binding.triggers.findIndex((t) => (t.on === 'press' || t.on === 'tap') && !t.with);
+    if (old && index >= 0 && JSON.stringify(binding.triggers[index].actions) === JSON.stringify(old)) binding.triggers.splice(index, 1);
   }
-  if (['volume', 'appVolume', 'brightness', 'mic'].includes(kind)) binding.acceleration = true;
+  if (['volume', 'appVolume', 'brightness', 'mic'].includes(kind) && pair === TURNS) binding.acceleration = true;
+}
+
+// What rules out a short press on its own control; while one is set the
+// press waits for the release (a tap). A turn while pushed or a combo only
+// holds back a press that is not half of a down and up pair, which the
+// engine decides (engine.rs `waits`).
+export const PRESS_WAITS_FOR = ['hold', 'doubleTap'];
+
+// After an edit: two triggers of one kind become one, the short press waits
+// (a tap) only while something in PRESS_WAITS_FOR could still follow, a
+// press that waits can't also repeat while held (holding it is something
+// else), and a trigger left with nothing to do goes
+export function tidyTriggers(binding) {
+  if (!Array.isArray(binding.triggers)) return;
+  const kind = (t) => (t.on === 'tap' ? 'press' : t.on);
+  const kept = [];
+  const used = (t) => t.actions?.length || t.repeat;
+  binding.triggers.filter(used).forEach((t) => {
+    const twin = !t.with && kept.find((k) => !k.with && kind(k) === kind(t));
+    if (!twin) { kept.push(t); return; }
+    twin.actions = [...(twin.actions || []), ...(t.actions || [])];
+    twin.repeat ||= t.repeat;
+  });
+  const waits = kept.some((t) => !t.with && PRESS_WAITS_FOR.includes(t.on));
+  kept.forEach((t) => {
+    if (t.with) return;
+    if (waits && t.on === 'press') t.on = 'tap';
+    if (!waits && t.on === 'tap') t.on = 'press';
+    if (t.on === 'tap') t.repeat = null;
+  });
+  binding.triggers = kept.filter(used);
 }
 
 // Window layouts as fractions of the screen [x, y, w, h], for the picker's
@@ -109,6 +189,9 @@ export const WINDOW_OTHERS = {
   close: 'Close window',
   custom: 'Custom…',
 };
+
+// Where an app just opened can go: the layouts, and these
+export const OPEN_POSITIONS = { nextDisplay: 'Next display', fullScreen: 'Full screen', custom: 'Custom…' };
 
 export const APP_OPS = { toggle: 'Show, or hide when in front', quit: 'Quit', hide: 'Hide', hideOthers: 'Hide all others' };
 
@@ -172,16 +255,16 @@ export const TRIGGER_LABELS = {
   tap: 'Tap',
   hold: 'Hold',
   doubleTap: 'Double tap',
-  turnCw: 'Turn right',
-  turnCcw: 'Turn left',
-  pushTurnCw: 'Push + turn right',
-  pushTurnCcw: 'Push + turn left',
+  turnCw: 'Turn clockwise',
+  turnCcw: 'Turn anticlockwise',
+  pushTurnCw: 'Push + turn clockwise',
+  pushTurnCcw: 'Push + turn anticlockwise',
 };
 
 export const TRIGGER_HELP = {
   press: 'The moment it goes down',
   release: 'When it comes back up',
-  tap: 'A short press: waits to rule out a hold or double tap',
+  tap: 'A short press, once it is not a hold',
   hold: 'Held past the hold time',
   doubleTap: 'Two quick taps',
   turnCw: 'Each click clockwise',
@@ -261,7 +344,10 @@ export function describeAction(action, platform = 'macos') {
     case 'mouseClick': return `${action.count > 1 ? `${action.count}× ` : ''}${action.button} click`;
     case 'mouseScroll': return `Scroll ${[action.y && `${action.y > 0 ? 'down' : 'up'} ${Math.abs(action.y)}`, action.x && `${action.x > 0 ? 'right' : 'left'} ${Math.abs(action.x)}`].filter(Boolean).join(', ') || '0'}`;
     case 'mouseMove': return action.relative ? `Move pointer ${action.x}, ${action.y}` : `Pointer to ${action.x}, ${action.y}`;
-    case 'launchApp': return `Open ${appName(action.app, null)}`;
+    case 'launchApp': {
+      const where = action.window && (action.window === 'custom' ? 'custom position' : WINDOW_LAYOUTS[action.window]?.[0] || WINDOW_OTHERS[action.window]);
+      return `Open ${appName(action.app, null)}${where ? ` · ${where.toLowerCase()}` : ''}`;
+    }
     case 'open': return `Open ${truncate(action.target.replace(/^https?:\/\//, ''))}`;
     case 'http': return `${action.method} ${truncate(action.url.replace(/^https?:\/\//, ''), 30)}`;
     case 'shell': return action.command ? `$ ${truncate(action.command)}` : 'No command yet';

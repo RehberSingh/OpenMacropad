@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chordLabel, keyFromEvent, modifiersFromEvent, sequenceToActions } from '../src/device/macros/keys.js';
-import { ACTIONS, actionAvailable, appRef, describeAction, describeBinding } from '../src/device/macros/catalog.js';
+import { ACTIONS, GROUPS, GROUP_META, actionAvailable, appRef, describeAction, describeBinding, detectDial, makeDial, tidyTriggers } from '../src/device/macros/catalog.js';
 import { templateBindings, templateForApp } from '../src/device/macros/templates.js';
 
 const keydown = (code, key, mods = {}) => ({ code, key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
@@ -45,7 +45,10 @@ test('a recorded sequence becomes text, shortcuts and waits', () => {
   ]);
 });
 
-test('every action has a summary and a fresh copy each time', () => {
+test('every action has a summary, category badge metadata, and a fresh copy each time', () => {
+  GROUPS.forEach((group) => {
+    assert(GROUP_META[group]?.icon, `Group ${group} has an icon`);
+  });
   Object.entries(ACTIONS).forEach(([type, def]) => {
     const action = def.make();
     assert.equal(action.type, type);
@@ -55,6 +58,47 @@ test('every action has a summary and a fresh copy each time', () => {
   assert.equal(actionAvailable('appleScript', 'windows'), false);
   assert.equal(actionAvailable('appVolume', 'windows'), true);
   assert.equal(describeAction({ type: 'volume', mode: 'change', value: -5 }), 'Volume -5%');
+});
+
+test('detectDial identifies encoder dial presets', () => {
+  const binding = { kind: 'encoder', triggers: [] };
+  assert.equal(detectDial(binding), null);
+  makeDial(binding, 'volume');
+  assert.equal(detectDial(binding)?.kind, 'volume');
+  makeDial(binding, 'zoom');
+  assert.equal(detectDial(binding)?.kind, 'zoom');
+});
+
+test('a dial without a push drops the last preset push, but not one made by hand', () => {
+  const binding = { kind: 'encoder', triggers: [] };
+  makeDial(binding, 'volume');
+  makeDial(binding, 'scroll');
+  assert.deepEqual(binding.triggers.map((t) => t.on), ['turnCw', 'turnCcw']);
+  makeDial(binding, 'volume');
+  binding.triggers[2].actions = [{ type: 'media', key: 'next' }];
+  makeDial(binding, 'scroll');
+  assert.deepEqual(binding.triggers.map((t) => t.on), ['turnCw', 'turnCcw', 'press']);
+});
+
+test('an edit drops empty triggers, merges twins, and the press waits only while a hold or double tap can follow', () => {
+  const t = (on, actions = [{ type: 'stopAll' }], extra = {}) => ({ on, actions, overlap: 'queue', repeat: null, with: null, ...extra });
+  const binding = { kind: 'key', triggers: [t('press'), t('hold')] };
+  tidyTriggers(binding);
+  assert.deepEqual(binding.triggers.map((x) => x.on), ['tap', 'hold']);
+  binding.triggers[1].actions = [];
+  tidyTriggers(binding);
+  assert.deepEqual(binding.triggers.map((x) => x.on), ['press']);
+  binding.triggers.push(t('press', [], { repeat: { delayMs: 400, intervalMs: 80 } }), t('press', [], { with: { addr: 1, control: 2 } }));
+  tidyTriggers(binding);
+  assert.equal(binding.triggers.length, 1, 'two presses become one, an empty combo goes');
+  assert.ok(binding.triggers[0].repeat, 'the press keeps its repeat');
+  binding.triggers.push(t('hold'));
+  tidyTriggers(binding);
+  assert.deepEqual(binding.triggers.map((x) => [x.on, x.repeat]), [['tap', null], ['hold', null]], 'a press that waits for a hold cannot repeat while held');
+  const encoder = { kind: 'encoder', triggers: [t('press'), t('pushTurnCw'), t('tap', [{ type: 'media', key: 'mute' }])] };
+  tidyTriggers(encoder);
+  assert.deepEqual(encoder.triggers.map((x) => x.on), ['press', 'pushTurnCw'], 'a press and a tap are one; a push turn leaves it a press');
+  assert.equal(encoder.triggers[0].actions.length, 2);
 });
 
 test('binding summaries prefer the name, then the first action', () => {
@@ -77,4 +121,74 @@ test('templates fill free keys in order and name the app on both systems', () =>
   const bindings = templateBindings(template, keys, [{ addr: 1, control: 1, layer: '' }]);
   assert.deepEqual(bindings.map((b) => b.control), [0, 2]);
   assert.equal(bindings[0].name, 'Command palette');
+});
+
+test('a pack goes into its app profile, keeps or replaces the user\'s macros, updates and comes out again', async () => {
+  const { installPack, uninstallPack, packConflicts, packBindingCount, layoutIssues, newerVersion, targetProfile } = await import('../src/device/macros/packs.js');
+  const key = (control, key, extra = {}) => ({ addr: 3, control, kind: 'key', layer: '', triggers: [{ on: 'press', actions: [{ type: 'keys', modifiers: [], key }] }], ...extra });
+  const pack = {
+    id: 'figma', name: 'Figma', version: '1.0.0', macropad: 3,
+    apps: [{ name: 'Figma', mac: 'com.figma.Desktop', win: 'Figma.exe' }], layers: [],
+    bindings: [key(0, 'f'), key(1, 'r'), { addr: 3, control: 12, kind: 'pot', layer: '', triggers: [], value: { type: 'volume' } }],
+  };
+  const config = { profiles: [{ id: 'default', name: 'Default', apps: [], bindings: [{ ...key(1, 'x') }] }], layers: [] };
+  let ids = 0;
+  const newId = () => `p${++ids}`;
+
+  // No Figma profile yet: one is made, and nothing there to clash with
+  assert.equal(targetProfile(config, pack), null);
+  assert.deepEqual(installPack(config, pack, { newId }), { profile: 'p1', added: 3, kept: 0 });
+  const figma = config.profiles.find((p) => p.id === 'p1');
+  assert.deepEqual(figma.apps.map((a) => a.mac), ['com.figma.Desktop']);
+  assert.ok(figma.bindings.every((b) => b.pack === 'figma' && b.addr === 3));
+  assert.deepEqual(config.packs, [{ id: 'figma', version: '1.0.0', profile: 'p1', createdProfile: true }]);
+
+  // A general pack goes in All apps, where the user already has key 1
+  const general = { ...pack, id: 'basics', apps: [], bindings: [key(0, 'c'), key(1, 'v')] };
+  assert.deepEqual(packConflicts(config, general).map((b) => b.control), [1]);
+  assert.deepEqual(installPack(config, general, { newId }), { profile: 'default', added: 1, kept: 1 });
+  assert.equal(config.profiles[0].bindings.find((b) => b.control === 1).triggers[0].actions[0].key, 'x', "kept the user's");
+  installPack(config, general, { newId, replace: true });
+  assert.equal(config.profiles[0].bindings.find((b) => b.control === 1).triggers[0].actions[0].key, 'v', 'replaced it');
+
+  // An update replaces its own macros, never the user's changes elsewhere
+  figma.bindings[0].triggers[0].actions[0].key = 'g';
+  delete figma.bindings[0].pack;
+  const update = { ...pack, version: '1.1.0', bindings: [key(1, 'r'), key(2, 't')] };
+  assert.deepEqual(packConflicts(config, update).map((b) => b.control), []);
+  installPack(config, update, { newId });
+  assert.deepEqual(figma.bindings.map((b) => [b.control, b.pack || 'mine']), [[0, 'mine'], [1, 'figma'], [2, 'figma']]);
+  assert.equal(config.packs.find((p) => p.id === 'figma').version, '1.1.0');
+
+  // Removing it keeps the edited one, so the profile it made stays
+  uninstallPack(config, 'figma');
+  assert.equal(packBindingCount(config, 'figma'), 0);
+  assert.deepEqual(figma.bindings.map((b) => b.control), [0]);
+  assert.ok(config.profiles.includes(figma));
+  // Into a profile it found, it leaves the profile; one it made goes once empty
+  installPack(config, pack, { newId });
+  assert.equal(config.packs.find((p) => p.id === 'figma').createdProfile, false);
+  const fresh = { profiles: [{ id: 'default', name: 'Default', apps: [], bindings: [] }] };
+  installPack(fresh, pack, { newId });
+  uninstallPack(fresh, 'figma');
+  assert.deepEqual(fresh.profiles.map((p) => p.id), ['default']);
+
+  assert.deepEqual(layoutIssues(pack, [{ id: 0, type: 'key' }, { id: 1, type: 'key' }, { id: 12, type: 'encoder' }]), ['Control 12 on Macropad 3 is an encoder, not a pot']);
+  assert.ok(newerVersion('1.10.0', '1.9.2') && !newerVersion('1.0.0', '1.0.0') && !newerVersion('1.0', '1.0.1'));
+});
+
+// Rust checks the JSON (cargo test bundled_packs_are_valid); this checks each
+// binding is on a control that Macropad has, of the same kind
+test('every bundled marketplace pack fits its Macropad', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const { layoutIssues } = await import('../src/device/macros/packs.js');
+  const { PRESETS, presetControls } = await import('../src/device/preset-layouts.js');
+  const dir = new URL('../src-tauri/resources/packs/', import.meta.url);
+  for (const file of readdirSync(dir).filter((name) => name.endsWith('.json'))) {
+    const pack = JSON.parse(readFileSync(new URL(file, dir), 'utf8'));
+    // Macropads 1–6 are presets 1–6 (manifest.json firmwarePreset)
+    const preset = PRESETS.find((p) => p.number === pack.macropad);
+    assert.ok(preset, `${file}: Macropad ${pack.macropad} has no known layout yet`);
+    assert.deepEqual(layoutIssues(pack, presetControls(preset)), [], file);
+  }
 });

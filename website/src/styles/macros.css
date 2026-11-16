@@ -39,15 +39,23 @@
 .top-icon-btn .macro-icon svg { width: 18px; height: 18px; }
 
 /* The panel takes the right side, as flash mode does */
-.macros-mode :is(#bottom-nav, #explode-scrubber, #layer-callouts, #left-nav, #right-nav, #base-color-arc, #faceplate-color-arc) {
+/* A little wider than flash mode's: tabs, presets and the action library need the room */
+.desktop-app { --macro-panel-w: 600px; }
+.macros-mode :is(#explode-scrubber, #layer-callouts, #left-nav, #right-nav, #base-color-arc, #faceplate-color-arc) {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
 }
 .macros-mode :is(#color-toggle, #info-toggle) { opacity: 0.3; pointer-events: none; }
+/* The module dots and arrows stay, to switch Macropad while editing; exploding does not */
+.macros-mode #explode-toggle { display: none; }
 @media (min-width: 861px) {
-  .macros-mode #camera-presets { right: calc(var(--flash-panel-w) + 24px + 16px); }
-  .macros-mode #hub-toggle { left: calc((100% - var(--flash-panel-w) - 24px) / 2); }
+  .macros-mode #camera-presets { right: calc(var(--macro-panel-w) + 24px + 16px); }
+  .macros-mode :is(#hub-toggle, #bottom-nav) { left: calc((100% - var(--macro-panel-w) - 24px) / 2); }
+}
+/* Narrow, the panel covers the bottom: ← and → still switch */
+@media (max-width: 860px) {
+  .macros-mode #bottom-nav { opacity: 0; visibility: hidden; pointer-events: none; }
 }
 
 /* ---- Panel ---------------------------------------------------------------- */
@@ -56,7 +64,7 @@
   top: 24px;
   right: 24px;
   bottom: 24px;
-  width: var(--flash-panel-w);
+  width: var(--macro-panel-w);
   max-width: calc(100vw - 48px);
   display: flex;
   flex-direction: column;
@@ -183,6 +191,7 @@
 .macro-btn.primary { background: var(--text); color: var(--bg-center); border-color: var(--text); }
 .macro-btn.primary:hover:not(:disabled) { background: var(--text); opacity: 0.88; }
 .macro-btn.danger { color: var(--status-error); }
+.macro-btn.macro-wipe-armed, .macro-btn.macro-wipe-armed:hover:not(:disabled) { background: var(--status-error); border-color: var(--status-error); color: #fff; }
 .macro-btn.small { min-height: 26px; padding: 0 9px; font-size: 12px; }
 .macro-btn.recording { color: var(--status-error); border-color: var(--status-error); }
 .macro-btn.recording .macro-icon { animation: macro-blink 1s ease-in-out infinite; }
@@ -359,31 +368,6 @@
   background: var(--macro-tint);
 }
 .macro-inherited p { margin: 0; }
-
-.macro-trigger {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--panel-border);
-  border-radius: 14px;
-}
-.macro-trigger-head { display: flex; align-items: center; gap: 8px; }
-.macro-trigger-head .macro-number { max-width: 72px; }
-.macro-zone-title { font-weight: 600; flex: 1; }
-.macro-trigger-options {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 10px;
-  background: var(--macro-tint);
-}
-.macro-option-group { display: flex; flex-direction: column; gap: 8px; }
-.macro-add-trigger { width: auto; }
-.macro-timing { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
-.macro-timing:empty { display: none; }
-
 /* ---- Actions -------------------------------------------------------------- */
 .macro-actions { display: flex; flex-direction: column; gap: 6px; position: relative; }
 .macro-action {
@@ -394,9 +378,7 @@
 }
 .macro-action.open { background: transparent; border-color: var(--panel-hover); }
 .macro-action.drop { border-color: var(--accent); box-shadow: 0 -2px 0 var(--accent); }
-.macro-action.dragging { opacity: 0.45; }
-.macro-action.unavailable .macro-action-summary { color: var(--status-warn); }
-.macro-action-head { display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 6px; }
+.macro-action.dragging { opacity: 0.45; }.macro-action-head { display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 6px; }
 .macro-grip {
   display: grid;
   place-items: center;
@@ -413,62 +395,13 @@
 .macro-action:hover .macro-grip, .macro-grip:focus-visible { opacity: 1; }
 .macro-grip:focus-visible { outline: 2px solid var(--accent); }
 .macro-grip svg { stroke-width: 3; }
-.macro-action-title {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  padding: 4px 6px;
-  border: 0;
-  border-radius: 7px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.macro-action-title:focus-visible { outline: 2px solid var(--accent); }
-.macro-action-type { font-size: 11px; color: var(--macro-muted); }
-.macro-action-summary { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.macro-action-remove { opacity: 0; width: 26px; height: 26px; }
-.macro-action:hover .macro-action-remove, .macro-action:focus-within .macro-action-remove { opacity: 1; }
 .macro-action-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 12px 12px; }
 
 .macro-actions.compact .macro-action { background: transparent; }
-.macro-nested {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px;
-  border-left: 2px solid var(--macro-tint-strong);
-  border-radius: 0 10px 10px 0;
-  background: var(--macro-tint);
-}
-.macro-nested-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 12px; }
-
-.macro-list-tools { display: flex; gap: 6px; position: relative; }
+.macro-list-tools { display: flex; align-items: center; gap: 6px; position: relative; }
+.macro-list-tools > .macro-test-btn { margin-left: auto; }
 .macro-list-tools .macro-btn.subtle { border-style: dashed; }
 
-.macro-add-menu {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 6px);
-  z-index: 5;
-  width: min(320px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  border: 1px solid var(--panel-border);
-  border-radius: 14px;
-  background: var(--bg-center);
-  box-shadow: var(--shadow-panel);
-  animation: macro-rise 180ms var(--ease-out);
-}
-.macro-add-list { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; }
-.macro-add-list .macro-add-group { margin: 8px 8px 2px; }
 .macro-add-item {
   padding: 7px 8px;
   border: 0;
@@ -483,7 +416,6 @@
 @keyframes macro-rise { from { opacity: 0; transform: translateY(-4px); } }
 
 /* Shortcut editor */
-.macro-chord { display: flex; flex-direction: column; gap: 8px; }
 .macro-mods { display: flex; gap: 4px; }
 .macro-mod {
   min-width: 42px;
@@ -544,38 +476,12 @@
 .macro-tab-gear svg { width: 14px; height: 14px; }
 
 /* Sections per trigger */
-.macro-section-title { flex: 1; min-width: 0; margin: 0; font-size: 14px; font-weight: 650; display: flex; align-items: center; gap: 6px; }
-.macro-inline-select { width: auto; min-height: 28px; font-weight: 600; }
 .macro-test-btn { margin-left: auto; }
-.macro-add-triggers { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.macro-add-triggers > .macro-field-label { margin-right: 2px; }
-.macro-add-triggers .macro-chip { border-style: dashed; color: var(--macro-muted); }
-.macro-add-triggers .macro-chip:hover { color: var(--text); }
-.macro-add-triggers .macro-icon svg { width: 13px; height: 13px; }
 
 /* The common actions as tiles, while a list is empty */
-.macro-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; position: relative; }
-.macro-tile {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 10px;
-  border: 1px solid var(--panel-border);
-  border-radius: 11px;
-  background: var(--macro-tint);
-  color: inherit;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, transform var(--motion-fast) ease;
-}
-.macro-tile:hover { background: var(--macro-tint-strong); border-color: var(--panel-hover); }
-.macro-tile:active { transform: scale(0.97); }
+.macro-tiles { position: relative; }
 .macro-tile.more { background: transparent; border-style: dashed; color: var(--macro-muted); }
 .macro-tile.recording { color: var(--status-error); border-color: var(--status-error); }
-.macro-tiles .macro-add-menu { grid-column: 1 / -1; }
 
 /* A shortcut: one field to click and press keys into */
 .macro-chord-field {
@@ -597,7 +503,6 @@
 .macro-more > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--macro-muted); width: max-content; }
 .macro-more > summary:hover { color: var(--text); }
 .macro-more[open] > summary { margin-bottom: 8px; }
-.macro-more-options { padding-top: 4px; }
 .macro-more-body { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: var(--macro-radius); background: var(--macro-tint); }
 
 /* ---- Pickers and dialogs --------------------------------------------------- */
@@ -654,6 +559,60 @@
 .macro-picker-item .macro-app-icon[hidden] { display: block !important; visibility: hidden; }
 .macro-picker-name { font-weight: 600; }
 .macro-picker-id { font-size: 11px; color: var(--macro-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The action library: categories down the side, their actions beside */
+.macro-library { height: 100%; }
+.macro-library-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: 10px; }
+.macro-library-rail { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; padding-right: 10px; border-right: 1px solid var(--panel-border); }
+.macro-library-cat {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--macro-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.macro-library-cat .macro-icon svg { width: 15px; height: 15px; }
+.macro-library-cat:hover { color: var(--text); background: var(--macro-tint); }
+.macro-library-cat:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.macro-library-cat.selected { color: var(--text); background: var(--macro-tint-strong); }
+.macro-library-list { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.macro-library-list .macro-add-group { margin: 4px 8px 4px; }
+.macro-library-list .macro-add-group:not(:first-child) { margin-top: 12px; }
+.macro-library-item { flex-direction: row; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; }
+.macro-library-item .macro-add-item-text { flex: 1; }
+/* An app's own icon over a plain one, until it loads */
+.macro-library-lead { flex: none; display: inline-grid; width: 24px; height: 24px; }
+.macro-library-lead > * { grid-area: 1 / 1; }
+.macro-library-lead .macro-app-icon { width: 24px; height: 24px; }
+.macro-library-lead .macro-app-icon:not([hidden]) + .macro-action-badge { visibility: hidden; }
+.macro-library-item .macro-library-screen { flex: none; width: 30px; height: 21px; aspect-ratio: auto; border-radius: 4px; }
+.macro-library-more { flex: none; display: inline-grid; color: var(--macro-muted); }
+.macro-library-more svg { width: 15px; height: 15px; }
+/* A question (which app, which key) takes the whole width, with a way back */
+.macro-library-body.paged { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.macro-library-body.paged .macro-library-rail { display: none; }
+.macro-library-page-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.macro-library-page-head strong { font-size: 14px; }
+.macro-library-item.selected { background: var(--macro-tint-strong); }
+.macro-library-check { flex: none; display: inline-grid; color: var(--text); }
+.macro-library-check svg { width: 16px; height: 16px; }
+.macro-library-form { display: flex; flex-direction: column; gap: 12px; padding: 4px 4px 0; }
+.macro-library-actions { display: flex; justify-content: flex-end; padding: 14px 4px 4px; }
+.macro-library-actions .macro-btn { min-width: 110px; justify-content: center; }
+.macro-library-chord { min-height: 64px; font-size: 20px; font-weight: 650; justify-content: center; text-align: center; }
+@media (max-width: 420px) {
+  .macro-library-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .macro-library-rail { flex-direction: row; overflow-x: auto; padding: 0 0 8px; border-right: 0; border-bottom: 1px solid var(--panel-border); }
+  .macro-library-cat { flex: none; }
+}
 .macro-picker-manual { display: flex; flex-direction: column; gap: 8px; }
 .macro-picker-manual summary { cursor: pointer; font-weight: 600; color: var(--accent); }
 .macro-picker-manual[open] { display: flex; }
@@ -743,12 +702,11 @@
 }
 
 /* An open action shows its fields, not its summary as well */
-.macro-action.open .macro-action-summary { display: none; }
 
 /* ---- Views: Controls and Mixer ------------------------------------------ */
 .macro-view-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 2px;
   padding: 3px;
   border-radius: 11px;
@@ -816,8 +774,6 @@
 .macro-frame-row .macro-field { flex: 1; min-width: 56px; }
 
 /* Encoder dial presets */
-.macro-dials { display: flex; flex-direction: column; gap: 6px; }
-.macro-dials.compact .macro-chip { min-height: 24px; padding: 0 10px; font-size: 12px; }
 
 /* ---- Mixer ---------------------------------------------------------------- */
 .macro-mixer { display: flex; flex-direction: column; gap: 12px; }
@@ -898,3 +854,729 @@
   .macro-mixer-meter-fill { transition: none; }
 }
 .macro-mixer-spacer { flex: none; width: 30px; }
+
+/* ---- Apple Shortcuts-Style Mad-Libs Blocks & Flow ------------------------- */
+
+.macro-chip.dashed { border-style: dashed; color: var(--macro-muted); }
+.macro-chip.dashed:hover { color: var(--text); }
+.macro-chip.warn { color: var(--status-warn); border-color: color-mix(in srgb, var(--status-warn) 40%, transparent); }
+
+.macro-layers > .macro-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.macro-layers > .macro-field-label .macro-icon svg { width: 13px; height: 13px; }
+
+.macro-binding-title-row { display: flex; align-items: center; gap: 6px; }
+.macro-back-btn { margin-top: -2px; }
+
+.macro-shortcut-name-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 11px;
+  background: var(--macro-tint);
+  transition: border-color var(--motion-fast) ease, background-color var(--motion-fast) ease;
+}
+.macro-shortcut-name-bar:focus-within {
+  border-color: var(--accent);
+  background: transparent;
+}
+.macro-shortcut-name-bar > .macro-icon { color: var(--accent); opacity: 0.85; }
+.macro-shortcut-name-input {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  min-height: 32px;
+  font-weight: 600;
+}
+
+.macro-template-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.macro-template-head > div { flex: 1; min-width: 0; }
+
+/* ---- One layout for every control: kind, presets, card ------------------- */
+.macro-kind-badge {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--macro-tint-strong);
+  color: var(--text);
+}
+.macro-kind-badge .macro-icon svg { width: 19px; height: 19px; }
+.macro-kind-badge.small { width: 24px; height: 24px; border-radius: 7px; background: var(--macro-tint); color: var(--macro-muted); }
+.macro-kind-badge.small .macro-icon svg { width: 14px; height: 14px; }
+.macro-binding-head { align-items: center; }
+.macro-remove-macro { flex: none; }
+.macro-overview-row { gap: 8px; }
+
+/* One-click presets: dials for encoders, targets for pots and faders */
+.macro-presets { display: flex; flex-direction: column; gap: 6px; }
+.macro-preset-grid { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 6px; }
+.macro-preset {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 7px 4px;
+  border: 1px solid var(--panel-border);
+  border-radius: 11px;
+  background: var(--macro-tint);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+.macro-preset .macro-icon svg { width: 18px; height: 18px; }
+.macro-preset:hover { background: var(--macro-tint-strong); border-color: var(--panel-hover); }
+.macro-preset:active { transform: scale(0.97); }
+.macro-preset:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.macro-preset.selected { background: var(--text); color: var(--bg-center); border-color: var(--text); }
+.macro-preset-label { max-width: 100%; }
+.macro-preset-sub {
+  max-width: 100%;
+  margin-top: -2px;
+  font-size: 10.5px;
+  font-weight: 500;
+  opacity: 0.72;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .macro-preset-grid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+}
+
+/* The card: a strip of triggers or zones over the steps of the one picked */
+.macro-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+}
+.macro-card-tabs {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-bottom: 1px solid var(--panel-border);
+  border-radius: 13px 13px 0 0;
+  background: var(--macro-tint);
+}
+.macro-card-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--macro-tint-strong);
+  color: var(--text);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+/* Every trigger as an icon tab: on encoders the turns, then the push */
+.macro-trigger-tabs { display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 4px; padding: 6px; }
+.macro-trigger-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 50px;
+  padding: 6px 3px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
+}
+.macro-trigger-tab .macro-icon svg { width: 17px; height: 17px; }
+.macro-trigger-tab.empty { color: var(--macro-muted); }
+.macro-trigger-tab:hover { background: var(--macro-tint-strong); color: var(--text); }
+.macro-trigger-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.macro-trigger-tab.selected {
+  background: var(--surface-panel);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 14%), 0 0 0 1px var(--panel-border);
+}
+.macro-trigger-label { max-width: 100%; overflow-wrap: anywhere; }
+.macro-trigger-tab .macro-card-badge { position: absolute; top: 4px; right: 4px; min-width: 15px; height: 15px; padding: 0 4px; font-size: 9.5px; }
+.macro-card-body { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.macro-card-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.macro-card-hint { flex: 1; min-width: 0; font-size: 12px; color: var(--macro-muted); line-height: 1.35; }.macro-card-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.macro-card-title strong { font-size: 13.5px; font-weight: 650; }
+.macro-card-empty { margin: 0; color: var(--macro-muted); line-height: 1.45; }
+.macro-card-body > .macro-card-hint { margin: 0; }
+.macro-clash-notes { display: flex; flex-direction: column; gap: 4px; }
+.macro-clash-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--status-warn) 10%, transparent);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.macro-clash-note > .macro-icon { margin-top: 1px; color: var(--status-warn); }
+.macro-clash-note > .macro-icon svg { width: 14px; height: 14px; }
+.macro-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--panel-border);
+}
+.macro-card-tools { align-items: center; }
+
+/* A custom dial: each direction's steps, set up in the library */
+/* Custom turns: each direction's steps side by side, like a preset's two ways */
+.macro-dir-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
+.macro-dir-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+}
+.macro-dir-head { display: flex; align-items: center; gap: 8px; min-height: 24px; padding: 0 2px; }
+.macro-dir-head .macro-icon svg { width: 15px; height: 15px; }
+.macro-dir-head strong { flex: 1; font-size: 13px; }
+/* What each way does, for dials with nothing to set */
+/* A preset's two ways, or a target and its travel: one button that opens its setup */
+.macro-dial-ways, .macro-value-summary {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 6px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.macro-dial-ways { grid-template-columns: 1fr 1fr auto; align-items: center; }
+.macro-value-summary { padding: 10px 10px 12px; gap: 10px; }
+.macro-dial-ways:hover, .macro-value-summary:hover { border-color: var(--macro-muted); background: var(--macro-tint); }
+.macro-dial-ways > .macro-library-more { padding: 0 4px; }
+/* What it drives or does, set apart from that choice's details */
+.macro-card-body > .macro-presets:not(:last-child) { padding-bottom: 12px; border-bottom: 1px solid var(--panel-border); }
+.macro-dial-way {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--macro-tint);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.macro-dial-way .macro-icon { color: var(--macro-muted); }
+.macro-dial-way .macro-icon svg { width: 15px; height: 15px; }
+
+/* Where each end of a pot's or fader's travel lands */
+.macro-travel { display: flex; flex-direction: column; gap: 6px; }
+.macro-travel-track { position: relative; height: 8px; border-radius: 999px; background: var(--macro-tint-strong); overflow: hidden; }
+.macro-travel-fill { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--accent)); }
+.macro-travel.inverted .macro-travel-fill { background: linear-gradient(270deg, transparent, var(--accent)); }
+.macro-travel-ends { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--macro-muted); font-variant-numeric: tabular-nums; }
+
+/* Zones along the travel, under the targets */
+.macro-zone-strip { padding: 0; border: 0; border-radius: 0; background: none; }
+.macro-zone-track { position: relative; flex: 1; height: 30px; border-radius: 8px; background: var(--macro-tint-strong); }
+.macro-zone-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 20px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent) padding-box;
+  color: var(--macro-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
+}
+.macro-zone-seg.has-actions { background-color: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--text); }
+.macro-zone-seg:hover { color: var(--text); }
+.macro-zone-seg:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 1; }
+.macro-zone-seg.selected { background: var(--text) padding-box; color: var(--bg-center); z-index: 1; }
+
+/* Category badges: one tone, like the preset icons */
+.macro-action-badge {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--macro-tint-strong);
+  color: var(--text);
+}
+.macro-action-badge.small { width: 24px; height: 24px; border-radius: 7px; }
+.macro-action-badge.small .macro-icon svg { width: 14px; height: 14px; }
+
+/* Connected Flow List */
+.macro-flow-list {
+  display: flex;
+  flex-direction: column;
+}
+.macro-flow-connector {
+  width: 2px;
+  height: 8px;
+  margin-left: 24px;
+  background: var(--panel-border);
+}
+
+.macro-shortcut-block .macro-action-head,
+.macro-flow-card > .macro-action-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+}
+
+.macro-action-expand {
+  width: 26px;
+  height: 26px;
+  color: var(--macro-muted);
+}
+
+/* Flow Cards (Repeat, Toggle, Cycle) */
+.macro-flow-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-color: var(--panel-hover);
+}
+.macro-flow-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 8px 0 20px;
+  padding: 8px 10px;
+  border-left: 2.5px solid var(--panel-hover);
+  border-radius: 0 10px 10px 0;
+  background: var(--macro-tint);
+}
+.macro-flow-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--macro-muted);
+}
+
+/* Updated Add Menu items with badges */
+.macro-add-item {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 10px;
+}
+.macro-add-item-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.macro-add-item-label { font-weight: 580; }
+
+
+/* ---- Settings as labelled fields in even columns -------------------------- */
+.macro-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.macro-fields > .macro-field { flex: none; gap: 4px; }
+.macro-fields > .macro-field.wide { grid-column: 1 / -1; }
+.macro-fields .macro-field-label { font-size: 10.5px; }
+.macro-fields .macro-field-label:empty::before { content: '\00a0'; }
+.macro-fields .macro-check { align-items: center; height: 32px; }
+.macro-fields .macro-check input { margin: 0; }
+.macro-fields :is(.macro-input, .macro-select) { height: 32px; min-height: 32px; max-width: none; font-size: 12.5px; }
+.macro-fields .macro-textarea { height: auto; padding-block: 7px; }
+.macro-unit { position: relative; display: flex; min-width: 0; }
+.macro-unit .macro-input { padding-right: 36px; }
+.macro-unit-label {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  font-size: 12px;
+  color: var(--macro-muted);
+  pointer-events: none;
+}
+.macro-pick-btn { display: flex; align-items: center; gap: 7px; min-width: 0; text-align: left; font-weight: 560; cursor: pointer; }
+.macro-pick-btn > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.macro-pick-btn.empty { border-style: dashed; color: var(--macro-muted); }
+.macro-fields .macro-chord-field { padding: 0 10px; font-size: 14px; }
+.macro-fields .macro-chord-field.empty, .macro-fields .macro-chord-field.recording { font-size: 12.5px; }
+
+/* An action: name on top, its fields under it, edge to edge */
+.macro-action-name { flex: 1; min-width: 0; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.macro-action > .macro-fields, .macro-flow-card > .macro-fields { padding: 0 10px 10px; }
+.macro-action-note { padding: 0 10px 10px; }
+.macro-action-body { padding: 0 10px 10px; }
+
+/* ---- An action in a list: what it does in a line; clicking it changes it -- */
+.macro-action-summary {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.macro-action-summary:hover:not(:disabled) { background: var(--macro-tint-strong); }
+.macro-action-summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.macro-action-summary:disabled { cursor: default; }
+.macro-action-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.macro-action-text .macro-action-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- Deleting: one bin everywhere, things fold away, and a bar says so ---- */
+.macro-icon-btn.macro-delete { width: 28px; height: 28px; color: var(--macro-muted); }
+.macro-icon-btn.macro-delete:hover:not(:disabled), .macro-icon-btn.macro-delete:focus-visible {
+  color: var(--status-error);
+  background: color-mix(in srgb, var(--status-error) 12%, transparent);
+}
+.macro-icon-btn.macro-delete .macro-icon svg { width: 16px; height: 16px; }
+.macro-removing {
+  opacity: 0;
+  transform: translateX(12px);
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  border-color: transparent !important;
+  pointer-events: none;
+  transition: height 200ms var(--ease-out), opacity 160ms ease, transform 200ms var(--ease-out), margin 200ms ease, padding 200ms ease;
+}
+.macro-undo-toast {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 14px;
+  background: var(--text);
+  color: var(--bg-center);
+  box-shadow: var(--shadow-panel);
+  font-size: 13px;
+  font-weight: 600;
+  animation: macro-toast-in 220ms var(--ease-out);
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+.macro-undo-toast.leaving { opacity: 0; transform: translateY(10px); }
+@keyframes macro-toast-in { from { opacity: 0; transform: translateY(12px); } }
+.macro-undo-toast > .macro-icon svg { width: 16px; height: 16px; opacity: 0.7; }
+.macro-undo-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.macro-undo-toast .macro-undo-btn { border-color: color-mix(in srgb, var(--bg-center) 35%, transparent); color: inherit; background: transparent; }
+.macro-undo-toast .macro-undo-btn:hover { background: color-mix(in srgb, var(--bg-center) 14%, transparent); }
+.macro-undo-toast .macro-undo-close { width: 28px; height: 28px; color: inherit; opacity: 0.7; }
+.macro-undo-toast .macro-undo-close:hover { opacity: 1; background: color-mix(in srgb, var(--bg-center) 14%, transparent); }
+[data-reduced-motion] .macro-undo-toast { animation: none; transition: none; }
+
+/* ---- Marketplace: packs of macros ----------------------------------------- */
+.macro-marketplace { display: flex; flex-direction: column; gap: 12px; }
+.macro-pack-toolbar { display: flex; align-items: center; gap: 8px; }
+.macro-pack-search {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  color: var(--macro-muted);
+}
+.macro-pack-search:focus-within { border-color: var(--accent); }
+.macro-pack-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; outline: none; }
+.macro-pack-filters { display: flex; flex-direction: column; gap: 6px; }
+.macro-pack-filter { display: flex; flex-wrap: wrap; gap: 6px; }
+.macro-pack-filter .macro-chip { min-height: 26px; font-size: 12px; }
+.macro-pack-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.macro-pack-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.macro-pack-card:hover { border-color: var(--macro-muted); background: var(--macro-tint); }
+.macro-pack-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.macro-pack-card-head, .macro-pack-page-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.macro-pack-art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--macro-tint-strong);
+  color: var(--text);
+}
+.macro-pack-art:has(img:not([hidden])) { background: none; }
+.macro-pack-art:has(img:not([hidden])) > .macro-icon { display: none; }
+.macro-pack-art img { width: 36px; height: 36px; object-fit: contain; }
+.macro-pack-title { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.macro-pack-title strong, .macro-pack-title h3 { margin: 0; font-size: 13.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.macro-pack-title h3 { font-size: 16px; }
+.macro-pack-title span { font-size: 12px; color: var(--macro-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.macro-pack-summary {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--macro-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.macro-pack-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
+.macro-pack-chips .macro-chip.small { margin-left: 0; }
+.macro-pack-chips .macro-chip.ok { color: var(--status-ok); border-color: color-mix(in srgb, var(--status-ok) 45%, transparent); }
+.macro-pack-chips .macro-chip.accent { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.macro-pack-chips .macro-icon svg { width: 11px; height: 11px; }
+.macro-pack-empty { padding: 16px 0; text-align: center; }
+.macro-pack-notice { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--macro-tint); font-size: 12.5px; }
+.macro-pack-notice.error { background: color-mix(in srgb, var(--status-warn) 12%, transparent); }
+.macro-pack-notice.error > .macro-icon { color: var(--status-warn); }
+.macro-pack-broken { font-size: 12px; color: var(--macro-muted); }
+.macro-pack-broken summary { cursor: pointer; }
+.macro-pack-broken ul { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.macro-pack-broken li { display: flex; flex-direction: column; gap: 2px; }
+.macro-pack-broken li strong { color: var(--text); font-weight: 600; }
+.macro-pack-description { display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.5; }
+.macro-pack-description p { margin: 0; }
+
+/* The Macropad as the pack sets it up */
+.macro-pack-layout { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--panel-border); border-radius: 12px; }
+.macro-pack-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.macro-pack-row.fader { grid-template-columns: 1fr; }
+.macro-pack-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px;
+  border-radius: 9px;
+  background: var(--macro-tint);
+  font-size: 11.5px;
+  font-weight: 560;
+  text-align: center;
+}
+.macro-pack-row.fader .macro-pack-cell { flex-direction: row; min-height: 36px; }
+.macro-pack-cell > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.macro-pack-cell .macro-icon { color: var(--macro-muted); }
+.macro-pack-cell .macro-icon svg { width: 14px; height: 14px; }
+.macro-pack-cell.empty { background: none; border: 1px dashed var(--panel-border); color: var(--macro-muted); }
+
+.macro-pack-install { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px; background: var(--macro-tint); }
+.macro-pack-where { margin: 0; font-size: 13px; }
+.macro-pack-conflicts { display: flex; flex-direction: column; gap: 6px; }
+.macro-pack-conflicts .macro-note { margin: 0; }
+.macro-pack-actions { flex-wrap: wrap; }
+/* Apps (and General) as tiles; each app's workflows as rows with their Macropads */
+.macro-pack-section { display: flex; flex-direction: column; gap: 8px; }
+.macro-pack-heading { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--macro-muted); }
+.macro-pack-card.macro-pack-group { flex-direction: row; align-items: center; gap: 10px; }
+.macro-pack-group .macro-pack-title { flex: 1; }
+.macro-pack-badge { display: inline-grid; color: var(--status-ok); }
+.macro-pack-badge svg { width: 14px; height: 14px; }
+.macro-pack-count { flex: none; min-width: 24px; padding: 2px 7px; border-radius: 999px; background: var(--macro-tint-strong); font-size: 11px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.macro-pack-selects { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.macro-pack-selects:empty { display: none; }
+.macro-pack-list { display: flex; flex-direction: column; gap: 6px; }
+.macro-pack-theme {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 10px 6px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  transition: border-color 0.15s, background 0.15s;
+}
+.macro-pack-theme:hover { border-color: var(--macro-muted); }
+.macro-pack-theme.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+/* What it does: the row's main target, which opens the pane */
+.macro-pack-theme-open {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.macro-pack-theme-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.macro-pack-theme .macro-pack-title { flex: 1; }
+/* Picked to install: a round check */
+.macro-pack-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1.5px solid var(--panel-border);
+  border-radius: 999px;
+  background: none;
+  color: transparent;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.macro-pack-check .macro-icon svg { width: 13px; height: 13px; stroke-width: 2.4; }
+.macro-pack-check:hover { border-color: var(--macro-muted); color: var(--macro-muted); }
+.macro-pack-check.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+.macro-pack-check.installed { border-color: color-mix(in srgb, var(--status-ok) 55%, transparent); color: var(--status-ok); }
+.macro-pack-check:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.macro-chip.macro-pack-pad.picked:not(.selected) { color: var(--accent); border-color: var(--accent); }
+
+/* The pane a workflow opens in, over the list */
+.macro-pack-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--bg-edge) 45%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: macro-fade 160ms ease;
+}
+.macro-pack-pane {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  bottom: 10px;
+  left: 44px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--panel-border);
+  border-radius: 18px;
+  background: var(--bg-center);
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+  animation: macro-pane-in 220ms var(--ease-out);
+}
+@keyframes macro-pane-in { from { transform: translateX(24px); opacity: 0; } }
+[data-reduced-motion] .macro-pack-pane, [data-reduced-motion] .macro-pack-backdrop { animation: none; }
+.macro-pack-pane > .macro-pack-page-head { padding: 16px 12px 12px 18px; border-bottom: 1px solid var(--panel-border); }
+.macro-pack-pane > .macro-pack-page-head .macro-pack-title { flex: 1; }
+.macro-pack-pane-body { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 14px 18px; overflow-y: auto; overscroll-behavior: contain; }
+.macro-pack-pane-body > .macro-pack-chips { margin-top: 0; }
+.macro-pack-pane > .macro-pack-install { border-radius: 0; border-top: 1px solid var(--panel-border); padding: 12px 18px 16px; }
+.macro-btn.macro-pack-pick.on { border-color: var(--accent); color: var(--accent); }
+/* The Undo bar sits at the foot of the panel: the pane makes room for it */
+.macro-pack-pane { transition: bottom 200ms var(--ease-out); }
+.macro-panel:has(> .macro-undo-toast:not(.leaving)) .macro-pack-pane { bottom: 74px; }
+
+/* Picked packs, installed together */
+.macro-pack-cart {
+  position: sticky;
+  bottom: -24px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px -6px -6px;
+  padding: 12px;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  background: var(--bg-center);
+  box-shadow: var(--shadow-panel);
+}
+.macro-pack-cart-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.macro-pack-cart-item.macro-chip.small { margin-left: 0; padding-right: 2px; }
+.macro-pack-cart-item button { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--macro-muted); cursor: pointer; }
+.macro-pack-cart-item button:hover { background: var(--macro-tint-strong); color: var(--text); }
+.macro-pack-cart-item .macro-icon svg { width: 11px; height: 11px; }
+.macro-pack-cart-actions { justify-content: flex-end; }
+.macro-pack-theme .macro-pack-title span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.macro-pack-pads { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; flex: none; }
+.macro-pack-switch { justify-content: flex-start; }
+.macro-chip.macro-pack-pad { min-height: 26px; padding: 0 9px; font-size: 12px; font-variant-numeric: tabular-nums; gap: 4px; }
+.macro-chip.macro-pack-pad.installed:not(.selected) { color: var(--status-ok); border-color: color-mix(in srgb, var(--status-ok) 45%, transparent); }
+.macro-chip.macro-pack-pad.update:not(.selected) { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.macro-chip.macro-pack-pad .macro-icon svg { width: 11px; height: 11px; }
+.macro-pack-more { align-self: center; }
+.macro-pack-setup { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid color-mix(in srgb, var(--status-warn) 40%, var(--panel-border)); border-radius: 12px; }
+.macro-pack-setup ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; line-height: 1.45; }
+.macro-pack-setup .macro-note { margin: 0; }
+.macro-pack-setup a { color: var(--accent); }
+.macro-pack-chips .macro-chip.warn { color: var(--status-warn); }
+@media (max-width: 860px) {
+  .macro-pack-grid { grid-template-columns: 1fr; }
+}

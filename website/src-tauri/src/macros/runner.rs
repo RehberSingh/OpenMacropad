@@ -13,11 +13,12 @@ use std::time::{Duration, Instant};
 use enigo::{Axis, Button, Coordinate, Direction, Enigo, Keyboard, Mouse, Settings};
 
 use super::config::{
-    Action, AppRef, AutoRepeat, LayerMode, LevelMode, MediaKey, MidiKind, Modifier,
-    MouseButton, Overlap, ProfileMode, ShellKind, SystemOp,
+    Action, AppRef, AutoRepeat, Frame, LayerMode, LevelMode, MediaKey, MidiKind, Modifier,
+    MouseButton, Overlap, ProfileMode, ShellKind, SystemOp, Takeover, ValueTarget, WindowOp,
 };
 use super::hud::Message;
 use super::system::{self, Device};
+use super::takeover::{Follower, Outcome};
 use super::{context, control, display, hud, keys, midi_out, window, Notice, Shared};
 
 /// Where a run came from, for the messages the editor shows
@@ -39,6 +40,18 @@ pub struct Job {
     /// Prefix for Toggle and Cycle positions, unique per trigger
     pub state_key: String,
     pub origin: Origin,
+    /// A pot or fader on a level: set by soft takeover in place of `actions`
+    pub follow: Option<Follow>,
+}
+
+/// A pot or fader moved on a level
+pub struct Follow {
+    /// The control and what it drives: each pair keeps its own follower
+    pub key: String,
+    pub target: ValueTarget,
+    pub takeover: Takeover,
+    /// 0–127, after any inversion
+    pub value: u8,
 }
 
 #[derive(Default)]
@@ -56,10 +69,16 @@ const SCRIPT_TIMEOUT: Duration = Duration::from_secs(60);
 const HTTP_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long the pasted text stays on the clipboard before the old one is back
 const PASTE_SETTLE: Duration = Duration::from_millis(350);
+/// How long an app just opened has to come to the front with a window to place
+const PLACE_WAIT: Duration = Duration::from_secs(8);
+const PLACE_POLL: Duration = Duration::from_millis(100);
+/// An app known only by its path cannot be told apart in front: it gets this long
+const PLACE_BLIND: Duration = Duration::from_millis(900);
 
 pub struct Runner {
     shared: Arc<Shared>,
     lanes: Mutex<HashMap<String, Lane>>,
+    followers: Mutex<HashMap<String, Follower>>,
 }
 
 impl Runner {
@@ -67,7 +86,38 @@ impl Runner {
         Arc::new(Self {
             shared,
             lanes: Mutex::new(HashMap::new()),
+            followers: Mutex::new(HashMap::new()),
         })
+    }
+
+    /// Where the pots and faders sit is unknown again (the hub went away):
+    /// each picks up its level afresh
+    pub fn forget_positions(&self) {
+        self.followers.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+
+    /// Sets a level from a pot or fader, unless soft takeover says it is out of step
+    fn follow(&self, follow: &Follow, run: &mut Run) -> Step {
+        let pos = f32::from(follow.value.min(127)) / 127.0;
+        let now = Instant::now();
+        let outcome = {
+            let mut followers = self.followers.lock().unwrap_or_else(|e| e.into_inner());
+            let follower = followers.entry(follow.key.clone()).or_default();
+            let read = if follower.needs_read(now) { read_level(&follow.target) } else { None };
+            follower.step(follow.takeover, pos, read, now)
+        };
+        match outcome {
+            Outcome::Set(level) => match level_action(&follow.target, level) {
+                Some(action) => run.action(&action, ""),
+                None => Ok(()),
+            },
+            Outcome::Wait { level, pos } => {
+                if let Some(message) = pickup_message(&follow.target, level, pos) {
+                    hud::show(&self.shared.config().settings.hud, message);
+                }
+                Ok(())
+            }
+        }
     }
 
     pub fn submit(self: &Arc<Self>, job: Job) {
@@ -142,6 +192,7 @@ impl Runner {
             repeat: None,
             state_key: "test".into(),
             origin,
+            follow: None,
         });
     }
 
@@ -155,6 +206,9 @@ impl Runner {
             pressed: Vec::new(),
         };
         let result = (|| {
+            if let Some(follow) = &job.follow {
+                return self.follow(follow, &mut run);
+            }
             for _ in 0..job.times.clamp(1, REPEAT_MAX) {
                 run.actions(&job.actions, &job.state_key)?;
             }
@@ -209,6 +263,31 @@ impl Run<'_> {
             thread::sleep(SLICE.min(end.saturating_duration_since(Instant::now())));
         }
         Ok(())
+    }
+
+    /// Waits for the app just opened to be in front with a window, then puts
+    /// that window in the layout. A window still opening can refuse to move,
+    /// so it tries again until the time is up.
+    fn place(&self, app: &AppRef, op: WindowOp, frame: Option<Frame>) -> Step {
+        let id = if cfg!(target_os = "macos") { &app.mac } else { &app.win };
+        if id.is_empty() {
+            self.sleep(PLACE_BLIND)?;
+            return window::apply(op, frame);
+        }
+        let end = Instant::now() + PLACE_WAIT;
+        let mut last = format!("{} did not come to the front", app_name(app));
+        loop {
+            if context::frontmost(false).is_some_and(|front| app.matches(&front)) {
+                match window::apply(op, frame) {
+                    Ok(()) => return Ok(()),
+                    Err(err) => last = err,
+                }
+            }
+            if Instant::now() >= end {
+                return Err(last);
+            }
+            self.sleep(PLACE_POLL)?;
+        }
     }
 
     /// Sleeps up to `duration`, waking early when the control is let go
@@ -390,7 +469,13 @@ impl Run<'_> {
                 .move_mouse(*x, *y, if *relative { Coordinate::Rel } else { Coordinate::Abs })
                 .map_err(|e| format!("Mouse: {e}")),
             Action::Open { target } => open(target),
-            Action::LaunchApp { app } => launch(app),
+            Action::LaunchApp { app, window, frame } => {
+                launch(app)?;
+                match window {
+                    Some(op) => self.place(app, *op, *frame),
+                    None => Ok(()),
+                }
+            }
             Action::Shell { command, shell } => self.script(shell_command(*shell, command)),
             Action::AppleScript { script } => {
                 if cfg!(target_os = "macos") {
@@ -711,6 +796,43 @@ pub fn value_actions(target: &super::config::ValueTarget, value: u8) -> Vec<Acti
     }
 }
 
+/// The level a pot or fader target is at now, 0–1
+fn read_level(target: &ValueTarget) -> Option<f32> {
+    match target {
+        ValueTarget::Volume => system::read(&Device::Output).ok().map(|(level, _)| level),
+        ValueTarget::MicVolume => system::read(&Device::Input).ok().map(|(level, _)| level),
+        ValueTarget::AppVolume { app } => system::read(&Device::App(app.clone())).ok().map(|(level, _)| level),
+        ValueTarget::Brightness => display::brightness().ok(),
+        ValueTarget::MidiCc { .. } | ValueTarget::Zones { .. } => None,
+    }
+}
+
+/// Sets a pot or fader target's level, 0–1
+fn level_action(target: &ValueTarget, level: f32) -> Option<Action> {
+    let value = (level.clamp(0.0, 1.0) * 100.0).round() as i32;
+    let mode = LevelMode::Set;
+    match target {
+        ValueTarget::Volume => Some(Action::Volume { mode, value }),
+        ValueTarget::MicVolume => Some(Action::Mic { mode, value }),
+        ValueTarget::AppVolume { app } => Some(Action::AppVolume { app: app.clone(), mode, value }),
+        ValueTarget::Brightness => Some(Action::Brightness { mode, value }),
+        ValueTarget::MidiCc { .. } | ValueTarget::Zones { .. } => None,
+    }
+}
+
+/// Out of step: the level where it is, the control's place on the bar, and
+/// where it picks up
+fn pickup_message(target: &ValueTarget, level: f32, pos: f32) -> Option<Message> {
+    let message = match target {
+        ValueTarget::Volume => level_message(Device::Output, "volume"),
+        ValueTarget::MicVolume => level_message(Device::Input, "mic"),
+        ValueTarget::AppVolume { app } => level_message(Device::App(app.clone()), "volume"),
+        ValueTarget::Brightness => Some(Message::new("brightness", "Brightness").level(level, false)),
+        ValueTarget::MidiCc { .. } | ValueTarget::Zones { .. } => None,
+    }?;
+    Some(message.marker(pos).detail(format!("Picks up at {}%", (level * 100.0).round())))
+}
+
 fn level_message(device: Device, icon: &'static str) -> Option<Message> {
     let (level, muted) = system::read(&device).ok()?;
     let image = system::app_path(&device).and_then(|p| context::icon_for_path(&p));
@@ -769,7 +891,11 @@ fn feedback(action: &Action) -> Option<Message> {
                 .detail(control::app_label(*op))
                 .image(app_icon(app)),
         ),
-        Action::LaunchApp { app } => Some(Message::new("app", app_name(app)).detail("Opening").image(app_icon(app))),
+        Action::LaunchApp { app, window, .. } => Some(
+            Message::new("app", app_name(app))
+                .detail(window.map_or_else(|| "Opening".to_string(), |op| format!("Opening · {}", window::label(op))))
+                .image(app_icon(app)),
+        ),
         Action::System { op } => match op {
             // The screen goes, or the system's own screenshot UI comes up
             SystemOp::LockScreen

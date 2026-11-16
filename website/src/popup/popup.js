@@ -88,6 +88,11 @@ function render(message) {
   ui.detail.textContent = message.detail || '';
   ui.detail.hidden = !message.detail;
   if (level) ui.fill.style.width = `${Math.round(message.level * 100)}%`;
+  // A pot or fader out of step: where it sits, apart from the level
+  const marker = typeof message.marker === 'number';
+  ui.marker.hidden = !marker;
+  ui.popup.classList.toggle('waiting', marker);
+  if (marker) ui.marker.style.left = `${(message.marker * 100).toFixed(1)}%`;
 }
 
 async function setup() {
@@ -96,6 +101,7 @@ async function setup() {
   ui.title = document.getElementById('popup-title');
   ui.detail = document.getElementById('popup-detail');
   ui.fill = document.getElementById('popup-fill');
+  ui.marker = document.getElementById('popup-marker');
   const channel = new Channel();
   channel.onmessage = render;
   await invoke('hud_watch', { channel });

@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use super::config::{Binding, Config, ControlKind, ControlRef, Profile, TriggerOn, ValueTarget};
+use super::config::{Action, Binding, Config, ControlKind, ControlRef, LayerMode, Profile, TriggerOn, ValueTarget};
 use crate::device::HubInput;
 
 /// Relative encoder CCs are binary offset (firmware/pico/config/midi_config.h)
@@ -76,10 +76,96 @@ struct KeyState {
     held: Arc<AtomicBool>,
     hold_deadline: Option<Instant>,
     hold_fired: bool,
+    /// Its press steps wait for the release, as a tap (see `waits`); then a
+    /// combo or turn that uses it up takes its release too
+    deferred: bool,
+    /// Something ran while it was down (the press or the hold), so its
+    /// release runs whatever else happens
+    fired_down: bool,
     /// Used up by a combo or a turn while pushed: no tap, hold or release
     consumed: bool,
+    /// A first tap waiting to see if a second one comes; its release waits with it
     tap_deadline: Option<Instant>,
     tap_at: Option<BindingAt>,
+    /// This press came inside the wait, so letting go is a double tap
+    second: bool,
+}
+
+/// Each trigger of a kind (no combos) as a fire
+fn fire(fires: &mut Vec<Fire>, at: &BindingAt, on: &[TriggerOn], held: &Arc<AtomicBool>) {
+    for (trigger, t) in at.binding().triggers.iter().enumerate() {
+        if on.contains(&t.on) && t.with.is_none() {
+            fires.push(Fire::Trigger {
+                at: at.clone(),
+                trigger,
+                times: 1,
+                held: held.clone(),
+            });
+        }
+    }
+}
+
+fn let_go() -> Arc<AtomicBool> {
+    Arc::new(AtomicBool::new(false))
+}
+
+/// A press that can still become something else runs its press steps when it
+/// is let go, as a tap. A hold or double tap always rules out the press; a
+/// turn while pushed or a combo happens while it is held, so a press that is
+/// one half of a down and up pair (push to talk) runs at once and its release
+/// still follows.
+fn waits(at: &BindingAt, key: (u8, u8), resolve: &dyn Fn(u8, u8) -> Option<BindingAt>) -> bool {
+    at.has(TriggerOn::Hold)
+        || at.has(TriggerOn::DoubleTap)
+        || (!down_and_up(at)
+            && (at.has(TriggerOn::PushTurnCw) || at.has(TriggerOn::PushTurnCcw) || is_held_for_combo(at, key, resolve)))
+}
+
+/// The press lasts as long as the control is down: it has a release to pair
+/// with, repeats while held, or holds keys or a layer
+fn down_and_up(at: &BindingAt) -> bool {
+    let lasts = |a: &Action| matches!(a, Action::HoldKeys { .. } | Action::Layer { mode: LayerMode::Hold, .. });
+    at.has(TriggerOn::Release)
+        || at
+            .binding()
+            .triggers
+            .iter()
+            .filter(|t| t.on == TriggerOn::Press && t.with.is_none())
+            .any(|t| t.repeat.is_some() || t.actions.iter().any(lasts))
+}
+
+/// Some control's binding in force has a combo held with this one
+fn is_held_for_combo(at: &BindingAt, key: (u8, u8), resolve: &dyn Fn(u8, u8) -> Option<BindingAt>) -> bool {
+    let me = ControlRef { addr: key.0, control: key.1 };
+    let combo = |b: &Binding| b.triggers.iter().any(|t| t.with == Some(me));
+    at.config
+        .profiles
+        .iter()
+        .flat_map(|p| &p.bindings)
+        .filter(|b| combo(b))
+        .any(|b| resolve(b.addr, b.control).is_some_and(|found| combo(found.binding())))
+}
+
+impl KeyState {
+    /// Runs a first tap that was waiting for a second one: the press became
+    /// something else, so it was only a tap after all
+    fn settle_tap(&mut self, fires: &mut Vec<Fire>) {
+        self.tap_deadline = None;
+        self.second = false;
+        if let Some(at) = self.tap_at.take() {
+            fire(fires, &at, &[TriggerOn::Press, TriggerOn::Tap], &let_go());
+            fire(fires, &at, &[TriggerOn::Release], &let_go());
+        }
+    }
+
+    /// A combo or a turn took this press
+    fn consume(&mut self, fires: &mut Vec<Fire>) {
+        if !self.consumed {
+            self.settle_tap(fires);
+            self.consumed = true;
+            self.hold_deadline = None;
+        }
+    }
 }
 
 #[derive(Default)]
@@ -128,17 +214,20 @@ impl Engine {
         resolve: &dyn Fn(u8, u8) -> Option<BindingAt>,
         fires: &mut Vec<Fire>,
     ) {
-        let waiting_tap = self.keys.get(&key).and_then(|s| s.tap_deadline).is_some();
         let state = self.keys.entry(key).or_default();
         if state.down {
             return;
         }
         state.down = true;
         state.hold_fired = false;
+        state.fired_down = false;
         state.consumed = false;
+        state.deferred = true;
         state.held = Arc::new(AtomicBool::new(true));
-        // The second tap of a double tap belongs to the first one's binding
-        state.at = if waiting_tap {
+        // The second tap of a double tap belongs to the first one's binding;
+        // the wait stops while it is down, however long that is
+        state.second = state.tap_deadline.take().is_some();
+        state.at = if state.second {
             state.tap_at.clone()
         } else {
             resolve(key.0, key.1)
@@ -160,11 +249,9 @@ impl Engine {
         if let Some(index) = combo {
             let other = at.binding().triggers[index].with.unwrap();
             if let Some(other) = self.keys.get_mut(&(other.addr, other.control)) {
-                other.consumed = true;
-                other.hold_deadline = None;
+                other.consume(fires);
             }
-            let state = self.keys.get_mut(&key).unwrap();
-            state.consumed = true;
+            self.keys.get_mut(&key).unwrap().consume(fires);
             fires.push(Fire::Trigger {
                 at,
                 trigger: index,
@@ -174,18 +261,14 @@ impl Engine {
             return;
         }
 
-        for trigger in at.triggers(TriggerOn::Press) {
-            if at.binding().triggers[trigger].with.is_none() {
-                fires.push(Fire::Trigger {
-                    at: at.clone(),
-                    trigger,
-                    times: 1,
-                    held: held.clone(),
-                });
-            }
+        let deferred = waits(&at, key, resolve);
+        let state = self.keys.get_mut(&key).unwrap();
+        state.deferred = deferred;
+        if !deferred {
+            fire(fires, &at, &[TriggerOn::Press], &held);
+            state.fired_down = at.has(TriggerOn::Press);
         }
         if at.has(TriggerOn::Hold) {
-            let state = self.keys.get_mut(&key).unwrap();
             state.hold_deadline = Some(now + Duration::from_millis(at.binding().hold_ms.into()));
         }
     }
@@ -205,51 +288,30 @@ impl Engine {
             fires.push(Fire::Unbound(input));
             return;
         };
-        let released = Arc::new(AtomicBool::new(false));
-        if state.consumed {
-            state.tap_deadline = None;
-            state.tap_at = None;
-            return;
-        }
-        for trigger in at.triggers(TriggerOn::Release) {
-            fires.push(Fire::Trigger {
-                at: at.clone(),
-                trigger,
-                times: 1,
-                held: released.clone(),
-            });
-        }
-        if state.hold_fired {
-            state.tap_deadline = None;
-            state.tap_at = None;
-            return;
-        }
-        if at.has(TriggerOn::DoubleTap) {
-            if state.tap_deadline.take().is_some() {
-                state.tap_at = None;
-                for trigger in at.triggers(TriggerOn::DoubleTap) {
-                    fires.push(Fire::Trigger {
-                        at: at.clone(),
-                        trigger,
-                        times: 1,
-                        held: released.clone(),
-                    });
-                }
-            } else {
-                state.tap_deadline =
-                    Some(now + Duration::from_millis(at.binding().double_tap_ms.into()));
-                state.tap_at = Some(at);
+        let released = let_go();
+        // Used up, or held into a hold: no tap, and the release only follows
+        // something that ran, or a press that never waited
+        if state.consumed || state.hold_fired {
+            if state.fired_down || !state.deferred {
+                fire(fires, &at, &[TriggerOn::Release], &released);
             }
             return;
         }
-        for trigger in at.triggers(TriggerOn::Tap) {
-            fires.push(Fire::Trigger {
-                at: at.clone(),
-                trigger,
-                times: 1,
-                held: released.clone(),
-            });
+        if state.second {
+            state.second = false;
+            state.tap_at = None;
+            fire(fires, &at, &[TriggerOn::DoubleTap], &released);
+            fire(fires, &at, &[TriggerOn::Release], &released);
+            return;
         }
+        if at.has(TriggerOn::DoubleTap) {
+            state.tap_deadline = Some(now + Duration::from_millis(at.binding().double_tap_ms.into()));
+            state.tap_at = Some(at);
+            return;
+        }
+        let tap: &[TriggerOn] = if state.deferred { &[TriggerOn::Press, TriggerOn::Tap] } else { &[TriggerOn::Tap] };
+        fire(fires, &at, tap, &released);
+        fire(fires, &at, &[TriggerOn::Release], &released);
     }
 
     fn turn(&mut self, key: (u8, u8), value: u8, now: Instant, at: BindingAt, fires: &mut Vec<Fire>) {
@@ -257,13 +319,15 @@ impl Engine {
         if delta == 0 {
             return;
         }
-        let pushed = self.keys.get(&key).is_some_and(|s| s.down);
-        let (cw, ccw) = if pushed && (at.has(TriggerOn::PushTurnCw) || at.has(TriggerOn::PushTurnCcw)) {
-            // Turning while pushed is its own gesture: the push does nothing else
-            if let Some(state) = self.keys.get_mut(&key) {
-                state.consumed = true;
-                state.hold_deadline = None;
+        // Turning while pushed is not a click: the push does nothing else
+        let pushed = match self.keys.get_mut(&key) {
+            Some(state) if state.down => {
+                state.consume(fires);
+                true
             }
+            _ => false,
+        };
+        let (cw, ccw) = if pushed && (at.has(TriggerOn::PushTurnCw) || at.has(TriggerOn::PushTurnCcw)) {
             (TriggerOn::PushTurnCw, TriggerOn::PushTurnCcw)
         } else {
             (TriggerOn::TurnCw, TriggerOn::TurnCcw)
@@ -280,7 +344,7 @@ impl Engine {
         self.last_turn.insert(key, now);
         let on = if delta > 0 { cw } else { ccw };
         let times = delta.unsigned_abs() * factor;
-        let held = Arc::new(AtomicBool::new(false));
+        let held = let_go();
         for trigger in at.triggers(on) {
             fires.push(Fire::Trigger {
                 at: at.clone(),
@@ -315,29 +379,15 @@ impl Engine {
             if state.hold_deadline.is_some_and(|due| due <= now) {
                 state.hold_deadline = None;
                 if let (true, Some(at)) = (state.down, state.at.clone()) {
+                    // Tap, then press and hold: the first tap was just a tap
+                    state.settle_tap(&mut fires);
                     state.hold_fired = true;
-                    for trigger in at.triggers(TriggerOn::Hold) {
-                        fires.push(Fire::Trigger {
-                            at: at.clone(),
-                            trigger,
-                            times: 1,
-                            held: state.held.clone(),
-                        });
-                    }
+                    state.fired_down = true;
+                    fire(&mut fires, &at, &[TriggerOn::Hold], &state.held);
                 }
             }
             if state.tap_deadline.is_some_and(|due| due <= now) {
-                state.tap_deadline = None;
-                if let Some(at) = state.tap_at.take() {
-                    for trigger in at.triggers(TriggerOn::Tap) {
-                        fires.push(Fire::Trigger {
-                            at: at.clone(),
-                            trigger,
-                            times: 1,
-                            held: Arc::new(AtomicBool::new(false)),
-                        });
-                    }
-                }
+                state.settle_tap(&mut fires);
             }
         }
         fires
@@ -429,10 +479,12 @@ mod tests {
         let resolve = resolver(config(KEY));
         let mut engine = Engine::default();
         let t0 = Instant::now();
-        assert_eq!(names(&engine.input(note(0, true), t0, &resolve)), ["Pressx1"]);
-        assert_eq!(names(&engine.input(note(0, false), t0 + Duration::from_millis(50), &resolve)), ["Releasex1"]);
+        // With a hold and a double tap to rule out, the press waits too, and
+        // its release waits with it
+        assert!(engine.input(note(0, true), t0, &resolve).is_empty());
+        assert!(engine.input(note(0, false), t0 + Duration::from_millis(50), &resolve).is_empty());
         assert!(engine.tick(t0 + Duration::from_millis(200)).is_empty());
-        assert_eq!(names(&engine.tick(t0 + Duration::from_millis(400))), ["Tapx1"]);
+        assert_eq!(names(&engine.tick(t0 + Duration::from_millis(400))), ["Pressx1", "Tapx1", "Releasex1"]);
         assert!(engine.next_deadline().is_none());
     }
 
@@ -445,7 +497,8 @@ mod tests {
         engine.input(note(0, false), t0 + Duration::from_millis(40), &resolve);
         engine.input(note(0, true), t0 + Duration::from_millis(120), &resolve);
         let fires = engine.input(note(0, false), t0 + Duration::from_millis(160), &resolve);
-        assert_eq!(names(&fires), ["Releasex1", "DoubleTapx1"]);
+        // One release for the whole double tap, after it
+        assert_eq!(names(&fires), ["DoubleTapx1", "Releasex1"]);
         assert!(engine.tick(t0 + Duration::from_secs(2)).is_empty());
     }
 
@@ -454,7 +507,7 @@ mod tests {
         let resolve = resolver(config(KEY));
         let mut engine = Engine::default();
         let t0 = Instant::now();
-        engine.input(note(0, true), t0, &resolve);
+        assert!(engine.input(note(0, true), t0, &resolve).is_empty());
         assert_eq!(engine.next_deadline(), Some(t0 + Duration::from_millis(400)));
         let fires = engine.tick(t0 + Duration::from_millis(401));
         assert_eq!(names(&fires), ["Holdx1"]);
@@ -507,6 +560,197 @@ mod tests {
         assert_eq!(names(&engine.input(cc(12, 65), t0 + Duration::from_secs(2), &resolve)), ["PushTurnCwx1"]);
         // The push was used by the turn, so no tap
         assert!(engine.input(note(12, false), t0 + Duration::from_secs(2), &resolve).is_empty());
+    }
+
+    #[test]
+    fn press_alone_fires_at_once_and_repeats_while_held() {
+        let resolve = resolver(config(r#"[{ "addr": 1, "control": 0, "kind": "key", "triggers": [
+            { "on": "press" }, { "on": "release" }
+        ]}]"#));
+        let mut engine = Engine::default();
+        let t0 = Instant::now();
+        let fires = engine.input(note(0, true), t0, &resolve);
+        assert_eq!(names(&fires), ["Pressx1"]);
+        let Fire::Trigger { held, .. } = &fires[0] else { unreachable!() };
+        assert!(held.load(Ordering::Relaxed));
+        assert_eq!(names(&engine.input(note(0, false), t0, &resolve)), ["Releasex1"]);
+        assert!(!held.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn press_and_hold_keep_apart() {
+        // An old setup with "press" next to a hold: the press is a short one
+        let resolve = resolver(config(r#"[{ "addr": 1, "control": 12, "kind": "encoder", "triggers": [
+            { "on": "press" }, { "on": "hold" }, { "on": "release" }
+        ]}]"#));
+        let mut engine = Engine::default();
+        let t0 = Instant::now();
+        assert!(engine.input(note(12, true), t0, &resolve).is_empty());
+        assert_eq!(names(&engine.input(note(12, false), t0 + Duration::from_millis(100), &resolve)), ["Pressx1", "Releasex1"]);
+        assert!(engine.input(note(12, true), t0 + Duration::from_secs(1), &resolve).is_empty());
+        assert_eq!(names(&engine.tick(t0 + Duration::from_millis(1500))), ["Holdx1"]);
+        assert_eq!(names(&engine.input(note(12, false), t0 + Duration::from_secs(2), &resolve)), ["Releasex1"]);
+    }
+
+    #[test]
+    fn a_slow_second_tap_is_still_a_double_tap() {
+        let resolve = resolver(config(KEY));
+        let mut engine = Engine::default();
+        let t0 = Instant::now();
+        engine.input(note(0, true), t0, &resolve);
+        engine.input(note(0, false), t0 + Duration::from_millis(40), &resolve);
+        engine.input(note(0, true), t0 + Duration::from_millis(200), &resolve);
+        // The wait ran out while the second press was down: it does not count
+        assert!(engine.tick(t0 + Duration::from_millis(300)).is_empty());
+        let fires = engine.input(note(0, false), t0 + Duration::from_millis(350), &resolve);
+        assert_eq!(names(&fires), ["DoubleTapx1", "Releasex1"]);
+        assert!(engine.next_deadline().is_none());
+    }
+
+    #[test]
+    fn tap_then_hold_is_a_tap_and_a_hold() {
+        let resolve = resolver(config(KEY));
+        let mut engine = Engine::default();
+        let t0 = Instant::now();
+        engine.input(note(0, true), t0, &resolve);
+        engine.input(note(0, false), t0 + Duration::from_millis(40), &resolve);
+        engine.input(note(0, true), t0 + Duration::from_millis(120), &resolve);
+        let fires = engine.tick(t0 + Duration::from_millis(520));
+        assert_eq!(names(&fires), ["Pressx1", "Tapx1", "Releasex1", "Holdx1"]);
+        assert_eq!(names(&engine.input(note(0, false), t0 + Duration::from_secs(1), &resolve)), ["Releasex1"]);
+        assert!(engine.tick(t0 + Duration::from_secs(2)).is_empty());
+    }
+
+    #[test]
+    fn the_held_key_of_a_combo_waits_for_its_release() {
+        let resolve = resolver(config(r#"[
+            { "addr": 1, "control": 0, "kind": "key", "triggers": [{ "on": "press" }] },
+            { "addr": 1, "control": 1, "kind": "key", "triggers": [{ "on": "press", "with": { "addr": 1, "control": 0 } }] }
+        ]"#));
+        let mut engine = Engine::default();
+        let t0 = Instant::now();
+        // Held for the combo: its own press never runs
+        assert!(engine.input(note(0, true), t0, &resolve).is_empty());
+        assert_eq!(names(&engine.input(note(1, true), t0, &resolve)), ["Pressx1"]);
+        engine.input(note(1, false), t0, &resolve);
+        assert!(engine.input(note(0, false), t0, &resolve).is_empty());
+        // Alone, it presses when let go
+        assert!(engine.input(note(0, true), t0, &resolve).is_empty());
+        assert_eq!(names(&engine.input(note(0, false), t0, &resolve)), ["Pressx1"]);
+    }
+
+    #[test]
+    fn push_to_talk_works_through_a_combo_and_a_push_turn() {
+        // Press and release are a pair: the press runs at once, the release always follows
+        let resolve = resolver(config(r#"[
+            { "addr": 1, "control": 0, "kind": "key", "triggers": [{ "on": "press" }, { "on": "release" }] },
+            { "addr": 1, "control": 1, "kind": "key", "triggers": [{ "on": "press", "with": { "addr": 1, "control": 0 } }] },
+            { "addr": 1, "control": 12, "kind": "encoder", "triggers": [
+                { "on": "press" }, { "on": "release" }, { "on": "pushTurnCw" }
+            ]}
+        ]"#));
+        let mut engine = Engine::default();
+        let t0 = Instant::now();
+        assert_eq!(names(&engine.input(note(0, true), t0, &resolve)), ["Pressx1"]);
+        assert_eq!(names(&engine.input(note(1, true), t0, &resolve)), ["Pressx1"]);
+        engine.input(note(1, false), t0, &resolve);
+        assert_eq!(names(&engine.input(note(0, false), t0, &resolve)), ["Releasex1"]);
+
+        assert_eq!(names(&engine.input(note(12, true), t0, &resolve)), ["Pressx1"]);
+        assert_eq!(names(&engine.input(cc(12, 65), t0, &resolve)), ["PushTurnCwx1"]);
+        assert_eq!(names(&engine.input(note(12, false), t0, &resolve)), ["Releasex1"]);
+        assert_eq!(names(&engine.input(note(12, true), t0, &resolve)), ["Pressx1"]);
+        assert_eq!(names(&engine.input(note(12, false), t0, &resolve)), ["Releasex1"]);
+    }
+
+    #[test]
+    fn a_release_alone_follows_a_push_turn() {
+        let resolve = resolver(config(r#"[{ "addr": 1, "control": 12, "kind": "encoder", "triggers": [
+            { "on": "release" }, { "on": "pushTurnCw" }
+        ]}]"#));
+        let mut engine = Engine::default();
+        let t0 = Instant::now();
+        assert!(engine.input(note(12, true), t0, &resolve).is_empty());
+        assert_eq!(names(&engine.input(cc(12, 65), t0, &resolve)), ["PushTurnCwx1"]);
+        assert_eq!(names(&engine.input(note(12, false), t0, &resolve)), ["Releasex1"]);
+    }
+
+    #[test]
+    fn holding_keys_on_the_push_starts_at_once() {
+        let resolve = resolver(config(r#"[{ "addr": 1, "control": 12, "kind": "encoder", "triggers": [
+            { "on": "press", "actions": [{ "type": "holdKeys", "modifiers": ["shift"], "key": "" }] }, { "on": "pushTurnCw" }
+        ]}]"#));
+        let mut engine = Engine::default();
+        let t0 = Instant::now();
+        assert_eq!(names(&engine.input(note(12, true), t0, &resolve)), ["Pressx1"]);
+        assert_eq!(names(&engine.input(cc(12, 65), t0, &resolve)), ["PushTurnCwx1"]);
+        assert!(engine.input(note(12, false), t0, &resolve).is_empty());
+    }
+
+    #[test]
+    fn a_hold_before_the_combo_still_gets_its_release() {
+        let resolve = resolver(config(r#"[
+            { "addr": 1, "control": 0, "kind": "key", "triggers": [{ "on": "hold" }, { "on": "release" }] },
+            { "addr": 1, "control": 1, "kind": "key", "triggers": [{ "on": "press", "with": { "addr": 1, "control": 0 } }] }
+        ]"#));
+        let mut engine = Engine::default();
+        let t0 = Instant::now();
+        engine.input(note(0, true), t0, &resolve);
+        assert_eq!(names(&engine.tick(t0 + Duration::from_millis(500))), ["Holdx1"]);
+        assert_eq!(names(&engine.input(note(1, true), t0 + Duration::from_millis(600), &resolve)), ["Pressx1"]);
+        engine.input(note(1, false), t0 + Duration::from_millis(700), &resolve);
+        assert_eq!(names(&engine.input(note(0, false), t0 + Duration::from_millis(800), &resolve)), ["Releasex1"]);
+    }
+
+    #[test]
+    fn a_tap_before_a_push_and_turn_still_taps() {
+        let resolve = resolver(config(r#"[{ "addr": 1, "control": 12, "kind": "encoder", "triggers": [
+            { "on": "tap" }, { "on": "doubleTap" }, { "on": "pushTurnCw" }
+        ]}]"#));
+        let mut engine = Engine::default();
+        let t0 = Instant::now();
+        engine.input(note(12, true), t0, &resolve);
+        engine.input(note(12, false), t0 + Duration::from_millis(40), &resolve);
+        engine.input(note(12, true), t0 + Duration::from_millis(120), &resolve);
+        assert_eq!(names(&engine.input(cc(12, 65), t0 + Duration::from_millis(150), &resolve)), ["Tapx1", "PushTurnCwx1"]);
+        assert!(engine.input(note(12, false), t0 + Duration::from_millis(300), &resolve).is_empty());
+        assert!(engine.tick(t0 + Duration::from_secs(2)).is_empty());
+    }
+
+    #[test]
+    fn push_and_turn_holds_back_the_press() {
+        let resolve = resolver(config(r#"[{ "addr": 1, "control": 12, "kind": "encoder", "triggers": [
+            { "on": "press" }, { "on": "pushTurnCw" }
+        ]}]"#));
+        let mut engine = Engine::default();
+        let t0 = Instant::now();
+        assert!(engine.input(note(12, true), t0, &resolve).is_empty());
+        assert_eq!(names(&engine.input(cc(12, 65), t0, &resolve)), ["PushTurnCwx1"]);
+        assert!(engine.input(note(12, false), t0, &resolve).is_empty());
+        assert!(engine.input(note(12, true), t0, &resolve).is_empty());
+        assert_eq!(names(&engine.input(note(12, false), t0, &resolve)), ["Pressx1"]);
+    }
+
+    #[test]
+    fn turning_while_pushed_is_not_a_click() {
+        let resolve = resolver(config(r#"[{ "addr": 1, "control": 12, "kind": "encoder", "triggers": [
+            { "on": "press" }, { "on": "release" }, { "on": "turnCw" }
+        ]}]"#));
+        let mut engine = Engine::default();
+        let t0 = Instant::now();
+        // The press ran at once, so its release still follows
+        assert_eq!(names(&engine.input(note(12, true), t0, &resolve)), ["Pressx1"]);
+        assert_eq!(names(&engine.input(cc(12, 65), t0, &resolve)), ["TurnCwx1"]);
+        assert_eq!(names(&engine.input(note(12, false), t0, &resolve)), ["Releasex1"]);
+
+        let resolve = resolver(config(r#"[{ "addr": 1, "control": 12, "kind": "encoder", "triggers": [
+            { "on": "tap" }, { "on": "hold" }, { "on": "turnCw" }
+        ]}]"#));
+        let mut engine = Engine::default();
+        engine.input(note(12, true), t0, &resolve);
+        assert_eq!(names(&engine.input(cc(12, 65), t0, &resolve)), ["TurnCwx1"]);
+        assert!(engine.tick(t0 + Duration::from_secs(1)).is_empty());
+        assert!(engine.input(note(12, false), t0 + Duration::from_secs(1), &resolve).is_empty());
     }
 
     #[test]

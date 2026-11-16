@@ -32,6 +32,23 @@ pub struct Config {
     pub layers: Vec<String>,
     #[serde(default)]
     pub settings: Settings,
+    /// Marketplace packs put into this setup (marketplace.rs)
+    #[serde(default)]
+    pub packs: Vec<InstalledPack>,
+}
+
+/// A pack put into the setup: which version, and where its bindings went
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledPack {
+    pub id: String,
+    #[serde(default)]
+    pub version: String,
+    /// The profile its bindings are in
+    pub profile: String,
+    /// It made that profile, so removing the pack removes the profile once empty
+    #[serde(default)]
+    pub created_profile: bool,
 }
 
 impl Default for Config {
@@ -42,6 +59,7 @@ impl Default for Config {
             profiles: Vec::new(),
             layers: Vec::new(),
             settings: Settings::default(),
+            packs: Vec::new(),
         }
     }
 }
@@ -172,6 +190,25 @@ pub struct Binding {
     pub value: Option<ValueTarget>,
     #[serde(default)]
     pub invert: bool,
+    /// Pots and faders on a level: what happens when the level was changed
+    /// elsewhere and no longer matches where the control sits
+    #[serde(default)]
+    pub takeover: Takeover,
+    /// The marketplace pack it came from, until it is edited
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub pack: String,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Takeover {
+    /// Does nothing until it reaches the level, then follows
+    #[default]
+    Pickup,
+    /// Moves the level in proportion until the two meet
+    Scale,
+    /// Sets the level to where it is at once
+    Jump,
 }
 
 pub fn default_hold_ms() -> u32 {
@@ -493,9 +530,14 @@ pub enum Action {
     Open {
         target: String,
     },
-    /// Opens the app, or brings it to the front
+    /// Opens the app, or brings it to the front, and can then put its
+    /// window in a layout
     LaunchApp {
         app: AppRef,
+        #[serde(default)]
+        window: Option<WindowOp>,
+        #[serde(default)]
+        frame: Option<Frame>,
     },
     Shell {
         command: String,
@@ -737,6 +779,18 @@ mod tests {
         let again: Config =
             serde_json::from_str(&serde_json::to_string(&config).unwrap()).unwrap();
         assert_eq!(again.profiles[0].bindings[0].triggers[0].on, TriggerOn::Tap);
+    }
+
+    #[test]
+    fn open_app_takes_an_optional_window_layout() {
+        let plain: Action =
+            serde_json::from_str(r#"{ "type": "launchApp", "app": { "name": "Figma", "mac": "com.figma.Desktop" } }"#).unwrap();
+        assert!(matches!(plain, Action::LaunchApp { window: None, frame: None, .. }));
+        let placed: Action = serde_json::from_str(
+            r#"{ "type": "launchApp", "app": { "name": "Figma" }, "window": "leftHalf", "frame": null }"#,
+        )
+        .unwrap();
+        assert!(matches!(placed, Action::LaunchApp { window: Some(WindowOp::LeftHalf), .. }));
     }
 
     #[test]
