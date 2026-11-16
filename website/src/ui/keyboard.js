@@ -11,6 +11,7 @@ import { setHubConnected } from '../hub/connect.js';
 import { currentModelId, loadedModels, stepModel } from '../models/carousel.js';
 import { applyRecordExplodeProgress, setRecordExploded } from '../models/explode.js';
 import { state } from '../state.js';
+import { openStudio } from '../studio/index.js';
 import { highlightsEnabled } from './hover.js';
 import { infoPaneOpen, setInfoPaneOpen } from './info-pane.js';
 import { setSetting, setSettingsOpen, settingsOpen } from './settings.js';
@@ -19,6 +20,8 @@ import { setSetting, setSettingsOpen, settingsOpen } from './settings.js';
 export function setupKeyboard() {
   window.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    // The Layout Studio has its own keys (studio/index.js)
+    if (state.studioOpen) return;
     if (!state.singleKeyShortcuts && event.key.length === 1) return;
     const target = event.target;
     if (target?.isContentEditable || target?.closest?.('input, textarea, select, [role="slider"], [role="tablist"], [role="toolbar"]')) return;
@@ -84,6 +87,9 @@ export function setupKeyboard() {
         playUiClickSound('drawer', false);
         setInfoPaneOpen(false);
       }
+    } else if (event.key === 'b' || event.key === 'B') {
+      triggerHaptic(6);
+      openStudio();
     } else if (event.key === 'v' || event.key === 'V') {
       const views = ['hero', 'top', 'side'];
       const curIdx = views.indexOf(currentCameraPreset);

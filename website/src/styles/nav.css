@@ -58,6 +58,57 @@
   background: var(--text);
 }
 
+/* Modules built in the Layout Studio follow the sixteen, after a small gap */
+.module-dot:not(.custom) + .module-dot.custom {
+  margin-left: 6px;
+}
+
+.module-dot.custom:not(.active) {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.module-dot-add {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-left: 4px;
+  padding: 0;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  opacity: 0.6;
+  cursor: pointer;
+  position: relative;
+  transition:
+    opacity var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
+}
+
+.module-dot-add::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.module-dot-add svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.module-dot-add:hover,
+.module-dot-add:focus-visible {
+  opacity: 1;
+  transform: scale(1.12);
+  outline: none;
+}
+
 .nav-arrow {
   appearance: none;
   width: 42px;
