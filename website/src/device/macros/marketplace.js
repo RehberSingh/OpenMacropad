@@ -14,6 +14,11 @@ import {
 import { api, emit, mutate, newId, platform, profileName, store, undo } from './store.js';
 
 const KIND_ICONS = { key: 'key', encoder: 'dial', pot: 'pot', fader: 'fader' };
+const CATEGORY_NAMES = { '3d': '3D', cad: 'CAD', 'web-communication': 'Web & communication' };
+
+function categoryName(category) {
+  return CATEGORY_NAMES[category] || (category ? category[0].toUpperCase() + category.slice(1).replace(/-/g, ' ') : '');
+}
 const SHOWN_AT_ONCE = 40;
 
 let listings = null;
@@ -125,16 +130,13 @@ function grouped(list) {
 // Pieces
 // ---------------------------------------------------------------------------
 
-// The app's own icon when it is on this computer, else a glyph
+// The app's own icon when it is on this computer, over a glyph that shows
+// until (or unless) the icon loads
 function art(group) {
-  const node = h('span', { class: 'macro-pack-art', 'aria-hidden': 'true' }, icon(group.id === 'general' ? 'macro' : 'app'));
   const entry = localApp(group);
-  if (!entry?.path) return node;
-  const img = h('img', { alt: '', src: iconFor(entry.path) || '', hidden: !iconFor(entry.path) });
-  node.replaceChildren(img);
-  node.classList.add('image');
-  if (!iconFor(entry.path)) fillIcons([{ app: entry, img }]);
-  return node;
+  const img = entry?.path ? h('img', { alt: '', src: iconFor(entry.path) || '', hidden: !iconFor(entry.path) }) : null;
+  if (img && !iconFor(entry.path)) fillIcons([{ app: entry, img }]);
+  return h('span', { class: 'macro-pack-art', 'aria-hidden': 'true' }, img, icon(group.id === 'general' ? 'macro' : 'app'));
 }
 
 function packChips(pack) {
@@ -182,7 +184,7 @@ function groupTile({ group, themes }) {
   art(group),
   h('div', { class: 'macro-pack-title' },
     h('strong', {}, group.name),
-    h('span', {}, [category && category.toLowerCase() !== group.name.toLowerCase() && category[0].toUpperCase() + category.slice(1),
+    h('span', {}, [category && category.toLowerCase() !== group.name.toLowerCase() && categoryName(category),
       `${themes.length} ${themes.length === 1 ? 'workflow' : 'workflows'}`]
       .filter(Boolean).join(' · '))),
   installed ? h('span', { class: 'macro-pack-badge', title: `${installed} installed` }, icon('check')) : null,
@@ -241,7 +243,7 @@ function filters(all) {
         onclick: () => set('kind')(id),
       }, text))),
     h('div', { class: 'macro-pack-selects' },
-      categories.length > 1 ? select(Object.fromEntries([['', 'Every category'], ...categories.map((c) => [c, c[0].toUpperCase() + c.slice(1)])]),
+      categories.length > 1 ? select(Object.fromEntries([['', 'Every category'], ...categories.map((c) => [c, categoryName(c)])]),
         filter.category, set('category'), { 'aria-label': 'Category', 'data-focus-key': 'packCategory' }) : null,
       pads.length > 1 ? select(Object.fromEntries([['', 'Every Macropad'], ...pads.map((n) => [String(n), macropadName(n)])]),
         filter.macropad, set('macropad'), { 'aria-label': 'Macropad', 'data-focus-key': 'packMacropad' }) : null));
