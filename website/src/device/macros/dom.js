@@ -179,7 +179,8 @@ export function removeWithUndo({ node = null, message, run, onUndo }) {
   setTimeout(done, COLLAPSE_MS);
 }
 
-function undoToast(message, onUndo) {
+// A bar at the bottom of the panel saying what just changed, with Undo
+export function undoToast(message, onUndo, glyph = 'trash') {
   const panel = document.querySelector('.macro-panel');
   if (!panel) return;
   toast?.remove();
@@ -191,7 +192,7 @@ function undoToast(message, onUndo) {
     if (toast === node) toast = null;
   };
   const node = h('div', { class: 'macro-undo-toast', role: 'status', 'aria-live': 'polite' },
-    icon('trash'),
+    icon(glyph),
     h('span', { class: 'macro-undo-text' }, message),
     h('button', { class: 'macro-btn small macro-undo-btn', type: 'button', onclick: () => { hide(); onUndo(); } }, icon('undo'), 'Undo'),
     iconButton('close', 'Dismiss', hide, { class: 'macro-icon-btn macro-undo-close' }));

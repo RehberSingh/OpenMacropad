@@ -706,7 +706,7 @@
 /* ---- Views: Controls and Mixer ------------------------------------------ */
 .macro-view-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 2px;
   padding: 3px;
   border-radius: 11px;
@@ -1330,3 +1330,152 @@
 .macro-undo-toast .macro-undo-close { width: 28px; height: 28px; color: inherit; opacity: 0.7; }
 .macro-undo-toast .macro-undo-close:hover { opacity: 1; background: color-mix(in srgb, var(--bg-center) 14%, transparent); }
 [data-reduced-motion] .macro-undo-toast { animation: none; transition: none; }
+
+/* ---- Marketplace: packs of macros ----------------------------------------- */
+.macro-marketplace { display: flex; flex-direction: column; gap: 12px; }
+.macro-pack-toolbar { display: flex; align-items: center; gap: 8px; }
+.macro-pack-search {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  color: var(--macro-muted);
+}
+.macro-pack-search:focus-within { border-color: var(--accent); }
+.macro-pack-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; outline: none; }
+.macro-pack-filters { display: flex; flex-direction: column; gap: 6px; }
+.macro-pack-filter { display: flex; flex-wrap: wrap; gap: 6px; }
+.macro-pack-filter .macro-chip { min-height: 26px; font-size: 12px; }
+.macro-pack-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.macro-pack-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.macro-pack-card:hover { border-color: var(--macro-muted); background: var(--macro-tint); }
+.macro-pack-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.macro-pack-card-head, .macro-pack-page-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.macro-pack-art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--macro-tint-strong);
+  color: var(--text);
+}
+.macro-pack-art.image { background: none; }
+.macro-pack-art img { width: 36px; height: 36px; object-fit: contain; }
+.macro-pack-title { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.macro-pack-title strong, .macro-pack-title h3 { margin: 0; font-size: 13.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.macro-pack-title h3 { font-size: 16px; }
+.macro-pack-title span { font-size: 12px; color: var(--macro-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.macro-pack-summary {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--macro-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.macro-pack-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
+.macro-pack-chips .macro-chip.small { margin-left: 0; }
+.macro-pack-chips .macro-chip.ok { color: var(--status-ok); border-color: color-mix(in srgb, var(--status-ok) 45%, transparent); }
+.macro-pack-chips .macro-chip.accent { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.macro-pack-chips .macro-icon svg { width: 11px; height: 11px; }
+.macro-pack-empty { padding: 16px 0; text-align: center; }
+.macro-pack-notice { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--macro-tint); font-size: 12.5px; }
+.macro-pack-notice.error { background: color-mix(in srgb, var(--status-warn) 12%, transparent); }
+.macro-pack-notice.error > .macro-icon { color: var(--status-warn); }
+.macro-pack-broken { font-size: 12px; color: var(--macro-muted); }
+.macro-pack-broken summary { cursor: pointer; }
+.macro-pack-broken ul { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.macro-pack-broken li { display: flex; flex-direction: column; gap: 2px; }
+.macro-pack-broken li strong { color: var(--text); font-weight: 600; }
+.macro-pack-description { display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.5; }
+.macro-pack-description p { margin: 0; }
+
+/* The Macropad as the pack sets it up */
+.macro-pack-layout { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--panel-border); border-radius: 12px; }
+.macro-pack-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.macro-pack-row.fader { grid-template-columns: 1fr; }
+.macro-pack-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px;
+  border-radius: 9px;
+  background: var(--macro-tint);
+  font-size: 11.5px;
+  font-weight: 560;
+  text-align: center;
+}
+.macro-pack-row.fader .macro-pack-cell { flex-direction: row; min-height: 36px; }
+.macro-pack-cell > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.macro-pack-cell .macro-icon { color: var(--macro-muted); }
+.macro-pack-cell .macro-icon svg { width: 14px; height: 14px; }
+.macro-pack-cell.empty { background: none; border: 1px dashed var(--panel-border); color: var(--macro-muted); }
+
+.macro-pack-install { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px; background: var(--macro-tint); }
+.macro-pack-where { margin: 0; font-size: 13px; }
+.macro-pack-conflicts { display: flex; flex-direction: column; gap: 6px; }
+.macro-pack-conflicts .macro-note { margin: 0; }
+.macro-pack-actions { flex-wrap: wrap; }
+/* Apps (and General) as tiles; each app's workflows as rows with their Macropads */
+.macro-pack-section { display: flex; flex-direction: column; gap: 8px; }
+.macro-pack-heading { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--macro-muted); }
+.macro-pack-card.macro-pack-group { flex-direction: row; align-items: center; gap: 10px; }
+.macro-pack-group .macro-pack-title { flex: 1; }
+.macro-pack-badge { display: inline-grid; color: var(--status-ok); }
+.macro-pack-badge svg { width: 14px; height: 14px; }
+.macro-pack-count { flex: none; min-width: 24px; padding: 2px 7px; border-radius: 999px; background: var(--macro-tint-strong); font-size: 11px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.macro-pack-selects { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.macro-pack-selects:empty { display: none; }
+.macro-pack-list { display: flex; flex-direction: column; gap: 6px; }
+.macro-pack-theme {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+}
+.macro-pack-theme .macro-pack-title { flex: 1; }
+.macro-pack-theme .macro-pack-title span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.macro-pack-pads { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; flex: none; }
+.macro-pack-switch { justify-content: flex-start; }
+.macro-chip.macro-pack-pad { min-height: 26px; padding: 0 9px; font-size: 12px; font-variant-numeric: tabular-nums; gap: 4px; }
+.macro-chip.macro-pack-pad.installed:not(.selected) { color: var(--status-ok); border-color: color-mix(in srgb, var(--status-ok) 45%, transparent); }
+.macro-chip.macro-pack-pad.update:not(.selected) { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.macro-chip.macro-pack-pad .macro-icon svg { width: 11px; height: 11px; }
+.macro-pack-more { align-self: center; }
+.macro-pack-setup { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid color-mix(in srgb, var(--status-warn) 40%, var(--panel-border)); border-radius: 12px; }
+.macro-pack-setup ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; line-height: 1.45; }
+.macro-pack-setup .macro-note { margin: 0; }
+.macro-pack-setup a { color: var(--accent); }
+.macro-pack-chips .macro-chip.warn { color: var(--status-warn); }
+@media (max-width: 860px) {
+  .macro-pack-grid { grid-template-columns: 1fr; }
+}

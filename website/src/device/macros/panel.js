@@ -20,6 +20,7 @@ import {
   DEFAULT_PROFILE, api, canRedo, canUndo, effectiveBinding, emit, mutate, newId, onStoreChange,
   platform, profile, profileForApp, profileName, redo, refreshStatus, replaceConfig, store, undo,
 } from './store.js';
+import { marketplaceBack, marketplaceView } from './marketplace.js';
 import { mixerLearning, mixerTakesPick, mixerView, stopMixer } from './mixer.js';
 import { templateBindings, templateForApp } from './templates.js';
 
@@ -342,7 +343,7 @@ function viewTabs() {
     onclick: () => { store.view = view; emit('ui'); },
   }, label);
   return h('div', { class: 'macro-view-tabs', role: 'tablist', 'aria-label': 'View' },
-    tab('controls', 'Controls'), tab('mixer', 'Mixer'));
+    tab('controls', 'Controls'), tab('mixer', 'Mixer'), tab('marketplace', 'Marketplace'));
 }
 
 // Debug mode only: every control's macro in every app and layer goes (undo
@@ -427,13 +428,14 @@ function renderMain() {
   preserveFocus(ui.scroll, () => {
     const mixer = store.view === 'mixer';
     if (!mixer) stopMixer();
-    ui.main.replaceChildren(...[
+    // Packs are for the whole setup, not one app or layer
+    ui.main.replaceChildren(...(store.view === 'marketplace' ? [viewTabs(), marketplaceView()] : [
       viewTabs(),
       appTabs(),
       profileSettingsOpen && store.profileId !== DEFAULT_PROFILE ? profileSettings() : null,
       layerBar(),
       mixer ? mixerView() : store.selection ? bindingEditor() : overview((selection) => select_(selection)),
-    ].filter(Boolean));
+    ]).filter(Boolean));
     ui.settings.replaceChildren(settingsView());
   });
   if (focusLayerInput) {
@@ -548,6 +550,7 @@ function onKey(event) {
   }
   if (event.key === 'Escape' && !typing) {
     event.preventDefault();
+    if (marketplaceBack()) return;
     if (store.selection) { store.selection = null; emit('ui'); } else closeMacros();
   }
 }

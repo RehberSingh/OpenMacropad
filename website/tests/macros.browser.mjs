@@ -28,6 +28,35 @@ try {
       tests: [],
       notices: null,
     };
+    // Marketplace packs as Rust lists them: bindings carry the Macropad as addr
+    const keyBinding = (addr, control, name, key) => ({
+      addr, control, layer: '', kind: 'key', name, holdMs: 400, doubleTapMs: 250, acceleration: false, value: null, invert: false, takeover: 'pickup',
+      triggers: [{ on: 'press', actions: [{ type: 'keys', modifiers: ['primary'], key }], overlap: 'queue', repeat: null, with: null }],
+    });
+    const pack = (fields, bindings) => ({
+      format: 1, author: 'OpenMacropad', summary: '', description: '', category: '', tags: [], apps: [], layers: [], platforms: [], theme: '', status: '', setup: [], links: [], ...fields, bindings,
+    });
+    const abletonApp = [{ name: 'Ableton Live', mac: 'com.ableton.live', win: 'Ableton Live 12 Suite.exe', path: '' }];
+    fake.packs = [
+      { origin: 'bundled', file: 'ableton-m2.json', error: null, pack: pack({
+        id: 'ableton-live-arrangement-m2', name: 'Ableton Live arrangement', theme: 'Arrangement', version: '1.0.0', category: 'audio', macropad: 2,
+        status: 'draft', summary: 'Transport, clips and the mixer on twelve keys.',
+        description: 'Play, stop and record on the top row.\n\nThe encoders scrub, zoom and set the tempo.',
+        setup: ['Turn off Computer MIDI Keyboard (M)'], links: ['https://www.ableton.com/en/manual/live-keyboard-shortcuts/'], apps: abletonApp,
+      }, [keyBinding(2, 0, 'Play', 'p'), keyBinding(2, 1, 'Stop', 's'), {
+        ...keyBinding(2, 12, 'Tempo', 't'), kind: 'encoder',
+        triggers: [{ on: 'turnCw', actions: [{ type: 'keys', modifiers: [], key: '=' }], overlap: 'queue', repeat: null, with: null }],
+      }]) },
+      { origin: 'bundled', file: 'ableton-m4.json', error: null, pack: pack({
+        id: 'ableton-live-arrangement-m4', name: 'Ableton Live arrangement', theme: 'Arrangement', version: '1.0.0', category: 'audio', macropad: 4,
+        summary: 'Transport, clips and the mixer on twelve keys.', apps: abletonApp,
+      }, [keyBinding(4, 0, 'Play', 'p')]) },
+      { origin: 'bundled', file: 'basics.json', error: null, pack: pack({
+        id: 'everyday-basics', name: 'Everyday basics', theme: 'Everyday', version: '1.0.0', category: 'general', macropad: 1,
+        summary: 'Copy, paste, undo and the rest on any app.',
+      }, [keyBinding(1, 0, 'Copy', 'c'), keyBinding(1, 1, 'Paste', 'v')]) },
+      { origin: 'bundled', file: 'broken.json', pack: null, error: 'Not a pack: missing field `macropad`' },
+    ];
     window.__fakeMacros = fake;
     window.__TAURI_INTERNALS__ = {
       transformCallback(callback) {
@@ -64,6 +93,20 @@ try {
           };
           case 'macros_mixer_set': (fake.mixer ||= []).push(args); return null;
           case 'macros_shortcuts': return ['Focus on', 'Lights off'];
+          // Listed without their bindings (just how many); read in full when opened
+          case 'macros_packs': return fake.packs.map((l) => ({ ...l, pack: l.pack && { ...l.pack, bindings: l.pack.bindings.length } }));
+          case 'macros_pack': {
+            const found = fake.packs.find((l) => l.origin === args.origin && l.file === args.file);
+            if (!found?.pack) throw new Error(`${args.file}: not found`);
+            return JSON.parse(JSON.stringify(found.pack));
+          }
+          case 'macros_pack_import': {
+            const imported = JSON.parse(args.text);
+            imported.bindings = imported.bindings.map((b) => ({ ...b, addr: imported.macropad, layer: '' }));
+            fake.packs.unshift({ origin: 'imported', file: `${imported.id}.json`, error: null, pack: imported });
+            return imported;
+          }
+          case 'macros_pack_forget': fake.packs = fake.packs.filter((l) => l.pack?.id !== args.id); return null;
           case 'macros_set_enabled': fake.config.enabled = args.enabled; fake.notices?.({ kind: 'state', enabled: args.enabled, layers: [], locked: null }); return null;
           default: return null;
         }
@@ -678,6 +721,101 @@ try {
   await page.locator('#prev-model').click();
   await page.waitForFunction(async (id) => (await import('/src/models/carousel.js')).currentModelId === id, before);
   console.log('PASS the module arrows switch Macropad with the panel open');
+
+  // The Marketplace: General and each app as tiles, and the files it could not read
+  await page.locator('.macro-view-tab', { hasText: 'Marketplace' }).click();
+  await page.locator('.macro-pack-group').first().waitFor();
+  assert.deepEqual(await page.locator('.macro-pack-group .macro-pack-title strong').allTextContents(), ['General', 'Ableton Live']);
+  assert.match(await page.locator('.macro-pack-broken summary').textContent(), /1 pack file could not be read/);
+  await page.waitForTimeout(250);
+  await shot(page, 'macros-marketplace');
+  // Search lists each matching workflow with its Macropads
+  await page.locator('.macro-pack-search input').fill('ableton arrangement');
+  await page.waitForFunction(() => document.querySelectorAll('.macro-pack-theme').length === 1);
+  assert.deepEqual(await page.locator('.macro-pack-theme .macro-pack-pad').allTextContents(), ['M2', 'M4']);
+  await page.locator('.macro-pack-search input').fill('');
+  await page.locator('.macro-pack-filter .macro-chip', { hasText: 'Any app' }).click();
+  assert.deepEqual(await page.locator('.macro-pack-group .macro-pack-title strong').allTextContents(), ['General']);
+  await page.locator('.macro-pack-filter .macro-chip', { hasText: /^All$/ }).click();
+  console.log('PASS the Marketplace groups packs by app, searches workflows and filters, and names a broken file');
+
+  // An app's workflows; a Macropad opens its pack, read in full, with its setup
+  await page.locator('.macro-pack-group[data-group="app:com.ableton.live"]').click();
+  await page.locator('.macro-pack-group-page .macro-pack-theme[data-theme="Arrangement"]').waitFor();
+  await page.locator('.macro-pack-theme .macro-pack-pad[data-macropad="2"]').click();
+  await page.locator('.macro-pack-page .macro-pack-layout').waitFor();
+  assert.equal(await page.locator('.macro-pack-cell').count(), 16, 'Macropad 2: a row of encoders and three of keys');
+  assert.equal(await page.locator('.macro-pack-cell[data-control="12"] > span:last-child').textContent(), 'Tempo');
+  assert.deepEqual(await page.locator('.macro-pack-setup li').allTextContents(), ['Turn off Computer MIDI Keyboard (M)']);
+  assert.equal(await page.locator('.macro-pack-chips .macro-chip.warn').textContent(), 'Draft');
+  assert.match(await page.locator('.macro-pack-where').textContent(), /Puts 3 macros on Macropad 2 in a new Ableton Live profile/);
+  await page.waitForTimeout(250);
+  await shot(page, 'macros-pack-page');
+  // The same workflow on Macropad 4: one fader row
+  await page.locator('.macro-pack-switch .macro-pack-pad[data-macropad="4"]').click();
+  await page.waitForFunction(() => document.querySelectorAll('.macro-pack-cell').length === 13);
+  await page.locator('.macro-pack-switch .macro-pack-pad[data-macropad="2"]').click();
+  await page.waitForFunction(() => document.querySelectorAll('.macro-pack-cell').length === 16);
+  await page.locator('.macro-pack-install-btn').click();
+  await page.waitForTimeout(400);
+  config = await saved();
+  const ableton = config.profiles.find((p) => p.name === 'Ableton Live');
+  assert.deepEqual(ableton.apps.map((a) => a.mac), ['com.ableton.live']);
+  assert.deepEqual(ableton.bindings.map((b) => [b.addr, b.control, b.pack]),
+    [[2, 0, 'ableton-live-arrangement-m2'], [2, 1, 'ableton-live-arrangement-m2'], [2, 12, 'ableton-live-arrangement-m2']]);
+  assert.deepEqual(config.packs, [{ id: 'ableton-live-arrangement-m2', version: '1.0.0', profile: ableton.id, createdProfile: true }]);
+  assert.match(await page.locator('.macro-undo-toast').textContent(), /Installed Ableton Live arrangement in Ableton Live/);
+  await page.locator('.macro-pack-switch .macro-pack-pad.installed.selected[data-macropad="2"]').waitFor();
+  console.log('PASS an app pack opens per Macropad, shows its setup, and installs into a profile made for the app');
+
+  // A general pack where the user has a macro: keep theirs or replace it
+  await page.evaluate(async () => {
+    const { mutate } = await import('/src/device/macros/store.js');
+    mutate((c) => {
+      const all = c.profiles.find((p) => p.id === 'default');
+      all.bindings = all.bindings.filter((b) => !(b.addr === 1 && b.control === 1));
+      all.bindings.push({ addr: 1, control: 1, layer: '', kind: 'key', name: 'Mine', triggers: [{ on: 'press', actions: [{ type: 'stopAll' }] }] });
+    });
+  });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.locator('.macro-pack-group[data-group="general"]').click();
+  await page.locator('.macro-pack-pad[data-macropad="1"]').click();
+  await page.locator('.macro-pack-conflicts').waitFor();
+  await page.locator('.macro-pack-conflicts label', { hasText: 'Keep mine' }).locator('input').check();
+  await page.locator('.macro-pack-install-btn').click();
+  await page.waitForTimeout(400);
+  config = await saved();
+  let all = config.profiles.find((p) => p.id === 'default');
+  assert.equal(all.bindings.find((b) => b.addr === 1 && b.control === 1).name, 'Mine', 'kept the user\'s macro');
+  assert.equal(all.bindings.find((b) => b.addr === 1 && b.control === 0).pack, 'everyday-basics');
+  console.log('PASS a general pack goes in All apps and keeps the user\'s macros when asked');
+
+  // Remove takes its macros out, with Undo
+  await page.locator('.macro-pack-remove').click();
+  await page.waitForTimeout(400);
+  config = await saved();
+  all = config.profiles.find((p) => p.id === 'default');
+  assert.ok(!all.bindings.some((b) => b.pack === 'everyday-basics') && all.bindings.some((b) => b.name === 'Mine'));
+  await page.locator('.macro-undo-toast .macro-undo-btn').click();
+  await page.waitForTimeout(400);
+  config = await saved();
+  assert.ok(config.profiles.find((p) => p.id === 'default').bindings.some((b) => b.pack === 'everyday-basics'));
+  console.log('PASS removing a pack takes its macros out, and Undo puts them back');
+
+  // A pack file picked on the computer is imported and opens
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.locator('.macro-pack-import').waitFor();
+  const importFile = JSON.stringify({ format: 1, id: 'zoom-calls', name: 'Zoom calls', version: '1.0.0', macropad: 1, apps: [], tags: [], layers: [],
+    bindings: [{ control: 2, kind: 'key', name: 'Mute', triggers: [{ on: 'press', actions: [{ type: 'keys', modifiers: ['primary', 'shift'], key: 'a' }] }] }] });
+  await page.locator('.macro-pack-toolbar input[type="file"]').setInputFiles({ name: 'zoom.json', mimeType: 'application/json', buffer: Buffer.from(importFile) });
+  await page.locator('.macro-pack-page[data-pack="zoom-calls"]').waitFor();
+  assert.match(await page.locator('.macro-pack-notice').textContent(), /Imported Zoom calls/);
+  await page.locator('.macro-pack-forget').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.macro-view-tab', { hasText: 'Controls' }).click();
+  console.log('PASS a pack file can be imported and opens');
 
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
