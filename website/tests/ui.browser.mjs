@@ -92,7 +92,7 @@ try {
     const tip = document.querySelector('#setting-reduce-motion-help');
     return !tip.hidden && tip.classList.contains('is-visible') && getComputedStyle(tip).opacity === '1';
   });
-  assert.equal(await normal.locator('.settings-help-trigger').count(), 7);
+  assert.equal(await normal.locator('.settings-help-trigger').count(), 8);
   assert.equal(await normal.locator('.settings-row-description').count(), 0);
   await normal.evaluate(() => {
     window.__helpFlicker = false;

@@ -555,6 +555,7 @@ export async function openStudio({ module = null } = {}) {
 export function closeStudio({ show = null } = {}) {
   if (!state.studioOpen) return;
   studio?.cancel();
+  if (studio?.assets) arm(null);
   closeDesigns();
   carryTag(null);
   state.studioOpen = false;
