@@ -1459,11 +1459,111 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 6px 10px 6px 12px;
   border: 1px solid var(--panel-border);
   border-radius: 12px;
+  transition: border-color 0.15s, background 0.15s;
 }
+.macro-pack-theme:hover { border-color: var(--macro-muted); }
+.macro-pack-theme.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+/* What it does: the row's main target, which opens the pane */
+.macro-pack-theme-open {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.macro-pack-theme-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 .macro-pack-theme .macro-pack-title { flex: 1; }
+/* Picked to install: a round check */
+.macro-pack-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1.5px solid var(--panel-border);
+  border-radius: 999px;
+  background: none;
+  color: transparent;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.macro-pack-check .macro-icon svg { width: 13px; height: 13px; stroke-width: 2.4; }
+.macro-pack-check:hover { border-color: var(--macro-muted); color: var(--macro-muted); }
+.macro-pack-check.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+.macro-pack-check.installed { border-color: color-mix(in srgb, var(--status-ok) 55%, transparent); color: var(--status-ok); }
+.macro-pack-check:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.macro-chip.macro-pack-pad.picked:not(.selected) { color: var(--accent); border-color: var(--accent); }
+
+/* The pane a workflow opens in, over the list */
+.macro-pack-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--bg-edge) 45%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: macro-fade 160ms ease;
+}
+.macro-pack-pane {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  bottom: 10px;
+  left: 44px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--panel-border);
+  border-radius: 18px;
+  background: var(--bg-center);
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+  animation: macro-pane-in 220ms var(--ease-out);
+}
+@keyframes macro-pane-in { from { transform: translateX(24px); opacity: 0; } }
+[data-reduced-motion] .macro-pack-pane, [data-reduced-motion] .macro-pack-backdrop { animation: none; }
+.macro-pack-pane > .macro-pack-page-head { padding: 16px 12px 12px 18px; border-bottom: 1px solid var(--panel-border); }
+.macro-pack-pane > .macro-pack-page-head .macro-pack-title { flex: 1; }
+.macro-pack-pane-body { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 14px 18px; overflow-y: auto; overscroll-behavior: contain; }
+.macro-pack-pane-body > .macro-pack-chips { margin-top: 0; }
+.macro-pack-pane > .macro-pack-install { border-radius: 0; border-top: 1px solid var(--panel-border); padding: 12px 18px 16px; }
+.macro-btn.macro-pack-pick.on { border-color: var(--accent); color: var(--accent); }
+/* The Undo bar sits at the foot of the panel: the pane makes room for it */
+.macro-pack-pane { transition: bottom 200ms var(--ease-out); }
+.macro-panel:has(> .macro-undo-toast:not(.leaving)) .macro-pack-pane { bottom: 74px; }
+
+/* Picked packs, installed together */
+.macro-pack-cart {
+  position: sticky;
+  bottom: -24px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px -6px -6px;
+  padding: 12px;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  background: var(--bg-center);
+  box-shadow: var(--shadow-panel);
+}
+.macro-pack-cart-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.macro-pack-cart-item.macro-chip.small { margin-left: 0; padding-right: 2px; }
+.macro-pack-cart-item button { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--macro-muted); cursor: pointer; }
+.macro-pack-cart-item button:hover { background: var(--macro-tint-strong); color: var(--text); }
+.macro-pack-cart-item .macro-icon svg { width: 11px; height: 11px; }
+.macro-pack-cart-actions { justify-content: flex-end; }
 .macro-pack-theme .macro-pack-title span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .macro-pack-pads { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; flex: none; }
 .macro-pack-switch { justify-content: flex-start; }

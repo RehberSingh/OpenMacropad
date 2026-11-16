@@ -2,12 +2,14 @@
 // or for named apps. Rust lists the pack files (bundled and imported) without
 // their bindings, and reads one in full when it is opened; packs.js puts one
 // into the setup; this shows them: apps first, then each app's workflows
-// (themes), each on the Macropads it was made for.
+// (themes), each on the Macropads it was made for. A workflow opens in a pane
+// over the list, where it can be installed or picked; the picked ones install
+// together from the bar at the bottom.
 import { MODELS } from '../../models/manifest.js';
 import { presetByName, presetControls } from '../presets.js';
 import { fillIcons, iconFor, loadApps } from './app-picker.js';
 import { describeBinding } from './catalog.js';
-import { h, icon, iconButton, removeWithUndo, select, textInput, undoToast } from './dom.js';
+import { h, icon, iconButton, preserveFocus, removeWithUndo, select, textInput, undoToast } from './dom.js';
 import {
   installPack, installedPack, isGeneral, layoutIssues, newerVersion, packBindingCount, packConflicts, targetProfile, uninstallPack,
 } from './packs.js';
@@ -23,8 +25,13 @@ const SHOWN_AT_ONCE = 40;
 
 let listings = null;
 let loading = null;
-// Where the view is: the home page, an app's page (`group`), or a pack's
+// Where the view is: the home page or an app's page (`group`)
 let page = { at: 'home' };
+// The pack open in the pane over it, by `${origin}/${file}`
+let paneKey = null;
+// Packs picked to install together, by key
+const picked = new Set();
+let installing = false;
 let query = '';
 let filter = { kind: 'all', category: '', macropad: '' };
 let shown = SHOWN_AT_ONCE;
@@ -149,27 +156,55 @@ function packChips(pack) {
     state === 'update' ? h('span', { class: 'macro-chip small accent' }, 'Update') : null);
 }
 
-// A Macropad of a workflow: opens that pack
+// A Macropad of a workflow: opens that pack in the pane
 function macropadChip(listing, current = null) {
   const { pack } = listing;
   const state = status(pack);
+  const key = keyOf(listing);
   const selected = current === listing;
+  const isPicked = picked.has(key);
   return h('button', {
-    class: `macro-chip macro-pack-pad${selected ? ' selected' : ''}${state ? ` ${state}` : ''}`, type: 'button',
-    'data-macropad': pack.macropad, 'aria-pressed': String(selected),
-    title: `${macropadName(pack.macropad)}${state === 'installed' ? ' · installed' : state === 'update' ? ' · update' : ''}`,
-    onclick: () => open({ at: 'pack', key: keyOf(listing) }),
-  }, state === 'installed' ? icon('check') : null, `M${pack.macropad}`);
+    class: `macro-chip macro-pack-pad${selected ? ' selected' : ''}${state ? ` ${state}` : ''}${isPicked ? ' picked' : ''}`, type: 'button',
+    'data-macropad': pack.macropad, 'aria-pressed': String(selected), 'data-focus-key': `pad:${key}`,
+    title: `${macropadName(pack.macropad)}${state === 'installed' ? ' · installed' : state === 'update' ? ' · update' : isPicked ? ' · picked' : ''}`,
+    onclick: () => openPane(key),
+  }, state === 'installed' || isPicked ? icon('check') : null, `M${pack.macropad}`);
 }
 
+// The pack a workflow's row opens: the Macropad filtered to, else a picked
+// one, else the first
+function preferred(theme) {
+  return theme.listings.find((l) => filter.macropad && l.pack.macropad === Number(filter.macropad))
+    || theme.listings.find((l) => picked.has(keyOf(l)))
+    || theme.listings[0];
+}
+
+// A workflow: its check (picked to install), what it does (opens the pane),
+// and its Macropads
 function themeRow(theme, withApp = false) {
   const first = theme.listings[0].pack;
   const group = groupOf(first);
-  return h('div', { class: 'macro-pack-theme', 'data-theme': theme.name },
-    withApp ? art(group) : null,
-    h('div', { class: 'macro-pack-title' },
-      h('strong', {}, withApp && first.theme ? `${group.name} · ${theme.name}` : theme.name),
-      first.summary ? h('span', {}, first.summary) : null),
+  const pickedHere = theme.listings.filter((l) => picked.has(keyOf(l)));
+  const installedHere = theme.listings.some((l) => status(l.pack) === 'installed');
+  const target = preferred(theme);
+  const one = theme.listings.length === 1 ? theme.listings[0] : null;
+  return h('div', { class: `macro-pack-theme${pickedHere.length ? ' picked' : ''}`, 'data-theme': theme.name },
+    h('button', {
+      class: `macro-pack-check${pickedHere.length ? ' on' : ''}${installedHere && !pickedHere.length ? ' installed' : ''}`, type: 'button',
+      'aria-pressed': String(pickedHere.length > 0), 'data-focus-key': `check:${group.id}:${theme.name}`,
+      title: pickedHere.length ? 'Picked: click to drop it' : one ? 'Pick it to install' : 'Choose a Macropad to pick it',
+      // With several Macropads, the pane asks which one
+      onclick: () => {
+        if (pickedHere.length) { pickedHere.forEach((l) => unpick(l)); emit('ui'); return; }
+        if (one && !status(one.pack)) pick(one);
+        else openPane(keyOf(target));
+      },
+    }, icon('check')),
+    h('button', { class: 'macro-pack-theme-open', type: 'button', 'data-focus-key': `open:${group.id}:${theme.name}`, onclick: () => openPane(keyOf(target)) },
+      withApp ? art(group) : null,
+      h('span', { class: 'macro-pack-title' },
+        h('strong', {}, withApp && first.theme ? `${group.name} · ${theme.name}` : theme.name),
+        first.summary ? h('span', {}, first.summary) : null)),
     h('div', { class: 'macro-pack-pads' }, theme.listings.map((l) => macropadChip(l))));
 }
 
@@ -204,6 +239,82 @@ function open(where) {
   document.querySelector('.macro-scroll')?.scrollTo({ top: 0 });
 }
 
+function openPane(key) {
+  paneKey = key;
+  notice = null;
+  emit('ui');
+}
+
+function closePane() {
+  paneKey = null;
+  emit('ui');
+}
+
+// ---------------------------------------------------------------------------
+// Picking several to install together
+// ---------------------------------------------------------------------------
+
+// One workflow per app and Macropad: they would overwrite each other
+function pick(listing) {
+  const { pack } = listing;
+  const group = groupOf(pack).id;
+  const swapped = packs().filter((l) => picked.has(keyOf(l)) && l !== listing && groupOf(l.pack).id === group && l.pack.macropad === pack.macropad);
+  swapped.forEach((l) => picked.delete(keyOf(l)));
+  picked.add(keyOf(listing));
+  readPack(listing);
+  notice = swapped.length ? { text: `Swapped ${themeOf(swapped[0].pack)} for ${themeOf(pack)}: one workflow per Macropad for an app` } : null;
+  emit('ui');
+}
+
+function unpick(listing) {
+  picked.delete(keyOf(listing));
+}
+
+const pickedListings = () => packs().filter((l) => picked.has(keyOf(l)));
+
+async function installPicked(replace) {
+  const chosen = pickedListings();
+  installing = true;
+  emit('ui');
+  try {
+    const loaded = await Promise.all(chosen.map((l) => api.pack(l.origin, l.file)));
+    let count = 0;
+    mutate((c) => { loaded.forEach((pack) => { installPack(c, pack, { replace, newId }); count++; }); });
+    picked.clear();
+    undoToast(count === 1 ? `Installed ${loaded[0].name}` : `Installed ${count} packs`, undo, 'check');
+  } catch (error) {
+    notice = { error: true, text: `Could not install: ${error}` };
+  } finally {
+    installing = false;
+    emit('ui');
+  }
+}
+
+// The bar under the list while some are picked
+function pickedBar() {
+  const chosen = pickedListings();
+  if (!chosen.length) return null;
+  const clashes = chosen.reduce((sum, l) => {
+    const pack = readPack(l);
+    return sum + (pack?.bindings ? packConflicts(store.config, pack).length : 0);
+  }, 0);
+  const replace = replacing.get('*') ?? false;
+  return h('div', { class: 'macro-pack-cart', role: 'region', 'aria-label': 'Picked packs' },
+    h('div', { class: 'macro-pack-cart-list' },
+      chosen.map((l) => h('span', { class: 'macro-chip small macro-pack-cart-item' },
+        `${l.pack.theme ? `${groupOf(l.pack).name} · ${l.pack.theme}` : l.pack.name} · M${l.pack.macropad}`,
+        h('button', { type: 'button', 'aria-label': `Drop ${l.pack.name}`, onclick: () => { unpick(l); emit('ui'); } }, icon('close'))))),
+    clashes ? h('label', { class: 'macro-check' },
+      h('input', { type: 'checkbox', checked: replace, onchange: (e) => { replacing.set('*', e.target.checked); emit('ui'); } }),
+      h('span', {}, `Replace my macros where they clash (${clashes})`)) : null,
+    h('div', { class: 'macro-row macro-pack-cart-actions' },
+      h('button', { class: 'macro-btn subtle', type: 'button', onclick: () => { picked.clear(); emit('ui'); } }, 'Clear'),
+      h('button', {
+        class: 'macro-btn primary macro-pack-install-picked', type: 'button', disabled: installing,
+        onclick: () => installPicked(replace),
+      }, installing ? 'Installing…' : `Install ${chosen.length === 1 ? '1 pack' : `${chosen.length} packs`}`)));
+}
+
 // A pack file picked from the computer: Rust checks it and keeps a copy
 function importButton() {
   const input = h('input', {
@@ -216,7 +327,7 @@ function importButton() {
         const pack = await api.importPack(await file.text());
         await loadPacks(true);
         const listing = packs().find((l) => l.origin === 'imported' && l.pack.id === pack.id);
-        if (listing) open({ at: 'pack', key: keyOf(listing) });
+        if (listing) openPane(keyOf(listing));
         notice = { text: listing ? `Imported ${pack.name}` : `Imported ${pack.name}, which is for another system` };
         emit('ui');
       } catch (error) {
@@ -298,7 +409,8 @@ function home() {
     ...sections,
     broken.length ? h('details', { class: 'macro-pack-broken' },
       h('summary', {}, `${broken.length} pack file${broken.length === 1 ? '' : 's'} could not be read`),
-      h('ul', {}, broken.map((l) => h('li', {}, h('strong', {}, l.file), h('span', {}, l.error))))) : null);
+      h('ul', {}, broken.map((l) => h('li', {}, h('strong', {}, l.file), h('span', {}, l.error))))) : null,
+    pickedBar());
 }
 
 function groupPage(id) {
@@ -314,8 +426,9 @@ function groupPage(id) {
         h('h3', {}, group.name),
         h('span', {}, group.id === 'general' ? 'For any app' : localApp(group) ? 'On this computer' : 'Not found on this computer'))),
     noticeLine(),
-    h('p', { class: 'macro-note' }, 'Pick a workflow, then the Macropad it goes on.'),
-    h('div', { class: 'macro-pack-list' }, themes.map((t) => themeRow(t))));
+    h('p', { class: 'macro-note' }, 'Open a workflow to see what it does; tick the ones you want and install them together.'),
+    h('div', { class: 'macro-pack-list' }, themes.map((t) => themeRow(t))),
+    pickedBar());
 }
 
 // The Macropad as it would be: each control with what the pack puts on it
@@ -335,8 +448,10 @@ function layoutPreview(pack) {
     pack.layers?.length ? h('p', { class: 'macro-note' }, `Also on ${pack.layers.length === 1 ? 'a layer' : `${pack.layers.length} layers`} you switch to from the Macropad.`) : null);
 }
 
-function installBox(pack, listing) {
+// The pane's foot: pick it for later, or install it now
+function paneActions(pack, listing) {
   const config = store.config;
+  const key = keyOf(listing);
   const installed = installedPack(config, pack.id);
   const state = status(pack);
   const layout = controlsFor(pack.macropad);
@@ -346,10 +461,12 @@ function installBox(pack, listing) {
   const where = target ? profileName(target) : `a new ${pack.apps[0].name} profile`;
   const replace = replacing.get(pack.id) ?? false;
   const count = pack.bindings.length;
+  const isPicked = picked.has(key);
 
   const install = () => {
     let result;
     mutate((c) => { result = installPack(c, pack, { replace, newId }); });
+    picked.delete(key);
     const kept = result.kept ? `, kept ${result.kept} of yours` : '';
     undoToast(`${state === 'update' ? 'Updated' : 'Installed'} ${pack.name} in ${profileName(store.config.profiles.find((p) => p.id === result.profile))}${kept}`, undo, 'check');
   };
@@ -359,6 +476,7 @@ function installBox(pack, listing) {
     onUndo: undo,
   });
   const show = () => {
+    paneKey = null;
     store.view = 'controls';
     store.profileId = installed.profile;
     store.selection = null;
@@ -381,17 +499,25 @@ function installBox(pack, listing) {
       choice(true, `Replace ${conflicts.length === 1 ? 'it' : `all ${conflicts.length}`}`)) : null,
     h('div', { class: 'macro-row macro-pack-actions' },
       state === 'installed'
-        ? h('button', { class: 'macro-btn primary', type: 'button', onclick: show }, 'Show in Controls')
-        : h('button', { class: 'macro-btn primary macro-pack-install-btn', type: 'button', disabled: issues.length > 0, onclick: install },
-          state === 'update' ? `Update to ${pack.version}` : 'Install'),
-      installed ? h('button', { class: 'macro-btn subtle danger macro-pack-remove', type: 'button', onclick: remove }, icon('trash'), 'Remove') : null,
+        ? h('button', { class: 'macro-btn primary', type: 'button', 'data-focus-key': 'paneShow', onclick: show }, 'Show in Controls')
+        : [
+          h('button', {
+            class: `macro-btn macro-pack-pick${isPicked ? ' on' : ''}`, type: 'button', disabled: issues.length > 0,
+            'aria-pressed': String(isPicked), 'data-focus-key': 'panePick',
+            onclick: () => { if (isPicked) { unpick(listing); emit('ui'); } else { pick(listing); closePane(); } },
+          }, icon('check'), isPicked ? 'Picked' : 'Pick'),
+          h('button', { class: 'macro-btn primary macro-pack-install-btn', type: 'button', disabled: issues.length > 0, 'data-focus-key': 'paneInstall', onclick: install },
+            state === 'update' ? `Update to ${pack.version}` : 'Install now'),
+        ],
+      installed ? h('button', { class: 'macro-btn subtle danger macro-pack-remove', type: 'button', 'data-focus-key': 'paneRemove', onclick: remove }, icon('trash'), 'Remove') : null,
       listing.origin === 'imported' ? h('button', {
         class: 'macro-btn subtle macro-pack-forget', type: 'button', title: 'Take the imported file off this list; what it put in stays',
         onclick: async () => {
           await api.forgetPack(pack.id).catch(() => {});
-          full.delete(keyOf(listing));
+          full.delete(key);
+          picked.delete(key);
+          paneKey = null;
           await loadPacks(true);
-          open({ at: 'home' });
           notice = { text: `Took ${pack.name} off the list` };
           emit('ui');
         },
@@ -409,43 +535,72 @@ function setupList(pack) {
       ...pack.links.flatMap((url, i) => [i ? ', ' : '', h('a', { href: url, target: '_blank', rel: 'noreferrer' }, host(url))])) : null);
 }
 
-function packPage(listing) {
+// What goes in the pane: one pack, with the same workflow's other Macropads
+// to switch to
+function paneContent(listing) {
   const summary = listing.pack;
   const group = groupOf(summary);
   const pack = readPack(listing);
   const installed = installedPack(store.config, summary.id);
-  // The same workflow on the other Macropads
   const siblings = packs().filter((l) => groupOf(l.pack).id === group.id && themeOf(l.pack) === themeOf(summary))
     .sort((a, b) => a.pack.macropad - b.pack.macropad);
-  return h('div', { class: 'macro-marketplace macro-pack-page', 'data-pack': summary.id },
+  const body = !pack ? [h('p', { class: 'macro-card-empty' }, 'Loading…')]
+    : pack.error ? [h('p', { class: 'macro-pack-notice error', role: 'alert' }, icon('warn'), h('span', {}, pack.error))]
+      : [
+        (pack.description || pack.summary) ? h('div', { class: 'macro-pack-description' },
+          (pack.description || pack.summary).split(/\n\s*\n/).map((para) => h('p', {}, para.trim()))) : null,
+        setupList(pack),
+        layoutPreview(pack),
+      ];
+  return [
     h('div', { class: 'macro-pack-page-head' },
-      iconButton('back', group.name, () => open({ at: 'group', id: group.id })),
       art(group),
       h('div', { class: 'macro-pack-title' },
-        h('h3', {}, summary.theme ? `${group.name} · ${summary.theme}` : summary.name),
+        h('h3', { id: 'macro-pack-pane-title' }, summary.theme ? `${group.name} · ${summary.theme}` : summary.name),
         h('span', {}, [summary.author && `by ${summary.author}`, `v${summary.version}`, installed && installed.version !== summary.version ? `v${installed.version} installed` : null]
-          .filter(Boolean).join(' · ')))),
-    siblings.length > 1 ? h('div', { class: 'macro-pack-pads macro-pack-switch', role: 'group', 'aria-label': 'Macropad' },
-      siblings.map((l) => macropadChip(l, listing))) : null,
-    packChips(summary),
-    noticeLine(),
-    ...(!pack ? [h('p', { class: 'macro-card-empty' }, 'Loading…')]
-      : pack.error ? [h('p', { class: 'macro-pack-notice error', role: 'alert' }, icon('warn'), h('span', {}, pack.error))]
-        : [
-          (pack.description || pack.summary) ? h('div', { class: 'macro-pack-description' },
-            (pack.description || pack.summary).split(/\n\s*\n/).map((para) => h('p', {}, para.trim()))) : null,
-          setupList(pack),
-          layoutPreview(pack),
-          installBox(pack, listing),
-        ]));
+          .filter(Boolean).join(' · '))),
+      iconButton('close', 'Close (Esc)', closePane, { class: 'macro-icon-btn macro-pack-pane-close', 'data-focus-key': 'paneClose' })),
+    h('div', { class: 'macro-pack-pane-body' },
+      siblings.length > 1 ? h('div', { class: 'macro-pack-pads macro-pack-switch', role: 'group', 'aria-label': 'Macropad' },
+        siblings.map((l) => macropadChip(l, l === listing ? l : null))) : null,
+      packChips(summary),
+      ...body),
+    pack?.bindings ? paneActions(pack, listing) : null,
+  ];
 }
 
-// Escape on a pack's or an app's page goes back a step
+// Escape closes the pane, then goes back from an app's page
 export function marketplaceBack() {
-  if (store.view !== 'marketplace' || page.at === 'home') return false;
-  const listing = page.at === 'pack' && packs().find((l) => keyOf(l) === page.key);
-  open(listing ? { at: 'group', id: groupOf(listing.pack).id } : { at: 'home' });
+  if (store.view !== 'marketplace') return false;
+  if (paneKey) { closePane(); return true; }
+  if (page.at === 'home') return false;
+  open({ at: 'home' });
   return true;
+}
+
+// The pane lives in the panel, over the list, and stays put across redraws
+// so it does not slide in again on every change
+export function syncMarketplacePane() {
+  const panel = document.querySelector('.macro-panel');
+  const listing = store.view === 'marketplace' && paneKey && packs().find((l) => keyOf(l) === paneKey);
+  let backdrop = panel?.querySelector(':scope > .macro-pack-backdrop');
+  if (!listing) {
+    if (paneKey && listings && store.view === 'marketplace') paneKey = null;
+    backdrop?.remove();
+    return;
+  }
+  if (!backdrop) {
+    backdrop = h('div', { class: 'macro-pack-backdrop', onclick: (event) => { if (event.target === backdrop) closePane(); } },
+      h('div', { class: 'macro-pack-pane', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'macro-pack-pane-title' }));
+    panel.append(backdrop);
+    requestAnimationFrame(() => backdrop.querySelector('.macro-pack-pane-close')?.focus({ preventScroll: true }));
+  }
+  const pane = backdrop.firstElementChild;
+  const scroll = pane.querySelector('.macro-pack-pane-body')?.scrollTop || 0;
+  const same = pane.dataset.pack === paneKey;
+  pane.dataset.pack = paneKey;
+  preserveFocus(pane, () => pane.replaceChildren(...paneContent(listing).filter(Boolean)));
+  if (same) pane.querySelector('.macro-pack-pane-body').scrollTop = scroll;
 }
 
 export function marketplaceView() {
@@ -453,10 +608,5 @@ export function marketplaceView() {
     loadPacks();
     return h('p', { class: 'macro-card-empty' }, 'Loading packs…');
   }
-  if (page.at === 'pack') {
-    const listing = packs().find((l) => keyOf(l) === page.key);
-    if (listing) return packPage(listing);
-  }
-  if (page.at === 'group') return groupPage(page.id);
-  return home();
+  return page.at === 'group' ? groupPage(page.id) : home();
 }

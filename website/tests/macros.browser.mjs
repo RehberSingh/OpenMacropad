@@ -739,34 +739,50 @@ try {
   await page.locator('.macro-pack-filter .macro-chip', { hasText: /^All$/ }).click();
   console.log('PASS the Marketplace groups packs by app, searches workflows and filters, and names a broken file');
 
-  // An app's workflows; a Macropad opens its pack, read in full, with its setup
+  // An app's workflows: one opens in a pane over the list, read in full, with its setup
   await page.locator('.macro-pack-group[data-group="app:com.ableton.live"]').click();
   await page.locator('.macro-pack-group-page .macro-pack-theme[data-theme="Arrangement"]').waitFor();
-  await page.locator('.macro-pack-theme .macro-pack-pad[data-macropad="2"]').click();
-  await page.locator('.macro-pack-page .macro-pack-layout').waitFor();
+  await page.locator('.macro-pack-theme[data-theme="Arrangement"] .macro-pack-theme-open').click();
+  await page.locator('.macro-pack-pane .macro-pack-layout').waitFor();
+  assert.ok(await page.locator('.macro-pack-group-page').isVisible(), 'the list stays under the pane');
   assert.equal(await page.locator('.macro-pack-cell').count(), 16, 'Macropad 2: a row of encoders and three of keys');
   assert.equal(await page.locator('.macro-pack-cell[data-control="12"] > span:last-child').textContent(), 'Tempo');
   assert.deepEqual(await page.locator('.macro-pack-setup li').allTextContents(), ['Turn off Computer MIDI Keyboard (M)']);
-  assert.equal(await page.locator('.macro-pack-chips .macro-chip.warn').textContent(), 'Draft');
+  assert.equal(await page.locator('.macro-pack-pane .macro-pack-chips .macro-chip.warn').textContent(), 'Draft');
   assert.match(await page.locator('.macro-pack-where').textContent(), /Puts 3 macros on Macropad 2 in a new Ableton Live profile/);
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(300);
   await shot(page, 'macros-pack-page');
-  // The same workflow on Macropad 4: one fader row
-  await page.locator('.macro-pack-switch .macro-pack-pad[data-macropad="4"]').click();
-  await page.waitForFunction(() => document.querySelectorAll('.macro-pack-cell').length === 13);
-  await page.locator('.macro-pack-switch .macro-pack-pad[data-macropad="2"]').click();
-  await page.waitForFunction(() => document.querySelectorAll('.macro-pack-cell').length === 16);
-  await page.locator('.macro-pack-install-btn').click();
+  // Picked, the pane closes and the row is ticked
+  await page.locator('.macro-pack-pick').click();
+  await page.waitForFunction(() => !document.querySelector('.macro-pack-pane'));
+  await page.locator('.macro-pack-theme.picked .macro-pack-check.on').waitFor();
+  assert.equal(await page.locator('.macro-pack-install-picked').textContent(), 'Install 1 pack');
+  // The same workflow on Macropad 4 (one fader row), picked too
+  await page.locator('.macro-pack-theme .macro-pack-pad[data-macropad="4"]').click();
+  await page.waitForFunction(() => document.querySelectorAll('.macro-pack-pane .macro-pack-cell').length === 13);
+  await page.locator('.macro-pack-pick').click();
+  await page.waitForFunction(() => !document.querySelector('.macro-pack-pane'));
+  assert.deepEqual(await page.locator('.macro-pack-cart-item').allTextContents(), ['Ableton Live · Arrangement · M2', 'Ableton Live · Arrangement · M4']);
+  await page.waitForTimeout(250);
+  await shot(page, 'macros-pack-picked');
+  // Clicking outside a pane closes it
+  await page.locator('.macro-pack-theme-open').click();
+  await page.locator('.macro-pack-pane').waitFor();
+  await page.mouse.click(860, 450);
+  await page.waitForFunction(() => !document.querySelector('.macro-pack-pane'));
+  await page.locator('.macro-pack-install-picked').click();
+  await page.waitForFunction(() => !document.querySelector('.macro-pack-cart'));
   await page.waitForTimeout(400);
   config = await saved();
   const ableton = config.profiles.find((p) => p.name === 'Ableton Live');
   assert.deepEqual(ableton.apps.map((a) => a.mac), ['com.ableton.live']);
-  assert.deepEqual(ableton.bindings.map((b) => [b.addr, b.control, b.pack]),
-    [[2, 0, 'ableton-live-arrangement-m2'], [2, 1, 'ableton-live-arrangement-m2'], [2, 12, 'ableton-live-arrangement-m2']]);
-  assert.deepEqual(config.packs, [{ id: 'ableton-live-arrangement-m2', version: '1.0.0', profile: ableton.id, createdProfile: true }]);
-  assert.match(await page.locator('.macro-undo-toast').textContent(), /Installed Ableton Live arrangement in Ableton Live/);
-  await page.locator('.macro-pack-switch .macro-pack-pad.installed.selected[data-macropad="2"]').waitFor();
-  console.log('PASS an app pack opens per Macropad, shows its setup, and installs into a profile made for the app');
+  assert.deepEqual(ableton.bindings.map((b) => [b.addr, b.control, b.pack]), [
+    [2, 0, 'ableton-live-arrangement-m2'], [2, 1, 'ableton-live-arrangement-m2'], [2, 12, 'ableton-live-arrangement-m2'], [4, 0, 'ableton-live-arrangement-m4'],
+  ]);
+  assert.deepEqual(config.packs.map((p) => [p.id, p.profile]), [['ableton-live-arrangement-m2', ableton.id], ['ableton-live-arrangement-m4', ableton.id]]);
+  assert.match(await page.locator('.macro-undo-toast').textContent(), /Installed 2 packs/);
+  await page.locator('.macro-pack-theme .macro-pack-pad.installed[data-macropad="2"]').waitFor();
+  console.log('PASS a workflow opens in a pane; picked ones install together into a profile made for the app');
 
   // A general pack where the user has a macro: keep theirs or replace it
   await page.evaluate(async () => {
@@ -777,7 +793,6 @@ try {
       all.bindings.push({ addr: 1, control: 1, layer: '', kind: 'key', name: 'Mine', triggers: [{ on: 'press', actions: [{ type: 'stopAll' }] }] });
     });
   });
-  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.locator('.macro-pack-group[data-group="general"]').click();
   await page.locator('.macro-pack-pad[data-macropad="1"]').click();
@@ -810,10 +825,11 @@ try {
   const importFile = JSON.stringify({ format: 1, id: 'zoom-calls', name: 'Zoom calls', version: '1.0.0', macropad: 1, apps: [], tags: [], layers: [],
     bindings: [{ control: 2, kind: 'key', name: 'Mute', triggers: [{ on: 'press', actions: [{ type: 'keys', modifiers: ['primary', 'shift'], key: 'a' }] }] }] });
   await page.locator('.macro-pack-toolbar input[type="file"]').setInputFiles({ name: 'zoom.json', mimeType: 'application/json', buffer: Buffer.from(importFile) });
-  await page.locator('.macro-pack-page[data-pack="zoom-calls"]').waitFor();
+  await page.locator('.macro-pack-pane[data-pack="imported/zoom-calls.json"]').waitFor();
   assert.match(await page.locator('.macro-pack-notice').textContent(), /Imported Zoom calls/);
   await page.locator('.macro-pack-forget').waitFor();
   await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('.macro-pack-pane'));
   await page.locator('.macro-view-tab', { hasText: 'Controls' }).click();
   console.log('PASS a pack file can be imported and opens');
 

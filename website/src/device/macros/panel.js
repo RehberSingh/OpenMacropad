@@ -20,7 +20,7 @@ import {
   DEFAULT_PROFILE, api, canRedo, canUndo, effectiveBinding, emit, mutate, newId, onStoreChange,
   platform, profile, profileForApp, profileName, redo, refreshStatus, replaceConfig, store, undo,
 } from './store.js';
-import { marketplaceBack, marketplaceView } from './marketplace.js';
+import { marketplaceBack, marketplaceView, syncMarketplacePane } from './marketplace.js';
 import { mixerLearning, mixerTakesPick, mixerView, stopMixer } from './mixer.js';
 import { templateBindings, templateForApp } from './templates.js';
 
@@ -438,6 +438,7 @@ function renderMain() {
     ]).filter(Boolean));
     ui.settings.replaceChildren(settingsView());
   });
+  syncMarketplacePane();
   if (focusLayerInput) {
     focusLayerInput = false;
     ui.main.querySelector('.macro-layer-input')?.focus({ preventScroll: true });
