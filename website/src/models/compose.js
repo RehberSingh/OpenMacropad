@@ -9,6 +9,11 @@ import { buildFaceplate } from '../studio/stage/faceplate.js';
 import { loadAssets, materialsOf } from '../studio/stage/assets.js';
 
 const PREFIX = { key: 'Key', encoder: 'Enc', pot: 'Pot', fader: 'Fader' };
+// The studio's parts sit around the board's centre with the PCB's top at y = 0.
+// Exported assemblies put the PCB's back-left corner at the origin and the
+// base case on y = 0, and the exploded view's callouts are anchored in that
+// frame (callouts.js), so the composed module moves into it.
+const ASSEMBLY_OFFSET = new THREE.Vector3(0.0425, 0.0085, -0.05);
 const KEY_MOTION = { kind: 'translate', axis: '-y', travel_mm: 3.5, duration: 0.08 };
 const MOTION = {
   encoder: { kind: 'rotate', axis: 'y', mode: 'drag', detents: false, limit_deg: null },
@@ -104,6 +109,8 @@ export async function composeCustomModule(rows, { name, owl = false } = {}) {
     if (isFaderRow(cells)) add('fader', row, 0);
     else cells.forEach((type, col) => type && add(type, row, col));
   });
+
+  root.children.forEach((child) => child.position.add(ASSEMBLY_OFFSET));
 
   const data = {
     model: name,

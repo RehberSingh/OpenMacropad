@@ -14,6 +14,7 @@ const {
   customModelInfo,
   describeRows,
   forgetCustomModule,
+  layerLabels,
   readCustomModules,
   restoreCustomModule,
   storeCustomModule,
@@ -65,4 +66,17 @@ test('the info pane names the keycaps the setting picks', () => {
   assert.equal(keycaps(false), 'Stock');
   assert.equal(keycaps(true), 'Ook (owl)');
   assert.equal(customModelInfo(entry, false).sections.length, 4);
+});
+
+test('exploded layers are named like the sixteen modules', () => {
+  const keys = [['key', 'key', 'key', 'key'], [null, null, null, null], [null, null, null, null], [null, null, null, null]];
+  assert.equal(layerLabels(keys).controls, 'Keycaps');
+  assert.equal(layerLabels(keys).switches, 'Outemu Switches');
+  const mixed = [['encoder', 'key', 'key', 'encoder'], ['key', 'key', 'key', 'key'], ['fader'], [null, null, null, null]];
+  assert.equal(layerLabels(mixed).controls, 'Keycaps, Knobs & Fader Cap');
+  assert.equal(layerLabels(mixed).switches, 'Switches, Encoders & Fader');
+  const knobs = [['pot', null, null, 'encoder'], ['fader'], ['fader'], [null, null, null, null]];
+  assert.equal(layerLabels(knobs).controls, 'Knobs & Fader Caps');
+  assert.equal(layerLabels(knobs).switches, 'Encoders, Pots & Faders');
+  assert.equal(layerLabels([[null, null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null]]).controls, 'Controls');
 });

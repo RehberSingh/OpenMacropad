@@ -70,6 +70,31 @@ export function describeRows(rows) {
   return text || 'Empty';
 }
 
+const list = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} & ${words.at(-1)}`);
+
+// The exploded view's layer names, as the sixteen modules have them
+// (callouts.js): "Keycaps, Knobs & Fader Cap" over "Switches, Encoders & Fader".
+export function layerLabels(rows) {
+  const { counts } = summary({ rows });
+  const knobs = counts.encoder + counts.pot;
+  const fader = (singular) => (counts.fader === 1 ? singular : `${singular}s`);
+  const controls = [counts.key && 'Keycaps', knobs && 'Knobs', counts.fader && fader('Fader Cap')].filter(Boolean);
+  const switches = [
+    counts.key && 'Switches',
+    counts.encoder && 'Encoders',
+    counts.pot && 'Pots',
+    counts.fader && fader('Fader'),
+  ].filter(Boolean);
+  return {
+    controls: list(controls) || 'Controls',
+    faceplate: 'Faceplate',
+    // Keys only: the sixteen name the switch
+    switches: switches.length === 1 && counts.key ? 'Outemu Switches' : list(switches) || 'Switches',
+    pcb: 'Internal PCB',
+    baseCase: 'Base Case',
+  };
+}
+
 // The carousel entry (MODELS) for a custom module. `designs` are the sixteen
 // modules' layouts (the studio catalog), to name one this layout matches.
 export function customModelEntry(module, designs = []) {
@@ -83,6 +108,7 @@ export function customModelEntry(module, designs = []) {
     custom: true,
     customId: module.id,
     rows: module.rows,
+    layerLabels: layerLabels(module.rows),
     twin: twin ? { name: twin.name, firmwarePreset: twin.firmwarePreset } : null,
   };
 }

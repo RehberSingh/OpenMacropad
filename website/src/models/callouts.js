@@ -8,6 +8,7 @@ import { camera, renderer } from '../core/scene.js';
 import { triggerHaptic } from '../core/util.js';
 import { currentModelId, loadedModels } from './carousel.js';
 import { EXPLODE_OFFSETS_M } from './explode.js';
+import { MODELS } from './manifest.js';
 import { state } from '../state.js';
 import { highlightsEnabled } from '../ui/hover.js';
 
@@ -312,7 +313,8 @@ export function updateLayerCalloutsPositions() {
   if (!record?.explodeGroups || progress < 0.04) return;
 
   initLayerCalloutsDom();
-  const labels = MODEL_LAYER_LABELS[record.id] || {};
+  // Custom modules name their layers from their parts (custom-modules.js)
+  const labels = MODEL_LAYER_LABELS[record.id] || MODELS[record.index]?.layerLabels || {};
   const rect = getCanvasRect(renderer.domElement);
   const isMobile = window.innerWidth <= 720;
   const mobileScale = isMobile ? 0.65 : 1.0;
