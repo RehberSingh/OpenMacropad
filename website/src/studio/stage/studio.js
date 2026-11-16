@@ -10,6 +10,7 @@
 //   sound, haptics and the board's tiny give all happen at that instant.
 // - Restraint. No squash, no spin, no overshoot on things that are heavy.
 import * as THREE from "three";
+import { gsap } from "gsap";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { ACCEPTS, allowed, isFaderRow, occupied, parts as listParts, verdict as dropVerdict } from "../layout.js";
 import { MOTION, Spring } from "../spring.js";
@@ -36,8 +37,14 @@ const LEAN_MAX = 0.18;
 // the finger never hides it or the socket under it.
 export const TOUCH_REACH = 72;
 const CASE = { x: 0.0461, z: 0.0536 };
-const PLATE_RISE = 0.026; // where a faceplate lifts to, above its seat
 const PLATE_WAIT = 0.15; // seconds the parts must be still before it sets down
+// The base and faceplate move the way the viewer's exploded view moves them
+// (models/explode.js): along the same directions, power3.inOut, 0.76 s, and
+// on out of the frame when they come off. Nothing fades.
+const EXPLODE = { base: new THREE.Vector3(-0.026, -0.044, -0.005), plate: new THREE.Vector3(0.013, 0.034, 0.003) };
+const ASSEMBLE = 0.76;
+const MAKE_WAY = 0.48; // the faceplate stepping aside for a carried part
+const travelEase = gsap.parseEase("power3.inOut");
 const ENCODER_DETENT = (Math.PI * 2) / 20;
 const POT_RANGE = THREE.MathUtils.degToRad(135);
 const key = (row, col) => `${row}:${col}`;
@@ -66,7 +73,6 @@ export class Studio {
     this.scene.add(this.root);
     this.give = new Spring([0, 0, 0], { ...MOTION.settle, precision: 1e-6 }); // dy, rotX, rotZ
 
-    this.plates = [];
     this.caseOn = true;
     this.calm = 0; // seconds since any part last moved
     this.parts = new Map(); // "row:col" → Part (faders use col 0)
@@ -122,12 +128,17 @@ export class Studio {
     this.assets = await loadAssets(this.renderer);
     const { templates, catalog } = this.assets;
     this.sockets = catalog.sockets;
-    this.boardModel = templates.board;
-    this.caseModel = templates.case;
+    // Copies: the viewer's custom modules are built from the templates too.
+    this.boardModel = templates.board.clone(true);
+    this.caseModel = templates.case.clone(true);
     this.body.add(this.boardModel, this.caseModel, this.partsGroup);
-    this.caseFade = new Spring(1, { ...MOTION.fade, precision: 2e-3 });
-    // Faceplates are cut in the case's material, before fading clones it.
+    this.base = new Layer(this.caseModel, EXPLODE.base, -1);
+    // Faceplates are cut in the case's material.
     this.ivory = materialsOf(this.caseModel.getObjectByProperty("isMesh", true))[0];
+    this.plate = new Layer(new THREE.Group(), EXPLODE.plate, 1);
+    this.plate.cut = null;
+    this.plate.snap(0);
+    this.body.add(this.plate.model);
     this.markers = new Markers(this.body, (t, r, c) => this.socketFor(t, r, c));
 
     // A soft shadow under a carried part tells its height from any angle.
@@ -143,7 +154,6 @@ export class Studio {
     this.carryShadow.rotation.x = -Math.PI / 2;
     this.carryShadow.renderOrder = 1;
     this.body.add(this.carryShadow);
-    this.plates = [];
     this.dirty = true;
   }
 
@@ -346,11 +356,39 @@ export class Studio {
     this.stage.theme(dark);
     this.dirty = true;
   }
-  // The faceplate comes and goes with the case.
-  setCase(visible) {
+  // The faceplate comes and goes with the case. Resolves once both are
+  // seated (or gone); `instant` skips the motion.
+  setCase(visible, { instant = false } = {}) {
     this.caseOn = visible;
-    this.caseFade.to(visible ? 1 : 0);
     this.dirty = true;
+    if (!this.base) return Promise.resolve();
+    if (instant || this.still) {
+      this.base.snap(visible ? 1 : 0);
+      if (!visible) this.plate.snap(0);
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      this.base.go(visible ? 1 : 0, ASSEMBLE, this.awayDirection(), () => {
+        if (!visible) return resolve();
+        // The plate follows the base in; wait for it to seat as well.
+        const until = performance.now() + 1500;
+        const wait = () => (this.plate.p >= 1 || !this.caseOn || performance.now() > until ? resolve() : requestAnimationFrame(wait));
+        wait();
+      });
+    });
+  }
+
+  // Up the screen in board coordinates, as far as it takes to leave the
+  // frame from where the camera is now.
+  awayDirection() {
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+    this.root.updateMatrixWorld(true);
+    const q = new THREE.Quaternion();
+    this.root.getWorldQuaternion(q);
+    up.applyQuaternion(q.invert()).normalize();
+    const distance = this.camera.position.distanceTo(this.rig.controls.target);
+    const half = distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2);
+    return up.multiplyScalar(half + 0.075);
   }
   // Keycaps, knobs and fader caps. They come off in a quick ripple across
   // the board, the way a hand would work through it, rather than all at once.
@@ -388,61 +426,39 @@ export class Studio {
     this.dirty = true;
   }
 
-  // The case carries a faceplate cut for the layout. It lifts off while a
+  // The case carries a faceplate cut for the layout. It steps aside while a
   // part is carried or a socket is being chosen, and when the layout changes
-  // under it; once the parts are still, a plate with the new cuts sets down
-  // the way parts seat.
+  // under it; once the parts are still, it comes back cut for the new layout
+  // and seats with a soft knock.
   stepPlates(dt) {
-    let busy = false;
+    const plate = this.plate;
     const cut = this.doc && JSON.stringify(this.doc.rows);
     const keep = this.caseOn && !this.drag?.lifted && !(this.mode === "build" && this.tool);
-    for (const plate of this.plates)
-      if (plate.state === "in" && (!keep || plate.cut !== cut)) {
-        plate.state = "out";
-        plate.y.configure(0.4, 0).to(PLATE_RISE);
-        plate.alpha.to(0);
-      }
-    const seated = this.plates.some((p) => p.state === "in");
-    if (cut && keep && !seated && this.caseFade.x > 0.6 && this.calm >= PLATE_WAIT) this.seatPlate(cut);
-    for (const plate of this.plates) {
-      const before = plate.y.x;
-      busy = plate.y.step(dt) | plate.alpha.step(dt) | busy;
-      if (plate.state === "in" && plate.falling && plate.y.x < 0.0003 && before >= 0.0003) {
+    if (plate.to === 1 && (!keep || plate.cut !== cut)) plate.go(0, this.base.moving ? ASSEMBLE : MAKE_WAY, this.awayDirection());
+    const away = plate.to === 0 && plate.p <= 0;
+    const baseIn = this.base.to === 1 && (this.base.p > 0.25 || !this.base.moving);
+    if (cut && keep && away && baseIn && (this.calm >= PLATE_WAIT || this.base.moving)) {
+      if (plate.cut !== cut) this.cutPlate(cut);
+      plate.go(1, this.base.moving ? ASSEMBLE : MAKE_WAY, this.awayDirection(), () => {
         // Seated: one soft knock and the board takes the weight.
-        plate.falling = false;
         playSeat("fader", 0, 0.7);
         this.give.kick(-0.006, 0, 0);
-      }
-      plate.model.position.y = plate.y.x;
-      setFade(plate.model, Math.max(0, Math.min(1, plate.alpha.x)), this);
-    }
-    this.plates = this.plates.filter((plate) => {
-      if (plate.state === "in" || plate.alpha.x > 0.004) return true;
-      plate.model.removeFromParent();
-      plate.model.traverse((o) => {
-        o.geometry?.dispose();
-        if (o.material) for (const m of materialsOf(o)) m.dispose();
       });
-      return false;
-    });
-    return busy;
+    }
+    return plate.step(dt);
   }
-  seatPlate(cut) {
-    const model = buildFaceplate(this.doc.rows, this.ivory, addCreases);
-    const plate = {
-      cut,
-      model,
-      state: "in",
-      falling: true,
-      y: new Spring(PLATE_RISE, { duration: 0.42, bounce: 0, precision: 1e-6 }),
-      alpha: new Spring(0, { duration: 0.2, bounce: 0, precision: 2e-3 }),
-    };
-    model.position.y = PLATE_RISE;
-    setFade(model, 0, this);
-    plate.alpha.to(1);
-    plate.y.to(0);
-    this.body.add(model);
-    this.plates.push(plate);
+  // A faceplate cut for `cut`, in place of the last one.
+  cutPlate(cut) {
+    const plate = this.plate;
+    plate.model.children.forEach((old) => {
+      old.removeFromParent();
+      old.traverse((o) => {
+        o.geometry?.dispose();
+        if (o.isLineSegments) o.material.dispose();
+      });
+    });
+    plate.model.add(buildFaceplate(this.doc.rows, this.ivory, addCreases));
+    plate.cut = cut;
   }
 
   // ------------------------------------------------------------------ modes
@@ -512,11 +528,10 @@ export class Studio {
     const [dy, rx, rz] = this.give.value;
     this.body.position.y = dy;
     this.body.rotation.set(rx, 0, rz);
-    if (this.caseFade) {
-      busy = this.caseFade.step(dt) || busy;
-      setFade(this.caseModel, this.caseFade.x, this);
+    if (this.base) {
+      busy = this.base.step(dt) || busy;
+      busy = this.stepPlates(dt) || busy;
     }
-    busy = this.stepPlates(dt) || busy;
     // Carried-part shadow.
     const d = this.drag;
     const s = this.carryShadow;
@@ -1344,29 +1359,61 @@ function faderLimits(part) {
   return part.faderLimits;
 }
 
-// Fade a shared-material model (case) by cloning its materials once.
-function setFade(model, alpha, owner) {
-  if (Math.abs((model.userData.alpha ?? 1) - alpha) < 1e-3) return;
-  if (!model.userData.owned) {
-    model.userData.owned = true;
-    model.traverse((o) => {
-      if (!o.material) return;
-      o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
-      for (const m of materialsOf(o)) m.userData.base = { opacity: m.opacity, transparent: m.transparent };
-    });
+// The base or the faceplate: seated at p = 1, out of the frame at p = 0.
+// Coming off, it first parts along its exploded-view direction, then travels
+// out of the frame; coming on, the reverse. Hidden only once out of frame.
+class Layer {
+  constructor(model, explode, side) {
+    this.model = model;
+    this.explode = explode;
+    this.side = side; // +1 leaves up the screen, -1 down it
+    this.away = new THREE.Vector3();
+    this.p = 1;
+    this.to = 1;
+    this.from = 1;
+    this.t = 1;
+    this.duration = 0;
+    this.done = null;
   }
-  model.userData.alpha = alpha;
-  model.visible = alpha > 0.004;
-  model.traverse((o) => {
-    if (!o.material) return;
-    for (const m of materialsOf(o)) {
-      const t = alpha < 0.999 || m.userData.base.transparent;
-      if (m.transparent !== t) m.needsUpdate = true;
-      m.transparent = t;
-      m.opacity = m.userData.base.opacity * alpha;
-      m.depthWrite = alpha > 0.999;
-    }
-    if (o.isMesh) o.castShadow = alpha > 0.5;
-  });
-  owner.shadows.invalidate();
+  get moving() {
+    return this.t < 1;
+  }
+  snap(p) {
+    this.p = this.from = this.to = p;
+    this.t = 1;
+    this.done = null;
+    this.apply();
+  }
+  // Head for p = `to` over `duration`, leaving or arriving along `away`.
+  go(to, duration, away, done = null) {
+    // Aim afresh unless already on the way out of frame along the old aim.
+    if (this.p <= 0 || this.p >= 0.6) this.away.copy(away).multiplyScalar(this.side);
+    this.from = this.p;
+    this.to = to;
+    this.t = this.from === to ? 1 : 0;
+    this.duration = duration * Math.abs(to - this.from);
+    this.done = done;
+    if (this.t >= 1) this.finish();
+  }
+  finish() {
+    const done = this.done;
+    this.done = null;
+    done?.();
+  }
+  step(dt) {
+    if (this.t >= 1) return false;
+    this.t = Math.min(1, this.t + dt / Math.max(this.duration, 1e-3));
+    this.p = this.from + (this.to - this.from) * travelEase(this.t);
+    this.apply();
+    if (this.t >= 1) this.finish();
+    return true;
+  }
+  apply() {
+    // Part first, clear of every knob and lever, then leave the frame.
+    const u = 1 - this.p; // 0 seated, 1 out of frame
+    const part = Math.min(1, u / 0.4);
+    const out = Math.max(0, (u - 0.4) / 0.6);
+    this.model.position.copy(this.explode).multiplyScalar(part).addScaledVector(this.away, out);
+    this.model.visible = this.p > 0;
+  }
 }

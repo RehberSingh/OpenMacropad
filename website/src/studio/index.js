@@ -259,11 +259,11 @@ function setCaps(on) {
   studio.setCaps(on);
   refreshThumbs();
 }
-function setCase(on) {
-  prefs.case = on;
-  savePrefs();
+// The base and faceplate. The studio opens without them, so the PCB is the
+// work surface; C puts them on, and saving a module always does.
+function setCase(on, options) {
   $('#studio-case').setAttribute('aria-pressed', String(on));
-  studio.setCase(on);
+  return studio.setCase(on, options);
 }
 function syncOwl() {
   if (!studio) return;
@@ -289,10 +289,12 @@ function moduleName(doc) {
   return `My module ${n}`;
 }
 
-// Keep the layout as a module in the carousel, then go and show it there.
-function saveModule(asNew = false) {
+// Keep the layout as a module in the carousel: the base and faceplate go on,
+// then the carousel shows it.
+let saving = false;
+async function saveModule(asNew = false) {
   const doc = history.doc;
-  if (!countParts(doc)) return;
+  if (!countParts(doc) || saving) return;
   const editing = asNew ? null : editingModule();
   let module;
   try {
@@ -308,6 +310,14 @@ function saveModule(asNew = false) {
   const id = editing ? updateCustomModel(module) : addCustomModel(module);
   setEditing(module.id);
   triggerHaptic(8);
+  saving = true;
+  studio.cancel();
+  arm(null);
+  try {
+    await setCase(true);
+  } finally {
+    saving = false;
+  }
   closeStudio({ show: id });
 }
 
@@ -457,7 +467,7 @@ function onKeyDown(e) {
     return closeStudio();
   }
   const k = e.key.toLowerCase();
-  const shortcut = { b: () => setMode('build'), p: () => setMode('play'), d: toggleTheme, m: toggleSound, c: () => setCase(!(prefs.case ?? true)), k: () => setCaps(!(prefs.caps ?? false)), r: () => studio.view('hero') }[k];
+  const shortcut = { b: () => setMode('build'), p: () => setMode('play'), d: toggleTheme, m: toggleSound, c: () => setCase(!studio.caseOn), k: () => setCaps(!(prefs.caps ?? false)), r: () => studio.view('hero') }[k];
   if (shortcut && state.singleKeyShortcuts) {
     e.preventDefault();
     return shortcut();
@@ -506,7 +516,7 @@ async function boot() {
     buildMine();
     studio.setOwl(state.owlKeycaps);
     setCaps(prefs.caps ?? false);
-    setCase(prefs.case ?? true);
+    setCase(false, { instant: true });
     studio.sync(history.doc, { intro: true });
     refresh();
     root.classList.add('ready');
@@ -540,6 +550,7 @@ export async function openStudio({ module = null } = {}) {
   studio?.setRunning(true);
   syncTheme();
   await booted;
+  if (studio?.assets) setCase(false, { instant: true });
   if (module) {
     const saved = readCustomModules().find((m) => m.id === module.customId);
     if (saved) {
@@ -638,7 +649,7 @@ export function setupStudio() {
     playUiClickSound('drawer', true);
     setSettingsOpen(true);
   });
-  $('#studio-case').addEventListener('click', () => studio?.assets && setCase(!(prefs.case ?? true)));
+  $('#studio-case').addEventListener('click', () => studio?.assets && setCase(!studio.caseOn));
   $('#studio-caps').addEventListener('click', () => studio?.assets && setCaps(!(prefs.caps ?? false)));
   $('#studio-title').addEventListener('change', (e) => {
     const title = e.target.value.trim().slice(0, 100) || createLayout().title;

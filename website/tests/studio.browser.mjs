@@ -68,6 +68,9 @@ try {
   await page.keyboard.press('b');
   await page.waitForSelector('#studio.ready', { timeout: 120000 });
   assert(await page.evaluate(() => document.body.classList.contains('studio-open')));
+  const opened = await page.evaluate(() => ({ on: window.__studio.studio.caseOn, base: window.__studio.studio.caseModel.visible, plate: window.__studio.studio.plate.model.visible }));
+  assert.deepEqual(opened, { on: false, base: false, plate: false });
+  pass('the studio opens with the base and faceplate off');
   await page.click('#studio-clear').catch(() => {});
   await page.waitForTimeout(600);
   await drag(page, await card(page, 'key'), await socket(page, 1, 1));
@@ -99,6 +102,10 @@ try {
   await page.waitForFunction(() => !document.body.classList.contains('studio-open'));
   await page.waitForFunction(() => window.__macropad.modelId?.startsWith('custom-'), null, { timeout: 30000 });
   assert.deepEqual((await saved(page)).map((m) => m.name), ['Test pad']);
+  const closed = await page.evaluate(() => ({ on: window.__studio.studio.caseOn, base: window.__studio.studio.base.p, plate: window.__studio.studio.plate.p }));
+  // Headless frames are slow; the save gives the plate 1.5 s to seat.
+  assert(closed.on && closed.base === 1 && closed.plate > 0.95, JSON.stringify(closed));
+  pass('saving puts the base and faceplate on before it goes');
   assert.equal(await page.locator('.module-dot.custom').count(), 1);
   assert.deepEqual(await owlKeys(page), [false]);
   pass('Add to my modules shows it in the carousel with stock keycaps');
