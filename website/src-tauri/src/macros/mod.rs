@@ -14,6 +14,7 @@ pub mod hud;
 mod keys;
 #[cfg(target_os = "macos")]
 mod main_thread;
+mod marketplace;
 mod midi_out;
 mod runner;
 mod system;
@@ -770,6 +771,46 @@ pub fn macros_set_autostart(app: tauri::AppHandle, enabled: bool) -> Result<bool
     }
     .map_err(|e| e.to_string())?;
     launcher.is_enabled().map_err(|e| e.to_string())
+}
+
+/// Where imported marketplace packs are kept: beside macros.json
+fn imported_packs(state: &MacroState) -> PathBuf {
+    state.shared.path.parent().map(|dir| dir.join("packs")).unwrap_or_else(|| PathBuf::from("packs"))
+}
+
+/// The marketplace: every pack that ships with the app or was imported,
+/// with the reason a file can't be used in place of its pack
+#[tauri::command]
+pub async fn macros_packs(app: tauri::AppHandle, state: State<'_, MacroState>) -> Result<Vec<marketplace::Listing>, String> {
+    let bundled = bundled_packs(&app);
+    let imported = imported_packs(&state);
+    // Thousands of files: off the main thread
+    tauri::async_runtime::spawn_blocking(move || marketplace::list(bundled.as_deref(), &imported, marketplace::this_platform()))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// One listed pack in full, with its bindings
+#[tauri::command]
+pub fn macros_pack(app: tauri::AppHandle, state: State<'_, MacroState>, origin: String, file: String) -> Result<marketplace::Pack, String> {
+    marketplace::read(bundled_packs(&app).as_deref(), &imported_packs(&state), &origin, &file)
+}
+
+fn bundled_packs(app: &tauri::AppHandle) -> Option<PathBuf> {
+    use tauri::Manager;
+    marketplace::bundled_dir(app.path().resource_dir().ok())
+}
+
+/// Checks a pack file's text and keeps it with the imported packs
+#[tauri::command]
+pub fn macros_pack_import(state: State<'_, MacroState>, text: String) -> Result<marketplace::Pack, String> {
+    marketplace::import(&text, &imported_packs(&state))
+}
+
+/// Takes an imported pack off the list (what it put into the setup stays)
+#[tauri::command]
+pub fn macros_pack_forget(state: State<'_, MacroState>, id: String) -> Result<(), String> {
+    marketplace::forget(&id, &imported_packs(&state))
 }
 
 #[cfg(test)]

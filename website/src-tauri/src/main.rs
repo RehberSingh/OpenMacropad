@@ -141,6 +141,10 @@ fn main() {
             macros::macros_mixer,
             macros::macros_mixer_set,
             macros::macros_shortcuts,
+            macros::macros_packs,
+            macros::macros_pack,
+            macros::macros_pack_import,
+            macros::macros_pack_forget,
             macros::hud_watch,
             macros::hud_preview
         ])

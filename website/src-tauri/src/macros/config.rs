@@ -32,6 +32,23 @@ pub struct Config {
     pub layers: Vec<String>,
     #[serde(default)]
     pub settings: Settings,
+    /// Marketplace packs put into this setup (marketplace.rs)
+    #[serde(default)]
+    pub packs: Vec<InstalledPack>,
+}
+
+/// A pack put into the setup: which version, and where its bindings went
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledPack {
+    pub id: String,
+    #[serde(default)]
+    pub version: String,
+    /// The profile its bindings are in
+    pub profile: String,
+    /// It made that profile, so removing the pack removes the profile once empty
+    #[serde(default)]
+    pub created_profile: bool,
 }
 
 impl Default for Config {
@@ -42,6 +59,7 @@ impl Default for Config {
             profiles: Vec::new(),
             layers: Vec::new(),
             settings: Settings::default(),
+            packs: Vec::new(),
         }
     }
 }
@@ -176,6 +194,9 @@ pub struct Binding {
     /// elsewhere and no longer matches where the control sits
     #[serde(default)]
     pub takeover: Takeover,
+    /// The marketplace pack it came from, until it is edited
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub pack: String,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
