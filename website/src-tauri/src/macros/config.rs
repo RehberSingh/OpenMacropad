@@ -76,6 +76,9 @@ pub struct Settings {
     /// use; on macOS they always use the app's virtual port
     pub midi_out_port: String,
     pub hud: HudSettings,
+    /// The demo macros for Macropads 1–5 (src/device/macros/demo.js); the
+    /// editor puts them in or takes them out when this changes
+    pub demo_macros: bool,
 }
 
 impl Default for Settings {
@@ -85,6 +88,7 @@ impl Default for Settings {
             midi_passthrough: false,
             midi_out_port: String::new(),
             hud: HudSettings::default(),
+            demo_macros: true,
         }
     }
 }
@@ -758,6 +762,7 @@ mod tests {
         assert_eq!(config.profiles[0].id, DEFAULT_PROFILE);
         assert!(config.enabled);
         assert!(config.settings.close_to_tray);
+        assert!(config.settings.demo_macros);
     }
 
     #[test]

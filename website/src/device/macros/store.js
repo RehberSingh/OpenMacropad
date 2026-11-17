@@ -3,6 +3,7 @@
 // one failed, layers changed) and the system status come in here too.
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { tidyTriggers } from './catalog.js';
+import { syncDemoMacros } from './demo.js';
 
 export const DEFAULT_PROFILE = 'default';
 const SAVE_DELAY_MS = 250;
@@ -222,6 +223,9 @@ export async function setupStore() {
   };
   await invoke('macros_watch', { channel });
   await refreshStatus();
+  // The demo macros come in on first run (and when a newer set ships) without
+  // an undo step: undoing the user's first edit should not take them out
+  if (syncDemoMacros(store.config, { platform: platform(), newId })) await save();
   emit();
 }
 
