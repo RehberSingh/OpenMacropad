@@ -180,6 +180,14 @@ const SETS = {
   },
 };
 
+// Every field a saved binding has (config.rs `Binding`). Marketplace packs
+// get these from Rust when they are read; these never go through it, and the
+// editor expects them (a pot without `triggers` breaks its Options).
+const BINDING_DEFAULTS = {
+  layer: '', name: '', triggers: [], holdMs: 400, doubleTapMs: 250,
+  acceleration: false, value: null, invert: false, takeover: 'pickup',
+};
+
 // The five sets as general packs for this system
 export function demoPacks(platform) {
   const s = shortcuts(platform);
@@ -194,7 +202,7 @@ export function demoPacks(platform) {
     macropad,
     apps: [],
     layers: [],
-    bindings: SETS[macropad].bindings(s).map((b) => ({ layer: '', ...b })),
+    bindings: SETS[macropad].bindings(s).map((b) => ({ ...BINDING_DEFAULTS, ...b })),
   }));
 }
 

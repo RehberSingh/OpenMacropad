@@ -207,6 +207,11 @@ test('the demo macros fit Macropads 1–5 on both systems, as the editor would k
       assert.equal(new Set(pack.bindings.map((b) => b.control)).size, controls.length, `${pack.id}: one macro per control`);
       for (const binding of pack.bindings) {
         assert.ok(binding.name, `${pack.id} ${binding.control} has a name`);
+        // Shaped as Rust saves it, as the editor expects (pots have no triggers, but the list)
+        for (const field of ['layer', 'triggers', 'holdMs', 'doubleTapMs', 'acceleration', 'value', 'invert', 'takeover']) {
+          assert.ok(field in binding, `${pack.id} ${binding.control} has ${field}`);
+        }
+        assert.ok(Array.isArray(binding.triggers));
         assert.ok(!binding.triggers?.some((t) => t.actions.some((a) => a.type === 'launchApp' || a.app?.name)), 'no app-specific macros');
         const tidy = JSON.parse(JSON.stringify(binding));
         tidyTriggers(tidy);
