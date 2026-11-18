@@ -4,7 +4,6 @@ from collections import Counter
 import hashlib
 import json
 from pathlib import Path
-import re
 
 ROOT = Path(__file__).resolve().parent
 EXPECTED = {

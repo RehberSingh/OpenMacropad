@@ -26,7 +26,7 @@ import sys
 import threading
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Optional, Sequence
+from typing import Optional, Sequence
 
 FIRMWARE_DIR = Path(__file__).resolve().parents[2]
 STM32_DIR = FIRMWARE_DIR / "stm32"
