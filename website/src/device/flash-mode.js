@@ -23,7 +23,7 @@ import {
 import { liveInputStatus, onLiveStatusChange, recentLiveEvents, setLiveInputPaused } from './live-input.js';
 import { CONTROL_TYPES, PRESETS, modelForPreset, moduleName, presetByName, presetForDip } from './presets.js';
 import { playFlashErrorSound, playFlashSuccessSound } from './sounds.js';
-import { closestModel, finishSilhouetteArc, hideSilhouette, showSilhouette, silhouette } from './silhouette.js';
+import { closestModel, finishSilhouetteArc, hideSilhouette, setupSilhouette, showSilhouette, silhouette } from './silhouette.js';
 import { shownTarget } from './target.js';
 
 // Building (from the repository, when the image is stale) has no known length
@@ -625,6 +625,7 @@ export function setupFlashMode(overlay) {
   const topControls = document.getElementById('top-left-controls');
   topControls?.append(buildToggle());
   overlay.append(buildPanel(), buildSilhouetteBadge());
+  setupSilhouette();
   window.addEventListener('keydown', onKey);
   onDevicesChange(() => {
     if (state.flashMode && board().state === 'ready') boardSeen = true;
