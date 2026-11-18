@@ -59,45 +59,8 @@
 }
 
 /* ---- Panel ---------------------------------------------------------------- */
-.macro-panel {
-  position: fixed;
-  top: 24px;
-  right: 24px;
-  bottom: 24px;
-  width: var(--macro-panel-w);
-  max-width: calc(100vw - 48px);
-  display: flex;
-  flex-direction: column;
-  z-index: 26;
-  border-radius: var(--radius-panel);
-  border: 1px solid var(--panel-border);
-  background: var(--surface-panel);
-  backdrop-filter: blur(32px) saturate(190%);
-  -webkit-backdrop-filter: blur(32px) saturate(190%);
-  box-shadow: var(--shadow-panel);
-  color: var(--text);
-  font-size: 13px;
-  overflow: hidden;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transform: translateX(calc(100% + 36px)) scale(0.98);
-  transition:
-    transform var(--motion-panel) var(--ease-settle),
-    opacity var(--motion-reveal) ease,
-    visibility 0s linear var(--motion-panel);
-}
-.macro-panel.open {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transform: none;
-  transition:
-    transform var(--motion-panel) var(--ease-settle),
-    opacity var(--motion-reveal) ease,
-    visibility 0s;
-}
-.macro-panel [hidden] { display: none !important; }
+/* Shares the flash panel's surface and entrance (flash.css, always loaded first) */
+.macro-panel { width: var(--macro-panel-w); font-size: 13px; }
 @media (max-width: 860px) {
   .macro-panel { top: auto; left: 12px; right: 12px; bottom: 12px; width: auto; max-width: none; height: 62vh; }
 }

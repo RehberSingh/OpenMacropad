@@ -89,12 +89,12 @@
 }
 
 /* ---- Side panel (bottom sheet on narrow windows) -------------------------- */
-.flash-panel {
+/* The Macros panel (macros.css) is the same panel with its own width */
+.flash-panel, .macro-panel {
   position: fixed;
   top: 24px;
   right: 24px;
   bottom: 24px;
-  width: var(--flash-panel-w);
   max-width: calc(100vw - 48px);
   display: flex;
   flex-direction: column;
@@ -116,7 +116,8 @@
     opacity var(--motion-reveal) ease,
     visibility 0s linear var(--motion-panel);
 }
-.flash-panel.open {
+.flash-panel { width: var(--flash-panel-w); }
+.flash-panel.open, .macro-panel.open {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -127,7 +128,7 @@
     visibility 0s;
 }
 
-.flash-panel [hidden] { display: none !important; }
+.flash-panel [hidden], .macro-panel [hidden] { display: none !important; }
 
 .flash-header {
   display: flex;
@@ -678,7 +679,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .flash-panel, .flash-panel.open { transition: opacity 200ms ease, visibility 0s; transform: none; }
+  :is(.flash-panel, .macro-panel), :is(.flash-panel, .macro-panel).open { transition: opacity 200ms ease, visibility 0s; transform: none; }
   .flash-dot, .flash-toggle-badge { animation: none !important; }
   [data-tone] > .flash-dot::after, .flash-toggle.has-board .flash-toggle-badge::after { display: none; }
 }
