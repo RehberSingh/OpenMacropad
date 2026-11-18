@@ -13,4 +13,7 @@ void Watchdog_Refresh(void);
 /* Why the chip last reset, as recorded by Watchdog_Start. */
 const char *Watchdog_ResetCause(void);
 
+/* Disables the hardware watchdog and enters the RP2040 USB BOOTSEL bootloader. */
+_Noreturn void Watchdog_RebootBootsel(void);
+
 #endif /* WATCHDOG_H */

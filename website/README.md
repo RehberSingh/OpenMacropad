@@ -173,8 +173,8 @@ report anything.
 - **Pico:** found over USB in BOOTSEL (`2E8A:0003`) or running the hub firmware
   (`1209:0001`, version from bcdDevice). Installing copies the UF2 to the
   `RPI-RP2` drive and waits for the hub to come back with the new version. A
-  running hub is asked to restart into BOOTSEL with a 1200-baud touch; until
-  the hub firmware supports that, hold BOOTSEL while plugging it in.
+  running hub restarts into BOOTSEL automatically when opened with a 1200-baud
+  touch; only a blank Pico needs BOOTSEL held while plugging it in.
 - **Firmware images:** `tauri dev` builds the needed preset from `../firmware`
   with the CMake presets when the image is missing or older than its sources
   (tools from PATH, `~/.pico-sdk` or Homebrew). `npm run desktop:build` first
