@@ -375,14 +375,14 @@ mod tests {
         let image = dir.join("image.bin");
         let source = dir.join("src");
         std::fs::create_dir_all(&source).unwrap();
-        assert!(is_stale(&image, &[source.clone()]));
+        assert!(is_stale(&image, std::slice::from_ref(&source)));
         std::fs::write(source.join("a.c"), "x").unwrap();
         std::thread::sleep(std::time::Duration::from_millis(20));
         std::fs::write(&image, "bin").unwrap();
-        assert!(!is_stale(&image, &[source.clone()]));
+        assert!(!is_stale(&image, std::slice::from_ref(&source)));
         std::thread::sleep(std::time::Duration::from_millis(20));
         std::fs::write(source.join("a.c"), "y").unwrap();
-        assert!(is_stale(&image, &[source.clone()]));
+        assert!(is_stale(&image, std::slice::from_ref(&source)));
         // Build output does not count as a source change
         std::fs::write(&image, "bin").unwrap();
         std::fs::create_dir_all(source.join("build")).unwrap();

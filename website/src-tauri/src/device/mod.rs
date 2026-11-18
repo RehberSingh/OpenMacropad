@@ -49,6 +49,30 @@ pub enum FlashEvent {
     },
 }
 
+impl FlashEvent {
+    /// Sends a line of the flash log; a panel that has gone just misses it
+    pub fn log(progress: &Channel<FlashEvent>, line: &str) {
+        let _ = progress.send(FlashEvent::Log {
+            line: line.to_string(),
+        });
+    }
+
+    pub fn progress(
+        progress: &Channel<FlashEvent>,
+        step: &'static str,
+        fraction: f64,
+        done: u64,
+        total: u64,
+    ) {
+        let _ = progress.send(FlashEvent::Progress {
+            step,
+            fraction,
+            done,
+            total,
+        });
+    }
+}
+
 /// Why a flash failed, in the step where it happened; `message` reads
 /// "What failed: detail" so the panel can show the first part
 #[derive(Debug, Clone, Serialize)]

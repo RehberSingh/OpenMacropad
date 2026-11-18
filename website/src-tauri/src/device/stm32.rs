@@ -400,18 +400,9 @@ impl Worker {
         preset: &str,
         progress: &Channel<FlashEvent>,
     ) -> Result<FlashOutcome, FlashError> {
-        let log = |line: &str| {
-            let _ = progress.send(FlashEvent::Log {
-                line: line.to_string(),
-            });
-        };
+        let log = |line: &str| FlashEvent::log(progress, line);
         let report = |step: &'static str, fraction: f64, done: u64, total: u64| {
-            let _ = progress.send(FlashEvent::Progress {
-                step,
-                fraction,
-                done,
-                total,
-            });
+            FlashEvent::progress(progress, step, fraction, done, total)
         };
         let target = self
             .attached
