@@ -29,6 +29,8 @@ pub struct AppEntry {
 }
 
 pub use imp::{frontmost, icon_for_path, installed_apps, running_apps};
+#[cfg(windows)]
+pub use imp::process_path;
 
 fn data_url(png: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -293,7 +295,8 @@ mod imp {
         s.encode_utf16().chain(Some(0)).collect()
     }
 
-    fn process_path(pid: u32) -> Option<String> {
+    /// The program a process runs, by its full path
+    pub fn process_path(pid: u32) -> Option<String> {
         unsafe {
             let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
             let mut buffer = [0u16; 1024];

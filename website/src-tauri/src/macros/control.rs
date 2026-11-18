@@ -119,6 +119,21 @@ fn run(program: &str, args: &[&str]) -> Result<(), String> {
     })
 }
 
+/// Presses a chord: the modifiers held, the last key clicked, then the
+/// modifiers let go even when the click failed
+fn press_chord(enigo: &mut enigo::Enigo, chord: &[enigo::Key]) -> Result<(), String> {
+    use enigo::{Direction, Keyboard};
+    let (last, mods) = chord.split_last().ok_or("No keys")?;
+    for m in mods {
+        enigo.key(*m, Direction::Press).map_err(|e| e.to_string())?;
+    }
+    let result = enigo.key(*last, Direction::Click).map_err(|e| e.to_string());
+    for m in mods.iter().rev() {
+        let _ = enigo.key(*m, Direction::Release);
+    }
+    result
+}
+
 pub use imp::{app, audio_devices, set_audio_device, system};
 
 /// The device after the current default, for "next output"
@@ -138,41 +153,19 @@ mod imp {
     use std::thread;
     use std::time::Duration;
 
-    use core_foundation::base::TCFType;
-    use core_foundation::string::{CFString, CFStringRef};
-    use enigo::{Direction, Enigo, Key, Keyboard, Settings};
+    use enigo::{Enigo, Key, Settings};
     use objc2_app_kit::{NSApplicationActivationPolicy, NSRunningApplication, NSWorkspace};
     use objc2_foundation::NSString;
 
+    use super::super::coreaudio::{
+        code, read, read_ids, read_string, write, Address, DEFAULT_INPUT, DEFAULT_OUTPUT, SCOPE_GLOBAL, SCOPE_INPUT,
+        SCOPE_OUTPUT, SYSTEM_OBJECT,
+    };
     use super::{run, Awake, AudioDevice, AppOp, AppRef, SystemOp};
 
-    #[repr(C)]
-    struct Address {
-        selector: u32,
-        scope: u32,
-        element: u32,
-    }
-
-    const fn code(tag: &[u8; 4]) -> u32 {
-        u32::from_be_bytes(*tag)
-    }
-
-    const SYSTEM_OBJECT: u32 = 1;
     const DEVICES: u32 = code(b"dev#");
     const NAME: u32 = code(b"lnam");
     const STREAMS: u32 = code(b"stm#");
-    const DEFAULT_OUTPUT: u32 = code(b"dOut");
-    const DEFAULT_INPUT: u32 = code(b"dIn ");
-    const SCOPE_GLOBAL: u32 = code(b"glob");
-    const SCOPE_OUTPUT: u32 = code(b"outp");
-    const SCOPE_INPUT: u32 = code(b"inpt");
-
-    #[link(name = "CoreAudio", kind = "framework")]
-    extern "C" {
-        fn AudioObjectGetPropertyDataSize(id: u32, address: *const Address, qs: u32, q: *const c_void, size: *mut u32) -> i32;
-        fn AudioObjectGetPropertyData(id: u32, address: *const Address, qs: u32, q: *const c_void, size: *mut u32, data: *mut c_void) -> i32;
-        fn AudioObjectSetPropertyData(id: u32, address: *const Address, qs: u32, q: *const c_void, size: u32, data: *const c_void) -> i32;
-    }
 
     extern "C" {
         fn dlopen(path: *const std::ffi::c_char, mode: i32) -> *mut c_void;
@@ -180,46 +173,19 @@ mod imp {
     }
 
     fn ids(id: u32, selector: u32, scope: u32) -> Vec<u32> {
-        let address = Address { selector, scope, element: 0 };
-        let mut size = 0u32;
-        unsafe {
-            if AudioObjectGetPropertyDataSize(id, &address, 0, std::ptr::null(), &mut size) != 0 {
-                return Vec::new();
-            }
-            let mut list = vec![0u32; size as usize / 4];
-            if AudioObjectGetPropertyData(id, &address, 0, std::ptr::null(), &mut size, list.as_mut_ptr() as *mut c_void) != 0 {
-                return Vec::new();
-            }
-            list
-        }
+        unsafe { read_ids(id, &Address::new(selector, scope)) }
     }
 
     fn name(id: u32) -> String {
-        let address = Address { selector: NAME, scope: SCOPE_GLOBAL, element: 0 };
-        let mut value: CFStringRef = std::ptr::null();
-        let mut size = std::mem::size_of::<CFStringRef>() as u32;
-        unsafe {
-            if AudioObjectGetPropertyData(id, &address, 0, std::ptr::null(), &mut size, &mut value as *mut _ as *mut c_void) != 0
-                || value.is_null()
-            {
-                return String::new();
-            }
-            CFString::wrap_under_create_rule(value).to_string()
-        }
+        unsafe { read_string(id, &Address::global(NAME)) }.unwrap_or_default()
+    }
+
+    fn default_address(input: bool) -> Address {
+        Address::global(if input { DEFAULT_INPUT } else { DEFAULT_OUTPUT })
     }
 
     fn default_device(input: bool) -> u32 {
-        let address = Address {
-            selector: if input { DEFAULT_INPUT } else { DEFAULT_OUTPUT },
-            scope: SCOPE_GLOBAL,
-            element: 0,
-        };
-        let mut id = 0u32;
-        let mut size = 4u32;
-        unsafe {
-            AudioObjectGetPropertyData(SYSTEM_OBJECT, &address, 0, std::ptr::null(), &mut size, &mut id as *mut u32 as *mut c_void);
-        }
-        id
+        unsafe { read(SYSTEM_OBJECT, &default_address(input), 0u32) }.unwrap_or(0)
     }
 
     /// Every device with outputs, then every one with inputs; private ones
@@ -251,12 +217,7 @@ mod imp {
                     && super::super::matches_name(&self::name(id), name)
             })
             .ok_or_else(|| format!("No audio device called {name}"))?;
-        let address = Address {
-            selector: if input { DEFAULT_INPUT } else { DEFAULT_OUTPUT },
-            scope: SCOPE_GLOBAL,
-            element: 0,
-        };
-        match unsafe { AudioObjectSetPropertyData(SYSTEM_OBJECT, &address, 0, std::ptr::null(), 4, &id as *const u32 as *const c_void) } {
+        match unsafe { write(SYSTEM_OBJECT, &default_address(input), &id) } {
             0 => Ok(()),
             err => Err(format!("Could not switch to {name} ({err})")),
         }
@@ -335,15 +296,7 @@ mod imp {
             ..Settings::default()
         })
         .map_err(|e| e.to_string())?;
-        let (last, mods) = chord.split_last().ok_or("No keys")?;
-        for m in mods {
-            enigo.key(*m, Direction::Press).map_err(|e| e.to_string())?;
-        }
-        let result = enigo.key(*last, Direction::Click).map_err(|e| e.to_string());
-        for m in mods.iter().rev() {
-            let _ = enigo.key(*m, Direction::Release);
-        }
-        result
+        super::press_chord(&mut enigo, chord)
     }
 
     fn lock_screen() -> Result<(), String> {
@@ -572,15 +525,7 @@ mod imp {
 
     fn keys(chord: &[Key]) -> Result<(), String> {
         let mut enigo = Enigo::new(&Settings::default()).map_err(|e| e.to_string())?;
-        let (last, mods) = chord.split_last().ok_or("No keys")?;
-        for m in mods {
-            enigo.key(*m, Direction::Press).map_err(|e| e.to_string())?;
-        }
-        let result = enigo.key(*last, Direction::Click).map_err(|e| e.to_string());
-        for m in mods.iter().rev() {
-            let _ = enigo.key(*m, Direction::Release);
-        }
-        result
+        super::press_chord(&mut enigo, chord)
     }
 
     pub fn system(op: SystemOp) -> Result<(), String> {

@@ -8,6 +8,8 @@
 mod config;
 mod context;
 mod control;
+#[cfg(target_os = "macos")]
+mod coreaudio;
 mod display;
 mod engine;
 pub mod hud;
@@ -82,6 +84,9 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Told when macros are switched on or off
+type StateListener = Box<dyn Fn(bool) + Send>;
+
 /// State the engine, the runs and the commands share
 pub struct Shared {
     config: RwLock<Arc<Config>>,
@@ -97,7 +102,7 @@ pub struct Shared {
     keys_down: Mutex<Vec<String>>,
     midi: Mutex<MidiOut>,
     channel: Mutex<Option<Channel<Notice>>>,
-    on_state: Mutex<Vec<Box<dyn Fn(bool) + Send>>>,
+    on_state: Mutex<Vec<StateListener>>,
 }
 
 impl Shared {

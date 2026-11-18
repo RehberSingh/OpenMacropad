@@ -123,50 +123,16 @@ mod imp {
     use core_foundation::dictionary::{CFDictionary, CFDictionaryRef};
     use core_foundation::string::{CFString, CFStringRef};
 
+    use super::super::coreaudio::{
+        code, has, read, write, Address, DEFAULT_INPUT, DEFAULT_OUTPUT, SCOPE_INPUT, SCOPE_OUTPUT,
+        SYSTEM_OBJECT,
+    };
     use super::super::tap;
     use super::{AudioApp, Device};
 
-    #[repr(C)]
-    struct Address {
-        selector: u32,
-        scope: u32,
-        element: u32,
-    }
-
-    const fn code(tag: &[u8; 4]) -> u32 {
-        u32::from_be_bytes(*tag)
-    }
-
-    const SYSTEM_OBJECT: u32 = 1;
-    const DEFAULT_OUTPUT: u32 = code(b"dOut");
-    const DEFAULT_INPUT: u32 = code(b"dIn ");
-    const SCOPE_GLOBAL: u32 = code(b"glob");
-    const SCOPE_OUTPUT: u32 = code(b"outp");
-    const SCOPE_INPUT: u32 = code(b"inpt");
     const VIRTUAL_MAIN_VOLUME: u32 = code(b"vmvc");
     const VOLUME_SCALAR: u32 = code(b"volm");
     const MUTE: u32 = code(b"mute");
-
-    #[link(name = "CoreAudio", kind = "framework")]
-    extern "C" {
-        fn AudioObjectGetPropertyData(
-            id: u32,
-            address: *const Address,
-            qualifier_size: u32,
-            qualifier: *const c_void,
-            size: *mut u32,
-            data: *mut c_void,
-        ) -> i32;
-        fn AudioObjectSetPropertyData(
-            id: u32,
-            address: *const Address,
-            qualifier_size: u32,
-            qualifier: *const c_void,
-            size: u32,
-            data: *const c_void,
-        ) -> i32;
-        fn AudioObjectHasProperty(id: u32, address: *const Address) -> u8;
-    }
 
     // The volume slider in Control Center is a "virtual main volume" that
     // AudioToolbox works out over the device's channels
@@ -203,27 +169,10 @@ mod imp {
             Device::Input => (DEFAULT_INPUT, SCOPE_INPUT),
             Device::App(_) => unreachable!("app levels go through the tap"),
         };
-        let address = Address {
-            selector,
-            scope: SCOPE_GLOBAL,
-            element: 0,
-        };
-        let mut id = 0u32;
-        let mut size = 4u32;
-        let err = unsafe {
-            AudioObjectGetPropertyData(
-                SYSTEM_OBJECT,
-                &address,
-                0,
-                std::ptr::null(),
-                &mut size,
-                &mut id as *mut u32 as *mut c_void,
-            )
-        };
-        if err != 0 || id == 0 {
-            return Err("No audio device".into());
+        match unsafe { read(SYSTEM_OBJECT, &Address::global(selector), 0u32) } {
+            Some(id) if id != 0 => Ok((id, scope)),
+            _ => Err("No audio device".into()),
         }
-        Ok((id, scope))
     }
 
     pub fn volume(device: &Device) -> Result<f32, String> {
@@ -231,11 +180,7 @@ mod imp {
             return tap::volume(app);
         }
         let (id, scope) = device_id(device)?;
-        let address = Address {
-            selector: VIRTUAL_MAIN_VOLUME,
-            scope,
-            element: 0,
-        };
+        let address = Address::new(VIRTUAL_MAIN_VOLUME, scope);
         let mut level = 0f32;
         let mut size = 4u32;
         unsafe {
@@ -252,22 +197,11 @@ mod imp {
                 return Ok(level);
             }
             for element in [0, 1] {
-                let address = Address {
-                    selector: VOLUME_SCALAR,
-                    scope,
-                    element,
-                };
-                if AudioObjectHasProperty(id, &address) != 0
-                    && AudioObjectGetPropertyData(
-                        id,
-                        &address,
-                        0,
-                        std::ptr::null(),
-                        &mut size,
-                        &mut level as *mut f32 as *mut c_void,
-                    ) == 0
-                {
-                    return Ok(level);
+                let address = Address { element, ..Address::new(VOLUME_SCALAR, scope) };
+                if has(id, &address) {
+                    if let Some(level) = read(id, &address, 0f32) {
+                        return Ok(level);
+                    }
                 }
             }
         }
@@ -279,11 +213,7 @@ mod imp {
             return tap::set_volume(app, level);
         }
         let (id, scope) = device_id(device)?;
-        let address = Address {
-            selector: VIRTUAL_MAIN_VOLUME,
-            scope,
-            element: 0,
-        };
+        let address = Address::new(VIRTUAL_MAIN_VOLUME, scope);
         unsafe {
             if AudioHardwareServiceHasProperty(id, &address) != 0
                 && AudioHardwareServiceSetPropertyData(
@@ -300,20 +230,9 @@ mod imp {
             // No virtual main volume: set each channel that has a volume
             let mut any = false;
             for element in 0..=2 {
-                let address = Address {
-                    selector: VOLUME_SCALAR,
-                    scope,
-                    element,
-                };
-                if AudioObjectHasProperty(id, &address) != 0 {
-                    any |= AudioObjectSetPropertyData(
-                        id,
-                        &address,
-                        0,
-                        std::ptr::null(),
-                        4,
-                        &level as *const f32 as *const c_void,
-                    ) == 0;
+                let address = Address { element, ..Address::new(VOLUME_SCALAR, scope) };
+                if has(id, &address) {
+                    any |= write(id, &address, &level) == 0;
                 }
             }
             if any {
@@ -328,33 +247,14 @@ mod imp {
     /// level it had comes back on unmute
     static INPUT_BEFORE_MUTE: Mutex<Option<f32>> = Mutex::new(None);
 
-    fn mute_address(scope: u32) -> Address {
-        Address {
-            selector: MUTE,
-            scope,
-            element: 0,
-        }
-    }
-
     pub fn muted(device: &Device) -> Result<bool, String> {
         if let Device::App(app) = device {
             return tap::muted(app);
         }
         let (id, scope) = device_id(device)?;
-        let address = mute_address(scope);
-        let mut value = 0u32;
-        let mut size = 4u32;
-        unsafe {
-            if AudioObjectHasProperty(id, &address) != 0
-                && AudioObjectGetPropertyData(
-                    id,
-                    &address,
-                    0,
-                    std::ptr::null(),
-                    &mut size,
-                    &mut value as *mut u32 as *mut c_void,
-                ) == 0
-            {
+        let address = Address::new(MUTE, scope);
+        if has(id, &address) {
+            if let Some(value) = unsafe { read(id, &address, 0u32) } {
                 return Ok(value != 0);
             }
         }
@@ -370,21 +270,9 @@ mod imp {
             return tap::set_mute(app, mute);
         }
         let (id, scope) = device_id(device)?;
-        let address = mute_address(scope);
-        let value = u32::from(mute);
-        unsafe {
-            if AudioObjectHasProperty(id, &address) != 0
-                && AudioObjectSetPropertyData(
-                    id,
-                    &address,
-                    0,
-                    std::ptr::null(),
-                    4,
-                    &value as *const u32 as *const c_void,
-                ) == 0
-            {
-                return Ok(());
-            }
+        let address = Address::new(MUTE, scope);
+        if has(id, &address) && unsafe { write(id, &address, &u32::from(mute)) } == 0 {
+            return Ok(());
         }
         if !matches!(device, Device::Input) {
             return Err("This audio device cannot mute".into());
@@ -429,8 +317,7 @@ mod imp {
 mod imp {
     use std::path::Path;
 
-    use windows::core::{Interface, PWSTR};
-    use windows::Win32::Foundation::CloseHandle;
+    use windows::core::Interface;
     use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
     use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
     use windows::Win32::Media::Audio::{
@@ -441,12 +328,9 @@ mod imp {
     use windows::Win32::System::Com::{
         CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED,
     };
-    use windows::Win32::System::Threading::{
-        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
-        PROCESS_QUERY_LIMITED_INFORMATION,
-    };
 
     use super::super::config::AppRef;
+    use super::super::context::process_path;
     use super::{AudioApp, Device};
 
     fn com() {
@@ -472,23 +356,6 @@ mod imp {
             endpoint(capture)?
                 .Activate(CLSCTX_ALL, None)
                 .map_err(|e| e.to_string())
-        }
-    }
-
-    fn process_path(pid: u32) -> Option<String> {
-        unsafe {
-            let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
-            let mut buffer = [0u16; 1024];
-            let mut len = buffer.len() as u32;
-            let ok = QueryFullProcessImageNameW(
-                process,
-                PROCESS_NAME_WIN32,
-                PWSTR(buffer.as_mut_ptr()),
-                &mut len,
-            );
-            let _ = CloseHandle(process);
-            ok.ok()?;
-            Some(String::from_utf16_lossy(&buffer[..len as usize]))
         }
     }
 

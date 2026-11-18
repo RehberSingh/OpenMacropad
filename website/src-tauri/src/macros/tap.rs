@@ -20,7 +20,7 @@ use core_foundation::array::CFArray;
 use core_foundation::base::{CFRelease, CFType, CFTypeRef, TCFType};
 use core_foundation::boolean::CFBoolean;
 use core_foundation::dictionary::{CFDictionary, CFDictionaryRef};
-use core_foundation::string::{CFString, CFStringRef};
+use core_foundation::string::CFString;
 use objc2::rc::{Allocated, Retained};
 use objc2::runtime::{AnyClass, AnyObject};
 use objc2::msg_send;
@@ -28,44 +28,23 @@ use objc2_app_kit::{NSApplicationActivationPolicy, NSRunningApplication};
 use objc2_foundation::{NSArray, NSNumber, NSString};
 
 use super::config::AppRef;
+use super::coreaudio::{
+    code, read, read_ids, read_string, write as write_property, Address, AudioObjectGetPropertyData,
+    AudioObjectGetPropertyDataSize, DEFAULT_OUTPUT, SCOPE_INPUT, SYSTEM_OBJECT,
+};
 use super::system::AudioApp;
 
-const fn code(tag: &[u8; 4]) -> u32 {
-    u32::from_be_bytes(*tag)
-}
-
-const SYSTEM_OBJECT: u32 = 1;
-const SCOPE_GLOBAL: u32 = code(b"glob");
-const SCOPE_INPUT: u32 = code(b"inpt");
 const PROCESS_LIST: u32 = code(b"prs#");
 const PROCESS_PID: u32 = code(b"ppid");
 const PROCESS_BUNDLE: u32 = code(b"pbid");
 const PROCESS_RUNNING_OUTPUT: u32 = code(b"piro");
 const TAP_DESCRIPTION: u32 = code(b"tdsc");
-const DEFAULT_OUTPUT: u32 = code(b"dOut");
 const DEVICE_UID: u32 = code(b"uid ");
 const STREAM_CONFIGURATION: u32 = code(b"slay");
 /// CATapMuteBehavior.mutedWhenTapped
 const MUTED_WHEN_TAPPED: isize = 2;
 /// How often the watcher looks at the apps and the output device
 const WATCH_EVERY: Duration = Duration::from_millis(500);
-
-#[repr(C)]
-struct Address {
-    selector: u32,
-    scope: u32,
-    element: u32,
-}
-
-impl Address {
-    fn global(selector: u32) -> Self {
-        Self {
-            selector,
-            scope: SCOPE_GLOBAL,
-            element: 0,
-        }
-    }
-}
 
 #[repr(C)]
 struct AudioBuffer {
@@ -92,29 +71,6 @@ type IoProc = unsafe extern "C" fn(
 
 #[link(name = "CoreAudio", kind = "framework")]
 extern "C" {
-    fn AudioObjectGetPropertyDataSize(
-        id: u32,
-        address: *const Address,
-        qualifier_size: u32,
-        qualifier: *const c_void,
-        size: *mut u32,
-    ) -> i32;
-    fn AudioObjectGetPropertyData(
-        id: u32,
-        address: *const Address,
-        qualifier_size: u32,
-        qualifier: *const c_void,
-        size: *mut u32,
-        data: *mut c_void,
-    ) -> i32;
-    fn AudioObjectSetPropertyData(
-        id: u32,
-        address: *const Address,
-        qualifier_size: u32,
-        qualifier: *const c_void,
-        size: u32,
-        data: *const c_void,
-    ) -> i32;
     fn AudioHardwareCreateProcessTap(description: *mut AnyObject, tap: *mut u32) -> i32;
     fn AudioHardwareDestroyProcessTap(tap: u32) -> i32;
     fn AudioHardwareCreateAggregateDevice(description: CFDictionaryRef, device: *mut u32) -> i32;
@@ -155,57 +111,10 @@ fn responsible_pid(pid: i32) -> i32 {
     }
 }
 
-unsafe fn read<T: Copy>(id: u32, address: &Address, default: T) -> Option<T> {
-    let mut value = default;
-    let mut size = std::mem::size_of::<T>() as u32;
-    (AudioObjectGetPropertyData(
-        id,
-        address,
-        0,
-        std::ptr::null(),
-        &mut size,
-        &mut value as *mut T as *mut c_void,
-    ) == 0)
-        .then_some(value)
-}
-
-unsafe fn read_string(id: u32, address: &Address) -> Option<String> {
-    let value: CFStringRef = read(id, address, std::ptr::null())?;
-    if value.is_null() {
-        return None;
-    }
-    Some(CFString::wrap_under_create_rule(value).to_string())
-}
-
-unsafe fn read_ids(id: u32, address: &Address) -> Vec<u32> {
-    let mut size = 0u32;
-    if AudioObjectGetPropertyDataSize(id, address, 0, std::ptr::null(), &mut size) != 0 {
-        return Vec::new();
-    }
-    let mut ids = vec![0u32; size as usize / 4];
-    if AudioObjectGetPropertyData(
-        id,
-        address,
-        0,
-        std::ptr::null(),
-        &mut size,
-        ids.as_mut_ptr() as *mut c_void,
-    ) != 0
-    {
-        return Vec::new();
-    }
-    ids.truncate(size as usize / 4);
-    ids
-}
-
 /// How many input buffers a device has: the aggregate lists them before the
 /// tap's
 unsafe fn input_buffers(device: u32) -> u32 {
-    let address = Address {
-        selector: STREAM_CONFIGURATION,
-        scope: SCOPE_INPUT,
-        element: 0,
-    };
+    let address = Address::new(STREAM_CONFIGURATION, SCOPE_INPUT);
     let mut size = 0u32;
     if AudioObjectGetPropertyDataSize(device, &address, 0, std::ptr::null(), &mut size) != 0 || size < 4 {
         return 0;
@@ -514,14 +423,7 @@ impl Tap {
             let current = current as *mut AnyObject;
             let processes: Retained<AnyObject> = msg_send![&*description, processes];
             let _: () = msg_send![&*current, setProcesses: &*processes];
-            let err = AudioObjectSetPropertyData(
-                self.tap,
-                &Address::global(TAP_DESCRIPTION),
-                0,
-                std::ptr::null(),
-                std::mem::size_of::<*mut AnyObject>() as u32,
-                &current as *const *mut AnyObject as *const c_void,
-            );
+            let err = write_property(self.tap, &Address::global(TAP_DESCRIPTION), &current);
             CFRelease(current as CFTypeRef);
             if err != 0 {
                 return Err(format!("Could not follow the app ({err})"));
@@ -773,20 +675,26 @@ pub fn release_all() {
 mod checks {
     use super::*;
 
+    /// Speaks `text` into a file and plays it with afplay, barely audible
+    fn play_quietly(text: &str) -> std::process::Child {
+        let tone = std::env::temp_dir().join("openmacropad-tap.aiff");
+        let _ = std::process::Command::new("say")
+            .args(["-o", tone.to_str().unwrap(), text])
+            .status();
+        let player = std::process::Command::new("afplay")
+            .args(["-v", "0.02", tone.to_str().unwrap()])
+            .spawn()
+            .unwrap();
+        thread::sleep(Duration::from_millis(400));
+        player
+    }
+
     /// Plays a quiet sound with afplay and turns it down through a tap; run
     /// by hand with `cargo test tap -- --ignored --nocapture`
     #[test]
     #[ignore]
     fn taps_a_playing_app() {
-        let tone = std::env::temp_dir().join("openmacropad-tap.aiff");
-        let _ = std::process::Command::new("say")
-            .args(["-o", tone.to_str().unwrap(), "testing the app volume tap for a few seconds of speech"])
-            .status();
-        let mut player = std::process::Command::new("afplay")
-            .args(["-v", "0.02", tone.to_str().unwrap()])
-            .spawn()
-            .unwrap();
-        thread::sleep(Duration::from_millis(400));
+        let mut player = play_quietly("testing the app volume tap for a few seconds of speech");
         let objects: Vec<u32> = unsafe {
             read_ids(SYSTEM_OBJECT, &Address::global(PROCESS_LIST))
                 .into_iter()
@@ -800,6 +708,7 @@ mod checks {
         println!("peak after gain: {peak}");
         drop(tap);
         let _ = player.kill();
+        let _ = player.wait();
         assert!(peak > 0.0, "the IO proc saw no sound");
     }
 
@@ -808,15 +717,7 @@ mod checks {
     #[test]
     #[ignore]
     fn turns_an_app_down_and_back() {
-        let tone = std::env::temp_dir().join("openmacropad-tap.aiff");
-        let _ = std::process::Command::new("say")
-            .args(["-o", tone.to_str().unwrap(), "testing app volume through the mixer for a few seconds of speech"])
-            .status();
-        let mut player = std::process::Command::new("afplay")
-            .args(["-v", "0.02", tone.to_str().unwrap()])
-            .spawn()
-            .unwrap();
-        thread::sleep(Duration::from_millis(400));
+        let mut player = play_quietly("testing app volume through the mixer for a few seconds of speech");
         let owner = apps()
             .into_iter()
             .chain(processes_by_app().into_values().map(|(o, p)| AudioApp {
@@ -836,5 +737,6 @@ mod checks {
         set_volume(&app, 1.0).unwrap();
         assert!(mixer().as_ref().is_none_or(|m| m.levels.is_empty()), "the tap stayed at 100%");
         let _ = player.kill();
+        let _ = player.wait();
     }
 }
