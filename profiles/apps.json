@@ -1,0 +1,990 @@
+[
+  {
+    "id": "capture-one",
+    "name": "Capture One",
+    "category": "photography",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Culling",
+      "Adjustment Transfer",
+      "Cursor Tools",
+      "Tethered Review",
+      "Output Preparation"
+    ],
+    "source": "https://support.captureone.com/hc/en-us/articles/360002490637-Keyboard-shortcut-sets",
+    "setupEditor": "Edit > Edit Keyboard Shortcuts",
+    "notes": "Use the command names shown by your installed shortcut editor; Capture needs a connected supported camera."
+  },
+  {
+    "id": "darktable",
+    "name": "darktable",
+    "category": "photography",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Lighttable Culling",
+      "Darkroom Review",
+      "History Transfer",
+      "Selection",
+      "Export Preparation"
+    ],
+    "source": "https://docs.darktable.org/usermanual/development/en/preferences-settings/shortcuts/",
+    "setupEditor": "Preferences > Shortcuts",
+    "notes": ""
+  },
+  {
+    "id": "gimp",
+    "name": "GIMP",
+    "category": "photography",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Photo Repair",
+      "Painting",
+      "Selections",
+      "Layers",
+      "Output"
+    ],
+    "source": "https://docs.gimp.org/3.0/en/gimp-concepts-shortcuts.html",
+    "setupEditor": "Edit > Keyboard Shortcuts",
+    "notes": "Windows executable varies by GIMP version; use --app-id when exporting if needed."
+  },
+  {
+    "id": "illustrator",
+    "name": "Adobe Illustrator",
+    "category": "design",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Vector Drawing",
+      "Paths and Shapes",
+      "Typography",
+      "Objects",
+      "Artboards and Output"
+    ],
+    "source": "https://helpx.adobe.com/illustrator/using/customizing-keyboard-shortcuts.html",
+    "setupEditor": "Edit > Keyboard Shortcuts",
+    "notes": ""
+  },
+  {
+    "id": "affinity-designer",
+    "name": "Affinity Designer 2",
+    "category": "design",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Vector Drawing",
+      "Shapes",
+      "Object Layout",
+      "Text",
+      "Output"
+    ],
+    "source": "https://affinity.help/designer2/en-US.lproj/pages/Workspace/customizingShortcuts.html",
+    "setupEditor": "Settings > Shortcuts",
+    "notes": "Targets Designer 2, not a later unified Affinity application. Check command availability in the selected shortcut category."
+  },
+  {
+    "id": "inkscape",
+    "name": "Inkscape",
+    "category": "design",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Paths",
+      "Shapes",
+      "Text",
+      "Objects",
+      "Export"
+    ],
+    "source": "https://inkscape.org/doc/keys.html",
+    "setupEditor": "Preferences > Interface > Keyboard",
+    "notes": ""
+  },
+  {
+    "id": "krita",
+    "name": "Krita",
+    "category": "design",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Sketching",
+      "Inking",
+      "Painting",
+      "Animation",
+      "Layers and Canvas"
+    ],
+    "source": "https://docs.krita.org/en/reference_manual/preferences/shortcut_settings.html",
+    "setupEditor": "Settings > Configure Krita > Keyboard Shortcuts",
+    "notes": ""
+  },
+  {
+    "id": "premiere-pro",
+    "name": "Adobe Premiere Pro",
+    "category": "video",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Assembly",
+      "Trimming",
+      "Color Review",
+      "Audio Editing",
+      "Delivery"
+    ],
+    "source": "https://helpx.adobe.com/premiere/desktop/get-started/keyboard-shortcuts/customize-keyboard-shortcuts.html",
+    "setupEditor": "Edit / Premiere Pro > Keyboard Shortcuts",
+    "notes": ""
+  },
+  {
+    "id": "davinci-resolve",
+    "name": "DaVinci Resolve",
+    "category": "video",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Assembly",
+      "Trimming",
+      "Color Review",
+      "Fairlight Editing",
+      "Delivery"
+    ],
+    "source": "https://www.blackmagicdesign.com/support/family/davinci-resolve-and-fusion",
+    "setupEditor": "DaVinci Resolve > Keyboard Customization",
+    "notes": "Use the exact equivalent command in the installed Resolve version; no grading-slider API is assumed."
+  },
+  {
+    "id": "after-effects",
+    "name": "Adobe After Effects",
+    "category": "video",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Timeline",
+      "Motion Design",
+      "Compositing",
+      "Masks",
+      "Preview and Render"
+    ],
+    "source": "https://helpx.adobe.com/after-effects/using/keyboard-shortcuts-reference.html",
+    "setupEditor": "Edit > Keyboard Shortcuts",
+    "notes": ""
+  },
+  {
+    "id": "final-cut-pro",
+    "name": "Final Cut Pro",
+    "category": "video",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "macos"
+    ],
+    "themes": [
+      "Assembly",
+      "Trimming",
+      "Multicam",
+      "Inspection",
+      "Delivery"
+    ],
+    "source": "https://support.apple.com/guide/final-cut-pro/view-and-change-keyboard-shortcuts-ver90ba5929/mac",
+    "setupEditor": "Final Cut Pro > Commands > Customize",
+    "notes": ""
+  },
+  {
+    "id": "kdenlive",
+    "name": "Kdenlive",
+    "category": "video",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows"
+    ],
+    "themes": [
+      "Assembly",
+      "Trimming",
+      "Effects",
+      "Playback",
+      "Render"
+    ],
+    "source": "https://docs.kdenlive.org/en/user_interface/shortcuts.html",
+    "setupEditor": "Settings > Configure Keyboard Shortcuts",
+    "notes": ""
+  },
+  {
+    "id": "blender",
+    "name": "Blender",
+    "category": "3d",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Modeling",
+      "Sculpting",
+      "UV Editing",
+      "Animation",
+      "Rendering"
+    ],
+    "source": "https://docs.blender.org/manual/en/latest/editors/preferences/keymap.html",
+    "setupEditor": "Preferences > Keymap (appropriate editor context)",
+    "notes": "Bindings are context-specific. Configure the matching editor/mode; operators and brush assets vary between Blender versions."
+  },
+  {
+    "id": "maya",
+    "name": "Autodesk Maya",
+    "category": "3d",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Modeling",
+      "UV Editing",
+      "Rigging",
+      "Animation",
+      "Scene Review"
+    ],
+    "source": "https://help.autodesk.com/cloudhelp/2026/ENU/Maya-Customizing/files/GUID-36D24C0F-19E4-411E-8CA9-DB7B64C3E6EA.htm",
+    "setupEditor": "Windows > Settings/Preferences > Hotkey Editor",
+    "notes": ""
+  },
+  {
+    "id": "cinema-4d",
+    "name": "Cinema 4D",
+    "category": "3d",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Modeling",
+      "Objects",
+      "Materials",
+      "Animation",
+      "Viewport"
+    ],
+    "source": "https://help.maxon.net/c4d/2026/en-us/Content/html/Shortcuts.html",
+    "setupEditor": "Window > Customization > Customize Commands",
+    "notes": ""
+  },
+  {
+    "id": "houdini",
+    "name": "Houdini",
+    "category": "3d",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Network Navigation",
+      "Selection and Transform",
+      "Playback",
+      "Node Editing",
+      "Review"
+    ],
+    "source": "https://www.sidefx.com/docs/houdini/basics/hotkeys.html",
+    "setupEditor": "Edit > Hotkeys",
+    "notes": "Hotkeys must be assigned in the intended network or scene-view context; identically named commands may exist in multiple contexts."
+  },
+  {
+    "id": "zbrush",
+    "name": "ZBrush",
+    "category": "3d",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Sculpting",
+      "Stroke Setup",
+      "Masking",
+      "SubTools",
+      "Presentation"
+    ],
+    "source": "https://help.maxon.net/zbr/en-us/Content/html/user-guide/customizing-zbrush/hotkeys/hotkeys.html",
+    "setupEditor": "Ctrl+Alt-click an assignable interface command, then press its supplied chord",
+    "notes": "Exact assignable controls vary by release; resolve any rejected chord in both the app and package before enabling it."
+  },
+  {
+    "id": "kicad",
+    "name": "KiCad",
+    "category": "cad",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Schematic Capture",
+      "PCB Placement",
+      "Routing",
+      "Inspection",
+      "Fabrication Preparation"
+    ],
+    "source": "https://docs.kicad.org/9.0/en/pcbnew/pcbnew.html",
+    "setupEditor": "Preferences > Preferences > Hotkeys (Schematic Editor and PCB Editor separately)",
+    "notes": "Schematic profiles match eeschema.exe on Windows. KiCad child-process/bundle IDs vary; export with --app-id if auto-follow fails. Assign commands only in the named editor."
+  },
+  {
+    "id": "fusion",
+    "name": "Autodesk Fusion",
+    "category": "cad",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Sketching",
+      "Solid Modeling",
+      "Assemblies",
+      "Inspection",
+      "Surface Work"
+    ],
+    "source": "https://help.autodesk.com/view/fusion360/ENU/",
+    "setupEditor": "Command menu > More > Change Keyboard Shortcut",
+    "notes": "Assign only commands exposed by your workspace and license. If Fusion rejects a supplied multi-modifier chord, rebind it in both places."
+  },
+  {
+    "id": "freecad",
+    "name": "FreeCAD",
+    "category": "cad",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Sketcher",
+      "Part Design",
+      "Part Operations",
+      "TechDraw",
+      "Inspection"
+    ],
+    "source": "https://www.freecad.org/manual/a-freecad-manual.pdf",
+    "setupEditor": "Tools > Customize > Keyboard",
+    "notes": "Load the relevant workbench before assigning its commands."
+  },
+  {
+    "id": "autocad",
+    "name": "AutoCAD",
+    "category": "cad",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Drafting",
+      "Modify",
+      "Layers",
+      "Annotation",
+      "Output"
+    ],
+    "source": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-MAC-Customization/files/GUID-A14AAC99-BF1F-422B-A546-606C3CEC00C8.htm",
+    "setupEditor": "Customize User Interface > Keyboard Shortcuts (Windows), Customize > Shortcuts (macOS)",
+    "notes": "Use command macros that cancel the current command before starting the named command where appropriate."
+  },
+  {
+    "id": "solidworks",
+    "name": "SOLIDWORKS",
+    "category": "cad",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows"
+    ],
+    "themes": [
+      "Sketching",
+      "Parts",
+      "Assemblies",
+      "Drawings",
+      "Review"
+    ],
+    "source": "https://help.solidworks.com/2020/english/SolidWorks/sldworks/hidd_customize_keyboard.htm",
+    "setupEditor": "Tools > Customize > Keyboard",
+    "notes": ""
+  },
+  {
+    "id": "logic-pro",
+    "name": "Logic Pro",
+    "category": "audio",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "macos"
+    ],
+    "themes": [
+      "Recording",
+      "Arrangement",
+      "MIDI Editing",
+      "Mixing",
+      "Output"
+    ],
+    "source": "https://support.apple.com/guide/logicpro/key-commands-overview-lgcp4a98b4a5/mac",
+    "setupEditor": "Logic Pro > Key Commands > Edit",
+    "notes": ""
+  },
+  {
+    "id": "reaper",
+    "name": "REAPER",
+    "category": "audio",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Recording",
+      "Editing",
+      "MIDI Editing",
+      "Mixing",
+      "Render"
+    ],
+    "source": "https://www.reaper.fm/userguide.php",
+    "setupEditor": "Actions > Show action list > Add shortcut",
+    "notes": "MIDI editor actions belong in the MIDI Editor action section; other commands belong in Main."
+  },
+  {
+    "id": "audacity",
+    "name": "Audacity",
+    "category": "audio",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Recording",
+      "Cleanup",
+      "Dialogue",
+      "Navigation",
+      "Output Preparation"
+    ],
+    "source": "https://manual.audacityteam.org/man/keyboard_preferences.html",
+    "setupEditor": "Preferences > Keyboard",
+    "notes": ""
+  },
+  {
+    "id": "obs-studio",
+    "name": "OBS Studio",
+    "category": "streaming",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Scenes",
+      "Audio",
+      "Recording",
+      "Live Production",
+      "Sources"
+    ],
+    "source": "https://obsproject.com/kb/settings-guide",
+    "setupEditor": "Settings > Hotkeys",
+    "notes": "Create the named scenes/sources or substitute your existing names. Enable replay buffer before using its controls. Recording actions change recording state; these profiles deliberately omit starting a public stream."
+  },
+  {
+    "id": "streamlabs",
+    "name": "Streamlabs Desktop",
+    "category": "streaming",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Scenes",
+      "Audio",
+      "Recording",
+      "Live Production",
+      "Sources"
+    ],
+    "source": "https://support.streamlabs.com/hc/en-us/articles/4413170379675-How-to-Set-up-Hotkeys-in-Streamlabs-Desktop",
+    "setupEditor": "Settings > Hotkeys",
+    "notes": "Create the named scenes/sources or substitute your existing names. Enable replay buffer before using its controls. Recording actions change recording state; these profiles deliberately omit starting a public stream."
+  },
+  {
+    "id": "intellij-idea",
+    "name": "IntelliJ IDEA",
+    "category": "development",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Navigation",
+      "Refactoring",
+      "Debugging",
+      "Build and Run",
+      "Version Control"
+    ],
+    "source": "https://www.jetbrains.com/help/idea/configuring-keyboard-and-mouse-shortcuts.html",
+    "setupEditor": "Settings > Keymap",
+    "notes": "Bundle ID differs for Community/Ultimate editions; use --app-id where needed."
+  },
+  {
+    "id": "visual-studio",
+    "name": "Visual Studio",
+    "category": "development",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows"
+    ],
+    "themes": [
+      "Navigation",
+      "Refactoring",
+      "Debugging",
+      "Build and Test",
+      "Windows"
+    ],
+    "source": "https://learn.microsoft.com/en-us/visualstudio/ide/identifying-and-customizing-keyboard-shortcuts-in-visual-studio",
+    "setupEditor": "Tools > Options > Environment > Keyboard",
+    "notes": ""
+  },
+  {
+    "id": "unity",
+    "name": "Unity",
+    "category": "development",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Scene Editing",
+      "Objects",
+      "Play and Debug",
+      "Animation Workspace",
+      "Project Workflow"
+    ],
+    "source": "https://docs.unity3d.com/Manual/ShortcutsManager.html",
+    "setupEditor": "Edit > Shortcuts",
+    "notes": "Shortcut command paths change between Unity releases. Select the matching command in the installed editor; no play-mode input mappings are installed."
+  },
+  {
+    "id": "unreal-engine",
+    "name": "Unreal Engine",
+    "category": "development",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Level Editing",
+      "Blueprints",
+      "Sequencer",
+      "Materials",
+      "Play and Save"
+    ],
+    "source": "https://dev.epicgames.com/documentation/en-us/unreal-engine/customizing-keyboard-shortcuts-in-unreal-engine",
+    "setupEditor": "Editor Preferences > Keyboard Shortcuts",
+    "notes": "Set shortcuts in their matching Level Editor, Blueprint, Material, or Sequencer context."
+  },
+  {
+    "id": "obsidian",
+    "name": "Obsidian",
+    "category": "productivity",
+    "mode": "custom-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Writing",
+      "Linking",
+      "Search",
+      "Daily Notes",
+      "Workspace"
+    ],
+    "source": "https://help.obsidian.md/hotkeys",
+    "setupEditor": "Settings > Hotkeys",
+    "notes": "Daily Notes and Templates themes require the corresponding built-in core plugins to be enabled."
+  },
+  {
+    "id": "photoshop",
+    "name": "Adobe Photoshop",
+    "category": "photography",
+    "mode": "native-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Retouching",
+      "Digital Painting",
+      "Selections and Masks",
+      "Layers and Compositing",
+      "Save and Review"
+    ],
+    "source": "https://helpx.adobe.com/photoshop/using/default-keyboard-shortcuts.html",
+    "setupEditor": "",
+    "notes": "Default Photoshop keyboard preset; tool-group keys select the active tool in that group. Export opens a dialog and does not perform a batch export."
+  },
+  {
+    "id": "lightroom-classic",
+    "name": "Adobe Lightroom Classic",
+    "category": "photography",
+    "mode": "native-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Culling and Flags",
+      "Ratings and Labels",
+      "Develop Tool Access",
+      "Comparison",
+      "Transfer and Export"
+    ],
+    "source": "https://helpx.adobe.com/lightroom-classic/desktop/introduction-to-lightroom-classic/keyboard-shortcuts.html",
+    "setupEditor": "",
+    "notes": "Lightroom Classic only. No direct exposure/color slider bindings. Verify the installed bundle ID with the app picker; IDs differ across releases."
+  },
+  {
+    "id": "figma",
+    "name": "Figma",
+    "category": "design",
+    "mode": "native-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "UI Layout",
+      "Components",
+      "Vector Details",
+      "Design System Editing",
+      "Review"
+    ],
+    "source": "https://help.figma.com/hc/en-us/articles/360040328653-Use-Figma-products-with-a-keyboard",
+    "setupEditor": "",
+    "notes": "Figma desktop, English keyboard layout. No prototype connection automation is claimed."
+  },
+  {
+    "id": "ableton-live",
+    "name": "Ableton Live",
+    "category": "audio",
+    "mode": "native-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Session Performance",
+      "Arrangement",
+      "MIDI Editing",
+      "Mix Workspace",
+      "Automation and Output"
+    ],
+    "source": "https://www.ableton.com/en/manual/live-keyboard-shortcuts/",
+    "setupEditor": "",
+    "notes": "Live 12. Disable Computer MIDI Keyboard for single-letter commands. Windows executable varies by version/edition. Up/down act on the focused selection, not an independently addressed parameter."
+  },
+  {
+    "id": "fl-studio",
+    "name": "FL Studio",
+    "category": "audio",
+    "mode": "native-shortcuts",
+    "platforms": [
+      "windows"
+    ],
+    "themes": [
+      "Channel Rack",
+      "Piano Roll",
+      "Playlist Tools",
+      "Mix Workspace",
+      "Output"
+    ],
+    "source": "https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/basics_shortcuts.htm",
+    "setupEditor": "",
+    "notes": "Windows default shortcuts; disable Typing Keyboard to Piano for letter shortcuts. Piano-roll commands require Piano Roll focus."
+  },
+  {
+    "id": "discord",
+    "name": "Discord",
+    "category": "streaming",
+    "mode": "native-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Voice and Navigation",
+      "Channel Navigation",
+      "Message Review",
+      "Unread Triage",
+      "Community Browsing"
+    ],
+    "source": "https://support.discord.com/hc/en-us/articles/225977308-Using-Discord-s-Keyboard-Shortcuts",
+    "setupEditor": "",
+    "notes": "Desktop Discord only; shortcuts act in Discord. No moderation API, screen-share automation, or message sending is included."
+  },
+  {
+    "id": "spotify",
+    "name": "Spotify",
+    "category": "streaming",
+    "mode": "native-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Playback",
+      "Listening Controls",
+      "Library Navigation",
+      "Discovery",
+      "Focused Listening"
+    ],
+    "source": "https://support.spotify.com/us/article/Keyboard-shortcuts/",
+    "setupEditor": "",
+    "notes": "Desktop Spotify shortcuts may change; inspect Ctrl/Cmd+/ before use. No queue-management API is assumed."
+  },
+  {
+    "id": "vlc",
+    "name": "VLC",
+    "category": "streaming",
+    "mode": "native-shortcuts",
+    "platforms": [
+      "windows"
+    ],
+    "themes": [
+      "Playback",
+      "Seeking",
+      "Subtitles",
+      "Audio Sync",
+      "Playlist"
+    ],
+    "source": "https://docs.videolan.me/vlc-user/desktop/3.0/en/basic/hotkeys.html",
+    "setupEditor": "",
+    "notes": "Windows VLC 3 default keys; macOS VLC has a different keymap and is deliberately not advertised here."
+  },
+  {
+    "id": "vscode",
+    "name": "Visual Studio Code",
+    "category": "development",
+    "mode": "native-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Navigation",
+      "Editing",
+      "Debugging",
+      "Git Review",
+      "Terminal and Tasks"
+    ],
+    "source": "https://code.visualstudio.com/docs/reference/default-keybindings",
+    "setupEditor": "",
+    "notes": "Default keymap; extensions can override commands. Git profile opens review tools and does not commit or push."
+  },
+  {
+    "id": "excel",
+    "name": "Microsoft Excel",
+    "category": "productivity",
+    "mode": "native-shortcuts",
+    "platforms": [
+      "windows"
+    ],
+    "themes": [
+      "Navigation and Entry",
+      "Formulas",
+      "Formatting",
+      "Data Review",
+      "Output and Checks"
+    ],
+    "source": "https://support.microsoft.com/en-us/accessibility/excel/keyboard-shortcuts-in-excel",
+    "setupEditor": "",
+    "notes": "Excel desktop for Windows, default English keymap. Formula-reference cycling needs formula-edit context."
+  },
+  {
+    "id": "word",
+    "name": "Microsoft Word",
+    "category": "productivity",
+    "mode": "native-shortcuts",
+    "platforms": [
+      "windows"
+    ],
+    "themes": [
+      "Drafting",
+      "Navigation",
+      "Styles and Layout",
+      "Review",
+      "References and Output"
+    ],
+    "source": "https://support.microsoft.com/en-us/accessibility/word/keyboard-shortcuts-in-word",
+    "setupEditor": "",
+    "notes": ""
+  },
+  {
+    "id": "powerpoint",
+    "name": "Microsoft PowerPoint",
+    "category": "productivity",
+    "mode": "native-shortcuts",
+    "platforms": [
+      "windows"
+    ],
+    "themes": [
+      "Slide Building",
+      "Text Layout",
+      "Text and Links",
+      "Presenter",
+      "Review and Output"
+    ],
+    "source": "https://support.microsoft.com/en-us/accessibility/powerpoint/use-keyboard-shortcuts-to-create-powerpoint-presentations",
+    "setupEditor": "",
+    "notes": "Presenter theme needs slideshow context; other themes need editing context."
+  },
+  {
+    "id": "notion",
+    "name": "Notion",
+    "category": "productivity",
+    "mode": "native-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Writing",
+      "Blocks",
+      "Navigation",
+      "Database Review",
+      "Collaboration"
+    ],
+    "source": "https://www.notion.com/help/keyboard-shortcuts",
+    "setupEditor": "",
+    "notes": "English/QWERTY desktop keymap. Database previous/next commands require database peek view; formatting commands require an editing selection."
+  },
+  {
+    "id": "chrome",
+    "name": "Google Chrome",
+    "category": "web-communication",
+    "mode": "native-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Tabs",
+      "Research",
+      "Reading",
+      "Forms and Navigation",
+      "Developer Tools"
+    ],
+    "source": "https://support.google.com/chrome/answer/157179",
+    "setupEditor": "",
+    "notes": "Browser-level commands only; no URL detection or automatic web-app profiles."
+  },
+  {
+    "id": "firefox",
+    "name": "Mozilla Firefox",
+    "category": "web-communication",
+    "mode": "native-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Tabs",
+      "Research",
+      "Reading",
+      "Forms and Navigation",
+      "Developer Tools"
+    ],
+    "source": "https://support.mozilla.org/en-US/kb/keyboard-shortcuts-perform-firefox-tasks-quickly",
+    "setupEditor": "",
+    "notes": "Browser-level commands only; no URL detection or automatic web-app profiles."
+  },
+  {
+    "id": "outlook",
+    "name": "Microsoft Outlook (classic)",
+    "category": "web-communication",
+    "mode": "native-shortcuts",
+    "platforms": [
+      "windows"
+    ],
+    "themes": [
+      "Inbox Triage",
+      "Compose",
+      "Calendar",
+      "Search and Organization",
+      "Meeting Preparation"
+    ],
+    "source": "https://support.microsoft.com/en-us/accessibility/outlook/keyboard-shortcuts-for-outlook",
+    "setupEditor": "",
+    "notes": "Classic Outlook for Windows only, not New Outlook or Outlook Web. Compose commands depend on body/header focus. No send action is included."
+  },
+  {
+    "id": "teams",
+    "name": "Microsoft Teams",
+    "category": "web-communication",
+    "mode": "native-shortcuts",
+    "platforms": [
+      "windows"
+    ],
+    "themes": [
+      "Meeting Controls",
+      "Chat",
+      "Navigation",
+      "Presentation",
+      "Reading and Collaboration"
+    ],
+    "source": "https://support.microsoft.com/en-us/accessibility/microsoft-teams/keyboard-shortcuts-for-microsoft-teams",
+    "setupEditor": "",
+    "notes": "New Teams for Windows, default shortcut layout. Microsoft changes layouts; check the in-app shortcut sheet. Sharing tray is not automatic broadcast."
+  },
+  {
+    "id": "zoom",
+    "name": "Zoom Workplace",
+    "category": "web-communication",
+    "mode": "native-shortcuts",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "themes": [
+      "Meeting Controls",
+      "Host Workspace",
+      "Screen Sharing",
+      "Participant Navigation",
+      "Recording and View"
+    ],
+    "source": "https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0067050",
+    "setupEditor": "",
+    "notes": "Use Zoom default shortcut settings. macOS speaker/gallery share a toggle. Recording requires meeting permission; sharing shortcut can stop an active share. No leave/end-meeting action is included."
+  }
+]

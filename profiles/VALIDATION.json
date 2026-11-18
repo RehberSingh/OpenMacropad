@@ -1,0 +1,39 @@
+{
+  "profiles": 1300,
+  "applications": 50,
+  "generalThemes": 10,
+  "platformVariants": 2300,
+  "bindingsAcrossVariants": 93840,
+  "modeCounts": {
+    "native-shortcuts": 450,
+    "custom-shortcuts": 800,
+    "native-actions": 50
+  },
+  "checks": [
+    "counts",
+    "unique IDs",
+    "index parity",
+    "SHA-256",
+    "hardware control IDs/types",
+    "action allowlist",
+    "key names",
+    "gesture conflicts",
+    "layer reachability",
+    "six workflow commands reachable on every board",
+    "required custom assignments"
+  ],
+  "applicationTested": false,
+  "hardwareTested": false,
+  "completedIntegrationChecks": {
+    "exportWorkflowTests": 9,
+    "editorNormalizationBindings": 93840,
+    "rustConfigRoundTrips": 2300,
+    "rustMarketplacePackParses": 2300
+  },
+  "validatedSourceHashes": {
+    "website/src-tauri/src/macros/config.rs": "c370b6e5cda86ce816120af32efe3f018a27fb6e66b785103583020ecdb74aa7",
+    "website/src-tauri/src/macros/marketplace.rs": "61d8ce78d86b18672f9ba3853ebd326a296c3f27aee67d63f074f8159a51f160",
+    "website/src/device/macros/catalog.js": "fbff5e1b3b0fcc3d874dd3f35d12ef54a86203bd9b1be670588efdf48e3be55c"
+  },
+  "scope": "Static compatibility and export behavior only; no applications launched or hardware exercised."
+}
