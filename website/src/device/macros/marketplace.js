@@ -8,7 +8,7 @@
 import { MODELS } from '../../models/manifest.js';
 import { presetByName, presetControls } from '../presets.js';
 import { fillIcons, iconFor, loadApps } from './app-picker.js';
-import { describeBinding } from './catalog.js';
+import { TRIGGER_LABELS, describeAction, describeBinding } from './catalog.js';
 import { h, icon, iconButton, preserveFocus, removeWithUndo, select, textInput, undoToast } from './dom.js';
 import {
   installPack, installedPack, isGeneral, layoutIssues, newerVersion, packBindingCount, packConflicts, targetProfile, uninstallPack,
@@ -150,7 +150,8 @@ function packChips(pack) {
   const state = status(pack);
   return h('div', { class: 'macro-pack-chips' },
     h('span', { class: 'macro-chip small' }, macropadName(pack.macropad)),
-    h('span', { class: 'macro-chip small' }, isGeneral(pack) ? 'Any app' : pack.apps.map((a) => a.name).join(', ')),
+    // One name per app, though it may be listed once per version
+    h('span', { class: 'macro-chip small' }, isGeneral(pack) ? 'Any app' : [...new Set(pack.apps.map((a) => a.name))].join(', ')),
     pack.status === 'draft' ? h('span', { class: 'macro-chip small warn', title: 'Not yet tried in the app and on the Macropad' }, 'Draft') : null,
     state === 'installed' ? h('span', { class: 'macro-chip small ok' }, icon('check'), 'Installed') : null,
     state === 'update' ? h('span', { class: 'macro-chip small accent' }, 'Update') : null);
@@ -211,7 +212,9 @@ function themeRow(theme, withApp = false) {
 function groupTile({ group, themes }) {
   const count = themes.reduce((sum, t) => sum + t.listings.length, 0);
   const installed = themes.reduce((sum, t) => sum + t.listings.filter((l) => status(l.pack)).length, 0);
-  const category = themes[0].listings[0].pack.category;
+  // General mixes categories; say one only when every workflow shares it
+  const categories = new Set(themes.flatMap((t) => t.listings.map((l) => l.pack.category)));
+  const category = categories.size === 1 ? [...categories][0] : '';
   return h('button', {
     class: 'macro-pack-card macro-pack-group', type: 'button', 'data-group': group.id,
     onclick: () => open({ at: 'group', id: group.id }),
@@ -431,6 +434,17 @@ function groupPage(id) {
     pickedBar());
 }
 
+// What a control does, one line per trigger, for its tile's tooltip
+function bindingDetail(binding, pack, plat) {
+  const actions = (list) => list.map((a) => describeAction(a, plat)).join(', then ');
+  const held = (ref) => pack.bindings.find((b) => b.control === ref.control && !b.layer)?.name || 'another key';
+  const lines = (binding.triggers || []).filter((t) => t.actions?.length)
+    .map((t) => `${t.with ? `With ${held(t.with)} held` : TRIGGER_LABELS[t.on] || t.on}: ${actions(t.actions)}`);
+  // A pot or fader: what it drives, as the editor names it
+  if (binding.value) lines.push(describeBinding({ ...binding, name: '' }, plat));
+  return [binding.name, ...lines].filter(Boolean).join('\n');
+}
+
 // The Macropad as it would be: each control with what the pack puts on it
 function layoutPreview(pack) {
   const layout = controlsFor(pack.macropad);
@@ -442,7 +456,7 @@ function layoutPreview(pack) {
       layout.controls.filter((c) => c.row === row).map((control) => {
         const binding = on(control.id);
         const text = binding ? binding.name || describeBinding(binding, plat) : '';
-        return h('div', { class: `macro-pack-cell${binding ? '' : ' empty'}`, 'data-control': control.id, title: text },
+        return h('div', { class: `macro-pack-cell${binding ? '' : ' empty'}`, 'data-control': control.id, title: binding ? bindingDetail(binding, pack, plat) : '' },
           icon(KIND_ICONS[control.type]), h('span', {}, text || '—'));
       }))),
     pack.layers?.length ? h('p', { class: 'macro-note' }, `Also on ${pack.layers.length === 1 ? 'a layer' : `${pack.layers.length} layers`} you switch to from the Macropad.`) : null);
