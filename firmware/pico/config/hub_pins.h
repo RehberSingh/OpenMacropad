@@ -1,11 +1,14 @@
-/* Hub pin map (pinouts.md §2). The only place hub pins exist. */
+/* Main_Hub.kicad_pcb: J6 left, J7 right. GP numbers, not header numbers. */
 #ifndef HUB_PINS_H
 #define HUB_PINS_H
-
-/* GP0, UART0 TX: to the breakout's TXD (idles HIGH) or, with MACROPAD_HUB_TRANSCEIVER=DE_KEYED,
- * inverted to a bare transceiver's DE (idles LOW). Never LOW/HIGH the wrong way (ADR 0005). */
-#define HUB_PIN_BUS_TX 0u
-#define HUB_PIN_BUS_RX 1u  /* GP1, UART0 RX from the RS-485 breakout, pull-up */
-#define HUB_PIN_LED    25u /* GP25, on-board LED (non-W Pico) */
-
-#endif /* HUB_PINS_H */
+#define HUB_PIN_BUS_TX       8u /* UART1 TX -> auto-direction breakout TXD */
+#define HUB_PIN_BUS_RX       9u /* UART1 RX <- breakout RO through divider */
+#define HUB_PIN_LED          25u
+#define HUB_PIN_LCD_SCK      18u
+#define HUB_PIN_LCD_MOSI     19u
+#define HUB_PIN_LCD_DC       22u
+#define HUB_PIN_LCD_RST      26u
+#define HUB_PIN_LCD_CS_LEFT  27u /* J6 / CS1 */
+#define HUB_PIN_LCD_CS_RIGHT 16u /* J7 / CS2 */
+/* Both LED/backlight pins go directly to 3V3: no PWM or GPIO control. */
+#endif

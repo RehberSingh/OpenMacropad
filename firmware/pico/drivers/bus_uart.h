@@ -1,4 +1,4 @@
-/* RS-485 bus UART: uart0 on GP0 (TX) / GP1 (RX) through the external
+/* RS-485 bus UART: uart1 on GP8 (TX) / GP9 (RX) through the external
  * auto-direction breakout (plan §10.4, ADR 0005). No DE pin exists.
  *
  *   RX: interrupt drains the hardware FIFO into a ring of (byte, us). The
@@ -14,7 +14,7 @@
 
 #include "bus_monitor.h"
 
-/* Drives GP0 HIGH, then hands it to uart0 so TX idles HIGH. RX gets a pull-up.
+/* Drives GP8 HIGH, then hands it to uart1 so TX idles HIGH. RX gets a pull-up.
  * Must run before USB starts (ADR 0005 §2). */
 void BusUart_InitIdle(void);
 
