@@ -40,6 +40,7 @@ compile_commands.json
 firmware/plans/
 reports/
 misc/
+website/docs/control-studio/
 
 # KiCad EDA temporary & backup files
 *-backups/
