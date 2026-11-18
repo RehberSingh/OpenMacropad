@@ -5,19 +5,31 @@ pack) or for named apps. Each pack is one JSON file in this folder; the app
 ships every `*.json` here and lists it in the Macros panel's **Marketplace**
 view. Users can also import a pack file there.
 
-After adding or changing a pack, check it:
+The files here are built, not edited: each workflow is written once in
+`website/scripts/packs/` (one module per kind of app, with the building
+blocks in `src/device/macros/pack-kit.js`, which the demo macros use too),
+for each Macropad it suits, and comes out as a file per Macropad, or one per
+system where the shortcuts differ by more than Cmd and Ctrl. After changing a
+workflow, build and check:
 
 ```sh
+cd website && npm run packs                                   # writes this folder, removes packs no longer built
 cd website/src-tauri && cargo test bundled_packs_are_valid   # the JSON shape, every action
-cd website && npm test                                        # each control exists on that Macropad
+cd website && npm test                                        # fits its Macropad, built and tidy, more than shortcuts
 ```
+
+The bundled packs are a few workflows done well rather than every app: each
+uses the app's default shortcuts where it has them, and shows something a row
+of shortcut keys can't (holds and double taps, combos, sequences, toggles and
+cycles, per-app levels, zones, MIDI). `npm test` holds every pack to at least
+a third of its controls doing more than one shortcut.
 
 A folder of packs not yet in the app can be checked, and its listing timed, with
 `PACKS_DIR=/path/to/folder cargo test --release packs_in_dir -- --ignored --nocapture`.
 
 The Marketplace lists packs without their bindings and reads one in full when
-it is opened, so thousands of packs list in well under a second. Every file
-here ships inside the app, though: 2,300 packs of about 40 KB are about 90 MB.
+it is opened, so even thousands of packs (imported ones) list in well under a
+second.
 
 ## The file
 
@@ -107,8 +119,11 @@ The same shape the app saves in `macros.json`
 
 `on` is one of `press`, `release`, `hold`, `doubleTap` (keys and an encoder's
 push), `turnCw`, `turnCcw`, `pushTurnCw`, `pushTurnCcw` (encoders). Optional:
-`"overlap"`: `queue` (default), `restart`, `ignore` or `parallel`; and on
-`press`, `"repeat": { "delayMs": 400, "intervalMs": 80 }` to repeat while held.
+`"overlap"`: `queue` (default), `restart`, `ignore` or `parallel`; on `press`,
+`"repeat": { "delayMs": 400, "intervalMs": 80 }` to repeat while held; and on
+`press`, `"with": { "addr": 2, "control": 0 }` for a combo: it runs when this
+control is pressed while that one (on the pack's own Macropad) is held, and
+neither does its own thing.
 
 How they combine (the app handles this, but it shapes good packs):
 

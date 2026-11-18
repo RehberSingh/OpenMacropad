@@ -1,0 +1,742 @@
+{
+  "format": 1,
+  "id": "figma-design-m3",
+  "name": "Design",
+  "version": "1.0.0",
+  "author": "OpenMacropad",
+  "summary": "Opacity, alignment and zoom set by the pots' positions; tools, auto layout, components and properties on the keys.",
+  "description": "Figma with real knobs. Where a pot or fader stands sets the selection's opacity (ten steps, 10% to 100%), lines it up left, centre or right and top, middle or bottom, or picks the zoom: fit, selection or 100%.\n\nThe dials nudge by a pixel (ten pushed in), zoom, and walk the layer tree: siblings by turning, into a frame by pushing, out to its parent by holding. Tools share keys: a second tap or a hold picks the related one.\n\nEvery shortcut is Figma's default; nothing to set up.",
+  "category": "design",
+  "tags": [
+    "figma",
+    "ui",
+    "layout",
+    "opacity"
+  ],
+  "macropad": 3,
+  "apps": [
+    {
+      "name": "Figma",
+      "mac": "com.figma.Desktop",
+      "win": "Figma.exe"
+    }
+  ],
+  "theme": "Design",
+  "status": "draft",
+  "setup": [],
+  "links": [
+    "https://help.figma.com/hc/en-us/articles/360040328653-Use-Figma-products-with-a-keyboard"
+  ],
+  "layers": [],
+  "bindings": [
+    {
+      "layer": "",
+      "name": "Move",
+      "triggers": [
+        {
+          "on": "tap",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "v"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "doubleTap",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "k"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 0,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Frame",
+      "triggers": [
+        {
+          "on": "tap",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "f"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "hold",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary",
+                "alt"
+              ],
+              "key": "g"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 1,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Rectangle",
+      "triggers": [
+        {
+          "on": "tap",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "r"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "doubleTap",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "o"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 2,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Text",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "t"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 3,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Pen",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "p"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 4,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Auto layout",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "shift"
+              ],
+              "key": "a"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 5,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Create component",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary",
+                "alt"
+              ],
+              "key": "k"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 6,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Group",
+      "triggers": [
+        {
+          "on": "tap",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "g"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "hold",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary",
+                "shift"
+              ],
+              "key": "g"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 7,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Duplicate",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "d"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 8,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Copy properties",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary",
+                "alt"
+              ],
+              "key": "c"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 9,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Paste properties",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary",
+                "alt"
+              ],
+              "key": "v"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 10,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Zoom to selection",
+      "triggers": [
+        {
+          "on": "tap",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "shift"
+              ],
+              "key": "2"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "hold",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "shift"
+              ],
+              "key": "1"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 11,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Opacity",
+      "triggers": [],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": {
+        "type": "zones",
+        "zones": [
+          {
+            "from": 0,
+            "to": 12,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "1"
+              }
+            ]
+          },
+          {
+            "from": 13,
+            "to": 25,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "2"
+              }
+            ]
+          },
+          {
+            "from": 26,
+            "to": 37,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "3"
+              }
+            ]
+          },
+          {
+            "from": 38,
+            "to": 50,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "4"
+              }
+            ]
+          },
+          {
+            "from": 51,
+            "to": 63,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "5"
+              }
+            ]
+          },
+          {
+            "from": 64,
+            "to": 76,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "6"
+              }
+            ]
+          },
+          {
+            "from": 77,
+            "to": 89,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "7"
+              }
+            ]
+          },
+          {
+            "from": 90,
+            "to": 101,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "8"
+              }
+            ]
+          },
+          {
+            "from": 102,
+            "to": 114,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "9"
+              }
+            ]
+          },
+          {
+            "from": 115,
+            "to": 127,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "0"
+              }
+            ]
+          }
+        ]
+      },
+      "invert": false,
+      "takeover": "pickup",
+      "control": 12,
+      "kind": "pot"
+    },
+    {
+      "layer": "",
+      "name": "Align across",
+      "triggers": [],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": {
+        "type": "zones",
+        "zones": [
+          {
+            "from": 0,
+            "to": 42,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [
+                  "alt"
+                ],
+                "key": "a"
+              }
+            ]
+          },
+          {
+            "from": 43,
+            "to": 84,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [
+                  "alt"
+                ],
+                "key": "h"
+              }
+            ]
+          },
+          {
+            "from": 85,
+            "to": 127,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [
+                  "alt"
+                ],
+                "key": "d"
+              }
+            ]
+          }
+        ]
+      },
+      "invert": false,
+      "takeover": "pickup",
+      "control": 13,
+      "kind": "pot"
+    },
+    {
+      "layer": "",
+      "name": "Align up/down",
+      "triggers": [],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": {
+        "type": "zones",
+        "zones": [
+          {
+            "from": 0,
+            "to": 42,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [
+                  "alt"
+                ],
+                "key": "s"
+              }
+            ]
+          },
+          {
+            "from": 43,
+            "to": 84,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [
+                  "alt"
+                ],
+                "key": "v"
+              }
+            ]
+          },
+          {
+            "from": 85,
+            "to": 127,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [
+                  "alt"
+                ],
+                "key": "w"
+              }
+            ]
+          }
+        ]
+      },
+      "invert": false,
+      "takeover": "pickup",
+      "control": 14,
+      "kind": "pot"
+    },
+    {
+      "layer": "",
+      "name": "Zoom level",
+      "triggers": [],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": {
+        "type": "zones",
+        "zones": [
+          {
+            "from": 0,
+            "to": 42,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [
+                  "shift"
+                ],
+                "key": "1"
+              }
+            ]
+          },
+          {
+            "from": 43,
+            "to": 84,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [
+                  "shift"
+                ],
+                "key": "2"
+              }
+            ]
+          },
+          {
+            "from": 85,
+            "to": 127,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [
+                  "shift"
+                ],
+                "key": "0"
+              }
+            ]
+          }
+        ]
+      },
+      "invert": false,
+      "takeover": "pickup",
+      "control": 15,
+      "kind": "pot"
+    }
+  ]
+}

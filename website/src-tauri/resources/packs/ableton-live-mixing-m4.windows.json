@@ -1,0 +1,536 @@
+{
+  "format": 1,
+  "id": "ableton-live-mixing-m4",
+  "name": "Mix and perform",
+  "version": "1.0.0",
+  "author": "OpenMacropad",
+  "summary": "A fader and four endless knobs to map in Live, with mappable pushes; transport, editing and MIDI Map Mode on the keys.",
+  "description": "The Macropad as a MIDI controller for Live. Each fader sends a MIDI CC and each dial sends relative steps, so map them to whatever you like: track volumes, sends, a filter, a macro knob. The faders pick up where Live's control is instead of jumping.\n\nLive's transport and editing shortcuts sit on the keys and the dials' pushes, including MIDI Map Mode itself, so mapping is a press away.",
+  "category": "audio",
+  "tags": [
+    "ableton",
+    "midi",
+    "mixer",
+    "control surface"
+  ],
+  "macropad": 4,
+  "apps": [
+    {
+      "name": "Ableton Live",
+      "mac": "com.ableton.live",
+      "win": "Ableton Live 12 Suite.exe"
+    },
+    {
+      "name": "Ableton Live",
+      "mac": "",
+      "win": "Ableton Live 12 Standard.exe"
+    },
+    {
+      "name": "Ableton Live",
+      "mac": "",
+      "win": "Ableton Live 12 Intro.exe"
+    },
+    {
+      "name": "Ableton Live",
+      "mac": "",
+      "win": "Ableton Live 12 Lite.exe"
+    }
+  ],
+  "platforms": [
+    "windows"
+  ],
+  "theme": "Mix and perform",
+  "status": "draft",
+  "setup": [
+    "Install loopMIDI and add a port. In OpenMacropad's Macro settings, pick it as the MIDI output for MIDI actions.",
+    "In Live, open Settings > Link, Tempo & MIDI and turn Remote on for the loopMIDI input.",
+    "To map a control: press Ctrl+m (MIDI Map Mode), click what it should move in Live, move the fader or turn the dial, and press Ctrl+m again.",
+    "After mapping a dial, set its Mode in the Mapping Browser to \"Relative (2's Comp.)\"."
+  ],
+  "links": [
+    "https://www.ableton.com/en/live-manual/12/midi-and-key-remote-control/"
+  ],
+  "layers": [],
+  "bindings": [
+    {
+      "layer": "",
+      "name": "Play / stop",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "Space"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 0,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Record",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "F9"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 1,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Capture MIDI",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary",
+                "shift"
+              ],
+              "key": "c"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 2,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Switch view",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "Tab"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 3,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Duplicate",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "d"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 4,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Split",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "e"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 5,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Consolidate",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "j"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 6,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "MIDI Map Mode",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "m"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 7,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Fader 1",
+      "triggers": [],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": {
+        "type": "midiCc",
+        "channel": 1,
+        "cc": 20
+      },
+      "invert": false,
+      "takeover": "pickup",
+      "control": 8,
+      "kind": "fader"
+    },
+    {
+      "layer": "",
+      "name": "Knob 1",
+      "triggers": [
+        {
+          "on": "turnCw",
+          "actions": [
+            {
+              "type": "midi",
+              "kind": "cc",
+              "channel": 1,
+              "number": 30,
+              "value": 1
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "turnCcw",
+          "actions": [
+            {
+              "type": "midi",
+              "kind": "cc",
+              "channel": 1,
+              "number": 30,
+              "value": 127
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "midi",
+              "kind": "note",
+              "channel": 1,
+              "number": 61,
+              "value": 127
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": true,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 9,
+      "kind": "encoder"
+    },
+    {
+      "layer": "",
+      "name": "Knob 2",
+      "triggers": [
+        {
+          "on": "turnCw",
+          "actions": [
+            {
+              "type": "midi",
+              "kind": "cc",
+              "channel": 1,
+              "number": 31,
+              "value": 1
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "turnCcw",
+          "actions": [
+            {
+              "type": "midi",
+              "kind": "cc",
+              "channel": 1,
+              "number": 31,
+              "value": 127
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "midi",
+              "kind": "note",
+              "channel": 1,
+              "number": 62,
+              "value": 127
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": true,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 10,
+      "kind": "encoder"
+    },
+    {
+      "layer": "",
+      "name": "Knob 3",
+      "triggers": [
+        {
+          "on": "turnCw",
+          "actions": [
+            {
+              "type": "midi",
+              "kind": "cc",
+              "channel": 1,
+              "number": 32,
+              "value": 1
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "turnCcw",
+          "actions": [
+            {
+              "type": "midi",
+              "kind": "cc",
+              "channel": 1,
+              "number": 32,
+              "value": 127
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "midi",
+              "kind": "note",
+              "channel": 1,
+              "number": 63,
+              "value": 127
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": true,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 11,
+      "kind": "encoder"
+    },
+    {
+      "layer": "",
+      "name": "Knob 4",
+      "triggers": [
+        {
+          "on": "turnCw",
+          "actions": [
+            {
+              "type": "midi",
+              "kind": "cc",
+              "channel": 1,
+              "number": 33,
+              "value": 1
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "turnCcw",
+          "actions": [
+            {
+              "type": "midi",
+              "kind": "cc",
+              "channel": 1,
+              "number": 33,
+              "value": 127
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "midi",
+              "kind": "note",
+              "channel": 1,
+              "number": 64,
+              "value": 127
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": true,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 12,
+      "kind": "encoder"
+    }
+  ]
+}

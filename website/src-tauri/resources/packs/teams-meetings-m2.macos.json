@@ -1,0 +1,645 @@
+{
+  "format": 1,
+  "id": "teams-meetings-m2",
+  "name": "Meetings",
+  "version": "1.0.0",
+  "author": "OpenMacropad",
+  "summary": "Mute, camera, share, hands, two kinds of push to talk and Teams' views; Teams, mic, music and speakers on the dials.",
+  "description": "Teams' meeting controls and its main views, with Teams' volume apart from the music's and quick swaps of mic and speakers.\n\nTwo ways to talk: \"Hold to talk\" is Teams' own (it unmutes Teams while held); \"Push to talk\" turns the computer's mic on only while held, in any app. Leaving is on a hold.",
+  "category": "meetings",
+  "tags": [
+    "teams",
+    "calls",
+    "video",
+    "push to talk"
+  ],
+  "macropad": 2,
+  "apps": [
+    {
+      "name": "Microsoft Teams",
+      "mac": "com.microsoft.teams2",
+      "win": "ms-teams.exe"
+    }
+  ],
+  "platforms": [
+    "macos"
+  ],
+  "theme": "Meetings",
+  "status": "draft",
+  "setup": [],
+  "links": [
+    "https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-microsoft-teams-2e8e2a70-e8d8-4a19-949b-4c36dd5292d2"
+  ],
+  "layers": [],
+  "bindings": [
+    {
+      "layer": "",
+      "name": "Mute",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary",
+                "shift"
+              ],
+              "key": "m"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 0,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Camera",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary",
+                "shift"
+              ],
+              "key": "o"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 1,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Share",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary",
+                "shift"
+              ],
+              "key": "e"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 2,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Raise hand",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary",
+                "shift"
+              ],
+              "key": "k"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 3,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Hold to talk",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "holdKeys",
+              "modifiers": [
+                "alt"
+              ],
+              "key": "Space"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 4,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Leave (hold)",
+      "triggers": [
+        {
+          "on": "hold",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary",
+                "shift"
+              ],
+              "key": "h"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 600,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 5,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Activity",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "1"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 6,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Chat",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "2"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 7,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Calendar",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "4"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 8,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Search",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "e"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 9,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Mute the music",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "appVolume",
+              "app": {
+                "name": "Spotify",
+                "mac": "com.spotify.client",
+                "win": "Spotify.exe",
+                "path": ""
+              },
+              "mode": "toggleMute",
+              "value": 0
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 10,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Push to talk",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "mic",
+              "mode": "unmute",
+              "value": 0
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "release",
+          "actions": [
+            {
+              "type": "mic",
+              "mode": "mute",
+              "value": 0
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 11,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Teams volume",
+      "triggers": [
+        {
+          "on": "turnCw",
+          "actions": [
+            {
+              "type": "appVolume",
+              "app": {
+                "name": "Microsoft Teams",
+                "mac": "com.microsoft.teams2",
+                "win": "ms-teams.exe",
+                "path": ""
+              },
+              "mode": "change",
+              "value": 4
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "turnCcw",
+          "actions": [
+            {
+              "type": "appVolume",
+              "app": {
+                "name": "Microsoft Teams",
+                "mac": "com.microsoft.teams2",
+                "win": "ms-teams.exe",
+                "path": ""
+              },
+              "mode": "change",
+              "value": -4
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "appVolume",
+              "app": {
+                "name": "Microsoft Teams",
+                "mac": "com.microsoft.teams2",
+                "win": "ms-teams.exe",
+                "path": ""
+              },
+              "mode": "toggleMute",
+              "value": 0
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": true,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 12,
+      "kind": "encoder"
+    },
+    {
+      "layer": "",
+      "name": "Mic level",
+      "triggers": [
+        {
+          "on": "turnCw",
+          "actions": [
+            {
+              "type": "mic",
+              "mode": "change",
+              "value": 4
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "turnCcw",
+          "actions": [
+            {
+              "type": "mic",
+              "mode": "change",
+              "value": -4
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "audioDevice",
+              "input": true,
+              "name": ""
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": true,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 13,
+      "kind": "encoder"
+    },
+    {
+      "layer": "",
+      "name": "Music",
+      "triggers": [
+        {
+          "on": "turnCw",
+          "actions": [
+            {
+              "type": "appVolume",
+              "app": {
+                "name": "Spotify",
+                "mac": "com.spotify.client",
+                "win": "Spotify.exe",
+                "path": ""
+              },
+              "mode": "change",
+              "value": 4
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "turnCcw",
+          "actions": [
+            {
+              "type": "appVolume",
+              "app": {
+                "name": "Spotify",
+                "mac": "com.spotify.client",
+                "win": "Spotify.exe",
+                "path": ""
+              },
+              "mode": "change",
+              "value": -4
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "media",
+              "key": "playPause"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": true,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 14,
+      "kind": "encoder"
+    },
+    {
+      "layer": "",
+      "name": "Speakers",
+      "triggers": [
+        {
+          "on": "turnCw",
+          "actions": [
+            {
+              "type": "volume",
+              "mode": "change",
+              "value": 3
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "turnCcw",
+          "actions": [
+            {
+              "type": "volume",
+              "mode": "change",
+              "value": -3
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "audioDevice",
+              "input": false,
+              "name": ""
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": true,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 15,
+      "kind": "encoder"
+    }
+  ]
+}

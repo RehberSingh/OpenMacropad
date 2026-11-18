@@ -16,7 +16,8 @@
     "test:flasher": "node tests/flasher.browser.mjs",
     "test:macros": "node tests/macros.browser.mjs",
     "test:studio": "node tests/studio.browser.mjs",
-    "firmware:dist": "node scripts/firmware-dist.mjs"
+    "firmware:dist": "node scripts/firmware-dist.mjs",
+    "packs": "node scripts/packs/build.mjs"
   },
   "devDependencies": {
     "@gltf-transform/cli": "4.5.1",

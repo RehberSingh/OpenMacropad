@@ -1,0 +1,428 @@
+{
+  "format": 1,
+  "id": "lightroom-classic-culling-m5",
+  "name": "Culling and develop",
+  "version": "1.0.0",
+  "author": "OpenMacropad",
+  "summary": "Rating and flag set by the faders' positions, screen brightness on the third; photos, a develop slider, zoom and history on the dials.",
+  "description": "Cull without looking down: flag or rate and move straight to the next photo, or, on the faders, set the rating and the flag by where each fader stands.\n\nIn Develop, one dial is a slider: push it in and turn to pick Exposure, Contrast, Highlights and the rest of the Basic panel, turn it to move that slider, push for before and after.\n\nEvery shortcut is Lightroom Classic's default; nothing to set up.",
+  "category": "photography",
+  "tags": [
+    "lightroom",
+    "culling",
+    "rating",
+    "develop"
+  ],
+  "macropad": 5,
+  "apps": [
+    {
+      "name": "Adobe Lightroom Classic",
+      "mac": "com.adobe.LightroomClassicCC7",
+      "win": "Lightroom.exe"
+    }
+  ],
+  "theme": "Culling and develop",
+  "status": "draft",
+  "setup": [],
+  "links": [
+    "https://helpx.adobe.com/lightroom-classic/help/keyboard-shortcuts.html"
+  ],
+  "layers": [],
+  "bindings": [
+    {
+      "layer": "",
+      "name": "Rating 0–5★",
+      "triggers": [],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": {
+        "type": "zones",
+        "zones": [
+          {
+            "from": 0,
+            "to": 20,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "0"
+              }
+            ]
+          },
+          {
+            "from": 21,
+            "to": 42,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "1"
+              }
+            ]
+          },
+          {
+            "from": 43,
+            "to": 63,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "2"
+              }
+            ]
+          },
+          {
+            "from": 64,
+            "to": 84,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "3"
+              }
+            ]
+          },
+          {
+            "from": 85,
+            "to": 106,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "4"
+              }
+            ]
+          },
+          {
+            "from": 107,
+            "to": 127,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "5"
+              }
+            ]
+          }
+        ]
+      },
+      "invert": false,
+      "takeover": "pickup",
+      "control": 0,
+      "kind": "fader"
+    },
+    {
+      "layer": "",
+      "name": "Flag",
+      "triggers": [],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": {
+        "type": "zones",
+        "zones": [
+          {
+            "from": 0,
+            "to": 42,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "x"
+              }
+            ]
+          },
+          {
+            "from": 43,
+            "to": 84,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "u"
+              }
+            ]
+          },
+          {
+            "from": 85,
+            "to": 127,
+            "actions": [
+              {
+                "type": "keys",
+                "modifiers": [],
+                "key": "p"
+              }
+            ]
+          }
+        ]
+      },
+      "invert": false,
+      "takeover": "pickup",
+      "control": 1,
+      "kind": "fader"
+    },
+    {
+      "layer": "",
+      "name": "Screen brightness",
+      "triggers": [],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": {
+        "type": "brightness"
+      },
+      "invert": false,
+      "takeover": "pickup",
+      "control": 2,
+      "kind": "fader"
+    },
+    {
+      "layer": "",
+      "name": "Photos",
+      "triggers": [
+        {
+          "on": "turnCw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "ArrowRight"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "turnCcw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "ArrowLeft"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "tap",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "e"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "hold",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "g"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 3,
+      "kind": "encoder"
+    },
+    {
+      "layer": "",
+      "name": "Develop slider",
+      "triggers": [
+        {
+          "on": "turnCw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "="
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "turnCcw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "-"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "pushTurnCw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "."
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "pushTurnCcw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": ","
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "\\"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": true,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 4,
+      "kind": "encoder"
+    },
+    {
+      "layer": "",
+      "name": "Zoom",
+      "triggers": [
+        {
+          "on": "turnCw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "="
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "turnCcw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "-"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "z"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 5,
+      "kind": "encoder"
+    },
+    {
+      "layer": "",
+      "name": "History",
+      "triggers": [
+        {
+          "on": "turnCw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary",
+                "shift"
+              ],
+              "key": "z"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "turnCcw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "z"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 6,
+      "kind": "encoder"
+    }
+  ]
+}

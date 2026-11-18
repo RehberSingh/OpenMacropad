@@ -89,10 +89,12 @@ system it runs on. `name` is "App · Theme" (just the theme for general packs),
 `setup` lists the shortcuts to assign (written as that system's shortcut editor
 shows them) and other setup steps, and `links` holds the sources.
 
-Write every pack for the app's Marketplace in one go:
+The app no longer ships these: its Marketplace carries a small set of
+hand-written workflows built from `website/scripts/packs/`. Export the drafts
+to a folder of their own and import the ones you want in the Marketplace:
 
 ```sh
-python3 -B profiles/query.py export-all --out website/src-tauri/resources/packs --replace
+python3 -B profiles/query.py export-all --out /path/to/folder
 ```
 
 Choose one theme per app/module. Installing multiple overlapping themes is not a way

@@ -1,0 +1,599 @@
+{
+  "format": 1,
+  "id": "vscode-code-and-debug-m1",
+  "name": "Code and debug",
+  "version": "1.0.0",
+  "author": "OpenMacropad",
+  "summary": "Debugging keys, definitions, format and save, the test task, zen mode and a two-window layout.",
+  "description": "A debugger on a dial: turn right to step over, pushed in to step into, left to step out, push to continue and hold to stop. Other dials walk the problems list, the open editors and your place in the code, and move or copy lines.\n\nSome keys run several steps: format and save; run the test task through the command palette; zen mode (Cmd/Ctrl+K, then Z). One key puts VS Code on the left two thirds of the screen and a terminal on the right third.\n\nEvery shortcut is VS Code's default. \"Run tests\" runs the workspace's test task, so it needs one (Terminal > Configure Default Test Task).",
+  "category": "development",
+  "tags": [
+    "vscode",
+    "debugger",
+    "tasks",
+    "editor"
+  ],
+  "macropad": 1,
+  "apps": [
+    {
+      "name": "Visual Studio Code",
+      "mac": "com.microsoft.VSCode",
+      "win": "Code.exe"
+    }
+  ],
+  "platforms": [
+    "windows"
+  ],
+  "theme": "Code and debug",
+  "status": "draft",
+  "setup": [],
+  "links": [
+    "https://code.visualstudio.com/docs/getstarted/keybindings"
+  ],
+  "layers": [],
+  "bindings": [
+    {
+      "layer": "",
+      "name": "Quick open",
+      "triggers": [
+        {
+          "on": "tap",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "p"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "hold",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary",
+                "shift"
+              ],
+              "key": "p"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 0,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Terminal",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "ctrl"
+              ],
+              "key": "`"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 1,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Definition",
+      "triggers": [
+        {
+          "on": "tap",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "F12"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "hold",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "shift"
+              ],
+              "key": "F12"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 2,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Rename",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "F2"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 3,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Breakpoint",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "F9"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 4,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Format and save",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "shift",
+                "alt"
+              ],
+              "key": "f"
+            },
+            {
+              "type": "delay",
+              "ms": 200
+            },
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "s"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 5,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Run tests",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary",
+                "shift"
+              ],
+              "key": "p"
+            },
+            {
+              "type": "delay",
+              "ms": 300
+            },
+            {
+              "type": "text",
+              "text": "Tasks: Run Test Task",
+              "paste": false
+            },
+            {
+              "type": "delay",
+              "ms": 300
+            },
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "Enter"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 6,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Zen mode",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "k"
+            },
+            {
+              "type": "delay",
+              "ms": 80
+            },
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "z"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 7,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Sidebar",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "b"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 8,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Split editor",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "\\"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 9,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Search in files",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary",
+                "shift"
+              ],
+              "key": "f"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 10,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Code + terminal",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "window",
+              "op": "leftTwoThirds",
+              "frame": null
+            },
+            {
+              "type": "launchApp",
+              "app": {
+                "name": "Terminal",
+                "mac": "com.apple.Terminal",
+                "win": "wt.exe",
+                "path": ""
+              },
+              "window": "rightThird",
+              "frame": null
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 11,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Continue",
+      "triggers": [
+        {
+          "on": "tap",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "F5"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "hold",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "shift"
+              ],
+              "key": "F5"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 12,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Step over",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "F10"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 13,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Step into",
+      "triggers": [
+        {
+          "on": "tap",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "F11"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "hold",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "shift"
+              ],
+              "key": "F11"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 14,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Comment line",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "/"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 15,
+      "kind": "key"
+    }
+  ]
+}

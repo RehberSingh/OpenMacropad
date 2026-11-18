@@ -1,0 +1,618 @@
+{
+  "format": 1,
+  "id": "final-cut-pro-editing-m4",
+  "name": "Editing",
+  "version": "1.0.0",
+  "author": "OpenMacropad",
+  "summary": "Jog, edit points, shuttle and zoom on the dials; marks, blade, trims and one-press ripple delete on the keys; Final Cut's volume on the fader.",
+  "description": "An edit controller for Final Cut Pro. The dials jog a frame at a time (ten pushed in), hop between edit points (markers pushed in), shuttle with J, K and L, and zoom the timeline.\n\nThe keys mark (out with in held clears the range), blade, trim the clip to the playhead, connect, insert and append, and delete the clip under the playhead with or without closing the gap: two steps in Final Cut, one press here.\n\nEvery shortcut is Final Cut's default; nothing to set up.",
+  "category": "video",
+  "tags": [
+    "final cut",
+    "timeline",
+    "jog",
+    "shuttle"
+  ],
+  "macropad": 4,
+  "apps": [
+    {
+      "name": "Final Cut Pro",
+      "mac": "com.apple.FinalCut",
+      "win": ""
+    }
+  ],
+  "platforms": [
+    "macos"
+  ],
+  "theme": "Editing",
+  "status": "draft",
+  "setup": [],
+  "links": [
+    "https://support.apple.com/guide/final-cut-pro/keyboard-shortcuts-ver90ba5929/mac"
+  ],
+  "layers": [],
+  "bindings": [
+    {
+      "layer": "",
+      "name": "Mark in",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "i"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 0,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Mark out",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "o"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "alt"
+              ],
+              "key": "x"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": {
+            "addr": 4,
+            "control": 0
+          }
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 1,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Blade",
+      "triggers": [
+        {
+          "on": "tap",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "b"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "hold",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary",
+                "shift"
+              ],
+              "key": "b"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 2,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Ripple delete",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "x"
+            },
+            {
+              "type": "delay",
+              "ms": 80
+            },
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "Backspace"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 3,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Trim start",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "alt"
+              ],
+              "key": "["
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 4,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Trim end",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "alt"
+              ],
+              "key": "]"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 5,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Connect",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "q"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 6,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Undo",
+      "triggers": [
+        {
+          "on": "tap",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "z"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "hold",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary",
+                "shift"
+              ],
+              "key": "z"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 7,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Final Cut volume",
+      "triggers": [],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": {
+        "type": "appVolume",
+        "app": {
+          "name": "",
+          "mac": "",
+          "win": "",
+          "path": ""
+        }
+      },
+      "invert": false,
+      "takeover": "pickup",
+      "control": 8,
+      "kind": "fader"
+    },
+    {
+      "layer": "",
+      "name": "Jog",
+      "triggers": [
+        {
+          "on": "turnCw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "ArrowRight"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "turnCcw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "ArrowLeft"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "pushTurnCw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "shift"
+              ],
+              "key": "ArrowRight"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "pushTurnCcw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "shift"
+              ],
+              "key": "ArrowLeft"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "Space"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": true,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 9,
+      "kind": "encoder"
+    },
+    {
+      "layer": "",
+      "name": "Edit points",
+      "triggers": [
+        {
+          "on": "turnCw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "ArrowDown"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "turnCcw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "ArrowUp"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "pushTurnCw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "ctrl"
+              ],
+              "key": "'"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "pushTurnCcw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "ctrl"
+              ],
+              "key": ";"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "m"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 10,
+      "kind": "encoder"
+    },
+    {
+      "layer": "",
+      "name": "Shuttle",
+      "triggers": [
+        {
+          "on": "turnCw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "l"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "turnCcw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "j"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "k"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 11,
+      "kind": "encoder"
+    },
+    {
+      "layer": "",
+      "name": "Timeline zoom",
+      "triggers": [
+        {
+          "on": "turnCw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "="
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "turnCcw",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "-"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "shift"
+              ],
+              "key": "z"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 12,
+      "kind": "encoder"
+    }
+  ]
+}

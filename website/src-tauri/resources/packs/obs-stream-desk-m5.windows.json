@@ -1,0 +1,481 @@
+{
+  "format": 1,
+  "id": "obs-stream-desk-m5",
+  "name": "OBS stream desk",
+  "version": "1.0.0",
+  "author": "OpenMacropad",
+  "summary": "Game, Discord and music on the faders; mic, tracks, scenes and going live on the dials.",
+  "description": "For streaming with OBS, whatever app is in front. Faders for the game, Discord and the music, each on its own; scenes, BRB, recording and going live as one press each, with a notification so you know it took.\n\nBRB switches scene, mutes the mic and brings the music up; pressing it again puts it all back. Going live and stopping are on a hold, so a stray press does nothing. If a toggle gets out of step with OBS (you started the stream with the mouse), press it once more.\n\nThe faders pick up from the level each app is at, so nothing jumps when you first touch them.",
+  "category": "streaming",
+  "tags": [
+    "obs",
+    "discord",
+    "spotify",
+    "live",
+    "mixer"
+  ],
+  "macropad": 5,
+  "apps": [],
+  "platforms": [
+    "windows"
+  ],
+  "theme": "OBS stream desk",
+  "status": "draft",
+  "setup": [
+    "In OBS, open Settings > Hotkeys and set these (OBS has none until you do):",
+    "Start Streaming: Ctrl+Alt+Shift+F1",
+    "Stop Streaming: Ctrl+Alt+Shift+F2",
+    "Start Recording: Ctrl+Alt+Shift+F3",
+    "Stop Recording: Ctrl+Alt+Shift+F4",
+    "Your main scene, Switch to scene: Ctrl+Alt+Shift+F5",
+    "Your BRB scene, Switch to scene: Ctrl+Alt+Shift+F6",
+    "Your camera scene, Switch to scene: Ctrl+Alt+Shift+F7",
+    "Your screen scene, Switch to scene: Ctrl+Alt+Shift+F8",
+    "Replay Buffer, Save Replay: Ctrl+Alt+Shift+F9",
+    "Clips need the Replay Buffer on (Settings > Output)."
+  ],
+  "links": [
+    "https://obsproject.com/kb/hotkeys"
+  ],
+  "layers": [],
+  "bindings": [
+    {
+      "layer": "",
+      "name": "App in front",
+      "triggers": [],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": {
+        "type": "appVolume",
+        "app": {
+          "name": "",
+          "mac": "",
+          "win": "",
+          "path": ""
+        }
+      },
+      "invert": false,
+      "takeover": "pickup",
+      "control": 0,
+      "kind": "fader"
+    },
+    {
+      "layer": "",
+      "name": "Discord",
+      "triggers": [],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": {
+        "type": "appVolume",
+        "app": {
+          "name": "Discord",
+          "mac": "com.hnc.Discord",
+          "win": "Discord.exe",
+          "path": ""
+        }
+      },
+      "invert": false,
+      "takeover": "pickup",
+      "control": 1,
+      "kind": "fader"
+    },
+    {
+      "layer": "",
+      "name": "Music",
+      "triggers": [],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": {
+        "type": "appVolume",
+        "app": {
+          "name": "Spotify",
+          "mac": "com.spotify.client",
+          "win": "Spotify.exe",
+          "path": ""
+        }
+      },
+      "invert": false,
+      "takeover": "pickup",
+      "control": 2,
+      "kind": "fader"
+    },
+    {
+      "layer": "",
+      "name": "Mic",
+      "triggers": [
+        {
+          "on": "turnCw",
+          "actions": [
+            {
+              "type": "mic",
+              "mode": "change",
+              "value": 4
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "turnCcw",
+          "actions": [
+            {
+              "type": "mic",
+              "mode": "change",
+              "value": -4
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "mic",
+              "mode": "toggleMute",
+              "value": 0
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": true,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 3,
+      "kind": "encoder"
+    },
+    {
+      "layer": "",
+      "name": "Music tracks",
+      "triggers": [
+        {
+          "on": "turnCw",
+          "actions": [
+            {
+              "type": "media",
+              "key": "next"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "turnCcw",
+          "actions": [
+            {
+              "type": "media",
+              "key": "previous"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "media",
+              "key": "playPause"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 4,
+      "kind": "encoder"
+    },
+    {
+      "layer": "",
+      "name": "Scenes / BRB",
+      "triggers": [
+        {
+          "on": "tap",
+          "actions": [
+            {
+              "type": "cycle",
+              "steps": [
+                [
+                  {
+                    "type": "keys",
+                    "modifiers": [
+                      "ctrl",
+                      "alt",
+                      "shift"
+                    ],
+                    "key": "F5"
+                  },
+                  {
+                    "type": "notify",
+                    "title": "Main scene",
+                    "message": ""
+                  }
+                ],
+                [
+                  {
+                    "type": "keys",
+                    "modifiers": [
+                      "ctrl",
+                      "alt",
+                      "shift"
+                    ],
+                    "key": "F7"
+                  },
+                  {
+                    "type": "notify",
+                    "title": "Camera scene",
+                    "message": ""
+                  }
+                ],
+                [
+                  {
+                    "type": "keys",
+                    "modifiers": [
+                      "ctrl",
+                      "alt",
+                      "shift"
+                    ],
+                    "key": "F8"
+                  },
+                  {
+                    "type": "notify",
+                    "title": "Screen scene",
+                    "message": ""
+                  }
+                ]
+              ]
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "hold",
+          "actions": [
+            {
+              "type": "toggle",
+              "a": [
+                {
+                  "type": "keys",
+                  "modifiers": [
+                    "ctrl",
+                    "alt",
+                    "shift"
+                  ],
+                  "key": "F6"
+                },
+                {
+                  "type": "mic",
+                  "mode": "mute",
+                  "value": 0
+                },
+                {
+                  "type": "appVolume",
+                  "app": {
+                    "name": "Spotify",
+                    "mac": "com.spotify.client",
+                    "win": "Spotify.exe",
+                    "path": ""
+                  },
+                  "mode": "change",
+                  "value": 30
+                },
+                {
+                  "type": "notify",
+                  "title": "Be right back",
+                  "message": "Mic muted"
+                }
+              ],
+              "b": [
+                {
+                  "type": "keys",
+                  "modifiers": [
+                    "ctrl",
+                    "alt",
+                    "shift"
+                  ],
+                  "key": "F5"
+                },
+                {
+                  "type": "mic",
+                  "mode": "unmute",
+                  "value": 0
+                },
+                {
+                  "type": "appVolume",
+                  "app": {
+                    "name": "Spotify",
+                    "mac": "com.spotify.client",
+                    "win": "Spotify.exe",
+                    "path": ""
+                  },
+                  "mode": "change",
+                  "value": -30
+                },
+                {
+                  "type": "notify",
+                  "title": "Back live",
+                  "message": "Mic on"
+                }
+              ]
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 5,
+      "kind": "encoder"
+    },
+    {
+      "layer": "",
+      "name": "Record / go live",
+      "triggers": [
+        {
+          "on": "tap",
+          "actions": [
+            {
+              "type": "toggle",
+              "a": [
+                {
+                  "type": "keys",
+                  "modifiers": [
+                    "ctrl",
+                    "alt",
+                    "shift"
+                  ],
+                  "key": "F3"
+                },
+                {
+                  "type": "notify",
+                  "title": "Recording",
+                  "message": ""
+                }
+              ],
+              "b": [
+                {
+                  "type": "keys",
+                  "modifiers": [
+                    "ctrl",
+                    "alt",
+                    "shift"
+                  ],
+                  "key": "F4"
+                },
+                {
+                  "type": "notify",
+                  "title": "Recording saved",
+                  "message": ""
+                }
+              ]
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "hold",
+          "actions": [
+            {
+              "type": "toggle",
+              "a": [
+                {
+                  "type": "keys",
+                  "modifiers": [
+                    "ctrl",
+                    "alt",
+                    "shift"
+                  ],
+                  "key": "F1"
+                },
+                {
+                  "type": "notify",
+                  "title": "Going live",
+                  "message": "OBS is starting the stream"
+                }
+              ],
+              "b": [
+                {
+                  "type": "keys",
+                  "modifiers": [
+                    "ctrl",
+                    "alt",
+                    "shift"
+                  ],
+                  "key": "F2"
+                },
+                {
+                  "type": "notify",
+                  "title": "Stream ended",
+                  "message": ""
+                }
+              ]
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "doubleTap",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "ctrl",
+                "alt",
+                "shift"
+              ],
+              "key": "F9"
+            },
+            {
+              "type": "notify",
+              "title": "Clip saved",
+              "message": "The last moments are in your recordings folder"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 400,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 6,
+      "kind": "encoder"
+    }
+  ]
+}

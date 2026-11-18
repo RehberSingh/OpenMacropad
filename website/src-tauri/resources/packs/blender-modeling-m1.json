@@ -1,0 +1,601 @@
+{
+  "format": 1,
+  "id": "blender-modeling-m1",
+  "name": "Modeling",
+  "version": "1.0.0",
+  "author": "OpenMacropad",
+  "summary": "Select modes, views, mesh tools and a typed 90° rotate; orbit keys that keep turning while held.",
+  "description": "Modeling in Blender without reaching for the numpad or the mouse wheel. The dials zoom (pushed in: pan), orbit in 15° steps (pushed in: up and down), step through frames and keyframes, and scrub the undo history.\n\nOne key cycles vertex, edge and face select; another steps through front, side, top and camera views. \"Rotate 90° on Z\" presses R and Z and types the angle for you.\n\nZoom and pan act where the pointer is, so point at the viewport. Every shortcut is Blender's default keymap; nothing to set up.",
+  "category": "3d",
+  "tags": [
+    "blender",
+    "mesh",
+    "viewport",
+    "orbit"
+  ],
+  "macropad": 1,
+  "apps": [
+    {
+      "name": "Blender",
+      "mac": "org.blenderfoundation.blender",
+      "win": "blender.exe"
+    }
+  ],
+  "theme": "Modeling",
+  "status": "draft",
+  "setup": [],
+  "links": [
+    "https://docs.blender.org/manual/en/latest/interface/keymap/blender_default.html"
+  ],
+  "layers": [],
+  "bindings": [
+    {
+      "layer": "",
+      "name": "Select mode",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "cycle",
+              "steps": [
+                [
+                  {
+                    "type": "keys",
+                    "modifiers": [],
+                    "key": "1"
+                  }
+                ],
+                [
+                  {
+                    "type": "keys",
+                    "modifiers": [],
+                    "key": "2"
+                  }
+                ],
+                [
+                  {
+                    "type": "keys",
+                    "modifiers": [],
+                    "key": "3"
+                  }
+                ]
+              ]
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 0,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Edit mode",
+      "triggers": [
+        {
+          "on": "tap",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "Tab"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "hold",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "ctrl"
+              ],
+              "key": "Tab"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 1,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Extrude",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "e"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 2,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Inset",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "i"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 3,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Bevel",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "ctrl"
+              ],
+              "key": "b"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 4,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Loop cut",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "ctrl"
+              ],
+              "key": "r"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 5,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Knife",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "k"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 6,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Merge",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "m"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 7,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Next view",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "cycle",
+              "steps": [
+                [
+                  {
+                    "type": "keys",
+                    "modifiers": [],
+                    "key": "Numpad1"
+                  }
+                ],
+                [
+                  {
+                    "type": "keys",
+                    "modifiers": [],
+                    "key": "Numpad3"
+                  }
+                ],
+                [
+                  {
+                    "type": "keys",
+                    "modifiers": [],
+                    "key": "Numpad7"
+                  }
+                ],
+                [
+                  {
+                    "type": "keys",
+                    "modifiers": [],
+                    "key": "Numpad0"
+                  }
+                ]
+              ]
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 8,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Frame selected",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "NumpadDecimal"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 9,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "X-ray",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "alt"
+              ],
+              "key": "z"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 10,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Rotate 90° on Z",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "r"
+            },
+            {
+              "type": "delay",
+              "ms": 60
+            },
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "z"
+            },
+            {
+              "type": "delay",
+              "ms": 60
+            },
+            {
+              "type": "text",
+              "text": "90",
+              "paste": false
+            },
+            {
+              "type": "delay",
+              "ms": 60
+            },
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "Enter"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 11,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Orbit left",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "Numpad4"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": {
+            "delayMs": 300,
+            "intervalMs": 90
+          },
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 12,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Orbit right",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "Numpad6"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": {
+            "delayMs": 300,
+            "intervalMs": 90
+          },
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 13,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Undo",
+      "triggers": [
+        {
+          "on": "tap",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "z"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "hold",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary",
+                "shift"
+              ],
+              "key": "z"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 14,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Search",
+      "triggers": [
+        {
+          "on": "tap",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [],
+              "key": "F3"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        },
+        {
+          "on": "hold",
+          "actions": [
+            {
+              "type": "keys",
+              "modifiers": [
+                "primary"
+              ],
+              "key": "s"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 15,
+      "kind": "key"
+    }
+  ]
+}

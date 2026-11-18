@@ -193,6 +193,37 @@ test('every bundled marketplace pack fits its Macropad', async () => {
   }
 });
 
+test('the bundled packs are what scripts/packs builds (npm run packs)', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const { PACKS_DIR, buildPacks } = await import('../scripts/packs/build.mjs');
+  const built = buildPacks();
+  const files = readdirSync(PACKS_DIR).filter((name) => name.endsWith('.json')).sort();
+  assert.deepEqual(files, built.map((f) => f.file).sort());
+  for (const { file, text } of built) assert.equal(readFileSync(new URL(file, PACKS_DIR), 'utf8'), text, `${file} is out of date`);
+});
+
+// A pack is there to show what a Macropad can do that a row of shortcuts
+// can't: holds, double taps, combos, sequences, levels, zones, MIDI
+test('every bundled pack is shaped as the editor keeps it and does more than send shortcuts', async () => {
+  const { buildPacks } = await import('../scripts/packs/build.mjs');
+  const plain = (b) => !b.value && b.triggers.length === 1 && b.triggers[0].on === 'press'
+    && b.triggers[0].actions.length === 1 && b.triggers[0].actions[0].type === 'keys';
+  for (const { file, text } of buildPacks()) {
+    const pack = JSON.parse(text);
+    for (const binding of pack.bindings) {
+      const tidy = JSON.parse(JSON.stringify(binding));
+      tidyTriggers(tidy);
+      assert.deepEqual(tidy, binding, `${file} ${binding.control} is already tidy`);
+      for (const t of binding.triggers.filter((t) => t.with)) {
+        assert.equal(t.with.addr, pack.macropad, `${file} ${binding.control}: a combo on its own Macropad`);
+        assert.ok(pack.bindings.some((b) => b.control === t.with.control), `${file} ${binding.control}: its combo's other control is in the pack`);
+      }
+    }
+    const more = pack.bindings.filter((b) => !plain(b)).length;
+    assert.ok(more * 3 >= pack.bindings.length, `${file}: only ${more} of ${pack.bindings.length} controls do more than one shortcut`);
+  }
+});
+
 test('the demo macros fit Macropads 1–5 on both systems, as the editor would keep them', async () => {
   const { layoutIssues } = await import('../src/device/macros/packs.js');
   const { PRESETS, presetControls } = await import('../src/device/preset-layouts.js');

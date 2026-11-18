@@ -1,0 +1,163 @@
+{
+  "format": 1,
+  "id": "focus-timer-m2",
+  "name": "Focus timer",
+  "version": "1.0.0",
+  "author": "OpenMacropad",
+  "summary": "Focus and break timers with notifications, on the bottom row.",
+  "description": "Four keys for working in blocks: 25 or 50 minutes of focus, a five-minute break, and stop. Each says when it starts and taps you on the shoulder when time is up; pressing one again starts it over.\n\nIt takes only the bottom row of keys, so it sits next to whatever else is on the Macropad. \"Stop the timer\" stops every macro that is still running.",
+  "category": "productivity",
+  "tags": [
+    "pomodoro",
+    "timer",
+    "breaks",
+    "focus"
+  ],
+  "macropad": 2,
+  "apps": [],
+  "theme": "Focus timer",
+  "status": "draft",
+  "setup": [],
+  "links": [],
+  "layers": [],
+  "bindings": [
+    {
+      "layer": "",
+      "name": "Focus 25 min",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "notify",
+              "title": "Focus",
+              "message": "25 minutes, starting now"
+            },
+            {
+              "type": "delay",
+              "ms": 1500000
+            },
+            {
+              "type": "notify",
+              "title": "Time for a break",
+              "message": "Stand up for five minutes"
+            }
+          ],
+          "overlap": "restart",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 8,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Focus 50 min",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "notify",
+              "title": "Focus",
+              "message": "50 minutes, starting now"
+            },
+            {
+              "type": "delay",
+              "ms": 3000000
+            },
+            {
+              "type": "notify",
+              "title": "Time for a break",
+              "message": "Ten minutes away from the screen"
+            }
+          ],
+          "overlap": "restart",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 9,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Break 5 min",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "notify",
+              "title": "Break",
+              "message": "Five minutes"
+            },
+            {
+              "type": "delay",
+              "ms": 300000
+            },
+            {
+              "type": "notify",
+              "title": "Break over",
+              "message": "Back to it"
+            }
+          ],
+          "overlap": "restart",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 10,
+      "kind": "key"
+    },
+    {
+      "layer": "",
+      "name": "Stop the timer",
+      "triggers": [
+        {
+          "on": "press",
+          "actions": [
+            {
+              "type": "notify",
+              "title": "Timer stopped",
+              "message": ""
+            },
+            {
+              "type": "stopAll"
+            }
+          ],
+          "overlap": "queue",
+          "repeat": null,
+          "with": null
+        }
+      ],
+      "holdMs": 450,
+      "doubleTapMs": 250,
+      "acceleration": false,
+      "value": null,
+      "invert": false,
+      "takeover": "pickup",
+      "control": 11,
+      "kind": "key"
+    }
+  ]
+}
