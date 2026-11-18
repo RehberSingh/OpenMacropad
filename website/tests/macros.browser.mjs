@@ -23,7 +23,7 @@ try {
     const callbacks = new Map();
     let nextId = 1;
     const fake = {
-      config: { version: 1, enabled: true, profiles: [{ id: 'default', name: 'Default', apps: [], titleContains: '', enabled: true, bindings: [] }], layers: [], settings: { closeToTray: true, midiPassthrough: false, midiOutPort: '' } },
+      config: { version: 1, enabled: true, profiles: [{ id: 'default', name: 'Default', apps: [], titleContains: '', enabled: true, bindings: [] }], layers: [], settings: { closeToTray: true, midiPassthrough: false, midiOutPort: '', demoMacros: false } },
       saves: [],
       tests: [],
       notices: null,
