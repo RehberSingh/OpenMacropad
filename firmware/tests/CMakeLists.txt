@@ -63,9 +63,18 @@ target_link_libraries(stm32_core PUBLIC stm32_config PRIVATE first_party_warning
 add_library(pico_core STATIC
     "${FIRMWARE_DIR}/pico/core/bus_monitor.c"
     "${FIRMWARE_DIR}/pico/core/midi_xlate.c"
-    "${FIRMWARE_DIR}/pico/core/poll_sched.c")
-target_include_directories(pico_core PUBLIC "${FIRMWARE_DIR}/pico/core" "${FIRMWARE_DIR}/pico/config")
+    "${FIRMWARE_DIR}/pico/core/poll_sched.c"
+    "${FIRMWARE_DIR}/pico/display/ui_state.c"
+    "${FIRMWARE_DIR}/pico/display/ui_draw.c"
+    "${FIRMWARE_DIR}/pico/display/ui_nv.c")
+target_include_directories(pico_core PUBLIC "${FIRMWARE_DIR}/pico/core" "${FIRMWARE_DIR}/pico/config" "${FIRMWARE_DIR}/pico/display" "${FIRMWARE_DIR}/pico/assets")
 target_link_libraries(pico_core PUBLIC macropad_protocol PRIVATE first_party_warnings)
+if(NOT MSVC)
+    target_link_libraries(pico_core PUBLIC m)
+endif()
+if(EXISTS "${FIRMWARE_DIR}/pico/assets/vaultboy_generated.h")
+    target_compile_definitions(pico_core PRIVATE HUB_VAULTBOY_ASSET=1)
+endif()
 
 # macropad_add_test(<name> [SOURCES <file>...] [LIBRARIES <target>...])
 # Builds <name>.c plus SOURCES into one executable and registers it with CTest.
@@ -115,3 +124,8 @@ target_compile_definitions(test_version PRIVATE
     FW_VERSION_MAJOR=${FW_VERSION_MAJOR}
     FW_VERSION_MINOR=${FW_VERSION_MINOR}
     FW_VERSION_PATCH=${FW_VERSION_PATCH})
+
+macropad_add_test(test_ui LIBRARIES pico_core)
+macropad_add_test(test_ui_nv LIBRARIES pico_core)
+add_executable(render_ui render_ui.c)
+target_link_libraries(render_ui PRIVATE pico_core first_party_warnings)

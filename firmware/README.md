@@ -157,13 +157,6 @@ cmake --build --preset hub-release
 
 The output is `pico/build/hub-release/macropad_hub_v<version>.uf2`.
 
-The hub's bus transceiver is chosen when you configure. The default,
-`BREAKOUT`, suits the same auto-direction breakout the modules use. For a bare
-transceiver whose driver-enable pin is wired to GP0, configure with
-`-DMACROPAD_HUB_TRANSCEIVER=DE_KEYED`. The choice is kept in the build folder,
-so deleting the folder brings back the default. Flashing the wrong one jams the
-bus (see [RS-485 wiring](#rs-485-wiring)).
-
 ## Test
 
 The host tests cover the protocol, the poll scheduler, the MIDI translation and
@@ -186,9 +179,11 @@ This configures, builds and runs all of them. To run one, use
   detects the board, picks the preset from the DIP switch and flashes it.
 - **Module, bench window:** the [bench flasher](./tools/flasher/README.md) builds
   and flashes with `st-flash`.
-- **Hub:** hold BOOTSEL while plugging in the Pico, then in `firmware/pico/` run
-  `cmake --build --preset hub-release --target flash` (uses picotool). Or copy
-  the `.uf2` file to the `RPI-RP2` drive that appears.
+- **Hub:** in `firmware/pico/`, run `cmake --build --preset hub-release --target flash`
+  (or use the desktop app's **Update** button). A running hub automatically
+  reboots into BOOTSEL over USB (via a 1200-baud touch or the `bootsel` serial
+  command) and flashes without holding the BOOTSEL button. For a blank Pico,
+  hold BOOTSEL once while plugging it in.
 
 After the first flash of a blank STM32, power-cycle the module. Until then the
 chip can stay in its built-in bootloader.
@@ -230,6 +225,14 @@ on one DIP address?" to that address's error line, usually within two seconds.
 
 The address also sets the MIDI channel (address − 1). **Avoid address 10**:
 many DAWs treat channel 10 as drums (see [MIDI mapping](#midi-mapping)).
+
+## Hub displays
+
+The hub supports two 128 × 160 ST7735 displays with the Fallout-style UI,
+Vault Boy animations, live control feedback, and XP saved on the Pico.
+The new Main_Hub PCB uses **UART1 on GP8/GP9**, and display SPI on GP18/GP19.
+See [Pico display setup](pico/DISPLAY.md) for the full pinout, local sprite
+asset generation, panel calibration, persistence behavior, and testing.
 
 ## Module presets
 
@@ -306,10 +309,10 @@ network port or a PoE switch.
 | 3, 4, 7 | +5 V |
 | 5, 6, 8 | GND |
 
-The breakout's TXD (DI) goes to the chip's UART TX (module PA2, hub GP0) and its
-RXD (RO) to UART RX (module PA3, hub GP1), with the breakout powered from the
+The breakout's TXD (DI) goes to the chip's UART TX (module PA2, hub GP8) and its
+RXD (RO) to UART RX (module PA3, hub GP9), with the breakout powered from the
 bus's 5 V. The Pico's pins are not 5 V tolerant, so on the hub put a divider
-between the breakout's RO and GP1.
+between the breakout's RO and GP9.
 
 **Never leave a node's TX low.** These breakouts have no direction pin. A
 transistor switches the driver on whenever TX is low, and when TX is high the
@@ -319,9 +322,8 @@ node can be heard. The firmware sets the TX pin high before anything else at
 boot, keeps it high in the error handler, and never uses the TX pin for anything
 but the UART. The hub's serial `printf` output is turned off because it would
 otherwise go onto the bus. When the bus stops working, look for a node whose TX
-is low: a module held in reset, a board without power, or a hub image built for
-the wrong transceiver. The hub log shows a jammed bus as `brk` (UART break)
-counts and `present []`.
+is low: a module held in reset or a board without power. The hub log shows a
+jammed bus as `brk` (UART break) counts and `present []`.
 
 **Termination: leave the 120 Ω jumpers open.** The "1" level comes only from the
 breakouts' bias resistors, and two 120 Ω terminators can pull it below what the
@@ -329,11 +331,6 @@ receivers can read. At 115200 baud on short patch cables, reflections die out
 long before each bit is sampled, so the bus does not need terminators. Bridge
 them only if an idle bus with every node connected still measures at least
 +200 mV from A to B.
-
-**Hub transceiver.** The design uses the same breakout on the hub (build
-`BREAKOUT`, the default). A hub built with a bare transceiver instead (for
-example an SN75LBC180 with D tied to GND and GP0 on DE) needs the `DE_KEYED`
-build; see [Build](#build).
 
 ## LEDs
 
@@ -382,9 +379,10 @@ bus: addr 2 ok 139593 timeout 0 crc 0 bad 0, reply start max 681 us
 `present` lists the modules that answer. `fe` (framing errors) and `brk`
 (breaks) should stay at 0; a fast-rising `brk` means a node is holding the bus
 low. Per address, `ok` counts good replies since boot and `reply start max` is
-the longest wait from sending a poll to the reply's first byte. In a Debug build,
-typing `fault hang` into the port stops the hub's main loop so its watchdog must
-reset it.
+the longest wait from sending a poll to the reply's first byte. Typing `bootsel`
+into the port (or opening the port at 1200 baud) reboots the hub into the RP2040
+USB bootloader for flashing. In a Debug build, typing `fault hang` stops the
+hub's main loop so its watchdog must reset it.
 
 ### Module: diag counters over SWD
 

@@ -22,10 +22,76 @@
 #include "watchdog.h"
 
 #include "hub_config.h"
+#include "hub_pins.h"
+#include "display_config.h"
+#include "display.h"
+#include "progress_store.h"
+#include "hardware/adc.h"
+#include "hardware/gpio.h"
+#include "pico/multicore.h"
 
 static PollSched sched;
 static BusMonitor monitor;
 static MidiXlate xlate;
+static UiState ui;
+static UiProgress saved_progress;
+static uint32_t save_ms;
+
+#if !defined(HUB_BENCH_SILENT) && !defined(HUB_BENCH_TESTBYTE)
+static bool progress_changed(void)
+{
+    return ui.progress.level != saved_progress.level || ui.progress.xp != saved_progress.xp ||
+           ui.progress.rewarded != saved_progress.rewarded ||
+           ui.progress.quest != saved_progress.quest;
+}
+#endif
+/* Core 0 alone owns UI state. Core 1 receives coherent snapshots, not a queue
+ * that could lose a key release or a module disappearance. */
+static void display_task(uint32_t now)
+{
+    static uint32_t publish_ms, sample_ms;
+    Ui_Tick(&ui, now);
+    if ((uint32_t)(now - sample_ms) >= 1000u) {
+        sample_ms = now;
+        ui.usb_ready = tud_mounted() && !tud_suspended();
+        const float volts = adc_read() * (3.3f / 4096.0f);
+        ui.temperature_tenths = (int16_t)((27.0f - (volts - 0.706f) / 0.001721f) * 10.0f);
+        uint32_t ok = 0u, errors = 0u;
+        for (unsigned a = 1; a <= 16; a++) {
+            const PollAddrStats *st = PollSched_AddrStats(&sched, (uint8_t)a);
+            ui.modules[a].ping_us = st->max_reply_start_us;
+            ok += st->ok;
+            errors += st->timeouts + st->crc_errors + st->bad_frames;
+        }
+        const uint64_t total = (uint64_t)ok + errors;
+        ui.bus_percent = total ? (uint8_t)((uint64_t)ok * 100u / total) : 100u;
+        ui.frame_us = Display_FrameTime();
+    }
+    if ((uint32_t)(now - publish_ms) >= HUB_DISPLAY_FRAME_MS && Display_Publish(&ui))
+        publish_ms = now;
+#ifndef HUB_BENCH_SILENT
+#ifndef HUB_BENCH_TESTBYTE
+    /* No outstanding poll and at least two seconds since input/presence changes.
+     * The write briefly pauses USB and polling; never save inside an RX window. */
+    const bool due = (uint32_t)(now - save_ms) >= HUB_XP_SAVE_INTERVAL_MS ||
+                     ui.progress.level != saved_progress.level ||
+                     ui.progress.quest != saved_progress.quest;
+    bool held = false;
+    for (unsigned a = 1; a <= 16; a++)
+        held |= (ui.modules[a].held[0] | ui.modules[a].held[1]) != 0;
+    if (Display_Ready() && progress_changed() && due && !held &&
+        (uint32_t)(now - ui.active_ms) >= HUB_XP_QUIET_MS && (uint32_t)(now - save_ms) >= 2000u &&
+        (sched.state == POLL_STATE_READY || sched.state == POLL_STATE_GUARD)) {
+        const bool ok = ProgressStore_Save(&ui.progress);
+        ui.save_failed = !ok;
+        save_ms = now;
+        if (ok)
+            saved_progress = ui.progress;
+        CdcLog_Line(ok ? "display: XP checkpoint saved" : "display: XP save failed, will retry");
+    }
+#endif
+#endif
+}
 
 #if defined(HUB_BENCH_SILENT) || defined(HUB_BENCH_TESTBYTE)
 #define HUB_BENCH_BUS 1 /* a bench build replaces normal polling */
@@ -72,6 +138,7 @@ static void bus_task(void)
         if (event.type == POLL_EVT_REPLY) {
             send_midi(&event);
         }
+        Ui_OnEvent(&ui, &event, to_ms_since_boot(get_absolute_time()));
         BusMonitor_OnEvent(&monitor, &event);
     }
 }
@@ -90,7 +157,7 @@ static void bus_log_task(void)
 
 #if defined(HUB_BENCH_SILENT)
 /* Bench build: never transmit, but report once per second what arrives on
- * GP1, so a module's transmit path can be checked without polling. */
+ * GP9, so a module's transmit path can be checked without polling. */
 static void bench_listen_task(void)
 {
     static uint32_t window_start_us;
@@ -160,11 +227,10 @@ static void reset_cause_task(void)
     was_connected = connected;
 }
 
-#ifndef NDEBUG
-/* Debug builds: "fault hang" typed on the CDC port stops the superloop, so the
- * watchdog must reset the hub (Phase 7 gate). Release builds never read the
- * port. */
-static void debug_command_task(void)
+/* CDC serial commands: "bootsel" or "bootloader" enters the RP2040 USB
+ * bootloader in any build; "fault hang" in Debug builds stops the superloop so
+ * the watchdog must reset the hub (Phase 7 gate). */
+static void cdc_command_task(void)
 {
     static char line[16];
     static size_t len;
@@ -178,19 +244,44 @@ static void debug_command_task(void)
         }
         line[len] = '\0';
         len = 0;
+        if (strcmp(line, "bootsel") == 0 || strcmp(line, "bootloader") == 0) {
+            CdcLog_Line("hub: rebooting into BOOTSEL");
+            CdcLog_RequestBootsel();
+            return;
+        }
+#ifndef NDEBUG
         if (strcmp(line, "fault hang") == 0) {
             CdcLog_Line("hub: fault hang, waiting for the watchdog");
             for (;;) {
                 /* only the watchdog refresh stops */
             }
         }
+#endif
     }
 }
+
+static void check_bootsel_request(void)
+{
+    if (!CdcLog_BootselRequested()) {
+        return;
+    }
+#if !defined(HUB_BENCH_SILENT) && !defined(HUB_BENCH_TESTBYTE)
+    if (Display_Ready() && progress_changed()) {
+        (void)ProgressStore_Save(&ui.progress);
+    }
 #endif
+    multicore_reset_core1();
+    /* Keep GP8 pulled and driven HIGH so the RS-485 breakout stays idle in BOOTSEL. */
+    gpio_pull_up(HUB_PIN_BUS_TX);
+    gpio_init(HUB_PIN_BUS_TX);
+    gpio_put(HUB_PIN_BUS_TX, true);
+    gpio_set_dir(HUB_PIN_BUS_TX, GPIO_OUT);
+    Watchdog_RebootBootsel();
+}
 
 int main(void)
 {
-    /* GP0 must idle HIGH before anything else runs (ADR 0005 §2). */
+    /* GP8 must idle HIGH before anything else runs (ADR 0005 §2). */
     BusUart_InitIdle();
     Led_Init();
     UsbDevice_Init();
@@ -208,6 +299,16 @@ int main(void)
     const BusMonitorConfig monitor_config = {HUB_BUS_SUMMARY_US, HUB_BUS_ERROR_US,
                                              HUB_DUP_HINT_ERRORS};
     BusMonitor_Init(&monitor, &monitor_config, time_us_32());
+    saved_progress = (UiProgress){.level = 1};
+    (void)ProgressStore_Load(&saved_progress);
+    const uint32_t display_started = to_ms_since_boot(get_absolute_time());
+    Ui_Init(&ui, display_started, &saved_progress);
+    ui.palette = HUB_LCD_PALETTE;
+    save_ms = display_started;
+    adc_init();
+    adc_set_temp_sensor_enabled(true);
+    adc_select_input(4);
+    Display_Start(&ui);
     BusUart_Start();
 
     uint32_t last_toggle_ms = 0u;
@@ -216,12 +317,12 @@ int main(void)
     Watchdog_Start();
 
     for (;;) {
+        const uint32_t loop_started = time_us_32();
         tud_task();
         UsbMidi_DrainOut();
         reset_cause_task();
-#ifndef NDEBUG
-        debug_command_task();
-#endif
+        cdc_command_task();
+        check_bootsel_request();
 #if defined(HUB_BENCH_SILENT)
         /* Bench build: the hub never transmits (idle A-B measurement). */
         bench_listen_task();
@@ -252,7 +353,16 @@ int main(void)
             (void)snprintf(line, sizeof(line), "hub v%s up %lus%s", FW_VERSION_STR,
                            (unsigned long)(now_ms / 1000u), mode);
             CdcLog_Line(line);
+            (void)snprintf(line, sizeof(line), "lcd: ready %u, frame %lu us",
+                           (unsigned)Display_Ready(), (unsigned long)Display_FrameTime());
+            CdcLog_Line(line);
         }
+
+        const uint32_t elapsed = time_us_32() - loop_started;
+        /* Worst service-loop duration since boot, excluding deliberate flash saves. */
+        if (elapsed > ui.loop_us)
+            ui.loop_us = elapsed;
+        display_task(now_ms);
 
         /* Last, so any task that stops returning starves the watchdog (§10.6). */
         Watchdog_Refresh();

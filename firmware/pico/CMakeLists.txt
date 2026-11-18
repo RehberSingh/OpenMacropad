@@ -34,12 +34,18 @@ set(HUB_SOURCES
     drivers/usb_descriptors.c
     drivers/usb_midi.c
     drivers/watchdog.c
+    drivers/display.c
+    drivers/st7735.c
+    drivers/progress_store.c
+    display/ui_state.c
+    display/ui_draw.c
+    display/ui_nv.c
 )
 
 add_executable(hub ${HUB_SOURCES})
 set_target_properties(hub PROPERTIES OUTPUT_NAME "macropad_hub_v${FW_VERSION}")
 
-target_include_directories(hub PRIVATE config core drivers)
+target_include_directories(hub PRIVATE config core drivers display assets)
 target_compile_definitions(hub PRIVATE
     FW_VERSION_MAJOR=${FW_VERSION_MAJOR}
     FW_VERSION_MINOR=${FW_VERSION_MINOR}
@@ -59,11 +65,32 @@ target_link_libraries(hub PRIVATE
     hardware_sync
     hardware_uart
     hardware_watchdog
+    pico_multicore
+    pico_flash
+    hardware_spi
+    hardware_dma
+    hardware_adc
+    m
     tinyusb_device
 )
 
+option(MACROPAD_HUB_VAULTBOY "Use locally generated Vault Boy assets" ON)
+if(MACROPAD_HUB_VAULTBOY)
+    if(NOT EXISTS "${CMAKE_CURRENT_LIST_DIR}/assets/vaultboy_generated.h")
+        message(FATAL_ERROR "Generate the local sprite: python3 ../tools/gen_display_assets.py --sprite /path/to/vaultboy-walk-preview.png ; or set MACROPAD_HUB_VAULTBOY=OFF for a placeholder")
+    endif()
+    target_compile_definitions(hub PRIVATE HUB_VAULTBOY_ASSET=1)
+endif()
+target_compile_definitions(hub PRIVATE PICO_CORE1_STACK_SIZE=4096)
+
+option(MACROPAD_HUB_DISPLAY_DIAGNOSTIC "Show LCD color bars at 1 MHz SPI" OFF)
+if(MACROPAD_HUB_DISPLAY_DIAGNOSTIC)
+    target_compile_definitions(hub PRIVATE HUB_LCD_TEST_PATTERN=1 HUB_LCD_SPI_HZ=1000000u)
+endif()
+
+
 # Both stdio backends off: the default stdio UART is uart0 on GP0/GP1, which is
-# the RS-485 bus (ADR 0005), and stdio USB brings descriptors that clash with
+# unused on this PCB, and stdio USB brings descriptors that clash with
 # the composite device (plan §10.2).
 pico_enable_stdio_uart(hub 0)
 pico_enable_stdio_usb(hub 0)
@@ -84,20 +111,7 @@ elseif(NOT MACROPAD_HUB_BENCH STREQUAL "OFF")
     message(FATAL_ERROR "MACROPAD_HUB_BENCH must be OFF, SILENT or TESTBYTE")
 endif()
 
-# Bus transceiver on GP0 (ADR 0005):
-#   BREAKOUT  auto-direction breakout, GP0 -> its TXD/DI (default)
-#   DE_KEYED  bare transceiver (e.g. SN75LBC180) with D tied to GND and GP0 ->
-#             DE; GP0 is inverted so the driver is on only for 0 bits.
-# Flashing the wrong one jams the bus. Example:
-#   cmake --preset hub-release -DMACROPAD_HUB_TRANSCEIVER=DE_KEYED
-set(MACROPAD_HUB_TRANSCEIVER BREAKOUT CACHE STRING "Bus transceiver: BREAKOUT or DE_KEYED")
-set_property(CACHE MACROPAD_HUB_TRANSCEIVER PROPERTY STRINGS BREAKOUT DE_KEYED)
-if(MACROPAD_HUB_TRANSCEIVER STREQUAL "DE_KEYED")
-    target_compile_definitions(hub PRIVATE HUB_BUS_TX_KEYS_DE)
-elseif(NOT MACROPAD_HUB_TRANSCEIVER STREQUAL "BREAKOUT")
-    message(FATAL_ERROR "MACROPAD_HUB_TRANSCEIVER must be BREAKOUT or DE_KEYED")
-endif()
-
+pico_add_linker_script_override_path(hub "${CMAKE_CURRENT_LIST_DIR}/linker" FILES pico_flash_region.ld)
 pico_add_extra_outputs(hub)
 
 # ---- Size report after every build ----
@@ -107,18 +121,16 @@ add_custom_command(TARGET hub POST_BUILD
     COMMAND "${ARM_SIZE}" "$<TARGET_FILE:hub>"
     VERBATIM)
 
-# ---- flash: load over USB with picotool (BOOTSEL), else copy the .uf2 by hand ----
+# ---- flash: reboot a running hub (1200-baud touch / "bootsel") and load over USB ----
 find_program(PICOTOOL_EXECUTABLE picotool)
+set(HUB_FLASH_ARGS
+    "${CMAKE_CURRENT_LIST_DIR}/../tools/flash_hub.py"
+    --elf "$<TARGET_FILE:hub>")
 if(PICOTOOL_EXECUTABLE)
-    add_custom_target(flash
-        COMMAND "${PICOTOOL_EXECUTABLE}" load -x "$<TARGET_FILE:hub>"
-        DEPENDS hub
-        USES_TERMINAL
-        VERBATIM)
-else()
-    add_custom_target(flash
-        COMMAND "${CMAKE_COMMAND}" -E echo
-            "picotool not found: hold BOOTSEL, plug in the Pico and copy macropad_hub_v${FW_VERSION}.uf2 to the RPI-RP2 drive."
-        DEPENDS hub
-        VERBATIM)
+    list(APPEND HUB_FLASH_ARGS --picotool "${PICOTOOL_EXECUTABLE}")
 endif()
+add_custom_target(flash
+    COMMAND "${Python3_EXECUTABLE}" ${HUB_FLASH_ARGS}
+    DEPENDS hub
+    USES_TERMINAL
+    VERBATIM)
