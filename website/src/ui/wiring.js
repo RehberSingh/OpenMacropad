@@ -29,7 +29,6 @@ import { updateDustPixelScale } from '../hub/snap.js';
 import { state } from '../state.js';
 import { infoPaneOpen, setInfoPaneOpen, updateCameraViewOffset } from './info-pane.js';
 import { showError } from './loading.js';
-import { infoTabBtns, moduleDotBtns } from './nav.js';
 
 // Runs once from main.js, in the original load order
 export function setupWiring() {
@@ -58,15 +57,6 @@ export function setupWiring() {
     });
   }
 
-  moduleDotBtns.forEach((btn, idx) => {
-    btn.addEventListener('click', () => {
-      const model = MODELS[idx];
-      if (!model || idx === currentModelIndex) return;
-      const dir = idx > currentModelIndex ? 1 : -1;
-      loadModel(model.id, dir).catch((error) => showError(error));
-    });
-  });
-
   if (themeToggleBtn) {
     themeToggleBtn.addEventListener('click', () => {
       triggerHaptic(6);
@@ -90,16 +80,6 @@ export function setupWiring() {
       setInfoPaneOpen(false);
     });
   }
-
-  infoTabBtns.forEach((btn, idx) => {
-    btn.addEventListener('click', () => {
-      triggerHaptic(5);
-      const model = MODELS[idx];
-      if (!model || idx === currentModelIndex) return;
-      const dir = idx > currentModelIndex ? 1 : -1;
-      loadModel(model.id, dir).catch((error) => showError(error));
-    });
-  });
 
   cameraPresetBtns.forEach((btn) => {
     btn.addEventListener('click', () => {

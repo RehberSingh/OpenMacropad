@@ -10,6 +10,13 @@ import { openStudio } from '../studio/index.js';
 export let moduleDotBtns = [];
 export let infoTabBtns = [];
 
+function goToModel(idx) {
+  const model = MODELS[idx];
+  if (!model || idx === currentModelIndex) return;
+  const dir = idx > currentModelIndex ? 1 : -1;
+  loadModel(model.id, dir).catch((error) => showError(error));
+}
+
 export function renderModuleDots() {
   const container = document.getElementById('module-dots');
   if (!container) return;
@@ -40,12 +47,7 @@ export function renderModuleDots() {
       moduleDotBtns[next].focus();
       moduleDotBtns[next].click();
     });
-    btn.addEventListener('click', () => {
-      const model = MODELS[idx];
-      if (!model || idx === currentModelIndex) return;
-      const dir = idx > currentModelIndex ? 1 : -1;
-      loadModel(model.id, dir).catch((error) => showError(error));
-    });
+    btn.addEventListener('click', () => goToModel(idx));
   });
 }
 
@@ -59,10 +61,7 @@ export function renderInfoTabBtns() {
   infoTabBtns.forEach((btn, idx) => {
     btn.addEventListener('click', () => {
       triggerHaptic(5);
-      const model = MODELS[idx];
-      if (!model || idx === currentModelIndex) return;
-      const dir = idx > currentModelIndex ? 1 : -1;
-      loadModel(model.id, dir).catch((error) => showError(error));
+      goToModel(idx);
     });
   });
 }
