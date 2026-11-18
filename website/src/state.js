@@ -39,6 +39,10 @@ export const state = {
   thanosSnapConnect: true,
   // ui/settings.js: modules crumble to dust instead of pulling away
   thanosSnapDisconnect: true,
+  // ui/settings.js: keys built in the Layout Studio wear the ook (owl) keycap, and hoot
+  owlKeycaps: false,
+  // studio/: the Layout Studio is open over the viewer
+  studioOpen: false,
   // device/ (desktop app only): flash mode is open, and Settings > Hardware
   flashMode: false,
   // device/macros/: the Macros panel is open

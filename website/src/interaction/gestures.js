@@ -11,6 +11,7 @@ import {
 import { setControlOffset } from './control-values.js';
 import { ensureAudioContext } from '../audio/engine.js';
 import { playSwitchSound } from '../audio/switch.js';
+import { playHoot } from '../audio/owl.js';
 import { resetCameraView } from '../core/camera.js';
 import { controls, renderer } from '../core/scene.js';
 import {
@@ -110,6 +111,8 @@ export function pressKey(node, state) {
   setNodeHighlight(node, 0.42);
   triggerHaptic(isClicky ? 8 : 6);
   playSwitchSound(state.definition, 'down', node);
+  // Only the ook (owl) keycap hoots, each socket on its own note
+  if (state.definition.owl) playHoot(state.definition.row, state.definition.col, (state.definition.col - 1.5) * 0.019);
 
   const tl = gsap.timeline({
     onComplete: () => {

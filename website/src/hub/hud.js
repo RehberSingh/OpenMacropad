@@ -16,6 +16,7 @@ import { hubAttachedIds, hubRecords } from './layout.js';
 import { hubBay } from './stage.js';
 import { loadedModels } from '../models/carousel.js';
 import { MODELS } from '../models/manifest.js';
+import { hardwareModels } from '../models/custom.js';
 import { state } from '../state.js';
 
 export const hubLabelEls = new Map();
@@ -26,7 +27,7 @@ export function renderHubLabels() {
   if (!hubLabelsEl) return;
   hubLabelsEl.innerHTML = '';
   hubLabelEls.clear();
-  MODELS.forEach((model) => {
+  hardwareModels().forEach((model) => {
     const el = document.createElement('div');
     el.className = 'hub-label';
     el.innerHTML =
@@ -71,7 +72,7 @@ export function renderHubTray() {
   if (!hubTrayEl) return;
   hubTrayEl.innerHTML = '<span class="hub-tray-label">Demo bus</span>';
   hubChipEls.clear();
-  MODELS.forEach((model) => {
+  hardwareModels().forEach((model) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'hub-chip';

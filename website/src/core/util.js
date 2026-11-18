@@ -74,3 +74,8 @@ export function triggerHaptic(durationMs = 6) {
     }
   }
 }
+
+// Text safe to put in markup; module names can be typed by people
+export function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}

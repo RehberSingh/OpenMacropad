@@ -21,8 +21,10 @@ import { gestures, setupGestures } from './interaction/gestures.js';
 import { updateLayerCalloutsPositions } from './models/callouts.js';
 import { currentModel, currentModelId, loadModel, loadedModels } from './models/carousel.js';
 import { setupExplode } from './models/explode.js';
-import { MODELS, loadManifest } from './models/manifest.js';
+import { loadManifest } from './models/manifest.js';
 import { preloadAllModels } from './models/preload.js';
+import { hardwareModels, setupCustomModules } from './models/custom.js';
+import { setupStudio } from './studio/index.js';
 import { state } from './state.js';
 import { onDebugModeChange, setupDebug } from './ui/debug.js';
 import { flushHover, setupHover } from './ui/hover.js';
@@ -127,12 +129,17 @@ setupKeyboard();
 setupSettings();
 setupMotion();
 setupDesktopFeatures();
+setupCustomModules();
+setupStudio();
 
-renderer.setAnimationLoop(animate);
-document.addEventListener('visibilitychange', () => {
+// The viewer stops drawing while hidden or covered by the Layout Studio
+function syncRenderLoop() {
   frameProfile?.reset();
-  renderer.setAnimationLoop(document.hidden ? null : animate);
-});
+  renderer.setAnimationLoop(document.hidden || state.studioOpen ? null : animate);
+}
+syncRenderLoop();
+document.addEventListener('visibilitychange', syncRenderLoop);
+window.addEventListener('macropad:studio-change', syncRenderLoop);
 
 async function init() {
   if (!MeshoptDecoder || MeshoptDecoder.supported === false) {
@@ -158,7 +165,7 @@ async function init() {
   renderModuleDots();
   renderInfoTabBtns();
   renderModelSelector();
-  MODELS.forEach((model) => hubAttachedIds.add(model.id));
+  hardwareModels().forEach((model) => hubAttachedIds.add(model.id));
   renderHubLabels();
   renderHubTray();
   updateColorPickerUI();

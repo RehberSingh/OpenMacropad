@@ -1,6 +1,7 @@
 // Module list and spec data (manifest.json with built-in fallback) and the URL hash.
 import { initializeFilamentColors } from '../colors/filaments.js';
 import { currentModelId, loadedModels } from './carousel.js';
+import { registerCustomModules } from './custom.js';
 import { state } from '../state.js';
 
 export let MODELS = [
@@ -723,5 +724,7 @@ export async function loadManifest() {
   } catch (err) {
     console.warn('[OpenMacropad] Could not load manifest.json, continuing with fallback:', err);
   }
+  // Modules built in the Layout Studio follow the sixteen.
+  await registerCustomModules();
   initializeFilamentColors(MODELS);
 }

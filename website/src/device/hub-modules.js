@@ -8,6 +8,7 @@ import { syncHubAttachUI } from '../hub/hud.js';
 import { hubAttachedIds } from '../hub/layout.js';
 import { loadedModels } from '../models/carousel.js';
 import { MODELS } from '../models/manifest.js';
+import { hardwareModels } from '../models/custom.js';
 import { state } from '../state.js';
 import { devices } from './devices.js';
 
@@ -29,7 +30,7 @@ export function syncHubModules() {
   const key = addrs ? addrs.join(',') : null;
   if (key === synced) return;
   synced = key;
-  const wanted = new Set(addrs ? addrs.map((addr) => modelForAddress(addr)?.id).filter(Boolean) : MODELS.map((model) => model.id));
+  const wanted = new Set(addrs ? addrs.map((addr) => modelForAddress(addr)?.id).filter(Boolean) : hardwareModels().map((model) => model.id));
   document.body.classList.toggle('hub-live', Boolean(addrs));
   if (!state.hubConnected) {
     hubAttachedIds.clear();
@@ -37,7 +38,7 @@ export function syncHubModules() {
     syncHubAttachUI();
     return;
   }
-  MODELS.forEach((model) => {
+  hardwareModels().forEach((model) => {
     if (loadedModels.has(model.id) && wanted.has(model.id) !== hubAttachedIds.has(model.id)) {
       setHubModuleAttached(model.id, wanted.has(model.id));
     }

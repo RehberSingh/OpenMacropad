@@ -1,0 +1,690 @@
+{
+  "version": 2,
+  "units": "meters",
+  "boardSize": [
+    0.085,
+    0.1
+  ],
+  "assets": {
+    "key": {
+      "sourceNodes": [
+        "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:13/Switch v14.012/LeftPin.012",
+        "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:13/Switch v14.012/LowerHalf.012",
+        "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:13/Switch v14.012/MX_Stem_MX_Size_Normal v3:1.012/MX_Stem_MX_Size_Normal v3.012/Body1.015",
+        "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:13/Switch v14.012/RightPin.012",
+        "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:13/Switch v14.012/Spring.012",
+        "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:13/Switch v14.012/SpringHolder.012",
+        "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:13/Switch v14.012/Stem.012",
+        "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:13/Switch v14.012/UpperHalf.012"
+      ],
+      "meshCount": 8,
+      "movingMeshCount": 2,
+      "source": "Macropad 1 Assembly.fbx",
+      "sourceSha256": "61426314f7a412383f74f9bd89eecfdd33da5fecf08e43c41fd41852324e07eb"
+    },
+    "key-owl": {
+      "sourceNodes": [
+        "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:13/Switch v14.012/LeftPin.012",
+        "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:13/Switch v14.012/LowerHalf.012",
+        "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:13/Switch v14.012/RightPin.012",
+        "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:13/Switch v14.012/Spring.012",
+        "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:13/Switch v14.012/SpringHolder.012",
+        "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:13/Switch v14.012/Stem.012",
+        "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Switch v14:13/Switch v14.012/UpperHalf.012",
+        "Switch v19/ook keycap mod v4:1/ook keycap mod v4/Body11",
+        "Switch v19/ook keycap mod v4:1/ook keycap mod v4/Body12",
+        "Switch v19/ook keycap mod v4:1/ook keycap mod v4/Body5",
+        "Switch v19/ook keycap mod v4:1/ook keycap mod v4/Body6",
+        "Switch v19/ook keycap mod v4:1/ook keycap mod v4/Body9"
+      ],
+      "meshCount": 12,
+      "movingMeshCount": 6,
+      "source": "Macropad 1 Assembly.fbx",
+      "sourceSha256": "61426314f7a412383f74f9bd89eecfdd33da5fecf08e43c41fd41852324e07eb",
+      "keycap": {
+        "source": "ook-switch.fbx",
+        "sourceSha256": "3aadfb10994441c60c45a32becd68a9835600591ce81a309b2e372c6d482c4bb"
+      }
+    },
+    "encoder": {
+      "sourceNodes": [
+        "Macropad 6 Assembly v10/Module 6 v38:1/Module 6 v38/Encoder v16:4/Encoder v16.003/Component1:1.007/Component1.007/Body1.018",
+        "Macropad 6 Assembly v10/Module 6 v38:1/Module 6 v38/Encoder v16:4/Encoder v16.003/Encoder Knob:1.007/Encoder Knob.007/D19H20 Knurled Encoder Knobs - Champfered Top:1.007/D19H20 Knurled Encoder Knobs - Champfered Top.007/Body1.019"
+      ],
+      "meshCount": 2,
+      "movingMeshCount": 1,
+      "source": "Macropad 6 Assembly.fbx",
+      "sourceSha256": "72a908b38317e37b52a59397c1b73f351928e37bb26af2a41319454578b81d7b"
+    },
+    "pot": {
+      "sourceNodes": [
+        "Macropad 6 Assembly v10/Module 6 v38:1/Module 6 v38/Potentiometer v13:1/Potentiometer v13.003/Component1:1.005/Component1.005/Body1.014",
+        "Macropad 6 Assembly v10/Module 6 v38:1/Module 6 v38/Potentiometer v13:1/Potentiometer v13.003/Encoder Knob:1.005/Encoder Knob.005/D19H20 Knurled Encoder Knobs - Champfered Top:1.005/D19H20 Knurled Encoder Knobs - Champfered Top.005/Body1.015"
+      ],
+      "meshCount": 2,
+      "movingMeshCount": 1,
+      "source": "Macropad 6 Assembly.fbx",
+      "sourceSha256": "72a908b38317e37b52a59397c1b73f351928e37bb26af2a41319454578b81d7b"
+    },
+    "fader": {
+      "sourceNodes": [
+        "Macropad 5 Assembly v19/Module 5 v21:1/Module 5 v21/Fader v8:1/Fader v8/Fader Knob v1:1/Fader Knob v1/Body1.004",
+        "Macropad 5 Assembly v19/Module 5 v21:1/Module 5 v21/Fader v8:1/Fader v8/Handle:1/Handle/Handle.001",
+        "Macropad 5 Assembly v19/Module 5 v21:1/Module 5 v21/Fader v8:1/Fader v8/Main Housing:1/Main Housing/Main Housing.001"
+      ],
+      "meshCount": 3,
+      "movingMeshCount": 2,
+      "source": "Macropad 5 Assembly.fbx",
+      "sourceSha256": "5f8307bfc3755fe4c884eab61ad3e3ac525da7e3e565a7dc7cb26645c792d4e2"
+    },
+    "board": {
+      "sourceNodes": [
+        "Macropad 1 Assembly v30/Module 1 v18:1/Module 1 v18/Macropad PCB v4:1/Macropad PCB v4/Macropad_PCB_1_PCB:1/Macropad_PCB_1_PCB/Body1"
+      ],
+      "meshCount": 1,
+      "movingMeshCount": 0,
+      "source": "Macropad 1 Assembly.fbx",
+      "sourceSha256": "61426314f7a412383f74f9bd89eecfdd33da5fecf08e43c41fd41852324e07eb"
+    },
+    "case": {
+      "sourceNodes": [
+        "Macropad 1 Assembly v30/Base Case v39:1/Base Case v39/Body1.019"
+      ],
+      "meshCount": 1,
+      "movingMeshCount": 0,
+      "source": "Macropad 1 Assembly.fbx",
+      "sourceSha256": "61426314f7a412383f74f9bd89eecfdd33da5fecf08e43c41fd41852324e07eb"
+    }
+  },
+  "sockets": {
+    "key": [
+      [
+        -0.0286,
+        -0.019905
+      ],
+      [
+        -0.00955,
+        -0.019905
+      ],
+      [
+        0.0095,
+        -0.019905
+      ],
+      [
+        0.02855,
+        -0.019905
+      ],
+      [
+        -0.0286,
+        -0.00105
+      ],
+      [
+        -0.00955,
+        -0.00105
+      ],
+      [
+        0.0095,
+        -0.00105
+      ],
+      [
+        0.02855,
+        -0.00105
+      ],
+      [
+        -0.0286,
+        0.018
+      ],
+      [
+        -0.00955,
+        0.018
+      ],
+      [
+        0.0095,
+        0.018
+      ],
+      [
+        0.02855,
+        0.018
+      ],
+      [
+        -0.028605,
+        0.03702
+      ],
+      [
+        -0.009555,
+        0.03702
+      ],
+      [
+        0.009495,
+        0.03702
+      ],
+      [
+        0.028545,
+        0.03702
+      ]
+    ],
+    "encoder": [
+      [
+        -0.028635,
+        -0.019415
+      ],
+      [
+        -0.009565,
+        -0.019415
+      ],
+      [
+        0.009505,
+        -0.01949
+      ],
+      [
+        0.028575,
+        -0.019415
+      ]
+    ],
+    "pot": [
+      [
+        -0.02858,
+        0.03533
+      ],
+      [
+        -0.00953,
+        0.03583
+      ],
+      [
+        0.00952,
+        0.03533
+      ],
+      [
+        0.028595,
+        0.03533
+      ]
+    ],
+    "fader": [
+      [
+        0.00043,
+        -0.00083
+      ],
+      [
+        0.00043,
+        0.018
+      ],
+      [
+        0.00043,
+        0.03702
+      ]
+    ]
+  },
+  "modules": [
+    {
+      "number": 1,
+      "name": "Macropad 1",
+      "detail": "16 keys",
+      "tag": "MODULE 01 · 16-KEY MATRIX",
+      "firmwarePreset": "keys16",
+      "rows": [
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ]
+      ]
+    },
+    {
+      "number": 2,
+      "name": "Macropad 2",
+      "detail": "12 keys · 4 encoders",
+      "tag": "MODULE 02 · HYBRID NAVIGATION",
+      "firmwarePreset": "keys12_enc4",
+      "rows": [
+        [
+          "encoder",
+          "encoder",
+          "encoder",
+          "encoder"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ]
+      ]
+    },
+    {
+      "number": 3,
+      "name": "Macropad 3",
+      "detail": "12 keys · 4 pots",
+      "tag": "MODULE 03 · ANALOG PARAMETER",
+      "firmwarePreset": "keys12_pot4",
+      "rows": [
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "pot",
+          "pot",
+          "pot",
+          "pot"
+        ]
+      ]
+    },
+    {
+      "number": 4,
+      "name": "Macropad 4",
+      "detail": "8 keys · 4 encoders · 1 fader",
+      "tag": "MODULE 04 · EDIT CONSOLE",
+      "firmwarePreset": "keys8_fader1_enc4",
+      "rows": [
+        [
+          "encoder",
+          "encoder",
+          "encoder",
+          "encoder"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "fader"
+        ]
+      ]
+    },
+    {
+      "number": 5,
+      "name": "Macropad 5",
+      "detail": "4 encoders · 3 faders",
+      "tag": "MODULE 05 · STUDIO MIXER",
+      "firmwarePreset": "enc4_fader3",
+      "rows": [
+        [
+          "encoder",
+          "encoder",
+          "encoder",
+          "encoder"
+        ],
+        [
+          "fader"
+        ],
+        [
+          "fader"
+        ],
+        [
+          "fader"
+        ]
+      ]
+    },
+    {
+      "number": 6,
+      "name": "Macropad 6",
+      "detail": "8 keys · 4 encoders · 4 pots",
+      "tag": "MODULE 06 · CONTROL SURFACE",
+      "firmwarePreset": "keys8_pot4_enc4",
+      "rows": [
+        [
+          "encoder",
+          "encoder",
+          "encoder",
+          "encoder"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "pot",
+          "pot",
+          "pot",
+          "pot"
+        ]
+      ]
+    },
+    {
+      "number": 7,
+      "name": "Macropad 7",
+      "detail": "12 keys · 1 fader",
+      "tag": "MODULE 07 · MACRO FADER",
+      "firmwarePreset": null,
+      "rows": [
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "fader"
+        ]
+      ]
+    },
+    {
+      "number": 8,
+      "name": "Macropad 8",
+      "detail": "4 keys · 4 encoders · 4 pots · 1 fader",
+      "tag": "MODULE 08 · FULL STACK",
+      "firmwarePreset": null,
+      "rows": [
+        [
+          "encoder",
+          "encoder",
+          "encoder",
+          "encoder"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "fader"
+        ],
+        [
+          "pot",
+          "pot",
+          "pot",
+          "pot"
+        ]
+      ]
+    },
+    {
+      "number": 9,
+      "name": "Macropad 9",
+      "detail": "4 encoders · 4 pots · 2 faders",
+      "tag": "MODULE 09 · ANALOG MIXER",
+      "firmwarePreset": null,
+      "rows": [
+        [
+          "encoder",
+          "encoder",
+          "encoder",
+          "encoder"
+        ],
+        [
+          "fader"
+        ],
+        [
+          "fader"
+        ],
+        [
+          "pot",
+          "pot",
+          "pot",
+          "pot"
+        ]
+      ]
+    },
+    {
+      "number": 10,
+      "name": "Macropad 10",
+      "detail": "8 keys · 2 faders",
+      "tag": "MODULE 10 · DUAL FADER DECK",
+      "firmwarePreset": null,
+      "rows": [
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "fader"
+        ],
+        [
+          "fader"
+        ]
+      ]
+    },
+    {
+      "number": 11,
+      "name": "Macropad 11",
+      "detail": "4 keys · 4 encoders · 2 faders",
+      "tag": "MODULE 11 · MIX NAVIGATOR",
+      "firmwarePreset": null,
+      "rows": [
+        [
+          "encoder",
+          "encoder",
+          "encoder",
+          "encoder"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "fader"
+        ],
+        [
+          "fader"
+        ]
+      ]
+    },
+    {
+      "number": 12,
+      "name": "Macropad 12",
+      "detail": "4 keys · 3 faders",
+      "tag": "MODULE 12 · FADER BANK",
+      "firmwarePreset": null,
+      "rows": [
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "fader"
+        ],
+        [
+          "fader"
+        ],
+        [
+          "fader"
+        ]
+      ]
+    },
+    {
+      "number": 13,
+      "name": "Macropad 13",
+      "detail": "12 keys · 2 encoders · 2 pots",
+      "tag": "MODULE 13 · HYBRID KEYPAD",
+      "firmwarePreset": null,
+      "rows": [
+        [
+          "encoder",
+          "key",
+          "key",
+          "encoder"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "pot",
+          "key",
+          "key",
+          "pot"
+        ]
+      ]
+    },
+    {
+      "number": 14,
+      "name": "Macropad 14",
+      "detail": "6 keys · 2 encoders · 2 faders",
+      "tag": "MODULE 14 · COMPACT MIXER",
+      "firmwarePreset": null,
+      "rows": [
+        [
+          "key",
+          "key",
+          "encoder",
+          "encoder"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "fader"
+        ],
+        [
+          "fader"
+        ]
+      ]
+    },
+    {
+      "number": 15,
+      "name": "Macropad 15",
+      "detail": "12 keys · 2 encoders · 2 pots",
+      "tag": "MODULE 15 · STAGGERED HYBRID",
+      "firmwarePreset": null,
+      "rows": [
+        [
+          "key",
+          "encoder",
+          "key",
+          "encoder"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "key",
+          "key",
+          "key",
+          "key"
+        ],
+        [
+          "pot",
+          "key",
+          "pot",
+          "key"
+        ]
+      ]
+    },
+    {
+      "number": 16,
+      "name": "Macropad 16",
+      "detail": "4 keys · 2 encoders · 2 pots · 2 faders",
+      "tag": "MODULE 16 · ALL-IN-ONE",
+      "firmwarePreset": null,
+      "rows": [
+        [
+          "encoder",
+          "key",
+          "key",
+          "encoder"
+        ],
+        [
+          "fader"
+        ],
+        [
+          "fader"
+        ],
+        [
+          "pot",
+          "key",
+          "key",
+          "pot"
+        ]
+      ]
+    }
+  ]
+}

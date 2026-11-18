@@ -65,6 +65,12 @@ export function activateModelRecord(record, direction = 0, duration = 0) {
   window.dispatchEvent(new Event('macropad:model-change'));
 }
 
+// Custom modules come and go, which moves the ones after them along.
+export function syncCurrentIndex() {
+  const record = loadedModels.get(currentModelId);
+  if (record) currentModelIndex = record.index;
+}
+
 export function computeArcMetrics(maxDim) {
   const camDist = Math.max(camera.position.distanceTo(controls.target), maxDim * 2);
   const halfH = camDist * Math.tan((camera.fov * DEG2RAD) / 2);

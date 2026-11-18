@@ -188,7 +188,8 @@ export function prepareModelRecord(modelId, index, holder, root, data) {
                 m.name &&
                 (m.name.startsWith('MX Stem') ||
                   (child.name.startsWith('Fader_') &&
-                    (m.name === 'Polished Silver' || m.name === 'Steel Satin'))),
+                    // The Layout Studio's fader lever is nickel plated (compose.js)
+                    (m.name === 'Polished Silver' || m.name === 'Steel Satin' || m.name === 'Nickel Plated Steel'))),
             )
           ) {
             stemEntries.push({

@@ -19,7 +19,11 @@ import {
 import { camera } from '../core/scene.js';
 import { currentModelId, currentModelIndex, loadedModels } from '../models/carousel.js';
 import { setRecordExploded } from '../models/explode.js';
-import { MODULE_INFO_DATA } from '../models/manifest.js';
+import { removeCustomModel } from '../models/custom.js';
+import { MODELS, MODULE_INFO_DATA } from '../models/manifest.js';
+import { openStudio } from '../studio/index.js';
+import { triggerHaptic } from '../core/util.js';
+import { playUiClickSound } from '../audio/ui.js';
 import { infoTabBtns } from './nav.js';
 
 export let infoPaneOpen = false;
@@ -78,6 +82,15 @@ function applyInfoPaneData(index) {
   if (infoModuleBadge) infoModuleBadge.textContent = info.badge || '';
   if (infoModuleTitle) infoModuleTitle.textContent = info.title;
   if (infoModuleSubtitle) infoModuleSubtitle.textContent = info.subtitle;
+
+  // Modules built in the Layout Studio can be changed or deleted, and have no
+  // hardware files or workflows of their own
+  const custom = Boolean(info.custom);
+  const actions = document.getElementById('info-custom-actions');
+  if (actions) actions.hidden = !custom;
+  resetDeleteButton();
+  document.getElementById('info-downloads-box')?.toggleAttribute('hidden', custom);
+  document.getElementById('info-tags-box')?.toggleAttribute('hidden', custom);
 
   if (infoStatsGrid) {
     infoStatsGrid.innerHTML = info.stats
@@ -258,7 +271,39 @@ export function setInfoPaneOpen(open) {
   });
 }
 
+// Delete asks once more before it goes: the first click arms the button.
+let deleteArmed = null;
+function resetDeleteButton() {
+  clearTimeout(deleteArmed);
+  deleteArmed = null;
+  const button = document.getElementById('info-custom-delete');
+  if (!button) return;
+  button.classList.remove('armed');
+  button.querySelector('span').textContent = 'Delete module';
+}
+
 // Runs once from main.js, in the original load order
 export function setupInfoPane() {
   updateInfoPaneContent(0);
+  document.getElementById('info-custom-edit')?.addEventListener('click', () => {
+    const entry = MODELS[currentModelIndex];
+    if (!entry?.custom) return;
+    triggerHaptic(5);
+    openStudio({ module: entry });
+  });
+  const remove = document.getElementById('info-custom-delete');
+  remove?.addEventListener('click', () => {
+    const entry = MODELS[currentModelIndex];
+    if (!entry?.custom) return;
+    triggerHaptic(6);
+    if (!deleteArmed) {
+      remove.classList.add('armed');
+      remove.querySelector('span').textContent = 'Click again to delete';
+      deleteArmed = setTimeout(resetDeleteButton, 3200);
+      return;
+    }
+    resetDeleteButton();
+    playUiClickSound('toggle', false);
+    removeCustomModel(entry.id);
+  });
 }
