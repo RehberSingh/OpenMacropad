@@ -117,6 +117,10 @@ const anchor = new THREE.Vector3();
 const box = new THREE.Box3();
 let layer = null;
 let markersShown = false;
+// Markers mid-pulse, which show even with the editor closed
+const pulsing = new Set();
+// Any marker showing after the last frame, so an idle viewer skips the walk
+let markersOut = false;
 // () => Map("addr:control" -> { text, inherited, selected })
 let markerSource = () => new Map();
 
@@ -152,7 +156,7 @@ function markerFor(entry) {
 }
 
 function positionMarkers() {
-  if (!layer) return;
+  if (!layer || (!markersShown && !pulsing.size && !markersOut)) return;
   const info = markersShown ? markerSource() : new Map();
   const rect = getCanvasRect(renderer.domElement);
   const seen = new Set();
@@ -160,8 +164,7 @@ function positionMarkers() {
     controlsForRecord(record).forEach((entry) => {
       const key = keyOf(entry.addr, entry.control);
       const data = info.get(key);
-      const pulsing = markerEls.get(key)?.classList.contains('pulse');
-      if (!data && !pulsing) return;
+      if (!data && !pulsing.has(key)) return;
       const el = markerFor(entry);
       seen.add(key);
       anchor.copy(topAnchor(entry.node));
@@ -174,13 +177,17 @@ function positionMarkers() {
       el.classList.toggle('bound', Boolean(data));
       el.classList.toggle('inherited', Boolean(data?.inherited));
       el.classList.toggle('selected', Boolean(data?.selected));
-      el.querySelector('.macro-marker-text').textContent = data?.text || '';
-      el.title = data?.text || '';
+      const text = data?.text || '';
+      if (el.title !== text) {
+        el.querySelector('.macro-marker-text').textContent = text;
+        el.title = text;
+      }
     });
   });
   markerEls.forEach((el, key) => {
     if (!seen.has(key)) el.hidden = true;
   });
+  markersOut = seen.size > 0;
 }
 
 export function setupMarkers(overlay, source) {
@@ -209,6 +216,11 @@ export function pulseControl(addr, control, error = false) {
   void el.offsetWidth;
   el.classList.add('pulse');
   el.classList.toggle('error', error);
+  const key = keyOf(addr, control);
+  pulsing.add(key);
   clearTimeout(el.pulseTimer);
-  el.pulseTimer = setTimeout(() => el.classList.remove('pulse', 'error'), PULSE_MS);
+  el.pulseTimer = setTimeout(() => {
+    el.classList.remove('pulse', 'error');
+    pulsing.delete(key);
+  }, PULSE_MS);
 }
