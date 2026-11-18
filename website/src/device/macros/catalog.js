@@ -243,12 +243,6 @@ export const OVERLAPS = {
   parallel: 'Run alongside',
 };
 
-// Triggers each kind of control offers, in the order the editor lists them
-export const TRIGGERS = {
-  key: ['press', 'tap', 'release', 'hold', 'doubleTap'],
-  encoder: ['turnCw', 'turnCcw', 'press', 'tap', 'release', 'hold', 'doubleTap', 'pushTurnCw', 'pushTurnCcw'],
-};
-
 export const TRIGGER_LABELS = {
   press: 'Press',
   release: 'Release',
@@ -272,11 +266,6 @@ export const TRIGGER_HELP = {
   pushTurnCw: 'Clockwise while pushed in',
   pushTurnCcw: 'Anticlockwise while pushed in',
 };
-
-export function triggerLabel(trigger) {
-  const base = TRIGGER_LABELS[trigger.on] || trigger.on;
-  return trigger.with ? `${base} (combo)` : base;
-}
 
 export const VALUE_TARGETS = {
   none: 'Nothing',
@@ -396,10 +385,4 @@ export function appRef(app, platform) {
     win: app.win ?? (platform === 'windows' ? app.id || '' : ''),
     path: app.path || '',
   };
-}
-
-export function appMatches(ref, app, platform) {
-  if (!ref || !app) return false;
-  const id = platform === 'macos' ? ref.mac : ref.win;
-  return Boolean(id) && id.toLowerCase() === String(app.id || '').toLowerCase();
 }

@@ -186,11 +186,3 @@ export function addDeviceSource(source) {
     }
   });
 }
-
-export function moduleSource() {
-  return devices.module.source;
-}
-
-export function hubSource() {
-  return devices.hub.source;
-}

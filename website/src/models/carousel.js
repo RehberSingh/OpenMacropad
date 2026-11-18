@@ -20,7 +20,7 @@ import { highlightExplodedLayer } from './callouts.js';
 import { cancelExplode, snapRecordToAssembled, updateExplodeButtonUI } from './explode.js';
 import { MODELS, syncUrlHash } from './manifest.js';
 import { ensureModelReady } from './preload.js';
-import { motion, motionReduced } from '../core/motion.js';
+import { motionReduced } from '../core/motion.js';
 import { updateAccessibleControls } from '../ui/accessible-controls.js';
 import { state } from '../state.js';
 import { hideTooltip } from '../ui/hover.js';

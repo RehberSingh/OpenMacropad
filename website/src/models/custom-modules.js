@@ -55,7 +55,6 @@ export function restoreCustomModule(module) {
 }
 
 export const customModelId = (module) => `${CUSTOM_PREFIX}${module.id}`;
-export const isCustomModel = (model) => Boolean(model?.custom);
 
 const plural = (n, type) => `${n} ${n === 1 ? TYPES[type].short.toLowerCase() : TYPES[type].plural}`;
 const NOUNS = { key: ['key', 'keys'], encoder: ['encoder', 'encoders'], pot: ['pot', 'pots'], fader: ['fader', 'faders'] };

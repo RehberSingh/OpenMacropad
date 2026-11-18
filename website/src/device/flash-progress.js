@@ -316,7 +316,3 @@ export function endFlashProgress(instant = true) {
     });
   }
 }
-
-export function flashProgressActive() {
-  return Boolean(fx);
-}
