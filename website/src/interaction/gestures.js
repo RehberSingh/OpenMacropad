@@ -66,11 +66,13 @@ function resetOrbitTouches() {
 // Interaction
 // ---------------------------------------------------------------------------
 
+function isClickySwitch(definition) {
+  return definition?.switchVariant === 'blue' || definition?.switchFeel === 'clicky';
+}
+
 function executeKeyReturn(node, state) {
   const { axis } = axisFromMotion(state.definition.motion);
-  const isClicky =
-    state.definition?.switchVariant === 'blue' ||
-    state.definition?.switchFeel === 'clicky';
+  const isClicky = isClickySwitch(state.definition);
 
   if (state.activeTimeline) {
     state.activeTimeline.kill();
@@ -94,9 +96,7 @@ function executeKeyReturn(node, state) {
 export function pressKey(node, state) {
   const { axis, sign } = axisFromMotion(state.definition.motion);
   const travel = mmToMeters(state.definition.motion?.travel_mm, 3.5);
-  const isClicky =
-    state.definition?.switchVariant === 'blue' ||
-    state.definition?.switchFeel === 'clicky';
+  const isClicky = isClickySwitch(state.definition);
 
   if (state.activeTimeline) {
     state.activeTimeline.kill();

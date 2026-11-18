@@ -151,13 +151,14 @@ export function applyFilamentColor(partKey, colorName, animate = true) {
   updateColorPickerUI();
 }
 
-export function stepBaseColor(direction = 1) {
+// Steps one part of the module on screen to the next or previous filament
+function stepPartColor(partKey, direction) {
   if (state.hubConnected) return;
   const currentRecord = loadedModels.get(MODELS[currentModelIndex].id);
   if (!currentRecord) return;
 
   const currentColors = customFilamentColors[currentModelIndex] || DEFAULT_FILAMENT_COLORS;
-  let currentIndex = BAMBU_PLA_MATTE_COLORS.findIndex((c) => c.name === currentColors.baseCase);
+  let currentIndex = BAMBU_PLA_MATTE_COLORS.findIndex((c) => c.name === currentColors[partKey]);
   if (currentIndex === -1) currentIndex = 0;
 
   const targetIndex =
@@ -169,28 +170,13 @@ export function stepBaseColor(direction = 1) {
 
   triggerHaptic(5);
   playUiClickSound('toggle', true);
-  applyFilamentColor('baseCase', nextColor.name, true);
+  applyFilamentColor(partKey, nextColor.name, true);
+}
+
+export function stepBaseColor(direction = 1) {
+  stepPartColor('baseCase', direction);
 }
 
 export function stepFaceplateColor(direction = 1) {
-  if (state.hubConnected) return;
-  const currentRecord = loadedModels.get(MODELS[currentModelIndex].id);
-  if (!currentRecord) return;
-
-  const currentColors = customFilamentColors[currentModelIndex] || DEFAULT_FILAMENT_COLORS;
-  let currentIndex = BAMBU_PLA_MATTE_COLORS.findIndex((c) => c.name === currentColors.faceplate);
-  if (currentIndex === -1) currentIndex = 0;
-
-  const targetIndex =
-    direction > 0
-      ? (currentIndex + 1) % BAMBU_PLA_MATTE_COLORS.length
-      : (currentIndex - 1 + BAMBU_PLA_MATTE_COLORS.length) % BAMBU_PLA_MATTE_COLORS.length;
-
-  const nextColor = BAMBU_PLA_MATTE_COLORS[targetIndex];
-
-  triggerHaptic(5);
-  playUiClickSound('toggle', true);
-  applyFilamentColor('faceplate', nextColor.name, true);
+  stepPartColor('faceplate', direction);
 }
-
-const stepColor = stepBaseColor;

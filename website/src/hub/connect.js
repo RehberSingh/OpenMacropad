@@ -159,7 +159,6 @@ function enterHubView(current) {
     const { holder, root } = record;
     const slot = state.hubLayout.slots.get(record.id);
     const dir = hubJoinDirection(slot, anchorSlot);
-    const { x, z } = slot.position;
     const rest = hubRestPose(record);
 
     snapRecordToAssembled(record);
@@ -170,26 +169,33 @@ function enterHubView(current) {
     holder.scale.setScalar(0.001);
     record.hubShadowFade.value = 0;
 
-    const at = settleDuration - 0.2 + i * HUB_JOIN_STAGGER;
-    const contact = at + HUB_JOIN_DURATION;
-    state.hubTimeline.to(holder.scale, { x: 1, y: 1, z: 1, duration: 0.2, ease: 'power2.out' }, at);
-    state.hubTimeline.to(record.hubShadowFade, { value: 1, duration: 0.25 }, at + 0.05);
-    // Accelerate into the neighbour like it is being pulled by the magnets...
-    state.hubTimeline.to(holder.position, { x, z, duration: HUB_JOIN_DURATION, ease: motion.exit }, at);
-    // ...then a tiny recoil off the contact face
-    state.hubTimeline.to(holder.position, {
-      x: x + dir.x * 0.0012,
-      z: z + dir.z * 0.0012,
-      duration: 0.05,
-      ease: 'power1.out',
-    }, contact);
-    state.hubTimeline.to(holder.position, { x, z, duration: 0.12, ease: 'power2.in' }, contact + 0.05);
-    state.hubTimeline.call(() => {
-      playUiClickSound('toggle', true);
-      triggerHaptic(6);
-    }, null, contact - 0.02);
-    hubLabelEls.get(record.id)?.style.setProperty('--delay', `${Math.round(contact * 1000)}ms`);
+    queueMagneticJoin(record, dir, settleDuration - 0.2 + i * HUB_JOIN_STAGGER);
   });
+}
+
+// A module that starts HUB_SLIDE_M out along `dir` grows in, slides to its
+// slot and snaps onto its neighbour, starting at `at` on the hub timeline
+export function queueMagneticJoin(record, dir, at) {
+  const { holder } = record;
+  const { x, z } = state.hubLayout.slots.get(record.id).position;
+  const contact = at + HUB_JOIN_DURATION;
+  state.hubTimeline.to(holder.scale, { x: 1, y: 1, z: 1, duration: 0.2, ease: 'power2.out' }, at);
+  state.hubTimeline.to(record.hubShadowFade, { value: 1, duration: 0.25 }, at + 0.05);
+  // Accelerate into the neighbour like it is being pulled by the magnets...
+  state.hubTimeline.to(holder.position, { x, z, duration: HUB_JOIN_DURATION, ease: motion.exit }, at);
+  // ...then a tiny recoil off the contact face
+  state.hubTimeline.to(holder.position, {
+    x: x + dir.x * 0.0012,
+    z: z + dir.z * 0.0012,
+    duration: 0.05,
+    ease: 'power1.out',
+  }, contact);
+  state.hubTimeline.to(holder.position, { x, z, duration: 0.12, ease: 'power2.in' }, contact + 0.05);
+  state.hubTimeline.call(() => {
+    playUiClickSound('toggle', true);
+    triggerHaptic(6);
+  }, null, contact - 0.02);
+  hubLabelEls.get(record.id)?.style.setProperty('--delay', `${Math.round(contact * 1000)}ms`);
 }
 
 function exitHubView(current) {

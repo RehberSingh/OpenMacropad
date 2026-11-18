@@ -4,10 +4,9 @@ import { playUiClickSound } from '../audio/ui.js';
 import { currentCameraPreset, tweenCameraTo, updateCameraPresetUI } from '../core/camera.js';
 import { controls, positionLightsAndShadows } from '../core/scene.js';
 import { triggerHaptic } from '../core/util.js';
-import { hubSavedMaxDistance, settleHubTransition } from './connect.js';
+import { hubSavedMaxDistance, queueMagneticJoin, settleHubTransition } from './connect.js';
 import { hubLabelEls, syncHubAttachUI } from './hud.js';
 import {
-  HUB_JOIN_DURATION,
   HUB_SLIDE_M,
   computeHubCameraState,
   computeHubLayout,
@@ -142,7 +141,6 @@ export function setHubModuleAttached(id, attached) {
     const { holder, root } = record;
     const slot = state.hubLayout.slots.get(id);
     const dir = hubPlugDirection(id, state.hubLayout);
-    const { x, z } = slot.position;
     const rest = hubRestPose(record);
     snapRecordToAssembled(record);
     holder.rotation.set(0, 0, 0);
@@ -170,22 +168,7 @@ export function setHubModuleAttached(id, attached) {
       holder.visible = true;
       holder.position.copy(slot.position).addScaledVector(dir, HUB_SLIDE_M);
       holder.scale.setScalar(0.001);
-      const contact = at + HUB_JOIN_DURATION;
-      state.hubTimeline.to(holder.scale, { x: 1, y: 1, z: 1, duration: 0.2, ease: 'power2.out' }, at);
-      state.hubTimeline.to(record.hubShadowFade, { value: 1, duration: 0.25 }, at + 0.05);
-      state.hubTimeline.to(holder.position, { x, z, duration: HUB_JOIN_DURATION, ease: motion.exit }, at);
-      state.hubTimeline.to(holder.position, {
-        x: x + dir.x * 0.0012,
-        z: z + dir.z * 0.0012,
-        duration: 0.05,
-        ease: 'power1.out',
-      }, contact);
-      state.hubTimeline.to(holder.position, { x, z, duration: 0.12, ease: 'power2.in' }, contact + 0.05);
-      state.hubTimeline.call(() => {
-        playUiClickSound('toggle', true);
-        triggerHaptic(6);
-      }, null, contact - 0.02);
-      hubLabelEls.get(id)?.style.setProperty('--delay', `${Math.round(contact * 1000)}ms`);
+      queueMagneticJoin(record, dir, at);
     }
   }
 
