@@ -4,51 +4,14 @@
 // out exactly what they put in, and a macro the user changed stays theirs.
 // Pure: the panel runs these inside `mutate`.
 import { installPack, installedPack, newerVersion, uninstallPack } from './packs.js';
+import {
+  FRONT_APP, analog, complete, dial, frontApp, holdOnly, key, keys, level, media, mute, system, window_,
+} from './pack-kit.js';
 
 // A higher version puts the new set in for everyone who has the demo on
 export const DEMO_VERSION = '1.0.0';
 export const DEMO_MACROPADS = [1, 2, 3, 4, 5];
 export const demoPackId = (macropad) => `demo-macropad-${macropad}`;
-
-// ---------------------------------------------------------------------------
-// Building blocks
-// ---------------------------------------------------------------------------
-
-const keys = (modifiers, key) => ({ type: 'keys', modifiers, key });
-const media = (key) => ({ type: 'media', key });
-const level = (type, value) => ({ type, mode: 'change', value });
-const mute = (type) => ({ type, mode: 'toggleMute', value: 0 });
-const window_ = (op) => ({ type: 'window', op, frame: null });
-const system = (op) => ({ type: 'system', op });
-const FRONT_APP = { name: '', mac: '', win: '', path: '' };
-const frontApp = (mode, value = 0) => ({ type: 'appVolume', app: FRONT_APP, mode, value });
-
-const trigger = (on, actions) => ({ on, actions, overlap: 'queue', repeat: null, with: null });
-
-// A key: a short press, plus a hold or double tap ([on, actions] pairs). With
-// either of those the press waits for the release (a tap), as the editor
-// keeps it (catalog.js tidyTriggers).
-function key(control, name, press, ...more) {
-  const triggers = [];
-  if (press) triggers.push(trigger(more.length ? 'tap' : 'press', press));
-  more.forEach(([on, actions]) => triggers.push(trigger(on, actions)));
-  return { control, kind: 'key', name, triggers, holdMs: 450, doubleTapMs: 250 };
-}
-
-// Only a hold does it, so a stray press can't lock or blank the screen
-const holdOnly = (control, name, actions) => ({
-  control, kind: 'key', name, triggers: [trigger('hold', actions)], holdMs: 600, doubleTapMs: 250,
-});
-
-// An encoder: [right, left], a push, and turns while pushed in
-function dial(control, name, [cw, ccw], { push = null, pushTurn = null, acceleration = false } = {}) {
-  const triggers = [trigger('turnCw', cw), trigger('turnCcw', ccw)];
-  if (pushTurn) triggers.push(trigger('pushTurnCw', pushTurn[0]), trigger('pushTurnCcw', pushTurn[1]));
-  if (push) triggers.push(trigger('press', push));
-  return { control, kind: 'encoder', name, triggers, acceleration, holdMs: 400, doubleTapMs: 250 };
-}
-
-const analog = (control, kind, name, value) => ({ control, kind, name, value, invert: false, takeover: 'pickup' });
 
 // Shortcuts that differ by more than Cmd and Ctrl
 function shortcuts(platform) {
@@ -180,14 +143,6 @@ const SETS = {
   },
 };
 
-// Every field a saved binding has (config.rs `Binding`). Marketplace packs
-// get these from Rust when they are read; these never go through it, and the
-// editor expects them (a pot without `triggers` breaks its Options).
-const BINDING_DEFAULTS = {
-  layer: '', name: '', triggers: [], holdMs: 400, doubleTapMs: 250,
-  acceleration: false, value: null, invert: false, takeover: 'pickup',
-};
-
 // The five sets as general packs for this system
 export function demoPacks(platform) {
   const s = shortcuts(platform);
@@ -202,7 +157,7 @@ export function demoPacks(platform) {
     macropad,
     apps: [],
     layers: [],
-    bindings: SETS[macropad].bindings(s).map((b) => ({ ...BINDING_DEFAULTS, ...b })),
+    bindings: SETS[macropad].bindings(s).map((b) => complete(b, macropad)),
   }));
 }
 
