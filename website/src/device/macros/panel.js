@@ -20,6 +20,7 @@ import {
   DEFAULT_PROFILE, api, canRedo, canUndo, effectiveBinding, emit, mutate, newId, onStoreChange,
   platform, profile, profileForApp, profileName, redo, refreshStatus, replaceConfig, store, undo,
 } from './store.js';
+import { DEMO_MACROPADS, setDemoMacros } from './demo.js';
 import { marketplaceBack, marketplaceView, syncMarketplacePane } from './marketplace.js';
 import { mixerLearning, mixerTakesPick, mixerView, stopMixer } from './mixer.js';
 import { templateBindings, templateForApp } from './templates.js';
@@ -382,6 +383,8 @@ function settingsView() {
   const edit = (fn) => mutate((config) => fn(config.settings));
   return h('div', { class: 'macro-settings' },
     checkbox(status.enabled, (on) => api.setEnabled(on), 'Macros on'),
+    checkbox(settings.demoMacros !== false, (on) => mutate((config) => setDemoMacros(config, on, { platform: plat, newId })),
+      `Demo macros on Macropads ${DEMO_MACROPADS[0]}–${DEMO_MACROPADS.at(-1)}`),
     checkbox(settings.closeToTray, (on) => edit((s) => { s.closeToTray = on; }),
       plat === 'macos' ? 'Closing the window keeps macros running in the menu bar' : 'Closing the window keeps macros running in the notification area'),
     checkbox(status.autostart, (on) => api.setAutostart(on).then(refreshStatus), 'Start at login (in the background)'),

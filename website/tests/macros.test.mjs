@@ -192,3 +192,60 @@ test('every bundled marketplace pack fits its Macropad', async () => {
     assert.deepEqual(layoutIssues(pack, presetControls(preset)), [], file);
   }
 });
+
+test('the demo macros fit Macropads 1–5 on both systems, as the editor would keep them', async () => {
+  const { layoutIssues } = await import('../src/device/macros/packs.js');
+  const { PRESETS, presetControls } = await import('../src/device/preset-layouts.js');
+  const { DEMO_MACROPADS, demoPacks } = await import('../src/device/macros/demo.js');
+  for (const platform of ['macos', 'windows']) {
+    const packs = demoPacks(platform);
+    assert.deepEqual(packs.map((p) => p.macropad), DEMO_MACROPADS);
+    for (const pack of packs) {
+      const controls = presetControls(PRESETS.find((p) => p.number === pack.macropad));
+      assert.deepEqual(layoutIssues(pack, controls), [], pack.id);
+      assert.equal(pack.bindings.length, controls.length, `${pack.id}: every control has a macro`);
+      assert.equal(new Set(pack.bindings.map((b) => b.control)).size, controls.length, `${pack.id}: one macro per control`);
+      for (const binding of pack.bindings) {
+        assert.ok(binding.name, `${pack.id} ${binding.control} has a name`);
+        // Shaped as Rust saves it, as the editor expects (pots have no triggers, but the list)
+        for (const field of ['layer', 'triggers', 'holdMs', 'doubleTapMs', 'acceleration', 'value', 'invert', 'takeover']) {
+          assert.ok(field in binding, `${pack.id} ${binding.control} has ${field}`);
+        }
+        assert.ok(Array.isArray(binding.triggers));
+        assert.ok(!binding.triggers?.some((t) => t.actions.some((a) => a.type === 'launchApp' || a.app?.name)), 'no app-specific macros');
+        const tidy = JSON.parse(JSON.stringify(binding));
+        tidyTriggers(tidy);
+        assert.deepEqual(tidy, binding, `${pack.id} ${binding.control} is already tidy`);
+      }
+    }
+  }
+});
+
+test('the demo toggle puts the macros in and takes them out, leaving the user\'s', async () => {
+  const { setDemoMacros, syncDemoMacros, demoPacks, demoPackId } = await import('../src/device/macros/demo.js');
+  let ids = 0;
+  const opts = { platform: 'macos', newId: () => `p${++ids}` };
+  const mine = { addr: 1, control: 0, kind: 'key', layer: '', name: 'Mine', triggers: [] };
+  const config = { settings: {}, profiles: [{ id: 'default', name: 'Default', apps: [], bindings: [mine] }], layers: [] };
+  const total = demoPacks('macos').reduce((sum, p) => sum + p.bindings.length, 0);
+  const all = () => config.profiles[0].bindings;
+
+  // On by default: the first load puts them in, around the user's key
+  assert.equal(syncDemoMacros(config, opts), true);
+  assert.equal(all().length, total);
+  assert.equal(all().find((b) => b.addr === 1 && b.control === 0), mine);
+  assert.equal(syncDemoMacros(config, opts), false, 'only once');
+
+  // A demo macro the user edits is theirs
+  const edited = all().find((b) => b.addr === 2 && b.control === 12);
+  delete edited.pack;
+  setDemoMacros(config, false, opts);
+  assert.equal(config.settings.demoMacros, false);
+  assert.deepEqual(all(), [mine, edited]);
+  assert.ok(!config.packs.some((p) => p.id.startsWith('demo-')));
+  assert.equal(syncDemoMacros(config, opts), false, 'stays off');
+
+  setDemoMacros(config, true, opts);
+  assert.equal(all().length, total);
+  assert.ok(config.packs.some((p) => p.id === demoPackId(5)));
+});
