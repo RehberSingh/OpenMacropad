@@ -42,12 +42,18 @@ export function closestModel(preset) {
   return best;
 }
 
+function applySilhouetteTheme(material) {
+  material.uniforms.uColor.value.setHex(isDarkMode ? 0x050507 : 0x17181d);
+  material.uniforms.uRim.value.setHex(isDarkMode ? 0x5eead4 : 0x8b95a7);
+  material.uniforms.uRimStrength.value = isDarkMode ? 0.5 : 0.32;
+}
+
 function silhouetteMaterial() {
-  return new THREE.ShaderMaterial({
+  const material = new THREE.ShaderMaterial({
     uniforms: {
-      uColor: { value: new THREE.Color(isDarkMode ? 0x050507 : 0x17181d) },
-      uRim: { value: new THREE.Color(isDarkMode ? 0x5eead4 : 0x8b95a7) },
-      uRimStrength: { value: isDarkMode ? 0.5 : 0.32 },
+      uColor: { value: new THREE.Color() },
+      uRim: { value: new THREE.Color() },
+      uRimStrength: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vNormal;
@@ -69,6 +75,14 @@ function silhouetteMaterial() {
         float rim = pow(1.0 - max(dot(normalize(vNormal), normalize(vView)), 0.0), 3.0);
         gl_FragColor = vec4(uColor + uRim * rim * uRimStrength, 1.0);
       }`,
+  });
+  applySilhouetteTheme(material);
+  return material;
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('macropad:theme-change', () => {
+    if (active) applySilhouetteTheme(active.material);
   });
 }
 

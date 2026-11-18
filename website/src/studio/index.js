@@ -705,6 +705,7 @@ export function setupStudio() {
     if (e.detail === 'owlKeycaps') syncOwl();
     if (e.detail === 'soundEnabled') syncSound();
   });
+  window.addEventListener('macropad:theme-change', syncTheme);
 
   document.getElementById('studio-toggle')?.addEventListener('click', () => {
     triggerHaptic(5);

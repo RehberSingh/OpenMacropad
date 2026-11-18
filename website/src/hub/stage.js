@@ -52,17 +52,44 @@ function createTableFadeTexture() {
 const restingShadowTexture = createRestingShadowTexture();
 const restingShadowScale = 1 / (1 - (2 * RESTING_SHADOW_INSET) / 256);
 
+const HUB_TABLE_COLOR = { light: 0xdcd8ce, dark: 0x2a2a31 };
+const HUB_TABLE_OPACITY = { light: 0.55, dark: 0.62 };
+export const hubTableFade = { value: 0 };
+const hubTableThemeOpacity = { value: HUB_TABLE_OPACITY.light };
+
 // Faint tabletop surface under the joined modules
 export const hubTable = new THREE.Mesh(
   new THREE.PlaneGeometry(1, 1),
   drawBeneathModels(
     new THREE.MeshBasicMaterial({
-      color: 0xdcd8ce,
+      color: HUB_TABLE_COLOR.light,
       alphaMap: createTableFadeTexture(),
       opacity: 0,
     }),
   ),
 );
+
+export function applyHubTableOpacity() {
+  hubTable.material.opacity = hubTableFade.value * hubTableThemeOpacity.value;
+}
+
+export function syncHubTableTheme(animate = false) {
+  const color = isDarkMode ? HUB_TABLE_COLOR.dark : HUB_TABLE_COLOR.light;
+  const targetOpacity = isDarkMode ? HUB_TABLE_OPACITY.dark : HUB_TABLE_OPACITY.light;
+  hubTable.material.color.setHex(color);
+  if (animate && hubTable.visible) {
+    gsap.to(hubTableThemeOpacity, {
+      value: targetOpacity,
+      duration: 0.45,
+      overwrite: true,
+      onUpdate: applyHubTableOpacity,
+    });
+  } else {
+    gsap.killTweensOf(hubTableThemeOpacity);
+    hubTableThemeOpacity.value = targetOpacity;
+    applyHubTableOpacity();
+  }
+}
 
 function ensureHubShadow(record) {
   if (record.hubShadow) return record.hubShadow;
@@ -103,7 +130,7 @@ export function layHubTable() {
   const { x, y } = hubTableScale(state.hubLayout);
   gsap.killTweensOf(hubTable.scale);
   hubTable.scale.set(x, y, 1);
-  hubTable.material.color.setHex(isDarkMode ? 0x2a2a31 : 0xdcd8ce);
+  syncHubTableTheme(false);
   hubTable.visible = true;
 }
 
@@ -213,6 +240,11 @@ export function setupHubStage() {
   hubTable.visible = false;
 
   scene.add(hubTable);
+
+  syncHubTableTheme(false);
+  window.addEventListener('macropad:theme-change', (e) => {
+    syncHubTableTheme(Boolean(e.detail?.animate));
+  });
 
   hubBay.rotation.x = -Math.PI / 2;
 

@@ -38,12 +38,13 @@ export function applyStudioTheme(dark, animate = true) {
   const groundOpacity = isDarkMode ? 0.35 : 0.1;
 
   if (animate) {
-    gsap.to(hemiLight, { intensity: hemiIntensity, duration: 0.45 });
-    gsap.to(keyLight, { intensity: keyIntensity, duration: 0.45 });
-    gsap.to(fillLight, { intensity: fillIntensity, duration: 0.45 });
-    gsap.to(rimLight, { intensity: rimIntensity, duration: 0.45 });
-    gsap.to(ground.material, { opacity: groundOpacity, duration: 0.45 });
+    gsap.to(hemiLight, { intensity: hemiIntensity, duration: 0.45, overwrite: true });
+    gsap.to(keyLight, { intensity: keyIntensity, duration: 0.45, overwrite: true });
+    gsap.to(fillLight, { intensity: fillIntensity, duration: 0.45, overwrite: true });
+    gsap.to(rimLight, { intensity: rimIntensity, duration: 0.45, overwrite: true });
+    gsap.to(ground.material, { opacity: groundOpacity, duration: 0.45, overwrite: true });
   } else {
+    gsap.killTweensOf([hemiLight, keyLight, fillLight, rimLight, ground.material]);
     hemiLight.intensity = hemiIntensity;
     keyLight.intensity = keyIntensity;
     fillLight.intensity = fillIntensity;
@@ -59,6 +60,10 @@ export function applyStudioTheme(dark, animate = true) {
   try {
     localStorage.setItem('macropad-theme', isDarkMode ? 'dark' : 'light');
   } catch {}
+
+  window.dispatchEvent(
+    new CustomEvent('macropad:theme-change', { detail: { dark: isDarkMode, animate } }),
+  );
 }
 
 // Runs once from main.js, in the original load order

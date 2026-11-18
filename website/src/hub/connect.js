@@ -13,7 +13,6 @@ import {
 } from '../core/camera.js';
 import { layerCalloutsEl } from '../core/dom.js';
 import { camera, contactShadow, controls, positionLightsAndShadows } from '../core/scene.js';
-import { isDarkMode } from '../core/theme.js';
 import { triggerHaptic } from '../core/util.js';
 import { hubLabelEls, syncHubAttachUI, updateHubToggleUI } from './hud.js';
 import {
@@ -32,7 +31,9 @@ import {
 } from './layout.js';
 import { SNAP_REFORM_S, cancelHubSnap, prewarmHubDust, snapHubModule } from './snap.js';
 import {
+  applyHubTableOpacity,
   hubTable,
+  hubTableFade,
   layHubTable,
   placeHubShadow,
   setHubEmptyShown,
@@ -96,7 +97,7 @@ function enterHubView(current) {
       stowDetachedHubRecords();
     },
   });
-  state.hubTimeline.to(hubTable.material, { opacity: isDarkMode ? 0.62 : 0.55, duration: 0.6 }, 0);
+  state.hubTimeline.to(hubTableFade, { value: 1, duration: 0.6, onUpdate: applyHubTableOpacity }, 0);
 
   let goneAt = 0;
   if (departing) {
@@ -219,6 +220,8 @@ function exitHubView(current) {
         record.root.position.copy(record.baseRootPosition);
         record.root.rotation.set(record.baseRootRotX, 0, record.baseRootRotZ);
       });
+      hubTableFade.value = 0;
+      applyHubTableOpacity();
       hubTable.visible = false;
       if (hubSavedMaxDistance !== null) controls.maxDistance = hubSavedMaxDistance;
       hubSavedMaxDistance = null;
@@ -279,7 +282,7 @@ function exitHubView(current) {
       state.hubTimeline.to(current.hubShadowFade, { value: 0, duration: 0.25 }, liftAt);
     }
   }
-  state.hubTimeline.to(hubTable.material, { opacity: 0, duration: 0.5 }, liftAt);
+  state.hubTimeline.to(hubTableFade, { value: 0, duration: 0.5, onUpdate: applyHubTableOpacity }, liftAt);
   state.hubTimeline.call(() => {
     positionLightsAndShadows(current.size, current.maxDim);
     singleShadowFade.value = 0;
@@ -301,8 +304,12 @@ export function settleHubTransition() {
   state.hubTimeline = null;
   gsap.killTweensOf(camera.position);
   gsap.killTweensOf(controls.target);
-  gsap.killTweensOf(hubTable.material);
+  gsap.killTweensOf(hubTableFade);
   gsap.killTweensOf(hubTable.scale);
+  if (state.hubConnected && state.hubLayout) {
+    hubTableFade.value = 1;
+    applyHubTableOpacity();
+  }
   gsap.killTweensOf(singleShadowFade);
   loadedModels.forEach((record) => {
     cancelHubSnap(record);

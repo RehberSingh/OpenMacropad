@@ -156,6 +156,33 @@ try {
         && c.loadedModels.get(c.currentModelId).holder.visible;
     }));
   });
+  await check('theme switches update hub tabletop color and opacity', async () => {
+    await page.evaluate(async () => {
+      const { applyStudioTheme } = await import('/src/core/theme.js');
+      const { setHubConnected } = await import('/src/hub/connect.js');
+      applyStudioTheme(false, false);
+      setHubConnected(true);
+      window.__hubState = (await import('/src/state.js')).state;
+    });
+    await page.waitForFunction(() => !window.__hubState.hubTimeline, null, { timeout: 15000 });
+    await page.locator('#theme-toggle').click();
+    await page.waitForTimeout(550);
+    const darkTable = await page.evaluate(async () => {
+      const { hubTable } = await import('/src/hub/stage.js');
+      return { hex: hubTable.material.color.getHex(), opacity: Number(hubTable.material.opacity.toFixed(2)), visible: hubTable.visible };
+    });
+    assert.deepEqual(darkTable, { hex: 0x2a2a31, opacity: 0.62, visible: true });
+    await page.locator('#theme-toggle').click();
+    await page.waitForTimeout(550);
+    const lightTable = await page.evaluate(async () => {
+      const { hubTable } = await import('/src/hub/stage.js');
+      return { hex: hubTable.material.color.getHex(), opacity: Number(hubTable.material.opacity.toFixed(2)), visible: hubTable.visible };
+    });
+    assert.deepEqual(lightTable, { hex: 0xdcd8ce, opacity: 0.55, visible: true });
+    await page.evaluate(async () => (await import('/src/hub/connect.js')).setHubConnected(false));
+    await page.waitForFunction(() => !window.__hubState.hubTimeline, null, { timeout: 15000 });
+    await page.evaluate(() => { delete window.__hubState; });
+  });
   await check('audio graphs clean up after their last scheduled source', async () => {
     await page.locator('#theme-toggle').click();
     await page.evaluate(async () => (await import('/src/audio/ui.js')).playModuleTransitionSound(1, 0.1));
