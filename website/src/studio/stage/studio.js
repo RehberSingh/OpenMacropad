@@ -23,6 +23,7 @@ import { motionReduced } from "../../core/motion.js";
 import { createRenderer, createStudio, radialTexture, ShadowTracker } from "./renderer.js";
 import { CameraRig } from "./camera.js";
 import { addCreases, loadAssets, materialsOf } from "./assets.js";
+import { crumble } from "./crumble.js";
 import { buildFaceplate } from "./faceplate.js";
 import { Part } from "./part.js";
 import { Markers } from "./markers.js";
@@ -82,6 +83,8 @@ export class Studio {
     this.calm = 0; // seconds since any part last moved
     this.parts = new Map(); // "row:col" → Part (faders use col 0)
     this.leaving = new Set(); // parts animating off the board
+    this.snapAway = true; // parts off the board crumble to dust (Settings: Thanos snap)
+    this.plateSeated = null; // setCase waiting for the faceplate
     this.tasks = new Map(); // part → per-frame script for a multi-stage motion
     this.doc = null;
     this.mode = "build";
@@ -318,6 +321,10 @@ export class Studio {
       wait -= dt;
       if (wait > 0) return true;
       part.fall = null;
+      if (this.snapAway && !this.still) {
+        this.crumble(part);
+        return true;
+      }
       part.pos.configure(0.3, 0).to(part.pos.x, 0.01, part.pos.z);
       part.setOpacity(0);
       part.scale.to(0.97);
@@ -993,6 +1000,7 @@ export class Studio {
     this.unscript(part);
     this.leaving.add(part);
     part.setLean(0, 0);
+    if (this.snapAway && !this.still) return this.crumble(part);
     part.setOpacity(0);
     part.scale.to(0.92);
     part.pos.configure(0.3, 0).to(part.pos.x, part.pos.y + 0.004, part.pos.z);
@@ -1007,6 +1015,7 @@ export class Studio {
     this.unscript(part);
     part.setLean(0, 0);
     const [vx, , vz] = part.pos.velocity;
+    if (this.snapAway && !this.still) return this.crumble(part, new THREE.Vector3(vx, 0, vz));
     const coast = 0.18; // seconds of momentum carried into the rest point
     part.pos.configure(0.45, 0).to(part.pos.x + vx * coast, part.pos.y + 0.006, part.pos.z + vz * coast);
     part.setOpacity(0);
@@ -1016,6 +1025,31 @@ export class Studio {
       part.dispose();
     };
   }
+  // Off the board as dust, the way a module unplugged from the hub goes. It
+  // stops where it is; the wind carries its dust away from the board, up,
+  // and on along any throw (`push`, board space, m/s).
+  crumble(part, push = null) {
+    part.place(...part.pos.value);
+    part.setOpacity(1);
+    part.scale.snap(part.scale.x);
+    this.root.updateMatrixWorld(true);
+    const at = part.object.getWorldPosition(new THREE.Vector3());
+    const out = at.clone().sub(this.body.getWorldPosition(new THREE.Vector3())).setY(0);
+    if (out.lengthSq() < 1e-8) out.set(1, 0, 0);
+    const wind = out.normalize().multiplyScalar(0.022).add(new THREE.Vector3(0, 0.018, 0));
+    if (push) wind.addScaledVector(push.applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion())), 0.3);
+    const dust = crumble(part, this.scene, { renderer: this.renderer, camera: this.camera }, wind);
+    this.script(part, (dt) => {
+      // The shadow crumbles with it, though nothing moves
+      this.shadows.invalidate();
+      if (dust.step(dt)) return true;
+      dust.dispose();
+      this.leaving.delete(part);
+      part.dispose();
+      return false;
+    });
+  }
+
 
   cancel() {
     const d = this.drag;

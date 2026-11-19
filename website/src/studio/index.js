@@ -515,6 +515,7 @@ async function boot() {
     buildDesigns();
     buildMine();
     studio.setOwl(state.owlKeycaps);
+    studio.snapAway = state.thanosSnapDisconnect;
     setCaps(prefs.caps ?? false);
     setCase(false, { instant: true });
     studio.sync(history.doc, { intro: true });
@@ -704,6 +705,8 @@ export function setupStudio() {
   window.addEventListener('macropad:setting-change', (e) => {
     if (e.detail === 'owlKeycaps') syncOwl();
     if (e.detail === 'soundEnabled') syncSound();
+    // Parts taken off the board go as a module unplugged from the hub does
+    if (e.detail === 'thanosSnapDisconnect' && studio) studio.snapAway = state.thanosSnapDisconnect;
   });
   window.addEventListener('macropad:theme-change', syncTheme);
 
