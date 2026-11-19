@@ -347,8 +347,8 @@ function viewTabs() {
     tab('controls', 'Controls'), tab('mixer', 'Mixer'), tab('marketplace', 'Marketplace'));
 }
 
-// Debug mode only: every control's macro in every app and layer goes (undo
-// brings it back); the apps and layers themselves stay
+// Debug mode only: every control's macro in every app and layer goes, with
+// the demo switched off (undo brings it all back); the apps and layers stay
 function developerSettings() {
   const count = store.config.profiles.reduce((sum, p) => sum + p.bindings.length, 0);
   return h('div', { class: 'macro-settings-group' },
@@ -368,7 +368,13 @@ function developerSettings() {
           store.selection = null;
           removeWithUndo({
             message: `Deleted ${count === 1 ? '1 macro' : `${count} macros`}`,
-            run: () => mutate((config) => { config.profiles.forEach((p) => { p.bindings = []; }); }),
+            // The packs and the demo go too, so the demo switch reads off and
+            // turning it on puts the demo macros back
+            run: () => mutate((config) => {
+              config.profiles.forEach((p) => { p.bindings = []; });
+              config.packs = [];
+              config.settings.demoMacros = false;
+            }),
             onUndo: undo,
           });
         },
