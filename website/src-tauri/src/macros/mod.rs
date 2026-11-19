@@ -183,9 +183,8 @@ impl Shared {
             open_prompt_to_get_permissions: false,
             ..Default::default()
         }) {
-            use enigo::Keyboard;
             for key in down.iter().filter_map(|k| keys::key(k)) {
-                let _ = enigo.key(key, enigo::Direction::Release);
+                let _ = keys::send(&mut enigo, key, enigo::Direction::Release);
             }
         }
     }

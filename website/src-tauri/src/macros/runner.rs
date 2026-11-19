@@ -314,9 +314,7 @@ impl Run<'_> {
     }
 
     fn press(&mut self, key: enigo::Key) -> Step {
-        self.input()?
-            .key(key, Direction::Press)
-            .map_err(|e| format!("Key: {e}"))?;
+        keys::send(self.input()?, key, Direction::Press).map_err(|e| format!("Key: {e}"))?;
         self.pressed.push(key);
         Ok(())
     }
@@ -325,15 +323,13 @@ impl Run<'_> {
         if let Some(i) = self.pressed.iter().rposition(|k| *k == key) {
             self.pressed.remove(i);
         }
-        self.input()?
-            .key(key, Direction::Release)
-            .map_err(|e| format!("Key: {e}"))
+        keys::send(self.input()?, key, Direction::Release).map_err(|e| format!("Key: {e}"))
     }
 
     fn release_all(&mut self) {
         while let Some(key) = self.pressed.pop() {
             if let Some(enigo) = self.enigo.as_mut() {
-                let _ = enigo.key(key, Direction::Release);
+                let _ = keys::send(enigo, key, Direction::Release);
             }
         }
     }
@@ -380,9 +376,7 @@ impl Run<'_> {
                     self.press(*m)?;
                 }
                 if let Some(key) = key {
-                    self.input()?
-                        .key(key, Direction::Click)
-                        .map_err(|e| format!("Key: {e}"))?;
+                    keys::send(self.input()?, key, Direction::Click).map_err(|e| format!("Key: {e}"))?;
                 }
                 for m in mods.iter().rev() {
                     self.release(*m)?;
@@ -404,18 +398,14 @@ impl Run<'_> {
             }
             Action::KeyDown { key } => {
                 let k = keys::key(key).ok_or_else(|| format!("This system has no \"{key}\" key"))?;
-                self.input()?
-                    .key(k, Direction::Press)
-                    .map_err(|e| format!("Key: {e}"))?;
+                keys::send(self.input()?, k, Direction::Press).map_err(|e| format!("Key: {e}"))?;
                 self.shared.lock_keys_down().push(key.clone());
                 Ok(())
             }
             Action::KeyUp { key } => {
                 let k = keys::key(key).ok_or_else(|| format!("This system has no \"{key}\" key"))?;
                 self.shared.lock_keys_down().retain(|down| down != key);
-                self.input()?
-                    .key(k, Direction::Release)
-                    .map_err(|e| format!("Key: {e}"))
+                keys::send(self.input()?, k, Direction::Release).map_err(|e| format!("Key: {e}"))
             }
             Action::Text { text, paste } => {
                 if *paste {
@@ -589,8 +579,7 @@ impl Run<'_> {
             .map_err(|e| format!("Clipboard: {e}"))?;
         let paste = keys::modifier(Modifier::Primary);
         self.press(paste)?;
-        self.input()?
-            .key(enigo::Key::Unicode('v'), Direction::Click)
+        keys::send(self.input()?, enigo::Key::Unicode('v'), Direction::Click)
             .map_err(|e| format!("Paste: {e}"))?;
         self.release(paste)?;
         thread::sleep(PASTE_SETTLE);

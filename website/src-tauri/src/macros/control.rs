@@ -122,14 +122,15 @@ fn run(program: &str, args: &[&str]) -> Result<(), String> {
 /// Presses a chord: the modifiers held, the last key clicked, then the
 /// modifiers let go even when the click failed
 fn press_chord(enigo: &mut enigo::Enigo, chord: &[enigo::Key]) -> Result<(), String> {
-    use enigo::{Direction, Keyboard};
+    use super::keys::send;
+    use enigo::Direction;
     let (last, mods) = chord.split_last().ok_or("No keys")?;
     for m in mods {
-        enigo.key(*m, Direction::Press).map_err(|e| e.to_string())?;
+        send(enigo, *m, Direction::Press)?;
     }
-    let result = enigo.key(*last, Direction::Click).map_err(|e| e.to_string());
+    let result = send(enigo, *last, Direction::Click);
     for m in mods.iter().rev() {
-        let _ = enigo.key(*m, Direction::Release);
+        let _ = send(enigo, *m, Direction::Release);
     }
     result
 }

@@ -4,9 +4,24 @@
 //! go out as characters, so a shortcut lands on the key that types that
 //! letter in the user's own keyboard layout.
 
-use enigo::Key;
+use enigo::{Direction, Enigo, Key, Keyboard};
 
 use super::config::Modifier;
+
+/// Sends a key. macOS finds the key that types a character in the keyboard
+/// layout, and on macOS 26 asking from any thread but the main one stops the
+/// app: the main thread looks the key up and it goes out by its code.
+pub fn send(enigo: &mut Enigo, key: Key, direction: Direction) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    let key = match key {
+        Key::Unicode(c) => super::main_thread::run(move || u16::try_from(Key::Unicode(c)).ok())
+            .flatten()
+            .map(|code| Key::Other(code.into()))
+            .ok_or_else(|| format!("Could not find the \"{c}\" key"))?,
+        key => key,
+    };
+    enigo.key(key, direction).map_err(|e| e.to_string())
+}
 
 /// The key for a name, or None when this system has no such key
 pub fn key(name: &str) -> Option<Key> {
