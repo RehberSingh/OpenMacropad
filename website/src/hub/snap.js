@@ -14,7 +14,7 @@ import { stowHubRecord } from './stage.js';
 // ---------------------------------------------------------------------------
 
 export const SNAP_DISSOLVE_S = 1.4;
-const SNAP_DUST_LIFE_S = 1.7;
+export const SNAP_DUST_LIFE_S = 1.7;
 const SNAP_REFORM_SPEED = 1.6;
 // How long a reversed snap takes to blow the dust back in and re-form
 export const SNAP_REFORM_S = (SNAP_DISSOLVE_S + SNAP_DUST_LIFE_S) / SNAP_REFORM_SPEED;
@@ -25,8 +25,8 @@ const dissolvePatched = new WeakSet();
 
 // Patch every material (and a shadow depth material) on a module so it can be
 // dissolved by driving its shared uniforms. Done once at load so the snap itself
-// never waits on a shader compile.
-export function installDissolve(root) {
+// never waits on a shader compile. `skip` leaves objects out (a hit box).
+export function installDissolve(root, { skip = null } = {}) {
   const uniforms = {
     uDissolve: { value: 0 },
     uDissolveOrigin: { value: new THREE.Vector3() },
@@ -60,7 +60,7 @@ export function installDissolve(root) {
   };
 
   root.traverse((object) => {
-    if (!object.material) return;
+    if (!object.material || skip?.(object)) return;
     (Array.isArray(object.material) ? object.material : [object.material]).forEach(patch);
   });
 
@@ -76,17 +76,16 @@ function isVisibleWithin(object, root) {
   return true;
 }
 
-// Dust grains spread over the module's surfaces by area, cached in root space.
+// Dust grains spread over the surfaces under `root` by area, in root space.
 // Colours are read when snapping so they follow the filament customiser.
-function* sampleRecordDustSteps(record) {
-  const { root } = record;
+function* sampleDustSteps(root, total, skip = null) {
   root.updateMatrixWorld(true);
   const toRoot = root.matrixWorld.clone().invert();
 
   const sources = [];
   const meshes = [];
   root.traverse((object) => {
-    if (!object.isMesh || !object.geometry?.attributes.position) return;
+    if (!object.isMesh || !object.geometry?.attributes.position || skip?.(object)) return;
     if (!isVisibleWithin(object, root)) return;
     const material = Array.isArray(object.material) ? object.material[0] : object.material;
     if (!material || material.visible === false || material.opacity < 0.05) return;
@@ -109,7 +108,7 @@ function* sampleRecordDustSteps(record) {
   const normal = new THREE.Vector3();
   const toRootFromMesh = new THREE.Matrix4();
   for (const [index, source] of sources.entries()) {
-    const count = Math.round((SNAP_DUST_COUNT * source.area) / totalArea);
+    const count = Math.round((total * source.area) / totalArea);
     toRootFromMesh.copy(source.transform);
     for (let i = 0; i < count; i++) {
       source.sampler.sample(point, normal);
@@ -122,13 +121,27 @@ function* sampleRecordDustSteps(record) {
     }
   }
 
-  record.dustSamples = {
+  return {
     count: sourceIndex.length,
     positions: new Float32Array(positions),
     normals: new Float32Array(normals),
     sourceIndex: new Uint16Array(sourceIndex),
     materials: sources.map((source) => source.material),
   };
+}
+
+// The same, all at once
+export function sampleDust(root, total, skip = null) {
+  const steps = sampleDustSteps(root, total, skip);
+  for (;;) {
+    const { done, value } = steps.next();
+    if (done) return value;
+  }
+}
+
+// A module's grains, cached on its record
+function* sampleRecordDustSteps(record) {
+  record.dustSamples = yield* sampleDustSteps(record.root, SNAP_DUST_COUNT);
   return record.dustSamples;
 }
 
@@ -218,16 +231,19 @@ void main() {
 }
 `;
 
-function createDustMaterial(wind) {
+// `view`: the renderer and camera it is drawn with; `size`: a grain's size
+// (m); `duration`: how long the dissolve front takes to cross
+function createDustMaterial(wind, view = { renderer, camera }, { size = 0.001, duration = SNAP_DISSOLVE_S } = {}) {
+  const gl = view.renderer.getContext();
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
-      uDuration: { value: SNAP_DISSOLVE_S },
+      uDuration: { value: duration },
       uWind: { value: wind },
-      uSize: { value: 0.001 },
-      uPointRange: { value: new THREE.Vector2().fromArray(renderer.getContext().getParameter(renderer.getContext().ALIASED_POINT_SIZE_RANGE)) },
+      uSize: { value: size },
+      uPointRange: { value: new THREE.Vector2().fromArray(gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)) },
       uPixelScale: {
-        value: renderer.domElement.height / (2 * Math.tan((camera.fov * DEG2RAD) / 2)),
+        value: view.renderer.domElement.height / (2 * Math.tan((view.camera.fov * DEG2RAD) / 2)),
       },
       uAsh: { value: SNAP_ASH },
     },
@@ -262,10 +278,11 @@ function prewarmDustShader() {
   renderer.compile(warmDust, camera, scene);
 }
 
-function createDustCloud(record, origin, sweep, span, wind) {
-  const samples = sampleRecordDust(record);
+// Grains (sampled in the space `matrix` takes to the world) that let go as
+// a front from `origin` along `sweep` crosses them and ride the wind; not
+// added to any scene. `uTime` in its uniforms drives it.
+export function createDustPoints(samples, matrix, origin, sweep, span, wind, view, options) {
   const { count } = samples;
-  const matrix = record.root.matrixWorld;
   const positions = new Float32Array(count * 3);
   const normals = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3);
@@ -298,10 +315,15 @@ function createDustCloud(record, origin, sweep, span, wind) {
   geometry.setAttribute('aRelease', new THREE.BufferAttribute(release, 1));
   geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4));
 
-  const points = new THREE.Points(geometry, createDustMaterial(wind));
+  const points = new THREE.Points(geometry, createDustMaterial(wind, view, options));
   points.frustumCulled = false;
   points.renderOrder = 5;
   points.raycast = () => {};
+  return points;
+}
+
+function createDustCloud(record, origin, sweep, span, wind) {
+  const points = createDustPoints(sampleRecordDust(record), record.root.matrixWorld, origin, sweep, span, wind);
   scene.add(points);
   return points;
 }
