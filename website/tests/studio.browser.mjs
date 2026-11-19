@@ -103,8 +103,8 @@ try {
   await page.waitForFunction(() => window.__macropad.modelId?.startsWith('custom-'), null, { timeout: 30000 });
   assert.deepEqual((await saved(page)).map((m) => m.name), ['Test pad']);
   const closed = await page.evaluate(() => ({ on: window.__studio.studio.caseOn, base: window.__studio.studio.base.p, plate: window.__studio.studio.plate.p }));
-  // Headless frames are slow; the save gives the plate 1.5 s to seat.
-  assert(closed.on && closed.base === 1 && closed.plate > 0.95, JSON.stringify(closed));
+  // The save waits for the plate to seat before it goes.
+  assert(closed.on && closed.base === 1 && closed.plate === 1, JSON.stringify(closed));
   pass('saving puts the base and faceplate on before it goes');
   assert.equal(await page.locator('.module-dot.custom').count(), 1);
   assert.deepEqual(await owlKeys(page), [false]);

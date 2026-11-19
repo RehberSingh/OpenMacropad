@@ -38,13 +38,18 @@ const LEAN_MAX = 0.18;
 export const TOUCH_REACH = 72;
 const CASE = { x: 0.0461, z: 0.0536 };
 const PLATE_WAIT = 0.15; // seconds the parts must be still before it sets down
-// The base and faceplate move the way the viewer's exploded view moves them
-// (models/explode.js): along the same directions, power3.inOut, 0.76 s, and
-// on out of the frame when they come off. Nothing fades.
+// The base and faceplate come and go in two beats: they fly in from out of
+// the frame and slow to a stop where the viewer's exploded view holds them
+// (models/explode.js), then seat along its axis; going off, the reverse.
+// Each beat starts and ends at rest, so the turn between them never jerks.
+// Nothing fades.
 const EXPLODE = { base: new THREE.Vector3(-0.026, -0.044, -0.005), plate: new THREE.Vector3(0.013, 0.034, 0.003) };
-const ASSEMBLE = 0.76;
+const ASSEMBLE = 0.95;
 const MAKE_WAY = 0.48; // the faceplate stepping aside for a carried part
-const travelEase = gsap.parseEase("power3.inOut");
+const FLY = 0.48; // of a move's time spent flying in or out of the frame
+const flyIn = gsap.parseEase("power3.out");
+const flyOut = gsap.parseEase("power3.in");
+const seatEase = gsap.parseEase("power2.inOut");
 const ENCODER_DETENT = (Math.PI * 2) / 20;
 const POT_RANGE = THREE.MathUtils.degToRad(135);
 const key = (row, col) => `${row}:${col}`;
@@ -370,10 +375,14 @@ export class Studio {
     return new Promise((resolve) => {
       this.base.go(visible ? 1 : 0, ASSEMBLE, this.awayDirection(), () => {
         if (!visible) return resolve();
-        // The plate follows the base in; wait for it to seat as well.
-        const until = performance.now() + 1500;
-        const wait = () => (this.plate.p >= 1 || !this.caseOn || performance.now() > until ? resolve() : requestAnimationFrame(wait));
-        wait();
+        // Seated: the board takes its weight with a soft knock.
+        playSeat("fader", 0, 0.45);
+        this.give.kick(-0.004, 0, 0);
+        // The plate follows the base in; done once it seats as well
+        // (stepPlates), or can't. Already on, it is done now.
+        if (this.plate.to === 1 && !this.plate.moving) return resolve();
+        this.plateSeated?.();
+        this.plateSeated = resolve;
       });
     });
   }
@@ -434,15 +443,25 @@ export class Studio {
     const plate = this.plate;
     const cut = this.doc && JSON.stringify(this.doc.rows);
     const keep = this.caseOn && !this.drag?.lifted && !(this.mode === "build" && this.tool);
+    const seated = () => {
+      this.plateSeated?.();
+      this.plateSeated = null;
+    };
+    // Waited for by setCase; it won't come while the case is off or a part
+    // is in the way
+    if (!keep) seated();
     if (plate.to === 1 && (!keep || plate.cut !== cut)) plate.go(0, this.base.moving ? ASSEMBLE : MAKE_WAY, this.awayDirection());
     const away = plate.to === 0 && plate.p <= 0;
-    const baseIn = this.base.to === 1 && (this.base.p > 0.25 || !this.base.moving);
+    // In once the base has reached its exploded place: the base seats as
+    // the faceplate arrives over it.
+    const baseIn = this.base.to === 1 && (this.base.p >= 0.5 || !this.base.moving);
     if (cut && keep && away && baseIn && (this.calm >= PLATE_WAIT || this.base.moving)) {
       if (plate.cut !== cut) this.cutPlate(cut);
       plate.go(1, this.base.moving ? ASSEMBLE : MAKE_WAY, this.awayDirection(), () => {
         // Seated: one soft knock and the board takes the weight.
         playSeat("fader", 0, 0.7);
         this.give.kick(-0.006, 0, 0);
+        seated();
       });
     }
     return plate.step(dt);
@@ -1362,6 +1381,8 @@ function faderLimits(part) {
 // The base or the faceplate: seated at p = 1, out of the frame at p = 0.
 // Coming off, it first parts along its exploded-view direction, then travels
 // out of the frame; coming on, the reverse. Hidden only once out of frame.
+// The base or the faceplate. `p` is where it is: 0 out of the frame, 0.5 in
+// its exploded place, 1 seated.
 class Layer {
   constructor(model, explode, side) {
     this.model = model;
@@ -1370,30 +1391,39 @@ class Layer {
     this.away = new THREE.Vector3();
     this.p = 1;
     this.to = 1;
-    this.from = 1;
-    this.t = 1;
-    this.duration = 0;
+    this.legs = [];
     this.done = null;
   }
   get moving() {
-    return this.t < 1;
+    return this.legs.length > 0;
   }
   snap(p) {
-    this.p = this.from = this.to = p;
-    this.t = 1;
+    this.p = this.to = p;
+    this.legs = [];
     this.done = null;
     this.apply();
   }
-  // Head for p = `to` over `duration`, leaving or arriving along `away`.
+  // Head for p = `to` over `duration` (for the whole way), leaving or
+  // arriving along `away`: a flight that slows to a stop in the exploded
+  // place, and a seat along the exploded axis that eases in and out.
   go(to, duration, away, done = null) {
     // Aim afresh unless already on the way out of frame along the old aim.
-    if (this.p <= 0 || this.p >= 0.6) this.away.copy(away).multiplyScalar(this.side);
-    this.from = this.p;
+    if (this.p <= 0 || this.p >= 0.5) this.away.copy(away).multiplyScalar(this.side);
+    const fly = duration * FLY;
+    const seat = duration - fly;
+    const leg = (from, end, time, ease) => ({ from, to: end, time: time * Math.abs(end - from) * 2, ease, t: 0 });
     this.to = to;
-    this.t = this.from === to ? 1 : 0;
-    this.duration = duration * Math.abs(to - this.from);
     this.done = done;
-    if (this.t >= 1) this.finish();
+    this.legs = [];
+    if (to > this.p) {
+      if (this.p < 0.5) this.legs.push(leg(this.p, 0.5, fly, flyIn));
+      this.legs.push(leg(Math.max(this.p, 0.5), 1, seat, seatEase));
+    } else if (to < this.p) {
+      if (this.p > 0.5) this.legs.push(leg(this.p, 0.5, seat, seatEase));
+      this.legs.push(leg(Math.min(this.p, 0.5), 0, fly, flyOut));
+    }
+    this.legs = this.legs.filter((l) => l.from !== l.to);
+    if (!this.legs.length) this.finish();
   }
   finish() {
     const done = this.done;
@@ -1401,19 +1431,20 @@ class Layer {
     done?.();
   }
   step(dt) {
-    if (this.t >= 1) return false;
-    this.t = Math.min(1, this.t + dt / Math.max(this.duration, 1e-3));
-    this.p = this.from + (this.to - this.from) * travelEase(this.t);
+    const leg = this.legs[0];
+    if (!leg) return false;
+    leg.t = Math.min(1, leg.t + dt / Math.max(leg.time, 1e-3));
+    this.p = leg.from + (leg.to - leg.from) * leg.ease(leg.t);
+    if (leg.t >= 1) this.legs.shift();
     this.apply();
-    if (this.t >= 1) this.finish();
+    if (!this.legs.length) this.finish();
     return true;
   }
   apply() {
-    // Part first, clear of every knob and lever, then leave the frame.
-    const u = 1 - this.p; // 0 seated, 1 out of frame
-    const part = Math.min(1, u / 0.4);
-    const out = Math.max(0, (u - 0.4) / 0.6);
-    this.model.position.copy(this.explode).multiplyScalar(part).addScaledVector(this.away, out);
-    this.model.visible = this.p > 0;
+    // Seated to exploded along the exploded axis; beyond that, out of frame.
+    const p = this.p;
+    if (p >= 0.5) this.model.position.copy(this.explode).multiplyScalar((1 - p) * 2);
+    else this.model.position.copy(this.explode).addScaledVector(this.away, 1 - p * 2);
+    this.model.visible = p > 0;
   }
 }
