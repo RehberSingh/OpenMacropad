@@ -43,6 +43,8 @@ export const state = {
   owlKeycaps: false,
   // studio/: the Layout Studio is open over the viewer
   studioOpen: false,
+  // ar/: the AR view is open over the viewer and has borrowed its renderer
+  arOpen: false,
   // device/ (desktop app only): flash mode is open, and Settings > Hardware
   flashMode: false,
   // device/macros/: the Macros panel is open

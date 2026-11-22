@@ -135,6 +135,8 @@ export function setupWiring() {
   let resizeFrame = 0;
   const applyResize = () => {
     resizeFrame = 0;
+    // An XR session owns the drawing size until it ends
+    if (renderer.xr.isPresenting) return;
     const width = window.innerWidth;
     const height = Math.max(window.innerHeight, 1);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);

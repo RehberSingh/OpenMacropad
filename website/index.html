@@ -50,6 +50,14 @@
         </svg>
       </button>
 
+      <button id="ar-toggle" class="top-icon-btn" type="button" aria-label="Place modules on your table in AR" title="AR view" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 8V5.5a2 2 0 0 1 2-2H8M16 3.5h2.5a2 2 0 0 1 2 2V8M20.5 16v2.5a2 2 0 0 1-2 2H16M8 20.5H5.5a2 2 0 0 1-2-2V16" />
+          <path d="M12 7.2l4.2 2.4v4.8L12 16.8l-4.2-2.4V9.6z" />
+          <path d="M7.8 9.6L12 12l4.2-2.4M12 12v4.8" />
+        </svg>
+      </button>
+
       <button id="settings-toggle" class="top-icon-btn" type="button" aria-label="Open settings" title="Settings" aria-expanded="false" aria-controls="settings">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
@@ -504,6 +512,70 @@
       <p>Graphics paused. Waiting for the browser to restore the scene.</p>
       <button type="button" onclick="location.reload()">Reload</button>
     </div>
+  </section>
+
+  <section id="ar" class="ar" aria-label="AR view" hidden>
+    <video id="ar-video" class="ar-video" playsinline muted autoplay aria-hidden="true"></video>
+    <div class="ar-backdrop" aria-hidden="true"></div>
+    <div id="ar-canvas" class="ar-canvas" aria-hidden="true"></div>
+    <div id="ar-touch" class="ar-touch" aria-hidden="true"></div>
+
+    <header class="ar-top">
+      <button id="ar-close" class="ar-btn" type="button" aria-label="Close AR view" title="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+      <div id="ar-status" class="ar-status" role="status" aria-live="polite">
+        <span class="ar-status-dot" aria-hidden="true"></span>
+        <span id="ar-status-text">Starting…</span>
+      </div>
+      <div class="ar-top-actions">
+        <button id="ar-rescan" class="ar-btn" type="button" aria-label="Find another surface" title="Find another surface" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3.5 8V5.5a2 2 0 0 1 2-2H8M16 3.5h2.5a2 2 0 0 1 2 2V8M20.5 16v2.5a2 2 0 0 1-2 2H16M8 20.5H5.5a2 2 0 0 1-2-2V16" />
+            <ellipse cx="12" cy="13.5" rx="5" ry="2.2" />
+            <path d="M12 6.5v4.5" />
+          </svg>
+        </button>
+        <button id="ar-clear" class="ar-btn" type="button" aria-label="Remove every module" title="Clear the table" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2a1.6 1.6 0 0 0 1.6 1.5h6a1.6 1.6 0 0 0 1.6-1.5L17.5 7" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="ar-coach" aria-hidden="true">
+      <div class="ar-coach-phone"></div>
+      <p>Move your phone slowly over a table or the floor</p>
+    </div>
+
+    <div id="ar-toasts" class="ar-toasts"></div>
+
+    <footer class="ar-bottom">
+      <div id="ar-selection" class="ar-selection" hidden>
+        <div class="ar-selection-text">
+          <b id="ar-selection-name"></b>
+          <span id="ar-selection-detail"></span>
+        </div>
+        <button id="ar-rotate" class="ar-chip" type="button" title="Turn a quarter (R)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4" /></svg>
+          Rotate
+        </button>
+        <button id="ar-remove" class="ar-chip danger" type="button" title="Remove (Delete)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2a1.6 1.6 0 0 0 1.6 1.5h6a1.6 1.6 0 0 0 1.6-1.5L17.5 7" /></svg>
+          Remove
+        </button>
+        <button id="ar-deselect" class="ar-chip icon" type="button" aria-label="Done">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        </button>
+      </div>
+      <div class="ar-tray">
+        <p class="ar-tray-hint"><span class="ar-hint-add">Drag a module onto the table, or tap to add</span><span class="ar-hint-remove">Release here to remove</span></p>
+        <div id="ar-carousel" class="ar-carousel" role="list" aria-label="Modules"></div>
+      </div>
+    </footer>
+
+    <div id="ar-drag-chip" class="ar-drag-chip" aria-hidden="true" hidden></div>
   </section>
 
   <script type="module" src="/src/bootstrap.js"></script>

@@ -1,0 +1,545 @@
+/* The AR view: camera feed (or XR passthrough), the 3D table and a glass
+   interface on top. It always sits over a camera picture, so it keeps one dark
+   glass look in both themes. Every rule is scoped to .ar or #ar-toggle. */
+
+#ar-toggle[hidden] {
+  display: none;
+}
+
+.ar {
+  --ar-glass: rgba(18, 18, 22, 0.58);
+  --ar-glass-strong: rgba(18, 18, 22, 0.78);
+  --ar-line: rgba(255, 255, 255, 0.14);
+  --ar-text: #f4f4f5;
+  --ar-muted: rgba(244, 244, 245, 0.66);
+  --ar-accent: #2dd4bf;
+  --ar-bad: #f87171;
+  --ar-gutter: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --ar-top: max(12px, env(safe-area-inset-top));
+  --ar-bottom: max(10px, env(safe-area-inset-bottom));
+
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  background: #050506;
+  color: var(--ar-text);
+  font-size: 13px;
+  line-height: 1.35;
+  opacity: 0;
+  transition: opacity var(--motion-reveal) var(--ease-out);
+  touch-action: none;
+}
+.ar[hidden],
+.ar [hidden] {
+  display: none !important;
+}
+body.ar-open .ar {
+  opacity: 1;
+}
+/* In XR the browser draws the camera behind this overlay */
+.ar.xr {
+  background: transparent;
+}
+body.ar-open #ui-overlay > :not(#error-display) {
+  visibility: hidden;
+  transition: visibility 0s linear var(--motion-reveal);
+}
+
+.ar button {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.ar button:focus-visible {
+  outline: 2px solid var(--ar-accent);
+  outline-offset: 2px;
+}
+.ar svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+/* ------------------------------------------------------------ the picture */
+.ar-video,
+.ar-backdrop,
+.ar-canvas,
+.ar-touch {
+  position: absolute;
+  inset: 0;
+}
+.ar-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 420ms ease;
+}
+.ar.camera-live .ar-video {
+  opacity: 1;
+}
+/* No camera: a dim room with a floor to build on */
+.ar-backdrop {
+  background:
+    radial-gradient(120% 70% at 50% 78%, #3a3832 0%, #24231f 45%, #121214 100%);
+}
+.ar.camera-live .ar-backdrop,
+.ar.xr .ar-backdrop,
+.ar.xr .ar-video {
+  display: none;
+}
+.ar-canvas canvas {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  pointer-events: none;
+}
+.ar-touch {
+  touch-action: none;
+}
+.ar.carrying .ar-touch {
+  cursor: grabbing;
+}
+
+/* ---------------------------------------------------------------- glass */
+.ar-btn,
+.ar-status,
+.ar-selection,
+.ar-card,
+.ar-drag-chip,
+.ar .toast {
+  background: var(--ar-glass);
+  border: 1px solid var(--ar-line);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.55);
+}
+
+/* ------------------------------------------------------------------- top */
+.ar-top {
+  position: absolute;
+  top: var(--ar-top);
+  left: var(--ar-gutter);
+  right: var(--ar-gutter);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.ar-top > *,
+.ar-top-actions > * {
+  pointer-events: auto;
+}
+.ar-top-actions {
+  display: flex;
+  gap: 8px;
+}
+.ar-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--motion-fast) ease, opacity var(--motion-fast) ease;
+}
+.ar-btn:active {
+  transform: scale(0.92);
+}
+.ar-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ar-status {
+  min-width: 0;
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px 0 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 560;
+  letter-spacing: 0.01em;
+}
+.ar-status #ar-status-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ar-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: rgba(255, 255, 255, 0.7);
+}
+.ar-status[data-tone="ok"] .ar-status-dot {
+  background: var(--ar-accent);
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.25);
+}
+.ar-status[data-tone="busy"] .ar-status-dot {
+  background: #fcd34d;
+  animation: ar-pulse 1.2s ease-in-out infinite;
+}
+@keyframes ar-pulse {
+  50% { opacity: 0.35; }
+}
+
+/* ---------------------------------------------- finding a surface (XR) */
+.ar-coach {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  translate: -50% -50%;
+  width: min(260px, 80vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 560;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-base) ease;
+}
+.ar.xr.searching .ar-coach {
+  opacity: 1;
+}
+.ar-coach-phone {
+  width: 34px;
+  height: 58px;
+  border: 2.5px solid #fff;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+  animation: ar-sweep 2.4s ease-in-out infinite;
+}
+@keyframes ar-sweep {
+  0%, 100% { transform: translateX(-34px) rotate(-8deg); }
+  50% { transform: translateX(34px) rotate(8deg); }
+}
+
+/* ---------------------------------------------------------------- toasts */
+.ar-toasts {
+  position: absolute;
+  top: calc(var(--ar-top) + 56px);
+  left: var(--ar-gutter);
+  right: var(--ar-gutter);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.ar .toast {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  padding: 9px 10px 9px 14px;
+  border-radius: 14px;
+  background: var(--ar-glass-strong);
+  font-size: 13px;
+  font-weight: 520;
+  pointer-events: auto;
+  opacity: 0;
+  translate: 0 -8px;
+  transition: opacity var(--motion-base) ease, translate var(--motion-base) var(--ease-out);
+}
+.ar .toast.in {
+  opacity: 1;
+  translate: 0 0;
+}
+.ar .toast.out {
+  opacity: 0;
+}
+.ar .toast[data-tone="bad"] {
+  border-color: rgba(248, 113, 113, 0.5);
+}
+.ar .toast button {
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.14);
+  font-weight: 650;
+  color: var(--ar-accent);
+}
+
+/* ---------------------------------------------------------------- bottom */
+.ar-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.ar-bottom > * {
+  pointer-events: auto;
+}
+
+.ar-selection {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 2 * var(--ar-gutter));
+  padding: 6px 6px 6px 16px;
+  border-radius: 999px;
+  animation: ar-rise var(--motion-base) var(--ease-out);
+}
+@keyframes ar-rise {
+  from { opacity: 0; translate: 0 8px; }
+}
+.ar-selection-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: 6px;
+}
+.ar-selection-text b {
+  font-size: 13px;
+  font-weight: 650;
+}
+.ar-selection-text span {
+  font-size: 11px;
+  color: var(--ar-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ar-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12) !important;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform var(--motion-fast) ease, background-color var(--motion-fast) ease;
+}
+.ar-chip:active {
+  transform: scale(0.94);
+}
+.ar-chip.danger {
+  color: #fecaca;
+}
+.ar-chip.icon {
+  width: 40px;
+  padding: 0;
+  justify-content: center;
+  background: var(--ar-accent) !important;
+  color: #04201c;
+}
+
+.ar-tray {
+  width: 100%;
+  padding-bottom: var(--ar-bottom);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.32) 70%, transparent);
+  transition: background-color var(--motion-base) ease;
+}
+.ar-tray-hint {
+  padding: 14px var(--ar-gutter) 8px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--ar-muted);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+.ar-hint-remove,
+.ar.moving .ar-hint-add {
+  display: none;
+}
+.ar.moving .ar-hint-remove {
+  display: inline;
+}
+.ar.has-modules:not(.moving) .ar-tray-hint {
+  opacity: 0.75;
+}
+/* Carrying a placed module back over the carousel takes it off the table */
+.ar.moving.over-tray .ar-tray {
+  background-color: rgba(185, 28, 28, 0.45);
+}
+.ar.moving.over-tray .ar-tray-hint {
+  color: #fff;
+}
+.ar.moving .ar-carousel {
+  opacity: 0.4;
+}
+
+.ar-carousel {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px var(--ar-gutter) 12px;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--ar-gutter);
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+  scrollbar-width: none;
+  transition: opacity var(--motion-base) ease;
+}
+.ar-carousel::-webkit-scrollbar {
+  display: none;
+}
+.ar-card {
+  flex: 0 0 104px;
+  height: 128px;
+  padding: 10px 8px 9px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  scroll-snap-align: start;
+  text-align: center;
+  touch-action: pan-x;
+  transition: transform var(--motion-fast) ease, opacity var(--motion-base) ease, border-color var(--motion-fast) ease;
+}
+.ar-card:active {
+  transform: scale(0.95);
+  border-color: rgba(45, 212, 191, 0.6);
+}
+.ar-card.loading {
+  opacity: 0.6;
+}
+.ar-card-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.ar-card-name {
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.ar-card-detail {
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--ar-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ar .glyph {
+  width: 40px;
+  height: 40px;
+}
+.ar .glyph .key,
+.ar .glyph .cap {
+  fill: var(--ar-text);
+  opacity: 0.88;
+}
+.ar .glyph .encoder,
+.ar .glyph .pot {
+  fill: none;
+  stroke: var(--ar-text);
+  stroke-width: 1.6;
+}
+.ar .glyph .pot {
+  stroke-dasharray: 2.4 1.6;
+}
+.ar .glyph .slot {
+  fill: var(--ar-text);
+  opacity: 0.3;
+}
+.ar .glyph .empty {
+  fill: none;
+  stroke: var(--ar-muted);
+  stroke-width: 0.8;
+}
+
+/* The module under a finger before it reaches the table */
+.ar-drag-chip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--ar-glass-strong);
+  border-color: rgba(45, 212, 191, 0.6);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 3;
+}
+
+@media (min-width: 700px) {
+  .ar-card {
+    flex-basis: 116px;
+  }
+  .ar-carousel {
+    justify-content: safe center;
+  }
+}
+
+/* Phones held sideways: a slimmer tray leaves the table room */
+@media (max-height: 500px) {
+  .ar-card {
+    flex-basis: 92px;
+    height: 84px;
+    padding: 7px 6px;
+  }
+  .ar-card-name {
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .ar-card-art {
+    width: 40px;
+    height: 40px;
+    margin-bottom: 2px;
+  }
+  .ar .glyph {
+    width: 30px;
+    height: 30px;
+  }
+  .ar-card-detail {
+    display: none;
+  }
+  .ar-tray-hint {
+    padding: 8px var(--ar-gutter) 6px;
+  }
+  .ar-carousel {
+    padding-bottom: 8px;
+  }
+  .ar-selection {
+    padding-block: 4px;
+  }
+  .ar-chip {
+    height: 34px;
+  }
+  .ar-chip.icon {
+    width: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ar-coach-phone,
+  .ar-status[data-tone="busy"] .ar-status-dot {
+    animation: none;
+  }
+}
