@@ -2,6 +2,7 @@
 // feed), copies of the modules standing on it, the footprint of the one being
 // carried and the seams of joined modules. Draws with the viewer's renderer.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { extents } from './board.js';
 
 // A carried module floats this high, and a picked one sits up a little
@@ -10,6 +11,9 @@ const SELECT_LIFT_M = 0.003;
 // Frames in a row a surface has to be found before the table settles on it
 const SURFACE_FRAMES = 12;
 const UP = new THREE.Vector3(0, 1, 0);
+const WHITE = new THREE.Color(0xffffff);
+// Parts sealed inside an assembled case: a phone never needs to draw them
+const HIDDEN_MATERIALS = new Set(['PCB Soldermask Green', 'Gold ENIG', 'Switch Lower Housing Black', 'MX Stem Blue', 'MX Stem Purple', 'MX Stem Red']);
 
 const COLORS = { snapped: 0x2dd4bf, free: 0xffffff, invalid: 0xf87171, selected: 0x2dd4bf, remove: 0xf87171 };
 
@@ -51,7 +55,10 @@ function outlineGeometry(w, d, line = 0.0022, radius = 0.008) {
   return geometry;
 }
 
-// A module's copy, flat on its base as on a desk and never exploded
+// A module's copy, flat on its base as on a desk and never exploded, without
+// the parts the closed case hides. It neither casts nor catches shadows: a
+// rounded box in its place casts them (see shadowProxy), which keeps the shadow
+// pass to a few hundred triangles however many modules stand on the table.
 export function copyModel(record) {
   const groups = Object.values(record.explodeGroups || {});
   const groupPositions = groups.map((group) => group.position.clone());
@@ -63,12 +70,28 @@ export function copyModel(record) {
   stems.forEach(([mesh, position]) => mesh.position.copy(position));
   copy.position.copy(record.flat.rootPosition);
   copy.rotation.set(0, 0, 0);
+  const hidden = [];
   copy.traverse((object) => {
     if (!object.isMesh) return;
-    object.castShadow = !object.name.endsWith('_indicator');
-    object.receiveShadow = true;
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    if (materials.every((material) => HIDDEN_MATERIALS.has(material?.name))) hidden.push(object);
+    object.castShadow = false;
+    object.receiveShadow = false;
   });
+  hidden.forEach((object) => object.removeFromParent());
   return copy;
+}
+
+const proxyMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+
+// Casts a module's shadow on the table without drawing anything itself
+function shadowProxy(record) {
+  const { size, height } = record.flat;
+  const tall = Math.max(size.y, height * 0.8);
+  const box = new THREE.Mesh(new RoundedBoxGeometry(size.x * 0.97, tall, size.z * 0.97, 2, 0.006), proxyMaterial);
+  box.position.y = tall / 2;
+  box.castShadow = true;
+  return box;
 }
 
 const damp = (current, target, rate, dt) => current + (target - current) * (1 - Math.exp(-rate * dt));
@@ -194,6 +217,8 @@ export class ArStage {
     const renderer = this.renderer;
     renderer.xr.enabled = true;
     renderer.xr.setReferenceSpaceType('local');
+    // At most twice CSS resolution, as the viewer draws: phones are often 3× or more
+    renderer.xr.setFramebufferScaleFactor(Math.min(1, 2 / (window.devicePixelRatio || 1)));
     await renderer.xr.setSession(session);
     this.xr.refSpace = renderer.xr.getReferenceSpace();
     const viewer = await session.requestReferenceSpace('viewer');
@@ -280,7 +305,8 @@ export class ArStage {
   add(piece, record, { carried = false, from = null } = {}) {
     const holder = new THREE.Group();
     holder.userData.arKey = piece.key;
-    holder.add(copyModel(record));
+    const proxy = shadowProxy(record);
+    holder.add(copyModel(record), proxy);
     const contact = new THREE.Mesh(this.contactGeometry, this.contactMaterial);
     contact.position.y = 0.0003;
     contact.renderOrder = -1;
@@ -290,6 +316,7 @@ export class ArStage {
       key: piece.key,
       holder,
       contact,
+      proxy,
       piece: { ...piece },
       height: record.flat.size.y,
       x: start.x,
@@ -460,7 +487,7 @@ export class ArStage {
     // The shadow pass only runs again when a module moved, turned or came and went
     let moved = this.instances.size !== this.shadowCount;
     this.shadowCount = this.instances.size;
-    const fast = this.reduceMotion ? 60 : 22;
+    const fast = this.reduceMotion ? 60 : 45;
     const settle = this.reduceMotion ? 60 : 16;
     for (const [key, instance] of this.instances) {
       const { holder, piece } = instance;
@@ -488,6 +515,7 @@ export class ArStage {
       instance.contact.visible = instance.scale > 0.2;
       if (instance.leaving && instance.scale < 0.02) {
         this.table.remove(holder, instance.contact);
+        instance.proxy.geometry.dispose();
         this.instances.delete(key);
       }
     }
@@ -500,7 +528,7 @@ export class ArStage {
       const age = this.time - seam.born;
       const flash = this.reduceMotion ? 0 : Math.max(0, 1 - age / 0.9);
       seam.mesh.material.opacity = 0.75 + flash * 0.25;
-      seam.mesh.material.color.setHex(COLORS.snapped).lerp(new THREE.Color(0xffffff), flash * 0.8);
+      seam.mesh.material.color.setHex(COLORS.snapped).lerp(WHITE, flash * 0.8);
     }
     if (moved) this.renderer.shadowMap.needsUpdate = true;
     this.pad.visible = this.surfaceLocked && (this.instances.size === 0 || Boolean(this.carried));
@@ -534,18 +562,17 @@ export class ArStage {
     const pose = refSpace && frame.getViewerPose(refSpace);
     const view = pose?.views[0];
     if (view) {
-      this.xr.view = {
-        world: new THREE.Matrix4().fromArray(view.transform.matrix),
-        inverseProjection: new THREE.Matrix4().fromArray(view.projectionMatrix).invert(),
-      };
+      this.xr.view ??= { world: new THREE.Matrix4(), inverseProjection: new THREE.Matrix4() };
+      this.xr.view.world.fromArray(view.transform.matrix);
+      this.xr.view.inverseProjection.fromArray(view.projectionMatrix).invert();
     }
     if (this.xr.locked || !this.xr.hitSource) return;
     const hit = frame.getHitTestResults(this.xr.hitSource)[0];
     const hitPose = hit?.getPose(refSpace);
     // Only level surfaces: tables and floors, not walls
-    const level = hitPose && new THREE.Vector3(0, 1, 0).applyQuaternion(
-      new THREE.Quaternion(hitPose.transform.orientation.x, hitPose.transform.orientation.y, hitPose.transform.orientation.z, hitPose.transform.orientation.w),
-    ).y > 0.85;
+    const o = hitPose?.transform.orientation;
+    // The surface normal's height: the y of the pose's up axis
+    const level = o && 1 - 2 * (o.x * o.x + o.z * o.z) > 0.85;
     if (!level) {
       if (this.reticle.visible) this.onSurface?.('searching');
       this.reticle.visible = false;

@@ -7,8 +7,8 @@
 }
 
 .ar {
-  --ar-glass: rgba(18, 18, 22, 0.58);
-  --ar-glass-strong: rgba(18, 18, 22, 0.78);
+  --ar-glass: rgba(18, 18, 22, 0.72);
+  --ar-glass-strong: rgba(18, 18, 22, 0.86);
   --ar-line: rgba(255, 255, 255, 0.14);
   --ar-text: #f4f4f5;
   --ar-muted: rgba(244, 244, 245, 0.66);
@@ -112,6 +112,7 @@ body.ar-open #ui-overlay > :not(#error-display) {
 }
 
 /* ---------------------------------------------------------------- glass */
+/* No backdrop blur: over a live camera it would be redrawn every frame */
 .ar-btn,
 .ar-status,
 .ar-selection,
@@ -120,8 +121,6 @@ body.ar-open #ui-overlay > :not(#error-display) {
 .ar .toast {
   background: var(--ar-glass);
   border: 1px solid var(--ar-line);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
   box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.55);
 }
 
