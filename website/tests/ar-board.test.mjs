@@ -41,6 +41,21 @@ test('snapping skips taken sides and reports a module held inside another', () =
   assert.equal(inside.valid, false);
 });
 
+test('a module held off-centre beside another slides flush along its side', () => {
+  const placed = [piece('a', 0, 0)];
+  const held = resolve(piece('b', -W - 0.004, -0.058), placed);
+  assert.equal(held.snapped, true);
+  close(held.x, -W - SEAM_M);
+  close(held.z, -0.058);
+  // Close to lined up, it settles lined up
+  const near = resolve(piece('b', -W - 0.004, -0.008), placed);
+  close(near.z, 0);
+  // Never so far along that the sides stop touching
+  const far = resolve(piece('b', -W, -D + 0.005), placed);
+  assert.ok(Math.abs(far.z) <= D - 0.02 + 1e-9);
+  assert.equal(joins([placed[0], piece('b', far.x, far.z)]).length, 1);
+});
+
 test('turned modules join along their long side', () => {
   const placed = [piece('a', 0, 0)];
   const held = resolve(piece('b', W, 0, 1), placed);

@@ -11,6 +11,8 @@ export const SNAP_M = 0.045;
 const TOUCH_M = 0.002;
 // Shared edge two sides need before the modules count as joined
 const JOIN_MIN_M = 0.02;
+// Lined-up positions pull this much harder than sliding along a side
+const ALIGN_DETENT_M = 0.012;
 
 export function extents(piece) {
   const turned = ((piece.rot % 2) + 2) % 2 === 1;
@@ -52,19 +54,38 @@ export function joinPositions(piece, other) {
   return out;
 }
 
-// Where a carried piece lands. Near a free joined position it snaps there;
-// otherwise it stays where it is held. `valid` is false while it would sit
-// inside another module.
+// Flush against a side of `other` wherever along that side the piece is held,
+// keeping at least JOIN_MIN_M of shared edge
+function slidePositions(piece, other) {
+  const e = extents(piece);
+  const o = extents(other);
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const reachZ = o.hd + e.hd - JOIN_MIN_M;
+  const reachX = o.hw + e.hw - JOIN_MIN_M;
+  const z = clamp(piece.z, other.z - reachZ, other.z + reachZ);
+  const x = clamp(piece.x, other.x - reachX, other.x + reachX);
+  return [-1, 1].flatMap((side) => [
+    { x: other.x + side * (e.hw + o.hw + SEAM_M), z },
+    { x, z: other.z + side * (e.hd + o.hd + SEAM_M) },
+  ]);
+}
+
+// Where a carried piece lands. Near another module it snaps flush against its
+// side, wherever along it, with a detent where the two line up; otherwise it
+// stays where it is held. `valid` is false while it would sit inside another.
 export function resolve(piece, others, snap = SNAP_M) {
   const rest = others.filter((other) => other.key !== piece.key);
   let best = null;
+  const consider = (spot, other, bonus) => {
+    const distance = Math.hypot(spot.x - piece.x, spot.z - piece.z);
+    const score = distance - bonus;
+    if (distance > snap || (best && score >= best.score)) return;
+    if (!fits({ ...piece, ...spot }, rest)) return;
+    best = { ...spot, score, to: other.key };
+  };
   for (const other of rest) {
-    for (const spot of joinPositions(piece, other)) {
-      const distance = Math.hypot(spot.x - piece.x, spot.z - piece.z);
-      if (distance > snap || (best && distance >= best.distance)) continue;
-      if (!fits({ ...piece, ...spot }, rest)) continue;
-      best = { ...spot, distance, to: other.key };
-    }
+    joinPositions(piece, other).forEach((spot) => consider(spot, other, ALIGN_DETENT_M));
+    slidePositions(piece, other).forEach((spot) => consider(spot, other, 0));
   }
   if (best) return { x: best.x, z: best.z, snapped: true, to: best.to, valid: true };
   return { x: piece.x, z: piece.z, snapped: false, to: null, valid: fits(piece, rest) };
