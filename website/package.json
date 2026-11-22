@@ -16,6 +16,7 @@
     "test:flasher": "node tests/flasher.browser.mjs",
     "test:macros": "node tests/macros.browser.mjs",
     "test:studio": "node tests/studio.browser.mjs",
+    "test:ar": "node tests/ar.browser.mjs",
     "firmware:dist": "node scripts/firmware-dist.mjs",
     "packs": "node scripts/packs/build.mjs"
   },

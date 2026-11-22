@@ -47,6 +47,7 @@ when that file cannot be loaded, so a change to one belongs in both.
   - Simulated connect/disconnect button (or `P`) that lays every connected module out side by side in 3D, still fully interactive
   - USB tray to plug in or unplug individual modules while connected (stand-in for the hub's attach/detach reports); unplugged modules crumble to dust (Thanos snap) before the assembly re-joins around the gap, and re-form from dust when plugged back in
   - Only modules the hub reports join the assembly: if the module on screen isn't one of them it crumbles away and an attached module takes its place; with none attached the hub still shows as connected, with an empty bay waiting for a module
+- **AR on phones** (the viewfinder button at the top left, shown on touch devices): the camera opens with a carousel of modules along the bottom. Drag one up onto the table, or tap it to add it beside the last; drag placed modules to join them along any side (they snap flush, with a detent where the cases line up), tap one to turn or remove it, and drag it back onto the carousel to take it off. With WebXR (Chrome on Android with ARCore) the table sits on a real surface the phone finds, at real size; elsewhere (iOS Safari) it's a virtual table drawn over the live camera, which you can turn, pinch and slide with two fingers. The camera needs an https page. The arrangement is kept for next time.
 - **Settings** (gear button): an Animation tab to turn the Thanos snap off separately for connecting and disconnecting, so modules slide in and snap on, or pull away, instead
 - **Component glow**: Settings → Animation → Component glow controls hover and press highlights for keys, knobs and faders. Saved preferences and the `H` shortcut stay synchronized. Use the info icon beside each setting for a short explanation on hover, keyboard focus or tap.
 - **Developer tools**: Settings → Developer → Debug mode enables model tooltips, the model control panel and performance diagnostics. It defaults to off; disabling it dismisses tooltips and hides and closes the panel. The saved choice survives reloads. The legacy `?debug` URL remains an explicit opt-in when no preference has been saved.
@@ -92,10 +93,11 @@ Cloudflare Pages ([`.github/workflows/deploy.yml`](../.github/workflows/deploy.y
 
 ```bash
 npm test                 # unit tests (Node's test runner)
-npx playwright install chromium   # once, for the three suites below
+npx playwright install chromium   # once, for the suites below
 npm run test:browser     # the viewer in Chromium with the real models
 npm run test:ui          # tooltips, settings, grouped controls, layouts
 npm run test:flasher     # the desktop flashing flow, driven by the hardware simulator
+npm run test:ar          # the AR view on an emulated phone with a fake camera
 ```
 
 The browser suites start and stop their own Vite server.
