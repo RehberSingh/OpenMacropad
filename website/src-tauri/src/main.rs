@@ -150,9 +150,10 @@ fn main() {
         ])
         .build(tauri::generate_context!())
         .expect("error while building OpenMacropad")
-        .run(|app, event| {
-            // Clicking the Dock icon brings the hidden window back
+        .run(|#[cfg_attr(not(target_os = "macos"), allow(unused_variables))] app, event| {
             match event {
+                // Clicking the Dock icon brings the hidden window back (macOS only)
+                #[cfg(target_os = "macos")]
                 RunEvent::Reopen { .. } => show_window(app),
                 RunEvent::Exit => macros::release_system(),
                 _ => {}
