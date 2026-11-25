@@ -25,6 +25,7 @@ import { loadManifest } from './models/manifest.js';
 import { preloadAllModels } from './models/preload.js';
 import { hardwareModels, setupCustomModules } from './models/custom.js';
 import { setupStudio } from './studio/index.js';
+import { setupAR } from './ar/index.js';
 import { state } from './state.js';
 import { onDebugModeChange, setupDebug } from './ui/debug.js';
 import { flushHover, setupHover } from './ui/hover.js';
@@ -131,15 +132,19 @@ setupMotion();
 setupDesktopFeatures();
 setupCustomModules();
 setupStudio();
+setupAR();
 
-// The viewer stops drawing while hidden or covered by the Layout Studio
+// The viewer stops drawing while hidden or covered by the Layout Studio; the AR
+// view runs its own loop on the same renderer
 function syncRenderLoop() {
+  if (state.arOpen) return;
   frameProfile?.reset();
   renderer.setAnimationLoop(document.hidden || state.studioOpen ? null : animate);
 }
 syncRenderLoop();
 document.addEventListener('visibilitychange', syncRenderLoop);
 window.addEventListener('macropad:studio-change', syncRenderLoop);
+window.addEventListener('macropad:ar-change', syncRenderLoop);
 
 async function init() {
   if (!MeshoptDecoder || MeshoptDecoder.supported === false) {
