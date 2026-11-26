@@ -27,6 +27,7 @@ import math
 import os
 import struct
 import sys
+import zipfile
 
 import numpy as np
 from manifold3d import CrossSection, Manifold, set_circular_segments
@@ -69,8 +70,8 @@ KNURL_DEPTH = 0.55
 TOP_CHAMFER = 0.8  # on the bed when printing; also hides elephant's foot
 BOTTOM_CHAMFER = 0.4
 RECESS_TOP = 21.50  # 1.5 mm over the bushing, still 1.0 mm when pushed
-POINTER_W = 0.9
-POINTER_DEPTH = 0.6
+POINTER_W = 1.2  # three 0.4 mm lines, so the inlay prints cleanly
+POINTER_DEPTH = 0.6  # three 0.2 mm layers; first layers when printed top-down
 
 
 def knurl_section(r_out, depth, n):
@@ -137,6 +138,9 @@ def make_knob(od, shaft_top, flat_start, recess_d, ridges):
     )
 
     knob = body - recess - lead - round_bore - dee - pointer
+    # The inlay fills the groove exactly, follows the knurl and chamfer at the
+    # rim, and leaves the top flat. Print it in a second colour.
+    inlay = body ^ pointer
     info = dict(
         height=h,
         top_skin=h - ceiling,
@@ -144,7 +148,7 @@ def make_knob(od, shaft_top, flat_start, recess_d, ridges):
         recess_depth=recess_h,
         wall_at_recess=(od - 2 * KNURL_DEPTH - recess_d) / 2,
     )
-    return knob, info
+    return knob, inlay, info
 
 
 def bore_test():
@@ -182,13 +186,77 @@ def write_stl(m, path):
         f.write(rec.tobytes())
 
 
+def _mesh_xml(m, oid, name):
+    mesh = m.to_mesh()
+    v = np.asarray(mesh.vert_properties)[:, :3]
+    t = np.asarray(mesh.tri_verts)
+    verts = "".join(f'<vertex x="{a:.5f}" y="{b:.5f}" z="{c:.5f}"/>' for a, b, c in v)
+    tris = "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in t)
+    return (
+        f'<object id="{oid}" name="{name}" type="model"><mesh>'
+        f"<vertices>{verts}</vertices><triangles>{tris}</triangles></mesh></object>"
+    )
+
+
+def write_3mf(name, parts, path):
+    """One object made of several parts, each on its own filament slot.
+
+    Bambu Studio and Orca read the part/filament split from
+    Metadata/model_settings.config; other slicers still see one object with
+    the parts in place and let you pick a filament per part.
+    """
+    objs = [_mesh_xml(m, i + 1, pname) for i, (pname, m, _) in enumerate(parts)]
+    top = len(parts) + 1
+    comps = "".join(f'<component objectid="{i + 1}"/>' for i in range(len(parts)))
+    model = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<model unit="millimeter" xml:lang="en-US" '
+        'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+        f'<metadata name="Title">{name}</metadata><resources>{"".join(objs)}'
+        f'<object id="{top}" name="{name}" type="model"><components>{comps}</components></object>'
+        f'</resources><build><item objectid="{top}"/></build></model>'
+    )
+    part_cfg = "".join(
+        f'<part id="{i + 1}" subtype="normal_part"><metadata key="name" value="{pname}"/>'
+        f'<metadata key="extruder" value="{slot}"/></part>'
+        for i, (pname, _, slot) in enumerate(parts)
+    )
+    config = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n<config>'
+        f'<object id="{top}"><metadata key="name" value="{name}"/>'
+        f'<metadata key="extruder" value="1"/>{part_cfg}</object></config>'
+    )
+    content_types = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>'
+        '<Default Extension="config" ContentType="text/xml"/></Types>'
+    )
+    rels = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Target="/3D/3dmodel.model" Id="rel0" '
+        'Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>'
+    )
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", content_types)
+        z.writestr("_rels/.rels", rels)
+        z.writestr("3D/3dmodel.model", model)
+        z.writestr("Metadata/model_settings.config", config)
+
+
 def main():
     out_dir = sys.argv[1] if len(sys.argv) > 1 else HERE
     os.makedirs(out_dir, exist_ok=True)
     for name, p in KNOBS.items():
-        knob, info = make_knob(**p)
+        knob, inlay, info = make_knob(**p)
         assert knob.status().name == "NoError", knob.status()
-        write_stl(flip_for_print(knob, info["height"]), os.path.join(out_dir, f"{name}.stl"))
+        h = info["height"]
+        knob_p, inlay_p = flip_for_print(knob, h), flip_for_print(inlay, h)
+        write_stl(knob_p, os.path.join(out_dir, f"{name}.stl"))
+        write_stl(inlay_p, os.path.join(out_dir, f"{name}_indicator.stl"))
+        write_3mf(name, [("knob", knob_p, 1), ("indicator", inlay_p, 2)], os.path.join(out_dir, f"{name}.3mf"))
         print(
             f"{name}: OD {p['od']} x {info['height']:.2f} tall, top skin {info['top_skin']:.2f}, "
             f"D-bore {info['d_bore_len']:.2f} deep, recess {p['recess_d']} x {info['recess_depth']:.2f}, "
