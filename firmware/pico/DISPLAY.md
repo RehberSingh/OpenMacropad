@@ -19,7 +19,7 @@ are GPIO numbers, not Pico header pin numbers.
 | Display DC / A0 | 22 | J6/J7 pin 5 |
 | Shared display reset | 26 | J6/J7 pin 4 |
 | Left CS | 27 | J6 pin 3 |
-| Right CS | 16 | J7 pin 3 |
+| Right CS | 17 | J7 pin 3 (jumper wire; the PCB trace from GP16 is open) |
 | Display power / backlight | 3V3 | J6/J7 pins 1 and 8 |
 | Display ground | GND | J6/J7 pin 2 |
 
