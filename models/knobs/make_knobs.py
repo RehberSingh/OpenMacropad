@@ -56,6 +56,7 @@ KNOBS = {
         flat_start=23.0,
         recess_d=12.4,  # clears an M7 panel nut (2 mm thick) and its corners
         ridges=36,
+        pointer_angle=0.0,  # an encoder has no end stops, so the side does not matter
     ),
     "pot_knob": dict(
         od=15.0,  # the keycap edge is only 8.57 mm from a pot shaft
@@ -63,6 +64,10 @@ KNOBS = {
         flat_start=22.0,
         recess_d=12.0,
         ridges=32,
+        # At the counter-clockwise stop the RK09K's flat faces about 1 o'clock
+        # (300 deg travel, flat pointing down at mid travel). A pointer opposite
+        # the flat reads 7 o'clock at zero and 5 o'clock at full.
+        pointer_angle=180.0,
     ),
 }
 
@@ -93,7 +98,7 @@ def revolve_profile(rz):
 
 
 def d_bore(height, d, flat):
-    """D-shaped prism; the flat faces +Y, the same side as the pointer."""
+    """D-shaped prism; the flat faces +Y (pointer_angle 0 puts the pointer there too)."""
     r = d / 2
     cut = flat - r  # distance from the axis to the flat
     circle = CrossSection.circle(r, 96)
@@ -101,7 +106,7 @@ def d_bore(height, d, flat):
     return Manifold.extrude(circle ^ keep, height)
 
 
-def make_knob(od, shaft_top, flat_start, recess_d, ridges):
+def make_knob(od, shaft_top, flat_start, recess_d, ridges, pointer_angle=0.0):
     h = KNOB_TOP - KNOB_BOTTOM
     r = od / 2
     ceiling = shaft_top - KNOB_BOTTOM  # shaft tip bears on the bore ceiling
@@ -135,7 +140,7 @@ def make_knob(od, shaft_top, flat_start, recess_d, ridges):
 
     pointer = Manifold.cube((POINTER_W, r + 1 - 2.2, POINTER_DEPTH + 0.01)).translate(
         (-POINTER_W / 2, 2.2, h - POINTER_DEPTH)
-    )
+    ).rotate((0, 0, pointer_angle))  # degrees, counter-clockwise seen from above
 
     knob = body - recess - lead - round_bore - dee - pointer
     # The inlay fills the groove exactly, follows the knurl and chamfer at the

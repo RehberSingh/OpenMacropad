@@ -15,7 +15,9 @@ of the file.
 
 Both knobs have a flat top. An indicator inlay fills the pointer groove flush,
 so the top stays flat and the line shows in a second colour. The inlay carries
-on over the edge chamfer, and it sits on the same side as the shaft's flat.
+on over the edge chamfer. On the encoder knob it sits on the same side as the
+shaft's flat; on the pot knob it sits opposite the flat, so it points to
+7 o'clock at the pot's zero and 5 o'clock at full.
 
 The shaft tip bears on the top of the bore, which sets the knob's height and
 carries an encoder push straight to the shaft.
