@@ -1,0 +1,8 @@
+"Reference","Value","Footprint","Qty","DNP"
+"A1","RaspberryPi_Pico","Module:RaspberryPi_Pico_Common_Unspecified","1","DNP"
+"J1","RJ45","Connector_RJ:RJ45_OST_PJ012-8P8CX_Vertical","1",""
+"J2","Conn_01x04_Socket","Connector_PinSocket_2.54mm:PinSocket_1x04_P2.54mm_Vertical","1","DNP"
+"J3","Conn_01x03_Socket","TerminalBlock:TerminalBlock_MaiXu_MX126-5.0-03P_1x03_P5.00mm","1",""
+"J6,J7","Conn_01x08_Socket","Connector_PinHeader_2.54mm:PinHeader_1x08_P2.54mm_Vertical","2",""
+"R1","3.3k","Resistor_THT:R_Axial_DIN0309_L9.0mm_D3.2mm_P12.70mm_Horizontal","1",""
+"R2","6.8k","Resistor_THT:R_Axial_DIN0309_L9.0mm_D3.2mm_P12.70mm_Horizontal","1",""

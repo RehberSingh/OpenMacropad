@@ -1,0 +1,243 @@
+(footprint "Alps_RC11_Hybrid"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "Alps/Matias keyswitch")
+	(tags "Alps Matias Keyboard Keyswitch Switch Plate Cutout")
+	(property "Reference" "REF**"
+		(at 0 -1.5 0)
+		(layer "F.SilkS")
+		(uuid "db41021f-9ec1-4779-802d-090eb55ce0fe")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "Alps_RC11_Hybrid"
+		(at 0 8 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "184217ca-afba-4d1b-8719-52bc513883b2")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "e5ec744b-a975-4b67-a168-0682fb6e5ea5")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "1727e7b9-6acb-47d2-8829-53193b0fca04")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(attr through_hole)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -7.85 -6.5)
+		(end -7.85 6.5)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "8f371556-5641-43e0-85ec-f497cefd2ec1")
+	)
+	(fp_line
+		(start -7.85 6.5)
+		(end 7.85 6.5)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "d4730775-952d-42bb-899b-08d426891437")
+	)
+	(fp_line
+		(start 7.85 -6.5)
+		(end -7.85 -6.5)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "4955f9fa-0dfe-4650-847e-b108446f4595")
+	)
+	(fp_line
+		(start 7.85 6.5)
+		(end 7.85 -6.5)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "4cd8f8d1-f9ac-4d1a-b5af-967a785eddd0")
+	)
+	(fp_line
+		(start -7.75 -6.4)
+		(end -7.75 6.4)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "Eco1.User")
+		(uuid "4fd2bb38-822c-4612-8d79-d33db147527c")
+	)
+	(fp_line
+		(start -7.75 6.4)
+		(end 7.75 6.4)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "Eco1.User")
+		(uuid "3bf0c55a-e1c5-4047-b4e8-dcfb566994d2")
+	)
+	(fp_line
+		(start 7.75 -6.4)
+		(end -7.75 -6.4)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "Eco1.User")
+		(uuid "ee57fbfa-ab46-4b47-9f21-0a824e722ee6")
+	)
+	(fp_line
+		(start 7.75 6.4)
+		(end 7.75 -6.4)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "Eco1.User")
+		(uuid "5c61c202-ddd8-4f85-8af8-6c9c0353527b")
+	)
+	(fp_line
+		(start -8 -6.65)
+		(end -8 6.65)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "ba37d20e-36a3-4e12-8831-49766599cc25")
+	)
+	(fp_line
+		(start -8 6.65)
+		(end 8 6.65)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "49e7a171-e9ed-4345-9e75-f5f7d5bab28a")
+	)
+	(fp_line
+		(start 8 -6.65)
+		(end -8 -6.65)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "0219368e-0d22-4bad-bfd6-c1e59bef8b48")
+	)
+	(fp_line
+		(start 8 6.65)
+		(end 8 -6.65)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "69886e53-9ab8-4aa5-b5f7-28ec2c6ca5a0")
+	)
+	(fp_line
+		(start -7.75 -6.4)
+		(end -7.75 6.4)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "8527b4c4-d5e5-45a7-abbf-f2b0bab49a00")
+	)
+	(fp_line
+		(start -7.75 6.4)
+		(end 7.75 6.4)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "a9c6bf27-5bc7-45e5-b922-0a097f8634e2")
+	)
+	(fp_line
+		(start 7.75 -6.4)
+		(end -7.75 -6.4)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "078b75a9-6a09-4b72-bcf2-f538daf1fe99")
+	)
+	(fp_line
+		(start 7.75 6.4)
+		(end 7.75 -6.4)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "d79e7820-b4ff-4245-a63e-2a0f9f7cc811")
+	)
+	(pad "1" thru_hole circle
+		(at -2.5 -4)
+		(size 2.5 2.5)
+		(drill 1.5)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "d152bc2a-b34d-4bba-a909-fe30561d47b1")
+	)
+	(pad "2" thru_hole circle
+		(at 2.5 -4.5)
+		(size 2.5 2.5)
+		(drill 1.5)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "c44d96b4-7e5b-4d3b-b77e-3be5ee75a6c0")
+	)
+	(embedded_fonts no)
+	(model "${KICAD6_3RD_PARTY}/3dmodels/com_github_perigoso_keyswitch-kicad-library/3d-library.3dshapes/SW_Alps_Matias.wrl"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)
