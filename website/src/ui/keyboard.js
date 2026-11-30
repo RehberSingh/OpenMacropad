@@ -14,6 +14,7 @@ import { state } from '../state.js';
 import { openStudio } from '../studio/index.js';
 import { highlightsEnabled } from './hover.js';
 import { infoPaneOpen, setInfoPaneOpen } from './info-pane.js';
+import { moduleBrowserOpen, toggleModuleBrowser } from './module-browser.js';
 import { setSetting, setSettingsOpen, settingsOpen } from './settings.js';
 
 // Runs once from main.js, in the original load order
@@ -35,6 +36,8 @@ export function setupKeyboard() {
       }
       return;
     }
+    // The module browser handles its own keys (Escape, arrows between cards)
+    if (moduleBrowserOpen) return;
     // Flash mode handles its own keys; only theme, glow and camera reset pass through
     if (state.flashMode && !'rRdDhH'.includes(event.key)) return;
     if (event.key === 'ArrowRight') {
@@ -87,6 +90,8 @@ export function setupKeyboard() {
         playUiClickSound('drawer', false);
         setInfoPaneOpen(false);
       }
+    } else if ((event.key === 'g' || event.key === 'G') && !state.hubConnected) {
+      toggleModuleBrowser();
     } else if (event.key === 'b' || event.key === 'B') {
       triggerHaptic(6);
       openStudio();

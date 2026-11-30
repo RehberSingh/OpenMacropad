@@ -20,6 +20,7 @@
     "test:studio": "node tests/studio.browser.mjs",
     "test:ar": "node tests/ar.browser.mjs",
     "test:downloads": "node tests/downloads.browser.mjs",
+    "test:browse": "node tests/module-browser.browser.mjs",
     "firmware:dist": "node scripts/firmware-dist.mjs",
     "packs": "node scripts/packs/build.mjs",
     "downloads": "node scripts/downloads/build.mjs"

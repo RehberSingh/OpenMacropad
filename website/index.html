@@ -346,6 +346,31 @@
       </div>
     </div>
 
+    <div id="module-browser" class="module-browser" aria-hidden="true" inert>
+      <div class="module-browser-backdrop"></div>
+      <div class="module-browser-dialog" role="dialog" aria-modal="true" aria-labelledby="module-browser-title">
+        <header class="module-browser-header">
+          <h2 class="module-browser-title" id="module-browser-title">All modules</h2>
+          <p class="module-browser-count" aria-live="polite"></p>
+          <button class="module-browser-close" type="button" aria-label="Close all modules" title="Close (Esc)">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </header>
+        <div class="module-browser-tools">
+          <div class="mb-sort" role="radiogroup" aria-label="Sort by"></div>
+          <div class="mb-filters" role="group" aria-label="Show modules with">
+            <button class="mb-clear" type="button" hidden>Clear</button>
+          </div>
+        </div>
+        <div class="module-browser-scroll">
+          <ul class="module-browser-grid" aria-label="Modules"></ul>
+        </div>
+      </div>
+    </div>
+
     <div id="loading" role="status" aria-live="polite">
       <div class="progress-track">
         <div id="loading-bar"></div>

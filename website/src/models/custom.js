@@ -30,6 +30,10 @@ function append(module) {
 // Runs from loadManifest, after the sixteen modules are in MODELS.
 export async function registerCustomModules() {
   designs = await loadCatalog().then((catalog) => catalog.modules).catch(() => []);
+  // The sixteen's layouts, for the module browser's sketches
+  MODELS.forEach((model) => {
+    model.rows ??= designs.find((design) => design.name === model.name)?.rows;
+  });
   readCustomModules().forEach(append);
 }
 
