@@ -698,9 +698,23 @@ export function syncUrlHash() {
   }
 }
 
+// The Hardware Downloads cards per module (public/downloads/index.json, built
+// by scripts/downloads/build.mjs); null when it could not be loaded
+async function loadDownloads(cleanBase) {
+  try {
+    const res = await fetch(`${cleanBase}downloads/index.json`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()).modules || null;
+  } catch (err) {
+    console.warn('[OpenMacropad] Could not load the hardware downloads:', err);
+    return null;
+  }
+}
+
 export async function loadManifest() {
   const baseUrl = import.meta.env.BASE_URL || './';
   const cleanBase = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
+  const downloads = loadDownloads(cleanBase);
   try {
     const res = await fetch(`${cleanBase}manifest.json`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -724,6 +738,8 @@ export async function loadManifest() {
   } catch (err) {
     console.warn('[OpenMacropad] Could not load manifest.json, continuing with fallback:', err);
   }
+  const cards = await downloads;
+  for (const info of MODULE_INFO_DATA) info.downloads = cards?.[info.moduleNum] ?? null;
   // Modules built in the Layout Studio follow the sixteen.
   await registerCustomModules();
   initializeFilamentColors(MODELS);
