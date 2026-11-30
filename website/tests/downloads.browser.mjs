@@ -1,5 +1,5 @@
 // The Hardware Downloads cards in the info pane download real files.
-// Run: node tests/downloads.browser.mjs   (after npm run downloads)
+// Run: npm run test:downloads   (SHOT=file.png saves a screenshot)
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'vite';
@@ -29,7 +29,7 @@ try {
     if (expected[i].endsWith('.zip')) assert.equal(bytes.readUInt32LE(0), 0x04034b50, `${expected[i]} is a zip`);
     else assert.match(bytes.toString(), /^Section,Item,Qty/);
   }
-  await page.screenshot({ path: process.env.SHOT || 'downloads.png' });
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   console.log('downloads: 5 cards, all five files downloaded');
 } finally {
   await browser.close();
