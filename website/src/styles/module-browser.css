@@ -1,0 +1,544 @@
+/* The module browser: every module as a sketch, sorted and filtered by its
+   controls (src/ui/module-browser.js) */
+
+.module-browser {
+  --mb-key: #71717a;
+  --mb-encoder: #0f766e;
+  --mb-pot: #c2410c;
+  --mb-fader: #7c3aed;
+  --mb-plate: rgba(24, 24, 27, 0.035);
+  --mb-plate-line: rgba(24, 24, 27, 0.1);
+  --mb-card: rgba(255, 255, 255, 0.62);
+  --mb-card-hover: rgba(255, 255, 255, 0.95);
+  --mb-muted: rgba(24, 24, 27, 0.55);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  z-index: 40;
+  pointer-events: none;
+  visibility: hidden;
+  transition: visibility 0s linear 220ms;
+}
+
+[data-theme="dark"] .module-browser {
+  --mb-key: #a1a1aa;
+  --mb-encoder: #2dd4bf;
+  --mb-pot: #fb923c;
+  --mb-fader: #a78bfa;
+  --mb-plate: rgba(255, 255, 255, 0.035);
+  --mb-plate-line: rgba(255, 255, 255, 0.1);
+  --mb-card: rgba(255, 255, 255, 0.04);
+  --mb-card-hover: rgba(255, 255, 255, 0.08);
+  --mb-muted: rgba(244, 244, 245, 0.55);
+}
+
+.module-browser.open {
+  pointer-events: auto;
+  visibility: visible;
+  /* Visible at once, so the cards can take focus as it opens (a transition,
+     even the 0.01 ms one reduced motion makes, starts hidden) */
+  transition: none;
+}
+
+/* Inside, only what a rule names transitions: reduced motion gives every
+   element a duration, and the default `all` would fade the inherited
+   visibility too */
+.module-browser * {
+  transition-property: none;
+}
+
+.module-browser-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(24, 24, 27, 0.18);
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+[data-theme="dark"] .module-browser-backdrop {
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.module-browser.open .module-browser-backdrop {
+  opacity: 1;
+}
+
+.module-browser-dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(1000px, 100%);
+  height: min(780px, 100%);
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--panel-border);
+  background: var(--surface-panel);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+  transition:
+    opacity 180ms ease,
+    transform 220ms var(--ease-settle);
+}
+
+.module-browser.open .module-browser-dialog {
+  opacity: 1;
+  transform: none;
+}
+
+/* ------------------------------------------------------------ header */
+
+.module-browser-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 22px 60px 0 26px;
+}
+
+.module-browser-title {
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.module-browser-count {
+  font-size: 12.5px;
+  color: var(--mb-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.module-browser-close {
+  appearance: none;
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  opacity: 0.55;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) ease,
+    opacity var(--motion-fast) ease;
+}
+
+.module-browser-close:hover,
+.module-browser-close:focus-visible {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.05);
+  outline: none;
+}
+
+[data-theme="dark"] .module-browser-close:hover,
+[data-theme="dark"] .module-browser-close:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.module-browser-close svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* ------------------------------------------------- sort and filters */
+
+.module-browser-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 14px 26px 16px;
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.mb-sort {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 999px;
+  background: rgba(24, 24, 27, 0.055);
+}
+
+[data-theme="dark"] .mb-sort {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.mb-sort::before {
+  content: "Sort";
+  align-self: center;
+  padding: 0 8px 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mb-muted);
+}
+
+.mb-sort-btn,
+.mb-chip,
+.mb-clear {
+  appearance: none;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease;
+}
+
+.mb-sort-btn {
+  padding: 6px 13px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mb-muted);
+}
+
+.mb-sort-btn:hover {
+  color: var(--text);
+}
+
+.mb-sort-btn[aria-checked="true"] {
+  background: var(--bg-center);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.03);
+}
+
+[data-theme="dark"] .mb-sort-btn[aria-checked="true"] {
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+}
+
+.mb-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mb-chip {
+  --c: var(--mb-key);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 6px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: var(--mb-card);
+}
+
+.mb-chip-encoder { --c: var(--mb-encoder); }
+.mb-chip-pot { --c: var(--mb-pot); }
+.mb-chip-fader { --c: var(--mb-fader); }
+
+.mb-chip:hover {
+  border-color: var(--panel-hover);
+}
+
+.mb-chip[aria-pressed="true"] {
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+}
+
+.mb-clear {
+  order: 99;
+  padding: 6px 8px;
+  border: none;
+  background: transparent;
+  color: var(--mb-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.mb-clear:hover {
+  color: var(--text);
+}
+
+.mb-sort-btn:focus-visible,
+.mb-chip:focus-visible,
+.mb-clear:focus-visible,
+.mb-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------- grid */
+
+.module-browser-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 18px 26px 26px;
+}
+
+.module-browser-grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  gap: 12px;
+}
+
+.mb-item {
+  transition: opacity var(--motion-base) ease;
+}
+
+.mb-item.mb-dim {
+  opacity: 0.32;
+}
+
+.mb-item.mb-dim:hover,
+.mb-item.mb-dim:focus-within {
+  opacity: 0.7;
+}
+
+.mb-card {
+  appearance: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 12px 11px;
+  border: 1px solid var(--panel-border);
+  border-radius: 16px;
+  background: var(--mb-card);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    transform var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease;
+}
+
+.mb-card:hover {
+  background: var(--mb-card-hover);
+  border-color: var(--panel-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.18);
+}
+
+.mb-card:active {
+  transform: scale(0.98);
+}
+
+.mb-card[aria-current] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 1px var(--text);
+}
+
+.mb-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mb-card-name {
+  font-size: 13px;
+  font-weight: 620;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mb-card-tag {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+[data-theme="dark"] .mb-card-tag {
+  color: #5eead4;
+}
+
+.mb-card-aside {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: var(--mb-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-card[aria-current] .mb-counts::after {
+  content: "Showing";
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* The sketch */
+
+.module-sketch {
+  display: block;
+  width: 72%;
+  max-width: 118px;
+  aspect-ratio: 100 / 116;
+  margin: 2px auto 0;
+}
+
+.module-sketch-missing {
+  border-radius: 11px;
+  background: var(--mb-plate);
+  outline: 1px solid var(--mb-plate-line);
+  outline-offset: -1px;
+}
+
+.sk-plate { fill: var(--mb-plate); stroke: var(--mb-plate-line); stroke-width: 1; }
+.sk-key { fill: var(--mb-key); }
+.sk-encoder { fill: var(--mb-encoder); }
+.sk-notch { stroke: var(--bg-center); stroke-width: 1.8; stroke-linecap: round; }
+[data-theme="dark"] .sk-notch { stroke: #18181b; }
+.sk-pot-ring { fill: none; stroke: var(--mb-pot); stroke-width: 2.2; }
+.sk-pot { fill: var(--mb-pot); }
+.sk-track { fill: var(--mb-fader); opacity: 0.3; }
+.sk-fader { fill: var(--mb-fader); }
+.sk-empty { fill: none; stroke: var(--mb-plate-line); stroke-width: 1.2; stroke-dasharray: 2.5 2; }
+
+/* Counts under the sketch */
+
+.mb-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 12px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  color: var(--mb-muted);
+}
+
+.mb-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mb-icon {
+  width: 10px;
+  height: 10px;
+  fill: var(--c, var(--mb-key));
+  stroke: var(--c, var(--mb-key));
+  stroke-width: 0;
+}
+
+.mb-icon-encoder { --c: var(--mb-encoder); }
+.mb-icon-pot { --c: var(--mb-pot); }
+.mb-icon-fader { --c: var(--mb-fader); }
+
+/* Build your own */
+
+.mb-card-build {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  min-height: 200px;
+  border-style: dashed;
+  background: transparent;
+}
+
+.mb-build-plus {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border);
+  background: var(--mb-card);
+}
+
+.mb-build-plus svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.mb-build-hint {
+  max-width: 150px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--mb-muted);
+}
+
+/* Phones: two columns, the sort above the chips */
+@media (max-width: 560px) {
+  .module-browser {
+    padding: 16px;
+  }
+  .module-browser-header {
+    flex-direction: column;
+    gap: 2px;
+    padding: 18px 56px 0 18px;
+  }
+  .module-browser-tools {
+    padding: 12px 18px 14px;
+  }
+  .mb-sort {
+    max-width: 100%;
+    overflow-x: auto;
+    touch-action: pan-x;
+  }
+  .mb-sort::before {
+    display: none;
+  }
+  .mb-sort-btn,
+  .mb-chip {
+    font-size: 12px;
+  }
+  .mb-sort-btn {
+    padding: 6px 11px;
+  }
+  .module-browser-scroll {
+    padding: 14px 14px 18px;
+  }
+  .module-browser-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .mb-card-aside {
+    display: none;
+  }
+  .mb-card-build {
+    min-height: 170px;
+  }
+}
+
+/* Reduce motion (the system setting or Settings > Animation) */
+[data-reduced-motion] .module-browser-dialog,
+[data-reduced-motion] .mb-card {
+  transition: none;
+}

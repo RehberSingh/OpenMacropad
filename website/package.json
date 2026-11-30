@@ -17,6 +17,7 @@
     "test:macros": "node tests/macros.browser.mjs",
     "test:studio": "node tests/studio.browser.mjs",
     "test:ar": "node tests/ar.browser.mjs",
+    "test:browse": "node tests/module-browser.browser.mjs",
     "firmware:dist": "node scripts/firmware-dist.mjs",
     "packs": "node scripts/packs/build.mjs"
   },

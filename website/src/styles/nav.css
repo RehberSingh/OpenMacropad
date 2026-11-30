@@ -67,7 +67,8 @@
   background: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
-.module-dot-add {
+.module-dot-add,
+.module-dot-browse {
   appearance: none;
   display: inline-grid;
   place-items: center;
@@ -87,13 +88,20 @@
     transform var(--motion-fast) ease;
 }
 
-.module-dot-add::after {
+.module-dot-browse {
+  margin-left: 0;
+  margin-right: 4px;
+}
+
+.module-dot-add::after,
+.module-dot-browse::after {
   content: "";
   position: absolute;
   inset: -6px;
 }
 
-.module-dot-add svg {
+.module-dot-add svg,
+.module-dot-browse svg {
   width: 11px;
   height: 11px;
   fill: none;
@@ -103,10 +111,18 @@
 }
 
 .module-dot-add:hover,
-.module-dot-add:focus-visible {
+.module-dot-add:focus-visible,
+.module-dot-browse:hover,
+.module-dot-browse:focus-visible,
+.module-dot-browse[aria-expanded="true"] {
   opacity: 1;
   transform: scale(1.12);
   outline: none;
+}
+
+.module-dot-browse svg {
+  fill: currentColor;
+  stroke: none;
 }
 
 .nav-arrow {

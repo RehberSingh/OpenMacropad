@@ -6,6 +6,7 @@ import { currentModelIndex, loadModel } from '../models/carousel.js';
 import { MODELS, MODULE_INFO_DATA } from '../models/manifest.js';
 import { showError } from './loading.js';
 import { openStudio } from '../studio/index.js';
+import { moduleBrowserOpen, toggleModuleBrowser } from './module-browser.js';
 
 export let moduleDotBtns = [];
 export let infoTabBtns = [];
@@ -24,6 +25,17 @@ export function renderModuleDots() {
     <button class="module-dot ${m.custom ? 'custom' : ''} ${idx === currentModelIndex ? 'active' : ''}" type="button" data-index="${idx}" aria-label="${escapeHtml(m.name)}" aria-pressed="${idx === currentModelIndex ? 'true' : 'false'}" tabindex="${idx === currentModelIndex ? '0' : '-1'}"></button>
   `).join('');
   moduleDotBtns = Array.from(container.querySelectorAll('.module-dot'));
+  // Before the modules: all of them at once, to sort and filter
+  const browse = document.createElement('button');
+  browse.className = 'module-dot-browse';
+  browse.type = 'button';
+  browse.setAttribute('aria-label', 'All modules');
+  browse.setAttribute('aria-haspopup', 'dialog');
+  browse.setAttribute('aria-expanded', moduleBrowserOpen ? 'true' : 'false');
+  browse.title = 'All modules (G)';
+  browse.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="5.5" height="5.5" rx="1.4" /><rect x="13.5" y="5" width="5.5" height="5.5" rx="1.4" /><rect x="5" y="13.5" width="5.5" height="5.5" rx="1.4" /><rect x="13.5" y="13.5" width="5.5" height="5.5" rx="1.4" /></svg>';
+  browse.addEventListener('click', toggleModuleBrowser);
+  container.prepend(browse);
   // After the modules: build one of your own in the Layout Studio
   const add = document.createElement('button');
   add.className = 'module-dot-add';
