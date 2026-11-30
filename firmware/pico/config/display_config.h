@@ -5,6 +5,11 @@
 #ifndef HUB_LCD_SPI_HZ
 #define HUB_LCD_SPI_HZ 12000000u
 #endif
+/* J7 sits at the end of the clock/data run and its CS2 trace is 36.5 mm long
+ * (CS1 is 6.9 mm), and J7 flickered at 12 MHz. It gets its own, slower clock. */
+#ifndef HUB_LCD_RIGHT_SPI_HZ
+#define HUB_LCD_RIGHT_SPI_HZ (HUB_LCD_SPI_HZ < 4000000u ? HUB_LCD_SPI_HZ : 4000000u)
+#endif
 #ifndef HUB_LCD_LEFT_X_OFFSET
 #define HUB_LCD_LEFT_X_OFFSET 0u
 #endif

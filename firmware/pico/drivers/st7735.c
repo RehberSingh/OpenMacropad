@@ -14,11 +14,22 @@ _Static_assert(HUB_LCD_LEFT_X_OFFSET <= 4 && HUB_LCD_RIGHT_X_OFFSET <= 4 &&
 static const unsigned cs[2] = {HUB_PIN_LCD_CS_LEFT, HUB_PIN_LCD_CS_RIGHT};
 static const unsigned xoff[2] = {HUB_LCD_LEFT_X_OFFSET, HUB_LCD_RIGHT_X_OFFSET};
 static const unsigned yoff[2] = {HUB_LCD_LEFT_Y_OFFSET, HUB_LCD_RIGHT_Y_OFFSET};
+static const unsigned hz[2] = {HUB_LCD_SPI_HZ, HUB_LCD_RIGHT_SPI_HZ};
 static int dma_channel;
+static unsigned clocked = 2;
+/* Only called with the SPI idle: every write below waits for it to drain. */
+static void clock_for(unsigned screen)
+{
+    if (clocked != screen) {
+        spi_set_baudrate(LCD_SPI, hz[screen]);
+        clocked = screen;
+    }
+}
 /* DMA reads SRAM only, so flash programming is safe even during a transfer. */
 static uint8_t lines[2][128 * 8 * 2];
 static void command(unsigned screen, uint8_t cmd, const uint8_t *data, size_t n)
 {
+    clock_for(screen);
     gpio_put(cs[screen], 0);
     gpio_put(HUB_PIN_LCD_DC, 0);
     spi_write_blocking(LCD_SPI, &cmd, 1);
@@ -124,6 +135,9 @@ void St7735_Frame(unsigned screen, const UiFrame *frame, unsigned palette, bool 
     while (spi_is_busy(LCD_SPI))
         tight_loop_contents();
     gpio_put(cs[screen], 1);
+    /* NOP ends RAMWR, so a glitch on this screen's CS while the other screen
+     * is streaming cannot write stray pixels into this screen's RAM. */
+    command(screen, 0x00, NULL, 0);
 #if HUB_LCD_TEST_PATTERN
     /* Blink inversion every frame: visible even if pixel writes are lost,
      * so a steady screen means the controller hears no commands at all. */
