@@ -3,6 +3,8 @@ node_modules/
 
 # Production build outputs
 dist/
+# Hardware downloads, zipped from models/ and pcb/ (npm run downloads)
+public/downloads/
 
 # Rust build outputs and generated Tauri schemas
 src-tauri/target/

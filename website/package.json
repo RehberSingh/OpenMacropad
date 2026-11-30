@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/downloads/build.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/downloads/build.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "desktop:dev": "tauri dev",
@@ -18,7 +20,8 @@
     "test:studio": "node tests/studio.browser.mjs",
     "test:ar": "node tests/ar.browser.mjs",
     "firmware:dist": "node scripts/firmware-dist.mjs",
-    "packs": "node scripts/packs/build.mjs"
+    "packs": "node scripts/packs/build.mjs",
+    "downloads": "node scripts/downloads/build.mjs"
   },
   "devDependencies": {
     "@gltf-transform/cli": "4.5.1",
