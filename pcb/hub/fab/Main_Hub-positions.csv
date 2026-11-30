@@ -1,0 +1,11 @@
+Ref,Val,Package,PosX,PosY,Rot,Side
+"H1","MountingHole","MountingHole_2.2mm_M2",84.545000,-51.690000,0.000000,top
+"H2","MountingHole","MountingHole_2.2mm_M2",84.545000,-119.690000,0.000000,top
+"H3","MountingHole","MountingHole_2.2mm_M2",152.545000,-51.690000,0.000000,top
+"H4","MountingHole","MountingHole_2.2mm_M2",152.545000,-119.690000,0.000000,top
+"J1","RJ45","RJ45_OST_PJ012-8P8CX_Vertical",114.217500,-108.180000,0.000000,top
+"J3","Conn_01x03_Socket","TerminalBlock_MaiXu_MX126-5.0-03P_1x03_P5.00mm",90.535000,-95.432500,0.000000,top
+"J6","Conn_01x08_Socket","PinHeader_1x08_P2.54mm_Vertical",140.415000,-66.030000,0.000000,top
+"J7","Conn_01x08_Socket","PinHeader_1x08_P2.54mm_Vertical",147.420000,-66.030000,0.000000,top
+"R1","3.3k","R_Axial_DIN0309_L9.0mm_D3.2mm_P12.70mm_Horizontal",84.440000,-72.890000,90.000000,top
+"R2","6.8k","R_Axial_DIN0309_L9.0mm_D3.2mm_P12.70mm_Horizontal",84.440000,-89.050000,90.000000,top

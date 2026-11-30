@@ -1,7 +1,18 @@
 # PCB Files
 
-The KiCad design files are not published here yet. This folder is reserved for
-the two boards:
+The KiCad projects for the two boards, and fabrication files made from them:
+
+| Folder | Board | Files |
+|---|---|---|
+| `module/` | Module PCB (`Macropad_PCB_1`), one for every module | KiCad project, `Macropad_PCB_1-schematic.pdf`, and in `fab/` the gerbers and drill files (zip), BOM, positions, and the JLCPCB SMT assembly BOM (LCSC part numbers) and CPL |
+| `hub/` | Hub PCB (`Main_Hub`) for the Raspberry Pi Pico | KiCad project, `Main_Hub-schematic.pdf`, and in `fab/` the gerbers and drill files, BOM and positions |
+
+`export.sh` remakes everything in `fab/` and the schematic PDFs with KiCad's
+`kicad-cli` (KiCad 8 or later). Run it after changing a board. The JLCPCB
+assembly files come from the JLCPCB KiCad plugin; only the through-hole parts
+have moved since they were made, and those are not in them.
+
+The two boards:
 
 - **Module PCB.** One board for every module, with an STM32G030C8T6, three
   status LEDs, a 4-way DIP switch, an SWD header for an ST-Link, a header for

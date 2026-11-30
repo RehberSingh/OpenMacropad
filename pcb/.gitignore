@@ -1,0 +1,4 @@
+# KiCad per-user view state
+*.kicad_prl
+*-backups/
+fp-info-cache

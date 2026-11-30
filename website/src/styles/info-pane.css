@@ -542,6 +542,11 @@
   fill: none;
 }
 
+.info-download-size {
+  font-weight: 500;
+  opacity: 0.6;
+}
+
 
 .info-pane-footer {
   padding: 16px 28px;

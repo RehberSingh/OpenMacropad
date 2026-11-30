@@ -1,12 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod device;
+mod downloads;
 mod macros;
 
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
+use tauri::{AppHandle, Manager, RunEvent, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
 /// Launch at login starts the app with this, in the tray only
@@ -90,6 +91,23 @@ fn main() {
             Some(vec![HIDDEN_ARG]),
         ))
         .setup(|app| {
+            // The main window is made here rather than from tauri.conf.json
+            // ("create": false), because only a window built in code can take
+            // a download handler
+            app.manage(downloads::Downloads::default());
+            let config = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|window| window.label == "main")
+                .cloned()
+                .expect("tauri.conf.json has the main window");
+            let handle = app.handle().clone();
+            WebviewWindowBuilder::from_config(app.handle(), &config)?
+                .on_download(move |_, event| downloads::on_download(&handle, event))
+                .build()?;
+
             let config_dir = app
                 .path()
                 .app_config_dir()
@@ -146,7 +164,9 @@ fn main() {
             macros::macros_pack_import,
             macros::macros_pack_forget,
             macros::hud_watch,
-            macros::hud_preview
+            macros::hud_preview,
+            downloads::downloads_watch,
+            downloads::download_reveal
         ])
         .build(tauri::generate_context!())
         .expect("error while building OpenMacropad")
