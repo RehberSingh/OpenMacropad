@@ -6,6 +6,7 @@ import { onDebugModeChange } from '../ui/debug.js';
 import { addSettingsSection } from '../ui/settings.js';
 import { state } from '../state.js';
 import { addDeviceSource, devices, onDevicesChange } from './devices.js';
+import { setupDownloads } from './downloads.js';
 import { closeFlashMode, flashToggleButton, openFlashMode, render, setupFlashMode } from './flash-mode.js';
 import { createConnectionPanel } from './connection-panel.js';
 import { createProgressLabel } from './flash-progress.js';
@@ -245,6 +246,7 @@ export function setupDevice() {
   setupLiveInput();
   setupMacros(overlay);
   connectionPanel = createConnectionPanel(overlay, connectHubFromPopup);
+  setupDownloads().catch((error) => console.warn('[OpenMacropad] Downloads unavailable:', error));
 
   sim = createSimulator();
   addDeviceSource(sim.source);
