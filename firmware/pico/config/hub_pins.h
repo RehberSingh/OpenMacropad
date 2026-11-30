@@ -9,6 +9,6 @@
 #define HUB_PIN_LCD_DC       22u
 #define HUB_PIN_LCD_RST      26u
 #define HUB_PIN_LCD_CS_LEFT  27u /* J6 / CS1 */
-#define HUB_PIN_LCD_CS_RIGHT 16u /* J7 / CS2 */
+#define HUB_PIN_LCD_CS_RIGHT 17u /* J7 / CS2, rewired: the PCB trace from GP16 is open */
 /* Both LED/backlight pins go directly to 3V3: no PWM or GPIO control. */
 #endif
