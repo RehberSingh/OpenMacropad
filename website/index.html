@@ -271,6 +271,10 @@
               </svg>
               Animation
             </button>
+            <button class="settings-tab" id="settings-tab-colors" type="button" role="tab" data-section="colors" aria-selected="false" aria-controls="settings-panel-colors" tabindex="-1">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4.5 4H15a2 2 0 0 0-1.5 3.3A1.6 1.6 0 0 1 12 22Z" /><circle cx="7.5" cy="11.5" r="1.25" /><circle cx="10.5" cy="7.5" r="1.25" /><circle cx="15.5" cy="8" r="1.25" /></svg>
+              Colors
+            </button>
             <button class="settings-tab" id="settings-tab-studio" type="button" role="tab" data-section="studio" aria-selected="false" aria-controls="settings-panel-studio" tabindex="-1">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4" /><rect x="7" y="7" width="4" height="4" rx="1" /><rect x="13" y="7" width="4" height="4" rx="1" /><path d="M7.5 15.5h9" /></svg>
               Layout Studio
@@ -318,6 +322,11 @@
                 <input id="setting-thanos-disconnect" class="settings-switch" type="checkbox" role="switch" data-setting="thanosSnapDisconnect" data-help="Dissolve detached modules, and parts taken off the board in the Layout Studio, into dust. Off: slide or fade them away." checked />
               </div>
             </div>
+          </section>
+          <section class="settings-panel" id="settings-panel-colors" role="tabpanel" data-section="colors" aria-labelledby="settings-tab-colors">
+            <h3 class="settings-panel-title">Colors</h3>
+            <p class="settings-panel-lead">Keycaps, knobs and knob indicators, chosen for each module.</p>
+            <div id="control-colors" class="cc"></div>
           </section>
           <section class="settings-panel" id="settings-panel-studio" role="tabpanel" data-section="studio" aria-labelledby="settings-tab-studio">
             <h3 class="settings-panel-title">Layout Studio</h3>

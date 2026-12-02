@@ -35,6 +35,7 @@ import { setupModuleBrowser } from './ui/module-browser.js';
 import { setLoading, setupLoading, showError } from './ui/loading.js';
 import { renderInfoTabBtns, renderModelSelector, renderModuleDots } from './ui/nav.js';
 import { setupSettings } from './ui/settings.js';
+import { setupColorsSettings } from './ui/colors-settings.js';
 import { setupWiring } from './ui/wiring.js';
 
 import { motionReduced, setupMotion } from './core/motion.js';
@@ -106,6 +107,10 @@ onDebugModeChange((enabled) => {
       get modelId() {
         return currentModelId;
       },
+      // The module on screen's record (materials, parts), for tests
+      get record() {
+        return loadedModels.get(currentModelId);
+      },
       get interactiveMeshes() {
         return state.interactiveMeshes;
       },
@@ -129,6 +134,7 @@ setupWiring();
 setupExplode();
 setupKeyboard();
 setupSettings();
+setupColorsSettings();
 setupModuleBrowser();
 setupMotion();
 setupDesktopFeatures();
