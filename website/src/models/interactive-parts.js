@@ -7,6 +7,7 @@ export const partStates = new WeakMap();
 export function buildInteractiveParts(root, data, faceplateMaterial = null) {
   const modelInteractiveMeshes = [];
   const modelInteractiveNodes = new Map();
+  const keycapMaterials = [];
   const knobMaterials = [];
   const faderMaterials = [];
 
@@ -50,8 +51,15 @@ export function buildInteractiveParts(root, data, faceplateMaterial = null) {
     const materials = sourceMaterials.map((material) => material.clone());
     object.material = wasArray ? materials : materials[0];
 
-    // Collect materials for custom color styling
-    if (definition.type === 'encoder' || definition.type === 'pot') {
+    // Collect materials for custom color styling (Settings > Colors). The
+    // owl keycap's printed colours are its own and stay as they are.
+    if (definition.type === 'key') {
+      materials.forEach((m) => {
+        if (m && m.name === 'Resin Printer Black') {
+          keycapMaterials.push(m);
+        }
+      });
+    } else if (definition.type === 'encoder' || definition.type === 'pot') {
       materials.forEach((m) => {
         if (m && m.name === 'Resin Printer Black') {
           knobMaterials.push(m);
@@ -168,6 +176,7 @@ export function buildInteractiveParts(root, data, faceplateMaterial = null) {
   return {
     interactiveMeshes: modelInteractiveMeshes,
     interactiveNodes: modelInteractiveNodes,
+    keycapMaterials,
     knobMaterials,
     faderMaterials,
     indicatorMaterials: indicatorMaterial ? [indicatorMaterial] : [],

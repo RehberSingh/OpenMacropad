@@ -1,6 +1,7 @@
 // Requested model first; other models prepare independently in the background.
 import * as THREE from 'three';
 import { DEFAULT_FILAMENT_COLORS, applyRecordFilamentColor, customFilamentColors, getColorByName } from '../colors/filaments.js';
+import { applyRecordControlColors } from '../colors/control-materials.js';
 import { frameModel } from '../core/camera.js';
 import { camera, renderer, scene } from '../core/scene.js';
 import { prewarmHubDust } from '../hub/snap.js';
@@ -93,6 +94,7 @@ async function prepareRecord(id, index, model, parts) {
     for (const part of ['baseCase', 'faceplate']) {
       applyRecordFilamentColor(record, part, getColorByName(colors[part]), false);
     }
+    applyRecordControlColors(record);
     // Compile only this record, without drawing or exposing background holders.
     holder.visible = true;
     scene.updateMatrixWorld(true);

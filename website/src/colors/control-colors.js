@@ -94,6 +94,3 @@ export function controlPartsFor(counts) {
   if (knobs) parts.push({ ...CONTROL_PARTS[2] });
   return parts;
 }
-
-/** True when the module wears any colour that is not a default */
-export const hasCustomControlColors = (saved, id) => Boolean(saved?.[id]);

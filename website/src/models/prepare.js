@@ -271,6 +271,7 @@ export function prepareModelRecord(modelId, index, holder, root, data) {
     maxDim,
     interactiveMeshes: interactive.interactiveMeshes,
     interactiveNodes: interactive.interactiveNodes,
+    keycapMaterials: interactive.keycapMaterials || [],
     knobMaterials: interactive.knobMaterials || [],
     faderMaterials: interactive.faderMaterials || [],
     explodeGroups,
