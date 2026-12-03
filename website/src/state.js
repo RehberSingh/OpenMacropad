@@ -41,6 +41,8 @@ export const state = {
   thanosSnapDisconnect: true,
   // ui/settings.js: keys built in the Layout Studio wear the ook (owl) keycap, and hoot
   owlKeycaps: false,
+  // ui/settings.js: Modules 1–5 wear the Tsukiyo printed parts and colours (themes/tsukiyo.js)
+  tsukiyoTheme: true,
   // studio/: the Layout Studio is open over the viewer
   studioOpen: false,
   // ar/: the AR view is open over the viewer and has borrowed its renderer

@@ -93,6 +93,16 @@
 }
 
 /* While open, the trigger becomes the X at the middle of the arc */
+/* Tsukiyo theme: the colour shows, but comes from the theme, so the button rests */
+.color-trigger:disabled {
+  cursor: default;
+}
+
+.color-trigger:disabled .color-trigger-swatch {
+  transform: none;
+  opacity: 0.85;
+}
+
 .color-trigger.open .color-trigger-swatch {
   background: var(--text);
 }

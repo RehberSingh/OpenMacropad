@@ -188,3 +188,9 @@
 .compact-colors .color-dropdown { display: block; }
 .compact-colors #left-nav, .compact-colors #right-nav, .compact-colors .color-arc { display: none !important; }
 .color-dropdown { max-height: calc(100dvh - 80px); overflow-y: auto; touch-action: pan-y; }
+
+/* Tsukiyo theme: the part's colour comes from the theme */
+.color-field-toggle:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
