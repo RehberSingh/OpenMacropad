@@ -8,6 +8,7 @@ import { activateModelRecord, loadedModels } from './carousel.js';
 import { setRecordExploded } from './explode.js';
 import { MODELS, parseUrlState, syncUrlHash } from './manifest.js';
 import { prepareModelRecord } from './prepare.js';
+import { applyTsukiyoTheme } from '../themes/tsukiyo.js';
 import { composeCustomModule, finishCustomRecord } from './compose.js';
 import { hardwareModels } from './custom.js';
 import { state } from '../state.js';
@@ -93,6 +94,7 @@ async function prepareRecord(id, index, model, parts) {
     for (const part of ['baseCase', 'faceplate']) {
       applyRecordFilamentColor(record, part, getColorByName(colors[part]), false);
     }
+    await applyTsukiyoTheme(record);
     // Compile only this record, without drawing or exposing background holders.
     holder.visible = true;
     scene.updateMatrixWorld(true);

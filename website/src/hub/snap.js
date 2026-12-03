@@ -26,8 +26,8 @@ const dissolvePatched = new WeakSet();
 // Patch every material (and a shadow depth material) on a module so it can be
 // dissolved by driving its shared uniforms. Done once at load so the snap itself
 // never waits on a shader compile. `skip` leaves objects out (a hit box).
-export function installDissolve(root, { skip = null } = {}) {
-  const uniforms = {
+export function installDissolve(root, { skip = null, uniforms: shared = null } = {}) {
+  const uniforms = shared || {
     uDissolve: { value: 0 },
     uDissolveOrigin: { value: new THREE.Vector3() },
     uDissolveDir: { value: new THREE.Vector3(1, 0, 0) },

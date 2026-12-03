@@ -92,7 +92,7 @@ try {
     const tip = document.querySelector('#setting-reduce-motion-help');
     return !tip.hidden && tip.classList.contains('is-visible') && getComputedStyle(tip).opacity === '1';
   });
-  assert.equal(await normal.locator('.settings-help-trigger').count(), 8);
+  assert.equal(await normal.locator('.settings-help-trigger').count(), 9);
   assert.equal(await normal.locator('.settings-row-description').count(), 0);
   await normal.evaluate(() => {
     window.__helpFlicker = false;
@@ -209,6 +209,59 @@ try {
   assert(await normal.locator('#accessible-controls').isVisible());
   assert.equal(await normal.locator('#setting-debug-mode').isChecked(), true);
   console.log('PASS Debug setting persists and an explicit saved off choice overrides the legacy query');
+  const tsukiyo = (id) => normal.evaluate(async (id) => {
+    const c = await import('/src/models/carousel.js');
+    const { partStates } = await import('/src/models/interactive-parts.js');
+    const record = await (await import('/src/models/preload.js')).ensureModelReady(id);
+    const nodes = [...record.interactiveNodes.values()];
+    const replaced = nodes.flatMap((node) => partStates.get(node).meshes)
+      .flatMap((mesh) => [mesh.material].flat()).filter((mat) => mat.name === 'Resin Printer Black');
+    const faceplate = record.layerEntries.faceplate[0].materials[0].color.getHexString();
+    return {
+      attached: Boolean(record.tsukiyo?.attached),
+      parts: record.tsukiyo?.parts.length || 0,
+      inlay: Boolean(record.root.getObjectByName('Layer_Faceplate_tsukiyo_inlay')?.parent),
+      themedControls: nodes.filter((node) => node.children.some((child) => child.name.includes('_tsukiyo_'))).length,
+      controls: nodes.length,
+      originalsHidden: replaced.length > 0 && replaced.every((mat) => !mat.visible),
+      originalsShown: replaced.every((mat) => mat.visible),
+      faceplate,
+      onScreen: c.currentModelId === id,
+    };
+  }, id);
+  assert.equal(await normal.evaluate(async () => (await import('/src/state.js')).state.tsukiyoTheme), true, 'Tsukiyo is on by default');
+  await normal.evaluate(async () => (await import('/src/models/carousel.js')).loadModel('Macropad 2 Assembly'));
+  for (const n of [1, 2, 3, 4, 5]) {
+    const on = await tsukiyo(`Macropad ${n} Assembly`);
+    assert(on.attached && on.inlay && on.originalsHidden, `Module ${n} wears Tsukiyo: ${JSON.stringify(on)}`);
+    assert.equal(on.themedControls, on.controls, `every control of Module ${n} has its Tsukiyo part`);
+    assert.equal(on.faceplate, '161616', `Module ${n} faceplate is Tsukiyo black`);
+  }
+  const six = await tsukiyo('Macropad 6 Assembly');
+  assert(!six.attached && !six.parts && six.originalsShown, 'Module 6 keeps its stock parts');
+  assert(await normal.locator('#faceplate-color-trigger').isDisabled(), 'the faceplate colour comes from the theme');
+  await normal.keyboard.press('Shift+ArrowDown');
+  assert.equal((await tsukiyo('Macropad 2 Assembly')).faceplate, '161616', 'arrow keys leave themed colours alone');
+
+  await normal.locator('#settings-toggle').click();
+  await normal.locator('#settings-tab-appearance').click();
+  await normal.locator('#setting-tsukiyo-theme').uncheck();
+  await normal.waitForFunction(async () => !(await import('/src/models/carousel.js')).loadedModels.get('Macropad 2 Assembly').tsukiyo.attached);
+  const off = await tsukiyo('Macropad 2 Assembly');
+  assert(!off.inlay && off.originalsShown && off.themedControls === 0, `Off brings the stock parts back: ${JSON.stringify(off)}`);
+  assert.notEqual(off.faceplate, '161616', 'Off restores the saved faceplate colour');
+  assert.equal(await normal.locator('#faceplate-color-trigger').isDisabled(), false);
+  assert.equal(await normal.evaluate(() => localStorage.getItem('macropad-tsukiyo-theme')), 'false');
+  await normal.reload();
+  await waitForViewer();
+  assert.equal(await normal.locator('#setting-tsukiyo-theme').isChecked(), false);
+  assert.equal((await tsukiyo('Macropad 1 Assembly')).attached, false, 'the off choice is remembered');
+  await normal.locator('#settings-toggle').click();
+  await normal.locator('#settings-tab-appearance').click();
+  await normal.locator('#setting-tsukiyo-theme').check();
+  await normal.waitForFunction(async () => (await import('/src/models/carousel.js')).loadedModels.get('Macropad 1 Assembly')?.tsukiyo?.attached);
+  await normal.keyboard.press('Escape');
+  console.log('PASS the Tsukiyo theme dresses Modules 1–5 by default, leaves the rest, and its Settings switch takes it off and on');
   await normal.setViewportSize({ width: 400, height: 500 });
   await normal.locator('#settings-toggle').click();
   await normal.locator('#settings-tab-developer').click();
@@ -224,6 +277,7 @@ try {
   assert.equal(await normal.locator('.settings-help-tooltip:not([hidden])').count(), 0);
   await normal.keyboard.press('Escape');
   console.log('PASS concise Settings help works on hover/focus without Debug mode and fits mobile screens');
+
   await normal.close();
   assert.deepEqual(errors, []);
   await page.close();
