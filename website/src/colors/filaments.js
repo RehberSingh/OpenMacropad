@@ -7,7 +7,7 @@ import { triggerHaptic } from '../core/util.js';
 import { currentModelIndex, loadedModels } from '../models/carousel.js';
 import { MODELS } from '../models/manifest.js';
 import { state } from '../state.js';
-import { tsukiyoPartColor } from '../themes/tsukiyo-palette.js';
+import { activeThemePartColor } from '../themes/palette.js';
 
 // ---------------------------------------------------------------------------
 // Bambu Lab PLA Matte Filament Colors
@@ -89,8 +89,8 @@ export function applyRecordFilamentColor(
   ease = 'power2.out',
 ) {
   if (!record) return;
-  // While the Tsukiyo theme is on, Modules 1–5 keep its case and faceplate colours
-  colorObj = tsukiyoPartColor(record.id, partKey) || colorObj;
+  // While a printed theme (Tsukiyo or Simpsons) is on, Modules 1–5 keep its case and faceplate colours
+  colorObj = activeThemePartColor(record.id, partKey) || colorObj;
   const targetColor = new THREE.Color(colorObj.hex);
   const creaseColor = targetColor.clone().multiplyScalar(0.72);
   const targetRoughness = 0.95;
@@ -137,10 +137,10 @@ export function applyRecordFilamentColor(
   }
 }
 
-// The module on screen takes its case and faceplate colours from the Tsukiyo theme
+// The module on screen takes its case and faceplate colours from an active printed theme
 export function currentModuleThemed() {
   const id = MODELS[currentModelIndex]?.id;
-  return Boolean(id && tsukiyoPartColor(id, 'faceplate'));
+  return Boolean(id && activeThemePartColor(id, 'faceplate'));
 }
 
 export function applyFilamentColor(partKey, colorName, animate = true) {

@@ -92,7 +92,7 @@ try {
     const tip = document.querySelector('#setting-reduce-motion-help');
     return !tip.hidden && tip.classList.contains('is-visible') && getComputedStyle(tip).opacity === '1';
   });
-  assert.equal(await normal.locator('.settings-help-trigger').count(), 9);
+  assert.equal(await normal.locator('.settings-help-trigger').count(), 10);
   assert.equal(await normal.locator('.settings-row-description').count(), 0);
   await normal.evaluate(() => {
     window.__helpFlicker = false;
@@ -262,6 +262,56 @@ try {
   await normal.waitForFunction(async () => (await import('/src/models/carousel.js')).loadedModels.get('Macropad 1 Assembly')?.tsukiyo?.attached);
   await normal.keyboard.press('Escape');
   console.log('PASS the Tsukiyo theme dresses Modules 1–5 by default, leaves the rest, and its Settings switch takes it off and on');
+
+  const simpsons = (id) => normal.evaluate(async (id) => {
+    const { partStates } = await import('/src/models/interactive-parts.js');
+    const record = await (await import('/src/models/preload.js')).ensureModelReady(id);
+    const nodes = [...record.interactiveNodes.values()];
+    const replaced = nodes.flatMap((node) => partStates.get(node).meshes)
+      .flatMap((mesh) => [mesh.material].flat()).filter((mat) => mat.name === 'Resin Printer Black');
+    const faceplate = record.layerEntries.faceplate[0].materials[0].color.getHexString();
+    return {
+      attached: Boolean(record.simpsons?.attached),
+      tsukiyoAttached: Boolean(record.tsukiyo?.attached),
+      parts: record.simpsons?.parts.length || 0,
+      inlay: Boolean(record.root.getObjectByName('Layer_Faceplate_simpsons_inlay')?.parent),
+      themedControls: nodes.filter((node) => node.children.some((child) => child.name.includes('_simpsons_'))).length,
+      controls: nodes.length,
+      originalsHidden: replaced.length > 0 && replaced.every((mat) => !mat.visible),
+      faceplate,
+    };
+  }, id);
+  await normal.locator('#settings-toggle').click();
+  await normal.locator('#settings-tab-appearance').click();
+  await normal.locator('#setting-simpsons-theme').check();
+  assert.equal(await normal.locator('#setting-tsukiyo-theme').isChecked(), false, 'Simpsons turns Tsukiyo off');
+  await normal.waitForFunction(async () => (await import('/src/models/carousel.js')).loadedModels.get('Macropad 1 Assembly')?.simpsons?.attached);
+  await normal.keyboard.press('Escape');
+  const expectedPlates = { 1: '7e5299', 2: '7a4924', 3: '62c7fa', 4: '7a4924', 5: '161616' };
+  for (const n of [1, 2, 3, 4, 5]) {
+    const on = await simpsons(`Macropad ${n} Assembly`);
+    assert(on.attached && !on.tsukiyoAttached && on.inlay && on.originalsHidden, `Module ${n} wears Simpsons: ${JSON.stringify(on)}`);
+    assert.equal(on.themedControls, on.controls, `every control of Module ${n} has its Simpsons 3D part`);
+    assert.equal(on.faceplate, expectedPlates[n], `Module ${n} faceplate has its Simpsons colour`);
+  }
+  const sixSimpsons = await simpsons('Macropad 6 Assembly');
+  assert(!sixSimpsons.attached && !sixSimpsons.parts, 'Module 6 stays untouched under Simpsons');
+  assert(await normal.locator('#faceplate-color-trigger').isDisabled(), 'colour picker rests while Simpsons is on');
+  await normal.reload();
+  await waitForViewer();
+  assert.equal(await normal.locator('#setting-simpsons-theme').isChecked(), true);
+  assert.equal(await normal.locator('#setting-tsukiyo-theme').isChecked(), false);
+  await normal.waitForFunction(async () => (await import('/src/models/carousel.js')).loadedModels.get('Macropad 1 Assembly')?.simpsons?.attached);
+  await normal.locator('#settings-toggle').click();
+  await normal.locator('#settings-tab-appearance').click();
+  await normal.locator('#setting-tsukiyo-theme').check();
+  assert.equal(await normal.locator('#setting-simpsons-theme').isChecked(), false, 'Tsukiyo turns Simpsons off');
+  await normal.waitForFunction(async () => {
+    const rec = (await import('/src/models/carousel.js')).loadedModels.get('Macropad 1 Assembly');
+    return Boolean(rec?.tsukiyo?.attached && !rec?.simpsons?.attached);
+  });
+  await normal.keyboard.press('Escape');
+  console.log('PASS the Simpsons theme swaps real 3D parts on Modules 1–5, toggles cleanly with Tsukiyo, and persists');
   await normal.setViewportSize({ width: 400, height: 500 });
   await normal.locator('#settings-toggle').click();
   await normal.locator('#settings-tab-developer').click();
