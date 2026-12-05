@@ -14,7 +14,7 @@ import {
 import { colorArcEls, colorTriggerBtns } from '../core/dom.js';
 import { DEG2RAD, triggerHaptic } from '../core/util.js';
 import { currentModelId, currentModelIndex, loadedModels } from '../models/carousel.js';
-import { tsukiyoPartColor } from '../themes/tsukiyo-palette.js';
+import { activeThemePartColor } from '../themes/palette.js';
 
 // ---------------------------------------------------------------------------
 // Arc color picker
@@ -227,11 +227,13 @@ function animateArc(arc, open) {
   }
 }
 
-const THEMED_TITLE = 'Colours come from the Tsukiyo theme. Turn it off in Settings > Appearance to pick your own.';
+function themedTitle(label) {
+  return `Colours come from the ${label} theme. Turn it off in Settings > Appearance to pick your own.`;
+}
 
 export function updateColorPickerUI() {
   colorArcs.forEach((arc) => {
-    const themed = tsukiyoPartColor(currentModelId, arc.part);
+    const themed = activeThemePartColor(currentModelId, arc.part);
     if (themed && arc.isOpen) setColorArcOpen(arc, false);
     const committed = themed || getColorByName(getCommittedColorName(arc.part));
     if (arc.trigger) {
@@ -247,8 +249,8 @@ export function updateColorPickerUI() {
       arc.trigger.title = arc.isOpen ? 'Close (Esc)' : `${ARC_PART_LABELS[arc.part]} color: ${committed.name}`;
       arc.trigger.setAttribute('aria-label', text);
       if (themed) {
-        arc.trigger.title = THEMED_TITLE;
-        arc.trigger.setAttribute('aria-label', `${ARC_PART_LABELS[arc.part]} color: ${themed.name}, from the Tsukiyo theme`);
+        arc.trigger.title = themedTitle(themed.themeLabel);
+        arc.trigger.setAttribute('aria-label', `${ARC_PART_LABELS[arc.part]} color: ${themed.name}, from the ${themed.themeLabel} theme`);
       }
     }
     arc.swatches.forEach((btn) => {
@@ -259,13 +261,13 @@ export function updateColorPickerUI() {
   });
 
   colorFields.forEach((field) => {
-    const themed = tsukiyoPartColor(currentModelId, field.part);
+    const themed = activeThemePartColor(currentModelId, field.part);
     const committed = themed || getColorByName(getCommittedColorName(field.part));
     field.dot?.style.setProperty('--swatch', committed.hex);
     if (field.name) field.name.textContent = committed.name;
     if (field.toggle) {
       field.toggle.disabled = Boolean(themed);
-      field.toggle.title = themed ? THEMED_TITLE : '';
+      field.toggle.title = themed ? themedTitle(themed.themeLabel) : '';
       if (themed) field.el.classList.remove('open');
     }
     field.swatches.forEach((btn) => {

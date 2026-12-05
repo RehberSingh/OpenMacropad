@@ -85,8 +85,25 @@ function selectSettingsSection(section) {
   });
 }
 
+const EXCLUSIVE_THEME_SETTINGS = ['tsukiyoTheme', 'simpsonsTheme'];
+
 export function setSetting(key, enabled) {
   state[key] = Boolean(enabled);
+  // Printed module themes are mutually exclusive so only one set of parts mounts on Modules 1–5
+  if (state[key] && EXCLUSIVE_THEME_SETTINGS.includes(key)) {
+    for (const other of EXCLUSIVE_THEME_SETTINGS) {
+      if (other === key || !state[other]) continue;
+      state[other] = false;
+      settingSwitchInputs.forEach((input) => {
+        if (input.dataset.setting === other) input.checked = false;
+      });
+      try {
+        localStorage.setItem(settingStorageKey(other), 'false');
+      } catch {
+        // Ignore
+      }
+    }
+  }
   window.dispatchEvent(new CustomEvent('macropad:setting-change', { detail: key }));
   if (key === 'soundEnabled') applySoundPreference();
   if (key === 'reduceMotion') applyMotionPreference();
@@ -180,6 +197,12 @@ export function setupSettings() {
     }
   });
   settingSwitchInputs.forEach(wireSettingSwitch);
+  if (state.simpsonsTheme && state.tsukiyoTheme) {
+    state.tsukiyoTheme = false;
+    settingSwitchInputs.forEach((input) => {
+      if (input.dataset.setting === 'tsukiyoTheme') input.checked = false;
+    });
+  }
 
   setDebugMode(state.debugMode);
   setHighlightsEnabled(state.highlightsEnabled);

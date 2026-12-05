@@ -1,7 +1,7 @@
-// Puts the Tsukiyo printed parts on Modules 1–5: the faceplate's red scene, grey keycaps with red marks,
-// red patterned knobs and red fader handles (public/themes/tsukiyo, made by scripts/tsukiyo/build.py).
-// The model's own keycaps, knobs and handles are hidden, not removed, so clicks still find them and
-// turning the theme off brings them back.
+// Puts printed theme parts (Tsukiyo or Simpsons) on Modules 1–5: faceplate inlays, printed flat-top
+// keycaps, knurled knobs and flat-top fader handles (public/themes/<theme>/module-N.glb).
+// The model's own keycaps, knobs and handles are hidden, not removed, so clicks, glow and the dust
+// effect still work, and turning the theme off brings them back.
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DEFAULT_FILAMENT_COLORS, applyRecordFilamentColor, customFilamentColors, getColorByName } from '../colors/filaments.js';
@@ -11,28 +11,51 @@ import { updateColorPickerUI } from '../colors/arc-picker.js';
 import { renderer } from '../core/scene.js';
 import { loadedModels } from '../models/carousel.js';
 import { state } from '../state.js';
+import { activeThemeKey } from './palette.js';
+import { SIMPSONS_HEX, SIMPSONS_MODULES } from './simpsons-palette.js';
 import { TSUKIYO_HEX, TSUKIYO_MODULES } from './tsukiyo-palette.js';
 
 const CREASE = THREE.MathUtils.degToRad(32);
+
+const THEMES = {
+  tsukiyo: {
+    key: 'tsukiyo',
+    label: 'Tsukiyo',
+    dir: 'tsukiyo',
+    hex: TSUKIYO_HEX,
+    modules: TSUKIYO_MODULES,
+    setting: 'tsukiyoTheme',
+  },
+  simpsons: {
+    key: 'simpsons',
+    label: 'Simpsons',
+    dir: 'simpsons',
+    hex: SIMPSONS_HEX,
+    modules: SIMPSONS_MODULES,
+    setting: 'simpsonsTheme',
+  },
+};
+
 const scenes = new Map();
 
-function loadThemeScene(n) {
-  if (!scenes.has(n)) {
+function loadThemeScene(themeDef, n) {
+  const cacheKey = `${themeDef.key}:${n}`;
+  if (!scenes.has(cacheKey)) {
     const base = (import.meta.env.BASE_URL || './').replace(/\/?$/, '/');
-    const task = state.loader.loadAsync(`${base}themes/tsukiyo/module-${n}.glb`).then((gltf) => {
+    const task = state.loader.loadAsync(`${base}themes/${themeDef.dir}/module-${n}.glb`).then((gltf) => {
       gltf.scene.updateMatrixWorld(true);
       return gltf.scene;
     });
-    task.catch(() => scenes.delete(n));
-    scenes.set(n, task);
+    task.catch(() => scenes.delete(cacheKey));
+    scenes.set(cacheKey, task);
   }
-  return scenes.get(n);
+  return scenes.get(cacheKey);
 }
 
-function material(colour, inlay = false) {
+function material(themeDef, colour, inlay = false) {
   return new THREE.MeshStandardMaterial({
-    name: `Tsukiyo ${colour}`,
-    color: new THREE.Color(TSUKIYO_HEX[colour] || colour),
+    name: `${themeDef.label} ${colour}`,
+    color: new THREE.Color(themeDef.hex[colour] || colour),
     roughness: 0.9,
     metalness: 0,
     envMapIntensity: 0.25,
@@ -50,7 +73,7 @@ function materialsOf(mesh) {
   return (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).filter(Boolean);
 }
 
-function buildThemeParts(record, themeScene) {
+function buildThemeParts(record, themeDef, themeScene) {
   const parts = [];
   const replaced = new Set();
   const markers = [];
@@ -65,8 +88,8 @@ function buildThemeParts(record, themeScene) {
     let geometry = source.geometry.clone();
     geometry.deleteAttribute('normal');
     geometry = toCreasedNormals(geometry, CREASE);
-    const mesh = new THREE.Mesh(geometry, material(colour, part === 'inlay'));
-    mesh.name = `${nodeName}_tsukiyo_${part}`;
+    const mesh = new THREE.Mesh(geometry, material(themeDef, colour, part === 'inlay'));
+    mesh.name = `${nodeName}_${themeDef.key}_${part}`;
     mesh.castShadow = part !== 'inlay';
     mesh.receiveShadow = true;
     mesh.raycast = () => {};
@@ -109,7 +132,7 @@ function attach(record, theme) {
 }
 
 function detach(theme) {
-  if (!theme.attached) return;
+  if (!theme?.attached) return;
   theme.attached = false;
   theme.parts.forEach(({ mesh, node }) => {
     node.remove(mesh);
@@ -121,52 +144,71 @@ function detach(theme) {
   theme.markers.forEach((marker) => { marker.visible = true; });
 }
 
+function detachOtherThemes(record, keepKey) {
+  for (const key of Object.keys(THEMES)) {
+    if (key !== keepKey && record[key]?.attached) detach(record[key]);
+  }
+}
+
 function recolorCaseAndPlate(record, animate) {
   const saved = customFilamentColors[record.index] || DEFAULT_FILAMENT_COLORS;
   for (const part of ['baseCase', 'faceplate']) {
-    // applyRecordFilamentColor swaps in the theme colour while the theme is on
+    // applyRecordFilamentColor swaps in the active theme colour while a theme is on
     applyRecordFilamentColor(record, part, getColorByName(saved[part]), animate);
   }
 }
 
-// Wears or takes off the theme on one loaded module; other modules are left alone
-export async function applyTsukiyoTheme(record, { animate = false } = {}) {
-  const n = TSUKIYO_MODULES.get(record?.id);
-  if (!n) return;
-  if (!state.tsukiyoTheme) {
-    if (record.tsukiyo) detach(record.tsukiyo);
+// Wears or takes off the active printed theme on one loaded module; Modules 6+ are left alone
+export async function applyModuleTheme(record, { animate = false } = {}) {
+  if (!record) return;
+  const key = activeThemeKey();
+  detachOtherThemes(record, key);
+  if (!key) {
     recolorCaseAndPlate(record, animate);
     return;
   }
+  const themeDef = THEMES[key];
+  const n = themeDef.modules.get(record.id);
+  if (!n) return;
+
   recolorCaseAndPlate(record, animate);
-  if (!record.tsukiyo) {
+  if (!record[key]) {
     let themeScene;
     try {
-      themeScene = await loadThemeScene(n);
+      themeScene = await loadThemeScene(themeDef, n);
     } catch (error) {
-      console.warn(`[Macropad] Tsukiyo parts for Module ${n} did not load`, error);
+      console.warn(`[Macropad] ${themeDef.label} parts for Module ${n} did not load`, error);
       return;
     }
-    if (record.tsukiyo) return;
-    record.tsukiyo = buildThemeParts(record, themeScene);
-    // Crumble and re-form with the rest of the module
-    if (record.dissolve) {
-      record.tsukiyo.parts.forEach(({ mesh }) => installDissolve(mesh, { uniforms: record.dissolve.uniforms }));
+    if (!record[key]) {
+      // Ensure any other theme is detached so replaced materials come only from stock parts
+      detachOtherThemes(record, key);
+      record[key] = buildThemeParts(record, themeDef, themeScene);
+      // Crumble and re-form with the rest of the module
+      if (record.dissolve) {
+        record[key].parts.forEach(({ mesh }) => installDissolve(mesh, { uniforms: record.dissolve.uniforms }));
+      }
     }
   }
-  // The switch may have flipped while the parts loaded
-  if (state.tsukiyoTheme) attach(record, record.tsukiyo);
-  else detach(record.tsukiyo);
+  // A Settings switch may have flipped while the parts loaded
+  if (activeThemeKey() === key) {
+    detachOtherThemes(record, key);
+    attach(record, record[key]);
+  } else {
+    detach(record[key]);
+  }
 }
 
+// Preserved alias for existing callers (models/preload.js)
+export const applyTsukiyoTheme = applyModuleTheme;
 
-// Runs once from main.js: the Settings switch puts the theme on or takes it off every loaded module
+// Runs once from main.js: Appearance theme switches dress or undress every loaded module
 export function setupTsukiyoTheme() {
   window.addEventListener('macropad:setting-change', (event) => {
-    if (event.detail !== 'tsukiyoTheme') return;
+    if (event.detail !== 'tsukiyoTheme' && event.detail !== 'simpsonsTheme') return;
     updateColorPickerUI();
     loadedModels.forEach((record) => {
-      void applyTsukiyoTheme(record, { animate: true }).then(() => { renderer.shadowMap.needsUpdate = true; });
+      void applyModuleTheme(record, { animate: true }).then(() => { renderer.shadowMap.needsUpdate = true; });
     });
   });
 }
