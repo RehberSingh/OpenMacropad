@@ -27,6 +27,7 @@ try {
       saves: [],
       tests: [],
       notices: null,
+      deviceEvents: null,
     };
     // Marketplace packs as Rust lists them: bindings carry the Macropad as addr
     const keyBinding = (addr, control, name, key) => ({
@@ -68,7 +69,11 @@ try {
       async invoke(cmd, args) {
         switch (cmd) {
           case 'firmware_images': return null;
-          case 'device_watch': return null;
+          case 'device_watch': {
+            let index = 0;
+            fake.deviceEvents = (message) => callbacks.get(args.channel.id)?.({ index: index++, message });
+            return null;
+          }
           case 'macros_load': return JSON.parse(JSON.stringify(fake.config));
           case 'macros_save': fake.config = JSON.parse(JSON.stringify(args.config)); fake.saves.push(fake.config); return null;
           case 'macros_watch': {
@@ -832,6 +837,43 @@ try {
   await page.waitForFunction(() => !document.querySelector('.macro-pack-pane'));
   await page.locator('.macro-view-tab', { hasText: 'Controls' }).click();
   console.log('PASS a pack file can be imported and opens');
+
+  // Ignore encoder clicks: on by default, synced between Settings > Hardware and Macro settings
+  const settingsSection = page.locator('.macro-section', { has: page.locator('summary', { hasText: 'Macro settings' }) });
+  if (!(await settingsSection.evaluate((el) => el.open))) {
+    await settingsSection.locator('summary').click();
+  }
+  const macroIgnore = page.locator('.macro-settings .macro-check', { hasText: 'Ignore encoder clicks' }).locator('input');
+  assert.equal(await macroIgnore.isChecked(), true, 'Ignore encoder clicks is on by default in Macro settings');
+  assert.equal(await page.locator('#setting-ignore-encoder-click').isChecked(), true, 'Ignore encoder clicks is on by default in Settings > Hardware');
+  // While ignored, an encoder note from the hub does not select it in the editor, but turning it does
+  await page.evaluate(async () => {
+    const { store, emit } = await import('/src/device/macros/store.js');
+    store.selection = null;
+    emit('ui');
+    window.__fakeMacros.deviceEvents({ kind: 'pico', pico: { mode: 'running', version: '1.0.0' } });
+    window.__fakeMacros.deviceEvents({ kind: 'hubInput', input: { addr: 2, controlId: 12, kind: 'note', value: 1 } });
+  });
+  await page.waitForTimeout(100);
+  assert.equal(await page.locator('.macro-binding').count(), 0, 'Encoder click does not select encoder while ignored');
+  await page.evaluate(() => {
+    window.__fakeMacros.deviceEvents({ kind: 'hubInput', input: { addr: 2, controlId: 12, kind: 'cc', value: 65 } });
+  });
+  await page.locator('.macro-binding').waitFor();
+  assert.match(await page.locator('.macro-binding-title h3').textContent(), /Encoder 1/);
+  // Turning it off in Macro settings syncs to Settings > Hardware and saves; turning it back on via Settings syncs back
+  await macroIgnore.uncheck();
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator('#setting-ignore-encoder-click').isChecked(), false);
+  assert.equal((await saved()).settings.ignoreEncoderClick, false);
+  await page.evaluate(async () => {
+    const { setSetting } = await import('/src/ui/settings.js');
+    setSetting('ignoreEncoderClick', true);
+  });
+  await page.waitForTimeout(400);
+  assert.equal(await macroIgnore.isChecked(), true);
+  assert.equal((await saved()).settings.ignoreEncoderClick, true);
+  console.log('PASS Ignore encoder clicks defaults on, syncs with Settings > Hardware, and skips encoder click auto-select');
 
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');

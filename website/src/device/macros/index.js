@@ -2,10 +2,12 @@
 // ring a control shows when its macro runs. The macros themselves run in the
 // Rust side (src-tauri/src/macros/), window open or not; this is the editor.
 import '../../styles/macros.css';
+import { state } from '../../state.js';
+import { setSetting } from '../../ui/settings.js';
 import { describeBinding } from './catalog.js';
 import { pulseControl, setupControlPicking, setupMarkers } from './controls.js';
 import { closeMacros, macrosOpen, openMacros, selectControl, setMacrosAvailable, setupMacroPanel } from './panel.js';
-import { DEFAULT_PROFILE, onNotice, onStoreChange, platform, profile, setupStore, store } from './store.js';
+import { DEFAULT_PROFILE, mutate, onNotice, onStoreChange, platform, profile, setupStore, store } from './store.js';
 
 let markers = new Map();
 
@@ -40,7 +42,23 @@ export async function setupMacros(overlay) {
     onContextPick: (control) => openMacros(control),
   });
   onStoreChange((reason) => {
-    if (reason !== 'status' && reason !== 'log') buildMarkers();
+    if (reason !== 'status' && reason !== 'log') {
+      buildMarkers();
+      if (store.config) {
+        const ignore = store.config.settings?.ignoreEncoderClick !== false;
+        if (Boolean(state.ignoreEncoderClick) !== ignore) setSetting('ignoreEncoderClick', ignore);
+      }
+    }
+  });
+  window.addEventListener('macropad:setting-change', (event) => {
+    if (event.detail !== 'ignoreEncoderClick' || !store.config) return;
+    const ignore = Boolean(state.ignoreEncoderClick);
+    if ((store.config.settings?.ignoreEncoderClick !== false) !== ignore) {
+      mutate((config) => {
+        config.settings ||= {};
+        config.settings.ignoreEncoderClick = ignore;
+      });
+    }
   });
   onNotice((notice) => {
     if (notice.kind === 'fired' || notice.kind === 'error') pulseControl(notice.addr, notice.control, notice.kind === 'error');

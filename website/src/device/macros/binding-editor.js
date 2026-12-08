@@ -386,7 +386,9 @@ function stepsBody(binding, sel, tab, held, extra = null) {
         : TAB_HINTS[tab.id]?.(reasons, binding);
   const actions = trigger?.actions || [];
   const path = `${key}|${tab.id === 'combo' ? `combo:${held}` : tab.id}`;
+  const clickIgnored = binding.kind === 'encoder' && store.config?.settings?.ignoreEncoderClick !== false;
   return [
+    clickIgnored ? h('p', { class: 'macro-note' }, 'Encoder clicks are ignored in Settings.') : null,
     hint ? h('p', { class: 'macro-card-hint' }, hint) : null,
     extra,
     clashNotes(binding, sel, tab, held, reasons),
@@ -643,7 +645,11 @@ function dialCard(binding, sel, tab, strip) {
   const fits = simpleDial(binding, tab.pair);
   const dial = custom ? null : fits;
   const mode = dial ? dial.kind : custom || stepCount(binding, tab) ? 'custom' : 'none';
-  const body = [dialGrid(binding, sel, tab, mode, dial, fits)];
+  const clickIgnored = tab.id === 'pushTurn' && store.config?.settings?.ignoreEncoderClick !== false;
+  const body = [
+    clickIgnored ? h('p', { class: 'macro-note' }, 'Encoder clicks are ignored in Settings.') : null,
+    dialGrid(binding, sel, tab, mode, dial, fits),
+  ].filter(Boolean);
   let foot = null;
   if (dial) {
     // Its settings are changed in the library's sheet, like an action's

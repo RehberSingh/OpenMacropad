@@ -150,10 +150,11 @@ Edit `config/display_config.h`, then rebuild:
 1. Set `HUB_LCD_TEST_PATTERN=1`. Both screens show a border, TOP, LEFT J6/RIGHT J7,
    and black/red/green/blue/white bars. A correct 128 × 160 viewport has all four
    borders and the bottom-right pixel visible.
-2. Default offsets are `(0,0)`, MADCTL `0xC0` (RGB), inversion off. Common green-tab
-   panels use `(2,1)` and MADCTL `0xC8` (BGR). Set each panel independently.
-3. If red/blue swap, toggle MADCTL bit `0x08`. For upside-down portrait, use
-   `0x00`/`0x08` instead of `0xC0`/`0xC8`. Landscape/MV is intentionally rejected
+2. Both panels default to offsets `(0,0)`, MADCTL `0x00` (180° portrait, RGB), and
+   inversion off. Common green-tab panels use offsets `(2,1)` and BGR. Set each
+   panel independently.
+3. If red/blue swap, toggle MADCTL bit `0x08`. To rotate either panel 180° from
+   the default, use `0xC0` (RGB) or `0xC8` (BGR). Landscape/MV is rejected
    because this UI is 128 × 160. Inversion is separately configurable.
 4. Check both screens while modules produce MIDI. Lower `HUB_LCD_SPI_HZ` if
    artifacts appear. Turn the test pattern off after calibration.

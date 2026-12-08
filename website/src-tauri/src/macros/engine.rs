@@ -401,6 +401,19 @@ impl Engine {
             .min()
     }
 
+    /// Clears held state and pending timers for controls matching `predicate`
+    pub fn drop_keys(&mut self, mut predicate: impl FnMut((u8, u8), Option<&BindingAt>) -> bool) {
+        self.keys.retain(|&key, state| {
+            let at = state.at.as_ref().or(state.tap_at.as_ref());
+            if predicate(key, at) {
+                state.held.store(false, Ordering::Relaxed);
+                false
+            } else {
+                true
+            }
+        });
+    }
+
     /// Lets go of everything, as when the hub goes away
     pub fn reset(&mut self) {
         for state in self.keys.values() {
@@ -777,5 +790,29 @@ mod tests {
         assert_eq!(names(&engine.input(note(3, true), t0, &resolve)), ["unbound 3"]);
         assert_eq!(names(&engine.input(note(3, false), t0, &resolve)), ["unbound 3"]);
         assert_eq!(names(&engine.input(cc(4, 70), t0, &resolve)), ["unbound 4"]);
+    }
+
+    #[test]
+    fn dropping_encoder_keys_releases_hold_and_restores_plain_turns() {
+        let resolve = resolver(config(r#"[
+            { "addr": 1, "control": 0, "kind": "key", "triggers": [{ "on": "hold" }] },
+            { "addr": 1, "control": 12, "kind": "encoder", "triggers": [
+                { "on": "press", "actions": [{ "type": "holdKeys", "modifiers": ["shift"], "key": "" }] },
+                { "on": "hold" },
+                { "on": "turnCw" },
+                { "on": "pushTurnCw" }
+            ]}
+        ]"#));
+        let mut engine = Engine::default();
+        let t0 = Instant::now();
+        engine.input(note(0, true), t0, &resolve);
+        engine.input(note(12, true), t0, &resolve);
+        engine.drop_keys(|_, at| at.is_some_and(|a| a.binding().kind == ControlKind::Encoder));
+        // Turning the encoder fires a normal turn, not push-turn
+        assert_eq!(names(&engine.input(cc(12, 65), t0, &resolve)), ["TurnCwx1"]);
+        // Only the key's hold fires, not the dropped encoder's hold
+        let fires = engine.tick(t0 + Duration::from_secs(1));
+        assert_eq!(names(&fires), ["Holdx1"]);
+        assert!(matches!(&fires[0], Fire::Trigger { at, .. } if at.binding().control == 0));
     }
 }
