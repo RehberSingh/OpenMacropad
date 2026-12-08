@@ -40,6 +40,8 @@ export function setSettingsOpen(open) {
   if (!settingsEl || settingsOpen === open) return;
   if (open) returnFocus = document.activeElement;
   settingsOpen = open;
+  // Panels that show the module on screen (Colors) catch up before it shows
+  if (open) window.dispatchEvent(new CustomEvent('macropad:settings-open'));
   if (!open) hideSettingsHelp();
   settingsEl.inert = !open;
   if (open) {
