@@ -389,6 +389,7 @@ function settingsView() {
   const edit = (fn) => mutate((config) => fn(config.settings));
   return h('div', { class: 'macro-settings' },
     checkbox(status.enabled, (on) => api.setEnabled(on), 'Macros on'),
+    checkbox(settings.ignoreEncoderClick !== false, (on) => edit((s) => { s.ignoreEncoderClick = on; }), 'Ignore encoder clicks'),
     checkbox(settings.demoMacros !== false, (on) => mutate((config) => setDemoMacros(config, on, { platform: plat, newId })),
       `Demo macros on Macropads ${DEMO_MACROPADS[0]}–${DEMO_MACROPADS.at(-1)}`),
     checkbox(settings.closeToTray, (on) => edit((s) => { s.closeToTray = on; }),
@@ -601,6 +602,7 @@ export function setupMacroPanel(overlay, topControls) {
     if (input.kind === 'note' && input.value === 0) return;
     const known = controlLabel(input.addr, input.controlId).kind;
     const kind = known || (input.kind === 'note' ? 'key' : Math.abs(input.value - 64) <= 3 ? 'encoder' : 'fader');
+    if (kind === 'encoder' && input.kind === 'note' && store.config?.settings?.ignoreEncoderClick !== false) return;
     if (store.selection?.addr === input.addr && store.selection?.control === input.controlId) return;
     select_({ addr: input.addr, control: input.controlId, kind });
   });

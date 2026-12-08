@@ -38,7 +38,7 @@ use tauri::ipc::Channel;
 use tauri::State;
 
 pub use config::Config;
-use config::{Action, ProfileMode, TriggerOn, DEFAULT_PROFILE};
+use config::{Action, ControlKind, ProfileMode, TriggerOn, DEFAULT_PROFILE};
 use context::{AppEntry, AppInfo};
 use engine::{BindingAt, Engine, Fire};
 use midi_out::MidiOut;
@@ -312,6 +312,72 @@ impl Shared {
         }
         None
     }
+
+    fn ignores_input(&self, input: &HubInput) -> bool {
+        if input.kind != "note" {
+            return false;
+        }
+        let config = self.config();
+        if !config.settings.ignore_encoder_click {
+            return false;
+        }
+        // Only resolve (which may query the frontmost app) if any profile binds this control
+        let has_binding = config.profiles.iter().any(|p| {
+            p.bindings
+                .iter()
+                .any(|b| b.addr == input.addr && b.control == input.control_id)
+        });
+        let resolved = has_binding
+            .then(|| self.resolve(input.addr, input.control_id))
+            .flatten();
+        should_ignore_input(&config, input, resolved.as_ref())
+    }
+}
+
+/// Standard encoder control IDs on Macropads 1–16 (firmware plan §4.2, D21;
+/// website/public/manifest.json), used when a control has no binding yet
+fn default_encoder_ids(addr: u8) -> std::ops::RangeInclusive<u8> {
+    match addr {
+        2 | 6 => 12..=15,
+        4 | 8 => 9..=12,
+        5 => 3..=6,
+        9 | 11 => 6..=9,
+        13 | 15 => 14..=15,
+        14 | 16 => 8..=9,
+        _ => 1..=0,
+    }
+}
+
+/// Whether `(addr, control)` is an encoder: the active binding says so first,
+/// then any binding for it in the config, else the standard Macropad layout
+fn is_encoder_control(
+    config: &Config,
+    addr: u8,
+    control: u8,
+    resolved: Option<&BindingAt>,
+) -> bool {
+    if let Some(at) = resolved {
+        return at.binding().kind == ControlKind::Encoder;
+    }
+    if let Some(binding) = config
+        .profiles
+        .iter()
+        .flat_map(|p| &p.bindings)
+        .find(|b| b.addr == addr && b.control == control)
+    {
+        return binding.kind == ControlKind::Encoder;
+    }
+    default_encoder_ids(addr).contains(&control)
+}
+
+fn should_ignore_input(
+    config: &Config,
+    input: &HubInput,
+    resolved: Option<&BindingAt>,
+) -> bool {
+    config.settings.ignore_encoder_click
+        && input.kind == "note"
+        && is_encoder_control(config, input.addr, input.control_id, resolved)
 }
 
 /// The hub's MIDI as it came, for passthrough (firmware/pico/core/midi_xlate.h)
@@ -446,6 +512,8 @@ fn dispatch(shared: &Arc<Shared>, runner: &Arc<Runner>, fire: Fire) {
 
 enum Message {
     Input(HubInput),
+    /// Ignore-encoder-clicks turned on: clear any held encoder switch state
+    DropEncoderClicks,
     /// The hub went away: let go of every held control
     Reset,
 }
@@ -488,7 +556,20 @@ impl MacroState {
                         .map(|due| due.saturating_duration_since(Instant::now()))
                         .unwrap_or(IDLE_WAKE);
                     let fires = match rx.recv_timeout(wait) {
-                        Ok(Message::Input(input)) => engine.input(input, Instant::now(), &resolve),
+                        Ok(Message::Input(input)) => {
+                            if thread_shared.ignores_input(&input) {
+                                Vec::new()
+                            } else {
+                                engine.input(input, Instant::now(), &resolve)
+                            }
+                        }
+                        Ok(Message::DropEncoderClicks) => {
+                            let config = thread_shared.config();
+                            engine.drop_keys(|(addr, control), at| {
+                                is_encoder_control(&config, addr, control, at)
+                            });
+                            Vec::new()
+                        }
                         Ok(Message::Reset) => {
                             engine.reset();
                             thread_runner.forget_positions();
@@ -546,11 +627,15 @@ pub fn macros_save(state: State<'_, MacroState>, mut config: Config) -> Result<(
     config.normalize();
     config::save(&state.shared.path, &config).map_err(|e| format!("Could not save macros: {e}"))?;
     let enabled = config.enabled;
+    let ignore_encoder_click = config.settings.ignore_encoder_click;
     *state
         .shared
         .config
         .write()
         .unwrap_or_else(PoisonError::into_inner) = Arc::new(config);
+    if ignore_encoder_click {
+        let _ = state.tx.send(Message::DropEncoderClicks);
+    }
     if state.shared.enabled.swap(enabled, Ordering::Relaxed) != enabled {
         state.shared.notify_state();
     }
@@ -845,6 +930,45 @@ mod tests {
         .unwrap();
         assert!(contains_toggle_macros(&actions));
         assert!(!contains_toggle_macros(&[Action::StopAll]));
+    }
+
+    #[test]
+    fn ignore_encoder_click_drops_encoder_notes_only() {
+        let mut config: Config = serde_json::from_str(
+            r#"{
+                "profiles": [{
+                    "id": "default",
+                    "name": "Default",
+                    "bindings": [
+                        { "addr": 1, "control": 5, "kind": "encoder", "triggers": [] },
+                        { "addr": 2, "control": 12, "kind": "key", "triggers": [] }
+                    ]
+                }]
+            }"#,
+        )
+        .unwrap();
+        assert!(config.settings.ignore_encoder_click);
+
+        // Bound encoder on addr 1: note ignored, CC turn kept
+        let enc_note = HubInput { addr: 1, control_id: 5, kind: "note", value: 1 };
+        let enc_cc = HubInput { addr: 1, control_id: 5, kind: "cc", value: 65 };
+        assert!(should_ignore_input(&config, &enc_note, None));
+        assert!(!should_ignore_input(&config, &enc_cc, None));
+
+        // Unbound encoder on standard Macropad 2 (IDs 12–15): ID 13 ignored, key ID 0 kept
+        let unbound_enc = HubInput { addr: 2, control_id: 13, kind: "note", value: 1 };
+        let unbound_key = HubInput { addr: 2, control_id: 0, kind: "note", value: 1 };
+        assert!(should_ignore_input(&config, &unbound_enc, None));
+        assert!(!should_ignore_input(&config, &unbound_key, None));
+
+        // Explicitly bound key on addr 2 ID 12 overrides standard layout and is NOT ignored
+        let overridden_key = HubInput { addr: 2, control_id: 12, kind: "note", value: 1 };
+        assert!(!should_ignore_input(&config, &overridden_key, None));
+
+        // With the setting off, encoder notes go through
+        config.settings.ignore_encoder_click = false;
+        assert!(!should_ignore_input(&config, &enc_note, None));
+        assert!(!should_ignore_input(&config, &unbound_enc, None));
     }
 }
 

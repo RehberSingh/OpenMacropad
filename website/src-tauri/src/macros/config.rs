@@ -79,6 +79,8 @@ pub struct Settings {
     /// The demo macros for Macropads 1–5 (src/device/macros/demo.js); the
     /// editor puts them in or takes them out when this changes
     pub demo_macros: bool,
+    /// Ignore push switches on rotary encoders (only turns take effect)
+    pub ignore_encoder_click: bool,
 }
 
 impl Default for Settings {
@@ -89,6 +91,7 @@ impl Default for Settings {
             midi_out_port: String::new(),
             hud: HudSettings::default(),
             demo_macros: true,
+            ignore_encoder_click: true,
         }
     }
 }
@@ -763,6 +766,7 @@ mod tests {
         assert!(config.enabled);
         assert!(config.settings.close_to_tray);
         assert!(config.settings.demo_macros);
+        assert!(config.settings.ignore_encoder_click);
     }
 
     #[test]
@@ -803,5 +807,12 @@ mod tests {
         let config: Config =
             serde_json::from_str(r#"{ "future": 1, "settings": { "other": true } }"#).unwrap();
         assert!(config.settings.close_to_tray);
+        assert!(config.settings.ignore_encoder_click);
+
+        let off: Config = serde_json::from_str(
+            r#"{ "settings": { "ignoreEncoderClick": false } }"#,
+        )
+        .unwrap();
+        assert!(!off.settings.ignore_encoder_click);
     }
 }

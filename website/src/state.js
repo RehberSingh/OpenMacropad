@@ -54,6 +54,7 @@ export const state = {
   macrosMode: false,
   autoFlashMode: false,
   liveInput: true,
+  ignoreEncoderClick: true,
   popupAtBottom: true,
   autoConnectHub: false,
 };

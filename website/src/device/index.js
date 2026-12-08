@@ -72,6 +72,10 @@ function buildSettingsSection() {
     <div class="settings-row">
       <label class="settings-row-title" for="setting-live-input">Live input</label>
       <input id="setting-live-input" class="settings-switch" type="checkbox" role="switch" data-setting="liveInput" data-help="The board's controls move the model." checked />
+    </div>
+    <div class="settings-row">
+      <label class="settings-row-title" for="setting-ignore-encoder-click">Ignore encoder clicks</label>
+      <input id="setting-ignore-encoder-click" class="settings-switch" type="checkbox" role="switch" data-setting="ignoreEncoderClick" data-help="Ignore push switches on rotary encoders. Turning still works." checked />
     </div>`;
   addSettingsSection(tab, panel);
   panel.querySelector('#setting-live-input').addEventListener('change', render);
