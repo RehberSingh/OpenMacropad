@@ -28,7 +28,7 @@
 #define HUB_LCD_LEFT_MADCTL 0x00u /* J6 mounted upside down: rotated 180 */
 #endif
 #ifndef HUB_LCD_RIGHT_MADCTL
-#define HUB_LCD_RIGHT_MADCTL 0xC0u
+#define HUB_LCD_RIGHT_MADCTL 0x00u /* J7 mounted upside down: rotated 180 */
 #endif
 #ifndef HUB_LCD_LEFT_INVERT
 #define HUB_LCD_LEFT_INVERT 0
